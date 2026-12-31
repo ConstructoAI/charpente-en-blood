@@ -1,0 +1,49 @@
+// Les plans enregistrés : une copie sur l'appareil et, quand la page y a accès, une copie privée dans le compte.
+// La plus récente l'emporte. Un plan supprimé ailleurs disparaît ici aussi.
+(function(w){
+'use strict';
+const CLE='charpente-projets';let P={},S={},courant=null,col=null,lieu='appareil',avertir=()=>{},minuterie={},encours={};
+const lire=c=>{try{return JSON.parse(localStorage.getItem(c))}catch{return null}};
+const garder=()=>{try{localStorage.setItem(CLE,JSON.stringify({courant,P,S}))}catch{}};
+const neuf=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const jour=()=>new Intl.DateTimeFormat('fr-CA',{day:'numeric',month:'long'}).format(new Date());
+// Un nom libre : « Plan du 31 décembre », puis « … (2) ».
+function libre(n){const pris=new Set(Object.values(P).map(p=>p.nom));let k=n,i=2;while(pris.has(k))k=`${n} (${i++})`;return k}
+
+async function pousser(id){
+  if(!col||encours[id])return;const p=P[id];if(!p||p.sync===p.maj)return;encours[id]=true;const maj=p.maj;
+  try{const{sync,...d}=p;await col.doc(id).set(JSON.parse(JSON.stringify(d)));if(P[id])P[id].sync=maj;garder()}
+  catch(e){if(e?.code==='invalid_argument'||e?.code==='revoked'||e?.code==='not_granted'){col=null;lieu='appareil';avertir('liste')}else if(e?.code==='quota_exceeded')lieu='plein'}
+  encours[id]=false;if(col&&P[id]&&P[id].maj!==maj)plus_tard(id);
+}
+function plus_tard(id){clearTimeout(minuterie[id]);minuterie[id]=setTimeout(()=>pousser(id),1400)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)for(const id in minuterie){clearTimeout(minuterie[id]);pousser(id)}});
+
+async function brancher(){
+  if(!w.claude?.use)return;let db,user;try{[db,user]=await Promise.all([w.claude.use('db'),w.claude.use('user')])}catch{return}
+  const id=db&&user?await user.id():null;if(!id)return;col=db.collection('data/users/'+id);
+  col.onSnapshot(s=>{
+    if(s.metadata.fromCache)return;lieu='compte';const vus=new Set();let recharge=false;
+    for(const q of s.docs){const d=q.data();if(!d?.plan)continue;if(S[q.id]){col.doc(q.id).delete().then(()=>{delete S[q.id];garder()},()=>{});continue}
+      vus.add(q.id);const l=P[q.id];if(!l||d.maj>l.maj){P[q.id]={...JSON.parse(JSON.stringify(d)),sync:d.maj};if(q.id===courant)recharge=true}else if(l.maj>d.maj)plus_tard(q.id);else l.sync=d.maj}
+    for(const k in P)if(!vus.has(k)){if(P[k].sync&&P[k].sync===P[k].maj&&k!==courant)delete P[k];else{P[k].sync=0;plus_tard(k)}}
+    garder();avertir(recharge?'recharge':'liste');
+  },()=>{col=null;lieu='appareil';avertir('liste')});
+}
+
+const api={
+  ouvrir(cb){avertir=cb;const d=lire(CLE);if(d){P=d.P||{};S=d.S||{};courant=P[d.courant]?d.courant:null}brancher()},
+  get courant(){return courant&&P[courant]?{id:courant,...P[courant]}:null},
+  get lieu(){return lieu},
+  liste:()=>Object.entries(P).map(([id,p])=>({id,...p})).sort((a,b)=>b.maj-a.maj),
+  // Enregistre le plan ouvert ; en crée un au premier contour.
+  sauver(plan,aire){const t=JSON.stringify(plan);if(!courant||!P[courant]){if(!plan.forme)return;courant=neuf();P[courant]={nom:libre('Plan du '+jour()),maj:0,plan:null,aire:0}}
+    const p=P[courant];if(p.maj&&JSON.stringify(p.plan)===t)return;p.plan=JSON.parse(t);p.aire=aire;p.maj=Date.now();garder();if(col)plus_tard(courant);avertir('nom')},
+  choisir(id){if(!P[id])return null;courant=id;garder();return P[id].plan},
+  nouveau(){courant=null;garder()},
+  renommer(id,nom){nom=nom.trim().slice(0,60);if(!nom||!P[id])return;P[id].nom=nom;P[id].maj=Date.now();garder();if(col)plus_tard(id)},
+  dupliquer(id){const p=P[id];if(!p)return;const n=neuf();P[n]={...JSON.parse(JSON.stringify(p)),nom:libre(p.nom+', copie'),maj:Date.now(),sync:0};garder();if(col)plus_tard(n)},
+  supprimer(id){if(!P[id])return;clearTimeout(minuterie[id]);delete P[id];if(courant===id)courant=null;S[id]=1;garder();if(col)col.doc(id).delete().then(()=>{delete S[id];garder()},()=>{})}
+};
+w.Projets=api;
+})(window);

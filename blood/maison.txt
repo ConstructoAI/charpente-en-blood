@@ -1,0 +1,242 @@
+/// La maison entière, de bas en haut, dans l'ordre du chantier.
+namespace charpente
+
+/// Hauteur de la dalle au-dessus du terrain, sans sous-sol.
+pub const EP_DALLE: f32 = 9.0
+/// Hauteur de l'ampoule sur son pied, au-dessus du plancher.
+pub const HAUT_LAMPE: f32 = 82.0
+
+/// Tout ce qui décrit la maison, hors du contour, des ouvertures, des murs intérieurs et des escaliers.
+@derive(Copy)
+pub struct Reglages {
+    /// Entraxe des poteaux, pente et débords du toit ; la longueur des poteaux vient de `poteaux`.
+    pub plan: Plan
+    /// Longueur des poteaux de chaque niveau hors sol.
+    pub poteaux: [f32; 3]
+    /// Plancher du rez-de-chaussée ; sa profondeur, son entraxe et sa portée valent pour tous les étages.
+    pub f: Plancher
+    /// Sorte des planchers d'étage : 1 ou 2.
+    pub etages: u32 = 1
+    /// Niveaux hors sol, de 1 à 3.
+    pub niveaux: u32 = 1
+    /// Sens des poutrelles, par niveau.
+    pub sens: [u32; 3] = [0, 0, 0]
+    pub sous_sol: bool = false
+    /// Hauteur des murs de béton sur leur semelle, épaisseur, partie hors du sol.
+    pub beton: f32 = 96.0
+    pub ep_beton: f32 = 8.0
+    pub hors_sol: f32 = 12.0
+}
+
+/// Le plancher d'un niveau hors sol.
+pub fn Reglages.plancher(r: Reglages, k: u32) -> Plancher {
+    // Au-dessus d'un sous-sol, le rez-de-chaussée est toujours sur poutrelles.
+    let sorte = if k > 0 { r.etages } else if r.sous_sol && r.f.sorte == 0 { 1 } else { r.f.sorte }
+    Plancher { sorte, sens: r.sens[k.to_u64()], ..r.f }
+}
+
+/// Dessus du béton du sous-sol, compté de sa dalle.
+pub fn Reglages.haut_beton(r: Reglages) -> f32 { r.beton - EP_DALLE_SS }
+
+/// Dessus du plancher d'un niveau ; celui du rez-de-chaussée est à zéro.
+pub fn Reglages.cote(r: Reglages, k: u32) -> f32 {
+    if k == SOUS_SOL { return -(EP_PLANCHER + r.f.prof + EP + r.haut_beton()) }
+    let z: f32 = 0.0
+    for i in 0..k { z += r.montee(i) }
+    z
+}
+
+/// Hauteur à franchir du niveau `k` au suivant.
+pub fn Reglages.montee(r: Reglages, k: u32) -> f32 { if k == SOUS_SOL { -r.cote(SOUS_SOL) } else { r.plan_de(k).haut_etage(r.f.prof) } }
+
+/// La charpente des murs d'un niveau : au sous-sol, les poteaux vont de la dalle au dessous des poutrelles.
+pub fn Reglages.plan_de(r: Reglages, k: u32) -> Plan { Plan { poteau: if k == SOUS_SOL { r.haut_beton() - 2.0 * EP } else { r.poteaux[k.to_u64()] }, ..r.plan } }
+
+/// Épaisseur des murs du contour d'un niveau.
+pub fn Reglages.ep_mur(r: Reglages, k: u32) -> f32 { if k == SOUS_SOL { r.ep_beton } else { L6 } }
+
+/// Niveau du terrain.
+pub fn Reglages.sol(r: Reglages) -> f32 { if r.plancher(0).sorte == 0 { -EP_DALLE } else { -(EP_PLANCHER + r.f.prof + EP + (if r.sous_sol { r.hors_sol } else { HORS_SOL })) } }
+
+/// Les niveaux bâtis, de bas en haut.
+pub fn Reglages.ordre(r: Reglages) -> Vec<u32> {
+    let l: Vec<u32> = []
+    if r.sous_sol { l.push(SOUS_SOL) }
+    for k in 0..r.niveaux { l.push(k) }
+    l
+}
+
+/// Les trémies à laisser dans le plancher du niveau `k`.
+pub fn tremies(r: Reglages, escaliers: [Escalier], k: u32) -> Vec<Carre> {
+    let l: Vec<Carre> = []
+    for e in escaliers {
+        let arrivee = if e.niveau == SOUS_SOL { 0 } else { e.niveau + 1 }
+        if arrivee != k || (e.niveau == SOUS_SOL && !r.sous_sol) { continue }
+        for t in tracer_escalier(e, r.montee(e.niveau), r.f.prof).trous { l.push(t) }
+    }
+    l
+}
+
+/// Les murs porteurs du niveau situé sous le plancher `k`.
+pub fn porteurs_sous(r: Reglages, interieurs: [Cloison], k: u32) -> Vec<Cloison> {
+    let l: Vec<Cloison> = []
+    if k == 0 && !r.sous_sol { return l }
+    let dessous = if k == 0 { SOUS_SOL } else { k - 1 }
+    for q in interieurs { if q.porteur && q.niveau == dessous { l.push(q) } }
+    l
+}
+
+/// Le milieu de la plus grande pièce d'un niveau, et son dégagement.
+pub fn coeur_de(r: Reglages, c: Vec<Cote>, interieurs: [Cloison], escaliers: [Escalier], k: u32) -> (f32, f32, f32) {
+    let genes: Vec<Gene> = []
+    for q in interieurs { if q.niveau == k { genes.push(Gene { x0: q.x0, y0: q.y0, x1: q.x1, y1: q.y1, demi: q.prof * 0.5 }) } }
+    for e in escaliers {
+        if e.niveau != k && (if e.niveau == SOUS_SOL { 0 } else { e.niveau + 1 }) != k { continue }
+        let m = tracer_escalier(e, r.montee(e.niveau), r.f.prof)
+        // Au départ, on évite l'escalier entier ; à l'arrivée, sa trémie.
+        let l: Vec<Carre> = if e.niveau == k { [m.emprise] } else { m.trous }
+        for t in l {
+            let (dx, dy) = (t.x1 - t.x0, t.y1 - t.y0)
+            let d = std.f32.min(dx, dy) * 0.5
+            genes.push(Gene { x0: t.x0 + d, y0: t.y0 + d, x1: t.x1 - d, y1: t.y1 - d, demi: d })
+        }
+    }
+    coeur(c, genes)
+}
+
+/// Place de la lampe : au cœur de la pièce, un peu à l'écart du centre.
+pub fn lampe(x: f32, y: f32, r: f32) -> (f32, f32) { (x + std.f32.min(47.0, r * 0.32), y + std.f32.min(20.0, r * 0.14)) }
+
+/// Début et fin de chaque étape sur la réglette d'avancement, d'après le nombre de rangs de chacune. Le toit finit à 0,80.
+fn calendrier(r: Reglages, nombre: [u32; 30]) -> [(f32, f32); 30] {
+    let t: [(f32, f32); 30] = [(0.0, 0.0); 30]
+    let poids: [f32; 7] = [3.0, 1.2, 1.0, 5.2, 1.2, 1.6, 0.9]
+    let total: f32 = 0.0
+    for k in r.ordre() { for e in 0..PAR_ETAGE { if nombre[(k * PAR_ETAGE + e).to_u64()] > 0 { total += poids[e.to_u64()] } } }
+    let fin: f32 = if r.niveaux == 1 && !r.sous_sol { 0.62 } else { 0.68 }
+    let d: f32 = 0.0
+    for k in r.ordre() {
+        for e in 0..PAR_ETAGE {
+            let i = (k * PAR_ETAGE + e).to_u64()
+            if nombre[i] == 0 { continue }
+            let a = d + poids[e.to_u64()] / total * fin
+            t[i] = (d, a)
+            d = a
+        }
+    }
+    t[ETAPE_TOIT.to_u64()] = (fin, 0.80)
+    t[ETAPE_PANNEAUX.to_u64()] = (0.80, 1.0)
+    t
+}
+
+pub struct Maison { pub pieces: Vec<Piece>, pub quand: [(f32, f32); 30] }
+
+pub fn construire(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cloison], escaliers: [Escalier], r: Reglages) -> Maison {
+    let out = Vec.with_capacity<Piece>(2048)
+    let c = cotes(contour, pignons)
+    let n = c.len()
+    let h = toiture(c)
+    let nombre: [u32; 30] = [0; 30]
+    let panneaux: u32 = 0
+    let dernier = r.niveaux - 1
+    let t = toit(r.plan_de(dernier), c)
+    for k in r.ordre() {
+        let debut = out.len()
+        let e0 = k * PAR_ETAGE
+        let no0 = k * PAR_NIVEAU
+        let p = r.plan_de(k)
+        // Le sol du niveau : dalle ou poutrelles.
+        if k == SOUS_SOL {
+            for q in trapezes(sans_rive(c, r.ep_beton)) { out.push(Piece { mur: PLANCHERS + k, ..tranche(q, Pente { z0: 0.0, px: 0.0, py: 0.0 }, EP_DALLE_SS, .Dalle, v3(1.0, 0.0, 0.0), 0, e0, 0) }) }
+            couler(mut out, c, baies, r.haut_beton(), r.ep_beton)
+        } else {
+            let f = r.plancher(k)
+            if f.sorte == 0 {
+                for q in trapezes(c) { out.push(Piece { mur: PLANCHERS + k, ..tranche(q, Pente { z0: 0.0, px: 0.0, py: 0.0 }, EP_DALLE, .Dalle, v3(1.0, 0.0, 0.0), 0, e0, 0) }) }
+            } else {
+                if k == 0 && !r.sous_sol { fonder(mut out, c, f, r.sol()) }
+                let dessous = if k > 0 { Portage { assise: false, mur: L6, dalle: 0.0 } } else if r.sous_sol { Portage { assise: true, mur: r.ep_beton, dalle: r.cote(SOUS_SOL) } } else { Portage { assise: true, mur: L6, dalle: 0.0 } }
+                let (a, b) = poser_plancher(mut out, c, f, k, dessous, tremies(r, escaliers, k), porteurs_sous(r, interieurs, k))
+                nombre[e0.to_u64()] = a
+                nombre[(e0 + 1).to_u64()] = b
+            }
+        }
+        // Les murs : le contour, puis l'intérieur.
+        let murs: Vec<Mur> = []
+        for i in 0..n { murs.push(Mur { no: no0 + i.to_u32(), ..mur_epais(c, i, r.ep_mur(k)) }) }
+        let l: Vec<Cloison> = []
+        let tous: Vec<Mur> = []
+        for m in murs { tous.push(m) }
+        for q in interieurs {
+            if q.niveau != k { continue }
+            tous.push(mur_de(q, no0 + tous.len().to_u32()))
+            l.push(q)
+        }
+        let j = jonctions(tous, l)
+        let aux_murs = out.len()
+        if k != SOUS_SOL { for m in murs { lever_mur(mut out, p, m, baies_du_mur(baies, m), j, true, [e0 + 2, e0 + 3, e0 + 4]) } }
+        for i in 0..l.len() { lever_cloison(mut out, p, tous[n + i], baies, j, l[i].porteur, e0 + 5) }
+        for i in aux_murs..out.len() {
+            let e = out[i].etape.to_u64()
+            out[i].rang = nombre[e]
+            nombre[e] += 1
+        }
+        for e in escaliers { if e.niveau == k && (k == SOUS_SOL || k < dernier) { nombre[(e0 + 6).to_u64()] += poser_escalier(mut out, tracer_escalier(e, r.montee(k), r.f.prof), k) } }
+        let (x, y, d) = coeur_de(r, c, interieurs, escaliers, k)
+        let (lx, ly) = lampe(x, y, d)
+        out.push(Piece { mur: LAMPES + k, ..bloc(lx - 0.6, lx + 0.6, ly - 0.6, ly + 0.6, 0.0, HAUT_LAMPE - 3.2, .Pied, v3(0.0, 0.0, 1.0), e0) })
+        // Les panneaux d'un étage bas couvrent aussi la rive du plancher suivant.
+        if k != SOUS_SOL {
+            for m in murs {
+                let sous_toit = if t.mixte { t.base - L8 * t.biais } else { t.zt }
+                let haut = if k < dernier { r.montee(k) - 0.06 } else if m.c.pignon { t.zt } else { sous_toit - EP_MUR * t.s - 0.06 }
+                panneaux = revetir(mut out, m, baies_du_mur(baies, m), haut, panneaux)
+                if k == dernier && m.c.pignon { panneaux = revetir_pignon(mut out, t, m.c, m.no, panneaux) }
+            }
+        }
+        let z = r.cote(k)
+        if z != 0.0 { for i in debut..out.len() { out[i].hisser(z) } }
+    }
+
+    let debut = out.len()
+    nombre[ETAPE_TOIT.to_u64()] = poser_toit(mut out, t, c, h)
+    // Les versants tournés vers le nord d'abord : la façade reste ouverte le plus longtemps.
+    for tour in 0..2u32 {
+        for i in 0..n {
+            if c[i].pignon || (c[i].ux > 0.5) != (tour == 1) { continue }
+            panneaux = couvrir(mut out, t, c, h, i, panneaux)
+        }
+    }
+    nombre[ETAPE_PANNEAUX.to_u64()] = panneaux
+    let z = r.cote(dernier)
+    if z != 0.0 { for i in debut..out.len() { out[i].hisser(z) } }
+
+    let quand = calendrier(r, nombre)
+    for q in mut out {
+        if q.genre is .Dalle | .Pied | .Fondation {
+            q.depart = -2.0
+            q.pose = -1.0
+            continue
+        }
+        let e = q.etape.to_u64()
+        let m = nombre[e].to_f32()
+        let (d, a) = quand[e]
+        let duree = a - d
+        let vol = duree * std.f32.min(0.5, 5.0 / m)
+        q.depart = d + (duree - vol) * q.rang.to_f32() / std.f32.max(m - 1.0, 1.0)
+        q.pose = q.depart + vol
+    }
+    Maison { pieces: out, quand }
+}
+
+/// La fondation sans sous-sol : un muret sous la lisse d'assise.
+fn fonder(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, sol: f32) {
+    let haut = -EP_PLANCHER - f.prof - EP
+    for i in 0..c.len() {
+        let m = mur_epais(c, i, EP_FONDATION)
+        let (a, ka, b, kb) = m.bouts(false)
+        let q = m.barre(a, ka, b, kb, 0.0, EP_FONDATION, sol - 1.0, haut, .Fondation, 0)
+        q.mur = SANS_MUR
+        out.push(q)
+    }
+}

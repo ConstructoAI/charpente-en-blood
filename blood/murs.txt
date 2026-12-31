@@ -1,0 +1,425 @@
+/// Les murs : un par côté du contour, avec ses coins, ses ouvertures et sa sablière double.
+namespace charpente
+
+@derive(Copy)
+pub struct Plan {
+    pub poteau: f32
+    pub entraxe: f32
+    pub pente: f32
+    /// Débord du toit aux égouts, puis aux pignons, mesuré à l'horizontale.
+    pub egout: f32 = 16.0
+    pub rive: f32 = 16.0
+}
+
+/// Épaisseur d'un 2 × N, puis largeurs réelles.
+pub const EP: f32 = 1.5
+pub const L4: f32 = 3.5
+pub const L6: f32 = 5.5
+pub const L8: f32 = 7.25
+pub const L10: f32 = 9.25
+/// Les longues pièces sont vendues en 16 pi au plus.
+pub const LONGUEUR_MAX: f32 = 192.0
+/// Panneaux : 7/16 po aux murs, 5/8 po au toit.
+pub const EP_MUR: f32 = 0.4375
+pub const EP_TOIT: f32 = 0.625
+/// Dessous des linteaux : les ouvertures sont alignées, peu importe la hauteur du mur.
+pub const TETE: f32 = 84.875
+/// Dessous des linteaux d'une cloison, pour une porte de 80 po.
+pub const TETE_CLOISON: f32 = 82.5
+
+/// Dessous de la sablière double.
+@inline pub fn Plan.haut_poteaux(p: Plan) -> f32 { EP + p.poteau }
+/// Dessus de la sablière double, où s'appuie le toit.
+@inline pub fn Plan.haut_murs(p: Plan) -> f32 { EP + p.poteau + 2.0 * EP }
+
+/// Dessus du plancher d'un étage au dessus du suivant, pour des poutrelles de `prof` pouces.
+@inline pub fn Plan.haut_etage(p: Plan, prof: f32) -> f32 { p.haut_murs() + prof + EP_PLANCHER }
+
+/// Une baie libre dans un mur, de `a` à `b`, avec son appui à `bas` (0 pour une porte).
+@repr(C) @derive(Copy)
+pub struct Baie { pub mur: u32, pub a: f32, pub b: f32, pub bas: f32 }
+
+/// Comment un mur finit à un coin.
+@repr(u32) @derive(Copy, Eq, Show)
+pub enum Bout {
+    /// Il passe : son bout affleure la face de l'autre mur.
+    Passe
+    /// Il bute contre l'autre mur.
+    Bute
+    /// Coin en biais : les pièces couchées des deux murs se rejoignent en onglet.
+    Onglet
+    /// Bout de cloison, contre un mur ou libre.
+    Libre
+}
+
+/// Un mur : sa face de référence, l'étendue de ses poteaux, ses deux bouts et sa profondeur.
+@derive(Copy)
+pub struct Mur {
+    pub c: Cote
+    pub no: u32
+    pub s0: f32
+    pub s1: f32
+    pub fin0: Bout
+    pub fin1: Bout
+    pub prof: f32
+    pub nominal: u32
+}
+
+/// À un angle droit, le mur le plus proche de l'axe est-ouest passe.
+fn le_premier_passe(a: Cote, b: Cote) -> bool { std.f32.abs(a.ux) >= std.f32.abs(b.ux) - 0.01 }
+
+/// Bouts et étendue d'un mur du contour, pour une épaisseur donnée. Aux angles rentrants, le mur qui passe ferme le coin.
+pub fn mur_epais(c: Vec<Cote>, i: u64, prof: f32) -> Mur {
+    let n = c.len()
+    let q = c[i]
+    let avant = c[(i + n - 1) % n]
+    let apres = c[(i + 1) % n]
+    let fin0: Bout = if !a_angle_droit(avant, q) { .Onglet } else if le_premier_passe(avant, q) { .Bute } else { .Passe }
+    let fin1: Bout = if !a_angle_droit(q, apres) { .Onglet } else if le_premier_passe(q, apres) { .Passe } else { .Bute }
+    let s0: f32 = match fin0 {
+        .Passe => if q.rentrant0 { -prof } else { 0.0 }
+        .Bute => if q.rentrant0 { 0.0 } else { prof }
+        _ => std.f32.max(q.biais0 * prof, 0.0)
+    }
+    let s1: f32 = match fin1 {
+        .Passe => if q.rentrant1 { q.long + prof } else { q.long }
+        .Bute => if q.rentrant1 { q.long } else { q.long - prof }
+        _ => q.long - std.f32.max(q.biais1 * prof, 0.0)
+    }
+    Mur { c: q, no: i.to_u32(), s0, s1, fin0, fin1, prof, nominal: 6 }
+}
+
+pub fn mur(c: Vec<Cote>, i: u64) -> Mur { mur_epais(c, i, L6) }
+
+/// Étendue où une ouverture et ses poteaux jumelés ne gênent aucun coin.
+pub fn Mur.utile(m: Mur) -> (f32, f32) {
+    let a: f32 = if m.fin0 == .Passe { if m.c.rentrant0 { EP } else { EP + m.prof } } else { m.s0 + EP }
+    let b: f32 = if m.fin1 == .Passe { m.c.long - (if m.c.rentrant1 { EP } else { EP + m.prof }) } else { m.s1 - EP }
+    (a + 2.0 * EP, b - 2.0 * EP)
+}
+
+@inline fn Mur.repere(m: Mur) -> Plan2 { Plan2 { o: v3(m.c.x, m.c.y, 0.0), u: v3(m.c.ux, m.c.uy, 0.0), e: v3(-m.c.uy, m.c.ux, 0.0) } }
+@inline fn Mur.droit(m: Mur) -> bool { m.c.ux == 0.0 || m.c.uy == 0.0 }
+
+fn Mur.marquer(m: Mur, mut q: Piece, a: f32, b: f32, d0: f32, z0: f32, z1: f32) {
+    q.mur = m.no
+    q.s0 = a
+    q.s1 = b
+    q.z0 = z0
+    q.z1 = z1
+    q.creux = d0
+    q.nominal = match q.genre { .Linteau => if z1 - z0 > 5.0 { 10 } else { m.nominal }, .Blocage => 4, .PanneauMur => 0, _ => m.nominal }
+    if q.genre == .PanneauMur { q.surface = (b - a) * (z1 - z0) }
+}
+
+/// Une pièce droite du mur, de `a` à `b` le long de sa face et de `d0` à `d1` dans sa profondeur.
+pub fn Mur.piece(m: Mur, a: f32, b: f32, d0: f32, d1: f32, z0: f32, z1: f32, genre: Genre, etape: u32) -> Piece {
+    let couche = genre is .Lisse | .Sabliere | .Linteau | .Appui | .Blocage | .Assise | .Rive | .Fondation
+    let fil = if couche { v3(m.c.ux, m.c.uy, 0.0) } else { v3(0.0, 0.0, 1.0) }
+    let q = if m.droit() {
+        let (x0, y0) = m.c.point(a, d0)
+        let (x1, y1) = m.c.point(b, d1)
+        bloc(x0, x1, y0, y1, z0, z1, genre, fil, etape)
+    } else {
+        planche(m.repere(), [a, b, b, a], [z0, z0, z1, z1], d0, d1, genre, 0, etape, 0)
+    }
+    q.fil = fil
+    q.longueur = if couche { b - a } else { z1 - z0 }
+    m.marquer(mut q, a, b, d0, z0, z1)
+    q
+}
+
+/// Une pièce couchée dont les bouts peuvent être en onglet : à la profondeur `d`, elle va de `a + ka * d` à `b - kb * d`.
+pub fn Mur.barre(m: Mur, a: f32, ka: f32, b: f32, kb: f32, d0: f32, d1: f32, z0: f32, z1: f32, genre: Genre, etape: u32) -> Piece {
+    if ka == 0.0 && kb == 0.0 { return m.piece(a, b, d0, d1, z0, z1, genre, etape) }
+    let coins = [m.c.point(a + ka * d0, d0), m.c.point(b - kb * d0, d0), m.c.point(b - kb * d1, d1), m.c.point(a + ka * d1, d1)]
+    let q = tranche(coins, Pente { z0: z1, px: 0.0, py: 0.0 }, z1 - z0, genre, v3(m.c.ux, m.c.uy, 0.0), 0, etape, 0)
+    let g = std.f32.min(a + ka * d0, a + ka * d1)
+    let d = std.f32.max(b - kb * d0, b - kb * d1)
+    q.longueur = d - g
+    q.surface = 0.0
+    m.marquer(mut q, g, d, d0, z0, z1)
+    q
+}
+
+/// Départ et arrivée des pièces couchées, avec la coupe d'onglet de chaque bout.
+fn Mur.bouts(m: Mur, croise: bool) -> (f32, f32, f32, f32) {
+    // Au second rang de la sablière, le mur qui passait bute, et l'inverse.
+    let c0: f32 = if !croise { 0.0 } else if m.fin0 == .Passe { m.prof } else if m.fin0 == .Bute { -m.prof } else { 0.0 }
+    let c1: f32 = if !croise { 0.0 } else if m.fin1 == .Passe { m.prof } else if m.fin1 == .Bute { -m.prof } else { 0.0 }
+    let (a, ka) = if m.fin0 == .Onglet { (0.0f32, m.c.biais0) } else { (m.s0 + c0, 0.0f32) }
+    let (b, kb) = if m.fin1 == .Onglet { (m.c.long, m.c.biais1) } else { (m.s1 - c1, 0.0f32) }
+    (a, ka, b, kb)
+}
+
+/// Coupe une longue pièce couchée en longueurs du commerce : 16 pi au plus. Chaque joint tombe au centre
+/// d'un poteau courant, à 2 pi au moins du bout. `premiere` limite la première longueur, pour décaler
+/// les joints de deux rangs superposés.
+pub fn poser_longue(mut out: Vec<Piece>, m: Mur, a: f32, ka: f32, b: f32, kb: f32, z: f32, genre: Genre, etape: u32, entraxe: f32, premiere: f32) {
+    let debut = a
+    let k = ka
+    let limite = premiere
+    // Ce que l'onglet ajoute à la longueur de coupe.
+    let plus = std.f32.max(-kb * m.prof, 0.0)
+    while debut < b - 0.01 {
+        let fin = b
+        let avant = std.f32.max(-k * m.prof, 0.0)
+        if b + plus - debut + avant > LONGUEUR_MAX + 0.001 {
+            fin = std.f32.floor(std.f32.min(debut - avant + limite, b - 24.0) / entraxe) * entraxe
+        }
+        out.push(m.barre(debut, k, fin, if fin == b { kb } else { 0.0 }, 0.0, m.prof, z, z + EP, genre, etape))
+        debut = fin
+        k = 0.0
+        limite = LONGUEUR_MAX
+    }
+}
+
+/// Garde les ouvertures d'un mur qui y tiennent vraiment, de gauche à droite.
+pub fn baies_du_mur(baies: [Baie], m: Mur) -> Vec<Baie> {
+    let (g, d) = m.utile()
+    let out: Vec<Baie> = []
+    for b in baies { if b.mur == m.no && b.a >= g - 0.01 && b.b <= d + 0.01 && b.b - b.a >= 12.0 { out.push(b) } }
+    out.sort_by { p, q => if p.a < q.a { Ordering.Less } else if p.a > q.a { Ordering.Greater } else { Ordering.Equal } }
+    let bon: Vec<Baie> = []
+    for b in out {
+        let n = bon.len()
+        if n == 0 || b.a >= bon[n - 1].b + 4.0 * EP - 0.01 { bon.push(b) }
+    }
+    bon
+}
+
+/// Une cloison qui rejoint un mur : sa position le long du mur, et vrai si elle arrive du côté de la profondeur.
+@derive(Copy)
+pub struct Jonction { pub mur: u32, pub s: f32, pub dedans: bool }
+
+/// Monte un mur : lisse, coins, poteaux courants, ouvertures, jonctions, sablière double.
+pub fn lever_mur(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, jonctions: Vec<Jonction>, porteur: bool, etapes: [u32; 3]) {
+    let zp = p.haut_poteaux()
+    let (a0, ka, b0, kb) = m.bouts(false)
+
+    // Lisse basse, interrompue aux portes.
+    let debut = a0
+    let k0 = ka
+    for t in trous {
+        if t.bas == 0.0 {
+            poser_longue(mut out, m, debut, k0, t.a, 0.0, 0.0, .Lisse, etapes[0], p.entraxe, LONGUEUR_MAX)
+            debut = t.b
+            k0 = 0.0
+        }
+    }
+    poser_longue(mut out, m, debut, k0, b0, kb, 0.0, .Lisse, etapes[0], p.entraxe, LONGUEUR_MAX)
+
+    let e = etapes[1]
+    let debout: Vec<Piece> = []
+    debout.push(m.piece(m.s0, m.s0 + EP, 0.0, m.prof, EP, zp, .Poteau, e))
+    debout.push(m.piece(m.s1 - EP, m.s1, 0.0, m.prof, EP, zp, .Poteau, e))
+    // Fond de clouage : poteau couché dans un angle saillant, poteau d'équerre au bord d'un angle rentrant.
+    let g = m.s0 + EP
+    let d = m.s1 - EP
+    // Dans un décroché très court, il n'y a place que pour un fond de clouage, ou aucun.
+    let reste = m.s1 - m.s0 - 2.0 * EP
+    if m.fin0 == .Passe {
+        if m.c.rentrant0 {
+            debout.push(m.piece(0.0, EP, 0.0, m.prof, EP, zp, .Poteau, e))
+            g = EP
+            reste -= m.prof
+        } else if reste >= m.prof {
+            debout.push(m.piece(m.s0 + EP, m.s0 + EP + m.prof, m.prof - EP, m.prof, EP, zp, .Poteau, e))
+            g = m.s0 + EP + m.prof
+            reste -= m.prof
+        }
+    }
+    if m.fin1 == .Passe {
+        if m.c.rentrant1 {
+            if m.c.long >= 2.0 * EP { debout.push(m.piece(m.c.long - EP, m.c.long, 0.0, m.prof, EP, zp, .Poteau, e)) }
+            d = m.c.long - EP
+        } else if reste >= m.prof {
+            debout.push(m.piece(m.s1 - EP - m.prof, m.s1 - EP, m.prof - EP, m.prof, EP, zp, .Poteau, e))
+            d = m.s1 - EP - m.prof
+        }
+    }
+
+    // Poteaux courants, à l'entraxe mesuré depuis le coin gauche du mur.
+    let c = p.entraxe
+    while c < m.s1 {
+        if axe_libre(trous, c) is .Some(axe) {
+            if axe - EP * 0.5 >= g && axe + EP * 0.5 <= d {
+                debout.push(m.piece(axe - EP * 0.5, axe + EP * 0.5, 0.0, m.prof, EP, zp, .Poteau, e))
+            }
+        }
+        c += p.entraxe
+    }
+    for t in trous { encadrer(mut debout, m, p, t, zp, porteur, e) }
+
+    // Près du dernier coin, le poteau courant peut manquer de place : on l'accote alors à l'assemblage d'angle.
+    let fin = if m.fin1 == .Passe && m.c.rentrant1 { m.c.long - EP * 0.5 } else { m.s1 - EP * 0.5 }
+    let dernier = m.s0
+    for q in debout {
+        let axe = (q.s0 + q.s1) * 0.5
+        if q.genre == .Poteau && q.creux < 0.01 && axe < fin - 0.5 { dernier = std.f32.max(dernier, axe) }
+    }
+    if fin - dernier > p.entraxe + 0.01 && d - EP > dernier + EP * 0.5 - 0.01 {
+        debout.push(m.piece(d - EP, d, 0.0, m.prof, EP, zp, .Poteau, e))
+    }
+    echelles(mut debout, m, trous, jonctions, e)
+    debout.sort_by { a, b => if a.s0 + a.s1 < b.s0 + b.s1 { Ordering.Less } else if a.s0 + a.s1 > b.s0 + b.s1 { Ordering.Greater } else { Ordering.Equal } }
+    for q in debout { out.push(q) }
+
+    // Sablière double : le rang du haut croise les angles.
+    poser_longue(mut out, m, a0, ka, b0, kb, zp, .Sabliere, etapes[2], p.entraxe, LONGUEUR_MAX)
+    let (a1, k1, b1, k2) = m.bouts(true)
+    poser_longue(mut out, m, a1, k1, b1, k2, zp + EP, .Sabliere, etapes[2], p.entraxe, LONGUEUR_MAX * 0.5)
+}
+
+/// Là où une cloison arrive entre deux poteaux, trois blocages à plat lui donnent prise.
+fn echelles(mut debout: Vec<Piece>, m: Mur, trous: Vec<Baie>, jonctions: Vec<Jonction>, etape: u32) {
+    for j in jonctions {
+        if j.mur != m.no { continue }
+        let prise = false
+        for t in trous { if j.s > t.a - 2.0 * EP && j.s < t.b + 2.0 * EP { prise = true } }
+        let g: f32 = -1.0e9
+        let d: f32 = 1.0e9
+        for q in debout {
+            if q.genre != .Poteau { continue }
+            if q.s0 < j.s + 1.0 && q.s1 > j.s - 1.0 && q.creux < 0.01 { prise = true }
+            if q.s1 <= j.s + 1.0 { g = std.f32.max(g, q.s1) }
+            if q.s0 >= j.s - 1.0 { d = std.f32.min(d, q.s0) }
+        }
+        if prise || g < -1.0e8 || d > 1.0e8 || d - g < 3.0 { continue }
+        let creux: f32 = if j.dedans { m.prof - EP } else { 0.0 }
+        // Une autre cloison a déjà ses blocages dans ce creux : un seul jeu suffit.
+        let deja = false
+        for q in debout { if q.genre == .Blocage && std.f32.abs(q.s0 - g) < 0.1 && std.f32.abs(q.creux - creux) < 0.1 { deja = true } }
+        if deja { continue }
+        for z in [24.0f32, 48.0f32, 72.0f32] { debout.push(m.piece(g, d, creux, creux + EP, z - L4 * 0.5, z + L4 * 0.5, .Blocage, etape)) }
+    }
+}
+
+/// L'axe à donner au poteau courant prévu en `c`, ou rien si une ouverture en tient lieu.
+/// S'il empiète sur un poteau extérieur sans le dépasser, on l'accote à celui-ci : autrement,
+/// l'écart avec le poteau voisin dépasserait l'entraxe.
+fn axe_libre(trous: Vec<Baie>, c: f32) -> Option<f32> {
+    for t in trous {
+        let g = t.a - 2.0 * EP
+        let d = t.b + 2.0 * EP
+        if c + EP * 0.5 > g && c - EP * 0.5 < d {
+            let axe = if c < g + EP * 0.5 { g - EP * 0.5 } else if c > d - EP * 0.5 { d + EP * 0.5 } else { return .None }
+            // Entre deux ouvertures rapprochées, la place peut manquer.
+            for o in trous {
+                if axe + EP * 0.5 > o.a - 2.0 * EP + 0.01 && axe - EP * 0.5 < o.b + 2.0 * EP - 0.01 { return .None }
+            }
+            return .Some(axe)
+        }
+    }
+    .Some(c)
+}
+
+/// Une ouverture : poteaux extérieurs, poteaux de huisserie, linteau, appui et petits poteaux.
+/// Le linteau compte deux 2 × 10 de chant dans un mur porteur, deux pièces à plat dans une simple cloison.
+fn encadrer(mut out: Vec<Piece>, m: Mur, p: Plan, t: Baie, zp: f32, porteur: bool, e: u32) {
+    // Sous un plafond bas, comme au sous-sol, le linteau reste sous la sablière.
+    let tete = if porteur { std.f32.min(TETE, zp - L10) } else { std.f32.min(TETE_CLOISON, zp - 2.0 * EP) }
+    let l = m.prof
+    out.push(m.piece(t.a - 2.0 * EP, t.a - EP, 0.0, l, EP, zp, .Poteau, e))
+    out.push(m.piece(t.a - EP, t.a, 0.0, l, EP, tete, .Huisserie, e))
+    out.push(m.piece(t.b, t.b + EP, 0.0, l, EP, tete, .Huisserie, e))
+    out.push(m.piece(t.b + EP, t.b + 2.0 * EP, 0.0, l, EP, zp, .Poteau, e))
+    let haut = if porteur { tete + L10 } else { tete + 2.0 * EP }
+    if porteur {
+        out.push(m.piece(t.a - EP, t.b + EP, 0.0, EP, tete, haut, .Linteau, e))
+        out.push(m.piece(t.a - EP, t.b + EP, l - EP, l, tete, haut, .Linteau, e))
+    } else {
+        out.push(m.piece(t.a - EP, t.b + EP, 0.0, l, tete, tete + EP, .Linteau, e))
+        out.push(m.piece(t.a - EP, t.b + EP, 0.0, l, tete + EP, haut, .Linteau, e))
+    }
+    if zp - haut > EP { petits_poteaux(mut out, m, p, t.a - EP, t.b + EP, haut, zp, e) }
+    if t.bas > 2.0 * EP {
+        out.push(m.piece(t.a, t.b, 0.0, l, t.bas - EP, t.bas, .Appui, e))
+        petits_poteaux(mut out, m, p, t.a, t.b, EP, t.bas - EP, e)
+    }
+}
+
+fn petits_poteaux(mut out: Vec<Piece>, m: Mur, p: Plan, a: f32, b: f32, z0: f32, z1: f32, e: u32) {
+    out.push(m.piece(a, a + EP, 0.0, m.prof, z0, z1, .PetitPoteau, e))
+    out.push(m.piece(b - EP, b, 0.0, m.prof, z0, z1, .PetitPoteau, e))
+    let c = p.entraxe
+    while c < b {
+        let g = c - EP * 0.5
+        let d = c + EP * 0.5
+        if g >= a + EP && d <= b - EP { out.push(m.piece(g, d, 0.0, m.prof, z0, z1, .PetitPoteau, e)) }
+        c += p.entraxe
+    }
+}
+
+/// Revêt un mur de feuilles verticales de 4 pi, découpées autour des ouvertures. Rend le rang suivant.
+pub fn revetir(mut out: Vec<Piece>, m: Mur, trous: Vec<Baie>, haut: f32, rang0: u32) -> u32 {
+    let rang = rang0
+    // La tranche d'une feuille se cache sous la voisine dans un angle saillant, et bute dans un angle rentrant.
+    let debut: f32 = match m.fin0 {
+        .Bute => if m.c.rentrant0 { EP_MUR + 0.06 } else { -EP_MUR }
+        .Onglet => std.f32.max(-m.c.biais0 * EP_MUR, 0.0) + 0.06
+        _ => 0.06
+    }
+    let bout: f32 = match m.fin1 {
+        .Bute => if m.c.rentrant1 { m.c.long - EP_MUR - 0.06 } else { m.c.long + EP_MUR }
+        .Onglet => m.c.long - std.f32.max(-m.c.biais1 * EP_MUR, 0.0) - 0.06
+        _ => m.c.long - 0.06
+    }
+    let s: f32 = 0.0
+    while s < m.c.long - 0.5 {
+        let a = if s == 0.0 { debut } else { s + 0.06 }
+        let b = if s + 48.0 >= m.c.long - 0.5 { bout } else { s + 48.0 - 0.06 }
+        let u = a
+        for t in trous {
+            if t.b <= u || t.a >= b { continue }
+            if t.a > u + 0.1 { morceau(mut out, m, u, t.a, 0.0, haut, rang) }
+            let g = std.f32.max(u, t.a)
+            let d = std.f32.min(b, t.b)
+            if t.bas > 0.0 { morceau(mut out, m, g, d, 0.0, t.bas, rang) }
+            morceau(mut out, m, g, d, TETE, haut, rang)
+            u = d
+        }
+        if b > u + 0.1 { morceau(mut out, m, u, b, 0.0, haut, rang) }
+        rang += 1
+        s += 48.0
+    }
+    rang
+}
+
+fn morceau(mut out: Vec<Piece>, m: Mur, a: f32, b: f32, z0: f32, z1: f32, rang: u32) {
+    out.push(Piece { rang, ..m.piece(a, b, -EP_MUR, 0.0, z0, z1, .PanneauMur, ETAPE_PANNEAUX) })
+}
+
+/// Des ouvertures plausibles pour un contour neuf : une porte en façade, une porte-patio à l'arrière, des fenêtres.
+/// À l'étage, des fenêtres seulement.
+pub fn proposer_baies(c: Vec<Cote>, etage: bool) -> Vec<Baie> {
+    let out: Vec<Baie> = []
+    let facade: u64 = 999
+    let arriere: u64 = 999
+    for i in 0..c.len() {
+        if c[i].ux > 0.5 && (facade == 999 || c[i].long > c[facade].long) { facade = i }
+        if c[i].ux < -0.5 && (arriere == 999 || c[i].long > c[arriere].long) { arriere = i }
+    }
+    for i in 0..c.len() {
+        let m = mur(c, i)
+        let (g, d) = m.utile()
+        let l = c[i].long
+        // Un petit mur en biais, comme le côté d'une fenêtre en baie, reçoit une fenêtre à sa mesure.
+        if l < 72.0 && !m.droit() && d - g >= 18.0 {
+            let large = std.f32.min(std.f32.floor(d - g), 36.0)
+            let a = std.f32.round((g + d - large) * 0.5 * 2.0) * 0.5
+            if a >= g && a + large <= d { out.push(Baie { mur: i.to_u32(), a, b: a + large, bas: 36.0 }) }
+        }
+        if l < 72.0 { continue }
+        let n = if c[i].pignon { 1 } else { std.num.max((l / 126.0).to_u32(), 1) }
+        let module = l / n.to_f32()
+        let porte = if etage { 99 } else if i == facade { n / 2 } else if i == arriere { n - 1 } else { 99 }
+        for k in 0..n {
+            let est_porte = k == porte
+            let large: f32 = if est_porte && i == facade { 38.5 } else if est_porte && module >= 110.0 { 72.5 } else if est_porte { 38.5 } else if module >= 118.0 && !c[i].pignon { 60.0 } else if module >= 84.0 { 48.0 } else { 36.0 }
+            let a = std.f32.round((k.to_f32() + 0.5) * module - large * 0.5)
+            if a >= g && a + large <= d { out.push(Baie { mur: i.to_u32(), a, b: a + large, bas: if est_porte { 0.0 } else { 36.0 } }) }
+        }
+    }
+    out
+}

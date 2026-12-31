@@ -1,0 +1,82 @@
+// Le bordereau par formules de métré : les mesures du plan entrent dans les formules.
+// Langage des formules : CEIL, FLOOR, ROUND, MIN, MAX, SUM, ABS, IF, et comparaisons qui valent 1 ou 0.
+(function(racine){
+'use strict';
+const ARITE={IF:[3,3],ABS:[1,1],CEIL:[1,1],FLOOR:[1,1],ROUND:[1,2],MIN:[1,99],MAX:[1,99],SUM:[1,99]},rond=x=>Math.floor(x+.5);
+const FAIRE={IF:a=>a[0]&&!Number.isNaN(a[0])?a[1]:a[2],ABS:a=>Math.abs(a[0]),CEIL:a=>Math.ceil(a[0]-1e-9),FLOOR:a=>Math.floor(a[0]),ROUND:a=>a.length>1?rond(a[0]*10**a[1])/10**a[1]:rond(a[0]),MIN:a=>Math.min(...a),MAX:a=>Math.max(...a),SUM:a=>a.reduce((s,v)=>s+v,0)};
+const OP={'+':(a,b)=>a+b,'-':(a,b)=>a-b,'*':(a,b)=>a*b,'/':(a,b)=>b===0?NaN:a/b,'>':(a,b)=>+(a>b),'<':(a,b)=>+(a<b),'>=':(a,b)=>+(a>=b),'<=':(a,b)=>+(a<=b),'=':(a,b)=>+(a===b),'==':(a,b)=>+(a===b),'<>':(a,b)=>+(a!==b),'!=':(a,b)=>+(a!==b)};
+const memoire=new Map();
+// Transforme une formule en fonction de ses variables.
+function lire(src){
+  if(memoire.has(src))return memoire.get(src);
+  const J=src.match(/\d*\.?\d+|[A-Za-z_]\w*|>=|<=|==|!=|<>|[-+*/(),<>=]|\S/g)||[];let i=0;
+  const niveau=(ops,suivant)=>()=>{let g=suivant();while(ops.includes(J[i])){const o=OP[J[i++]],a=g,b=suivant();g=v=>o(a(v),b(v))}return g};
+  const attendre=c=>{if(J[i++]!==c)throw new Error('« '+c+' » attendu : '+src)};
+  const primaire=()=>{const t=J[i++];if(t===undefined)throw new Error('formule incomplète : '+src);
+    if(/^[\d.]/.test(t)){const n=+t;return()=>n}
+    if(t==='('){const g=expression();attendre(')');return g}
+    if(/^[A-Za-z_]/.test(t)){
+      if(J[i]!=='(')return v=>v[t]===undefined?NaN:+v[t];
+      const f=t.toUpperCase(),a=[];i++;if(J[i]!==')'){a.push(expression());while(J[i]===','){i++;a.push(expression())}}attendre(')');
+      if(!ARITE[f]||a.length<ARITE[f][0]||a.length>ARITE[f][1])throw new Error('fonction '+t+' : '+src);return v=>FAIRE[f](a.map(g=>g(v)))}
+    throw new Error('« '+t+' » inattendu : '+src)};
+  const unaire=()=>{if(J[i]==='-'){i++;const g=unaire();return v=>-g(v)}if(J[i]==='+'){i++;return unaire()}return primaire()};
+  const expression=niveau(['>=','<=','==','!=','<>','>','<','='],niveau(['+','-'],niveau(['*','/'],unaire)));
+  const g=expression();if(i<J.length)throw new Error('« '+J[i]+' » en trop : '+src);memoire.set(src,g);return g;
+}
+const evaluer=(formule,valeurs)=>lire(formule)(valeurs);
+
+// Facteur de pente des formules, pour une surface mesurée en élévation.
+const PENTE={3:4.123,4:3.162,5:2.6,6:2.236,7:1.985,8:1.803,9:1.667,10:1.562,11:1.48,12:1.414};
+const somme=(t,f)=>t.reduce((s,v)=>s+f(v),0),petites=t=>somme(t,l=>l<=5?l:0),grandes=t=>somme(t,l=>l>5?l:0);
+
+// `m` : mesures en pieds et pieds carrés, par niveau (sous-sol, rez-de-chaussée, étages), puis le toit.
+// Rend les groupes du bordereau dans l'ordre des calques, et les questions que les formules laissent ouvertes.
+function bordereau(D,m){
+  const groupes=[],questions=[];
+  const calque=(code,suite,...jeux)=>{
+    const[nom,id]=D.calques[code],r=D.recettes[id],L=r.l.map(([p,u,f,regle])=>({nom:p,u,regle,q:0}));
+    for(const v of jeux)r.l.forEach((l,k)=>{const q=evaluer(l[2],{...r.d,...v});if(q>0&&Number.isFinite(q))L[k].q+=q});
+    const pleines=L.filter(l=>l.q>0),q=l=>/^À (RÉPONDRE|VALIDER)/.test(l.nom);
+    for(const l of pleines.filter(q))questions.push({code,texte:l.nom.replace(/^À (RÉPONDRE|VALIDER) : /,''),regle:l.regle});
+    const lignes=pleines.filter(l=>!q(l));if(lignes.length)groupes.push({code,titre:`${code} ${suite||nom}`,lignes});
+  };
+  const T=m.toit,f=PENTE[T.pente],tete=t=>({largeur_ouverture_2plis:petites(t),largeur_ouverture_3plis:grandes(t)});
+  for(const n of m.niveaux){
+    const b=n.sorte==='sous-sol',e=n.sorte==='etage',ou=e?', '+n.nom:'';
+    if(b){
+      calque('3.01.02','',{perimetre_fondation:n.semelle||n.perimetre,perimetre_fondation_nb_points:n.coins});
+      const B={perimetre_fondation_mur:n.perimetre,perimetre_fondation_mur_nb_points:n.coins,hauteur_mur_fondation:n.hauteur};
+      for(const p of n.boites||[]){const c=[16,20,24,28,32].find(c=>p<=c+1e-9);if(c)B['longueur_boite_fenetre_nb_v'+c]=(B['longueur_boite_fenetre_nb_v'+c]||0)+1;else questions.push({code:'3.02.01',texte:'une fenêtre de cave dépasse 32 pi de pourtour',regle:'À chiffrer à la main.'})}
+      calque('3.02.01','Fondation, mur',B)}
+    if(n.dalle){calque('3.01.01','Pierre sous la dalle',{surface_dalle:n.dalle});calque('3.17.02',b?'':'Dalle du rez-de-chaussée, isolant et pare-vapeur',{surface_dalle:n.dalle})}
+    if(n.porteurs.length)calque('3.03.01',`Mur porteur, ${n.nom}`,...n.porteurs.map(p=>({longueur_mur_unitaire:p.l,hauteur_mur_porteur:n.hauteur,type_bois:p.e,sur_beton:p.beton?1:0,...tete(p.ouv)})));
+    if(n.plancher)e?calque('3.05.02','Plancher'+ou,{surface_sous_plancher_etage:n.plancher.aire,surface_sous_plancher_etage_perimetre:n.plancher.perimetre}):calque('3.05.01','',{surface_plancher_rdc:n.plancher.aire,surface_plancher_rdc_perimetre:n.plancher.perimetre});
+    if(!b){
+      calque(e?'3.06.02':'3.06.01',e?'Mur extérieur'+ou:'',{perimetre_murs_ext_rdc:n.perimetre,perimetre_murs_ext_rdc_nb_points:n.coins,hauteur_mur:n.hauteur,nb_fenetres_rdc:n.fenetres.length,nb_portes_rdc:n.portes.length,...tete([...n.fenetres,...n.portes])});
+      calque(e?'3.14.07':'3.14.06',e?'Isolation des murs'+ou:'',{perimetre_murs_ext_rdc:n.perimetre,perimetre_murs_ext_etage:n.perimetre,hauteur_mur:n.hauteur})}
+    if(n.sousToit)calque('3.14.02','',{surface_plafond_rdc:n.plafond,pente:0});else calque('3.14.03','Plafond de poutrelles, '+n.nom,{surface_plafond_sous_sol:n.plafond,pente:0});
+    if(n.cloisons.l>0){const l=n.cloisons.l,p=n.cloisons.points;
+      if(b)calque('3.20.01','',{longueur_div_interieur:l,longueur_div_interieur_nb_points:p,hauteur_div_interieur:n.hauteur});
+      else if(e)calque('3.19.02','Divisions intérieures'+ou,{longueur_div_int_etage:l,longueur_div_int_etage_nb_points:p,hauteur_div_int_etage:n.hauteur});
+      else calque('3.19.01','',{longueur_div_int_rdc:l,longueur_div_int_rdc_nb_points:p,hauteur_div_int_rdc:n.hauteur})}
+    if(n.escalier)calque(b?'3.21.01':'3.21.03',b?'':e?'Escalier'+ou:'',{hauteur_escalier_po:n.escalier});
+    if(n.palier)calque('3.21.02','Palier, '+n.nom,{surface_palier:n.palier});
+    // Gypse : les cloisons et les murs porteurs, des deux côtés.
+    const d=n.cloisons.l+somme(n.porteurs,p=>p.l),k=b?['3.25.01','3.25.02']:e?['3.25.05','3.25.06']:['3.25.03','3.25.04'],g=b?'ss':e?'etage':'rdc';
+    calque(k[0],e?'Gypse'+ou+', murs':'',{['perimetre_murs_'+g]:n.perimetreInt,hauteur_mur:n.hauteur,longueur_div_interieur:d,longueur_div_int_rdc:d,longueur_div_int_etage:d});
+    calque(k[1],e?'Gypse'+ou+', plafond':'',{[b?'surface_gyproc_plafond_ss':'surface_plafond_'+g]:n.plafond,pente:0});
+  }
+  if(m.pignons.aire>0)calque('3.08.01','',{surface_murs_pignon:m.pignons.aire,perimetre_pignon:m.pignons.perimetre});
+  const S=T.aire/f,facia=T.egouts+T.rives;
+  calque('3.09.01','',{surface_toiture:S,pente:T.pente,longueur_facia:facia});
+  calque('3.13.01','',{surface_toiture:S,pente:T.pente,longueur_facia:facia,longueur_faite:T.faite+T.aretiers,longueur_noue:T.noues,longueur_bas_toiture:T.egouts});
+  calque('3.22.01','',{nb_ouvertures_total:somme(m.niveaux,n=>n.fenetres.length+n.portes.length)});
+  calque('3.28.00','',{longueur_depart:m.depart,longueur_facia:facia,perimetre_soffite:T.egouts,surface_fourrure:m.revetement});
+  calque('3.00.01','',{surface_toit_vraie:T.aire,toit_tole:0,galerie_sur_equerre:0});
+  groupes.sort((a,b)=>a.code<b.code?-1:a.code>b.code?1:0);
+  return{groupes,questions};
+}
+const api={evaluer,bordereau};
+if(typeof module!=='undefined')module.exports=api;else racine.Formules=api;
+})(typeof window!=='undefined'?window:globalThis);

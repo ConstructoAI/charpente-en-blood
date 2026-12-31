@@ -1,0 +1,114 @@
+/// L'enveloppe et la finition : surfaces nettes, tirées du contour. Valable pour des murs à n'importe quel angle.
+namespace charpente
+
+/// Le contour dont chaque côté `i` est repoussé vers l'extérieur de `d[i]` pouces (vers l'intérieur si `d[i]` est négatif).
+pub fn decaler(c: Vec<Cote>, d: Vec<f32>) -> Vec<(f32, f32)> {
+    let out: Vec<(f32, f32)> = []
+    let n = c.len()
+    for i in 0..n {
+        let k = (i + n - 1) % n
+        let a = c[k]
+        let b = c[i]
+        // Le coin est commun aux deux droites décalées : on cherche son abscisse et sa profondeur dans le repère de `b`.
+        let sinus = a.ux * b.uy - a.uy * b.ux
+        let cosinus = a.ux * b.ux + a.uy * b.uy
+        let s: f32 = if std.f32.abs(sinus) < 0.001 { 0.0 } else { (d[k] - d[i] * cosinus) / sinus }
+        out.push(b.point(-s, -d[i]))
+    }
+    out
+}
+
+pub fn aire_de(p: Vec<(f32, f32)>) -> f32 {
+    let r: f32 = 0.0
+    let n = p.len()
+    for i in 0..n {
+        let (x, y) = p[i]
+        let (x2, y2) = p[(i + 1) % n]
+        r += x * y2 - x2 * y
+    }
+    r * 0.5
+}
+
+/// Pieds carrés : murs hors sol (rives de plancher et pignons compris), ouvertures, pignons, plancher d'un niveau entre les murs,
+/// toit en pente (avant-toit compris), soffite. Pieds : pourtour extérieur, pourtour intérieur. Pouces : hauteur des murs du dernier
+/// niveau, puis hauteur de son plancher. Sous-sol, s'il y en a un : béton d'une face, ouvertures, plancher entre les murs, pourtour intérieur ;
+/// enfin le béton des murs, en pieds cubes.
+pub fn enveloppe(contour: [f32], pignons: [u32], baies: [Baie], r: Reglages) -> [f32; 15] {
+    let c = cotes(contour, pignons)
+    let p = r.plan
+    let h = r.plan_de(r.niveaux - 1).haut_murs()
+    // Du plancher du rez-de-chaussée à celui du dernier étage.
+    let monte = r.cote(r.niveaux - 1)
+    let tour: f32 = 0.0
+    let triangles: f32 = 0.0
+    let vides: f32 = 0.0
+    // Sous le débord d'un pignon, le soffite suit la pente.
+    let rampant: f32 = 0.0
+    let avant: Vec<f32> = []
+    for i in 0..c.len() {
+        tour += c[i].long
+        if c[i].pignon {
+            triangles += c[i].long * c[i].long * 0.25 * p.pente
+            rampant += (c[i].long + 2.0 * p.egout) * p.saillie()
+        }
+        for k in 0..r.niveaux { for b in baies_du_mur(baies, Mur { no: k * PAR_NIVEAU + i.to_u32(), ..mur(c, i) }) { vides += (b.b - b.a) * (TETE - b.bas) } }
+        avant.push(if c[i].pignon { p.saillie() } else { p.egout })
+    }
+    let sol = aire_de(points_de(c))
+    let (interieur, tour_interieur) = dedans_de(c, L6)
+    let couvert = aire_de(decaler(c, avant))
+    let sous: [f32; 5] = [0.0, 0.0, 0.0, 0.0, 0.0]
+    if r.sous_sol {
+        let (aire_ss, tour_ss) = dedans_de(c, r.ep_beton)
+        let trous: f32 = 0.0
+        for i in 0..c.len() { for b in baies_du_mur(baies, Mur { no: SOUS_SOL * PAR_NIVEAU + i.to_u32(), ..mur_epais(c, i, r.ep_beton) }) { trous += (b.b - b.a) * (r.haut_beton() - b.bas) } }
+        sous = [tour * r.beton / 144.0, trous / 144.0, aire_ss / 144.0, tour_ss / 12.0, ((sol - aire_ss) * r.beton - trous * r.ep_beton) / 1728.0]
+    }
+    [
+        (tour * (h + monte) + triangles) / 144.0, vides / 144.0, triangles / 144.0, interieur / 144.0,
+        couvert * std.f32.sqrt(1.0 + p.pente * p.pente) / 144.0,
+        (couvert - sol + rampant * (std.f32.sqrt(1.0 + p.pente * p.pente) - 1.0)) / 144.0,
+        tour / 12.0, tour_interieur / 12.0, h, monte, sous[0], sous[1], sous[2], sous[3], sous[4],
+    ]
+}
+
+fn points_de(c: Vec<Cote>) -> Vec<(f32, f32)> {
+    let l: Vec<(f32, f32)> = []
+    for q in c { l.push((q.x, q.y)) }
+    l
+}
+
+/// Aire et pourtour de l'intérieur, pour des murs de `e` pouces.
+fn dedans_de(c: Vec<Cote>, e: f32) -> (f32, f32) {
+    let l = points_de(sans_rive(c, e))
+    let tour: f32 = 0.0
+    for i in 0..l.len() {
+        let (x, y) = l[i]
+        let (x2, y2) = l[(i + 1) % l.len()]
+        tour += std.f32.sqrt((x2 - x) * (x2 - x) + (y2 - y) * (y2 - y))
+    }
+    (aire_de(l), tour)
+}
+
+test "l'enveloppe d'une maison de 32 x 24 pi, pente 6/12, deux pignons" {
+    let contour: [f32; 8] = [0.0, 0.0, 384.0, 0.0, 384.0, 288.0, 0.0, 288.0]
+    let baies = [Baie { mur: 0, a: 100.0, b: 148.0, bas: 36.875 }]
+    let e = enveloppe(contour, [0, 1, 0, 1], baies, Reglages { poteaux: [92.625; 3], plan: Plan { poteau: 92.625, entraxe: 16.0, pente: 0.5, rive: 0.0 }, f: SUR_DALLE })
+    assert std.f32.abs(e[0] - (112.0 * 97.125 / 12.0 + 144.0)) < 0.05
+    assert std.f32.abs(e[1] - 16.0) < 0.01
+    assert std.f32.abs(e[3] - 373.0 * 277.0 / 144.0) < 0.05
+    // Toit : 32 pi de long, 24 pi et deux avant-toits de 16 po, en pente.
+    assert std.f32.abs(e[4] - 32.0 * (24.0 + 32.0 / 12.0) * 1.118034) < 0.05
+    // Avec un débord de 12 po aux pignons, le toit s'allonge de 2 pi et le soffite des pignons suit la pente.
+    let r = enveloppe(contour, [0, 1, 0, 1], baies, Reglages { poteaux: [92.625; 3], plan: Plan { poteau: 92.625, entraxe: 16.0, pente: 0.5, rive: 12.0 }, f: SUR_DALLE })
+    assert std.f32.abs(r[4] - 34.0 * (24.0 + 32.0 / 12.0) * 1.118034) < 0.05
+    assert std.f32.abs(r[5] - e[5] - 2.0 * (24.0 + 32.0 / 12.0) * 1.118034) < 0.05
+    assert std.f32.abs(e[7] - (373.0 + 277.0) / 6.0) < 0.01
+    // Un étage et un sous-sol de 8 pi : les murs gagnent un plancher de haut, et le béton fait le tour sur 8 po.
+    let g = enveloppe(contour, [0, 1, 0, 1], baies, Reglages { poteaux: [92.625; 3], plan: Plan { poteau: 92.625, entraxe: 16.0, pente: 0.5, rive: 0.0 }, f: SUR_DALLE, niveaux: 2, sous_sol: true })
+    assert std.f32.abs(g[0] - e[0] - 112.0 * (97.125 + 11.875 + 0.71875) / 12.0) < 0.05
+    assert std.f32.abs(g[10] - 896.0) < 0.05 && std.f32.abs(g[14] - (768.0 - 368.0 * 272.0 / 144.0) * 8.0) < 0.05
+}
+
+/// Un plancher sur dalle, pour les essais.
+pub const SUR_DALLE: Plancher = Plancher { sorte: 0, prof: 11.875, entraxe: 16.0, sens: 0, portee: 240.0 }

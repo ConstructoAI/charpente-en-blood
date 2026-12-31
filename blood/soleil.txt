@@ -1,0 +1,98 @@
+/// Position du soleil au sud du Québec, à l'heure de l'horloge (avancée ou normale selon la date).
+namespace charpente
+
+pub const LATITUDE: f64 = 45.28
+pub const LONGITUDE: f64 = -72.98
+/// Année de référence. D'une année à l'autre, l'écart est inférieur à un demi-degré.
+pub const ANNEE: i64 = 2027
+
+@derive(Copy)
+pub struct Soleil {
+    /// Degrés au-dessus de l'horizon, réfraction exclue.
+    pub hauteur: f64
+    /// Degrés depuis le nord, dans le sens horaire.
+    pub azimut: f64
+}
+
+@inline priv fn rad(d: f64) -> f64 { d * std.f64.PI / 180.0 }
+@inline priv fn deg(r: f64) -> f64 { r * 180.0 / std.f64.PI }
+
+/// Jour de la semaine du 1er janvier (0 = dimanche), par la congruence de Zeller.
+priv fn premier_janvier(annee: i64) -> i64 {
+    let k = annee - 1
+    (1 + 5 * (k % 4) + 4 * (k % 100) + 6 * (k % 400)) % 7
+}
+
+/// Avance de l'heure : du deuxième dimanche de mars au premier dimanche de novembre, à 2 h.
+pub fn heure_avancee(jour: i64, heure: f64) -> bool {
+    let j1 = premier_janvier(ANNEE)
+    let bissextile = ANNEE % 4 == 0 && (ANNEE % 100 != 0 || ANNEE % 400 == 0)
+    let sup: i64 = if bissextile { 1 } else { 0 }
+    let mars = 60 + sup
+    let novembre = 305 + sup
+    let debut = mars + (7 - (j1 + mars - 1) % 7) % 7 + 7
+    let fin = novembre + (7 - (j1 + novembre - 1) % 7) % 7
+    if jour == debut { heure >= 2.0 } else if jour == fin { heure < 2.0 } else { jour > debut && jour < fin }
+}
+
+/// Formules de basse précision de l'Astronomical Almanac, exactes au centième de degré.
+pub fn soleil(jour: i64, heure: f64) -> Soleil {
+    let decalage: f64 = if heure_avancee(jour, heure) { 4.0 } else { 5.0 }
+    // Jours écoulés depuis le 1er janvier 2000 à midi, temps universel.
+    let k = ANNEE - 2001
+    let jours = 366 + k * 365 + k / 4 + (jour - 1)
+    let n = jours.to_f64() - 0.5 + (heure + decalage) / 24.0
+    let l = 280.460 + 0.9856474 * n
+    let g = rad(357.528 + 0.9856003 * n)
+    let lambda = rad(l + 1.915 * std.f64.sin(g) + 0.020 * std.f64.sin(2.0 * g))
+    let eps = rad(23.439 - 0.0000004 * n)
+    let declinaison = std.f64.asin(std.f64.sin(eps) * std.f64.sin(lambda))
+    let ascension = std.f64.atan2(std.f64.cos(eps) * std.f64.sin(lambda), std.f64.cos(lambda))
+    let sideral = rad((18.697374558 + 24.06570982441908 * n) * 15.0 + LONGITUDE)
+    let h = sideral - ascension
+    let phi = rad(LATITUDE)
+    let sh = std.f64.sin(phi) * std.f64.sin(declinaison) + std.f64.cos(phi) * std.f64.cos(declinaison) * std.f64.cos(h)
+    let est = -std.f64.cos(declinaison) * std.f64.sin(h)
+    let nord = std.f64.cos(phi) * std.f64.sin(declinaison) - std.f64.sin(phi) * std.f64.cos(declinaison) * std.f64.cos(h)
+    Soleil { hauteur: deg(std.f64.asin(sh)), azimut: std.f64.rem_euclid(deg(std.f64.atan2(est, nord)), 360.0) }
+}
+
+/// Lever et coucher à l'horloge : le bord supérieur du disque touche l'horizon à -0,833°.
+pub fn lever_coucher(jour: i64) -> (f64, f64) {
+    let seuil: f64 = -0.833
+    let midi: f64 = 12.5
+    let matin = croisement(jour, 2.5, midi, seuil)
+    let soir = croisement(jour, 23.5, midi, seuil)
+    (matin, soir)
+}
+
+/// Heure où le soleil passe le seuil, entre une heure de nuit et une heure de jour.
+priv fn croisement(jour: i64, nuit: f64, plein_jour: f64, seuil: f64) -> f64 {
+    let bas = nuit
+    let haut = plein_jour
+    for _i in 0..40u32 {
+        let m = (bas + haut) * 0.5
+        if soleil(jour, m).hauteur < seuil { bas = m } else { haut = m }
+    }
+    (bas + haut) * 0.5
+}
+
+test "à midi solaire, la hauteur vaut 90° moins la latitude, plus la déclinaison" {
+    // Solstices : déclinaison de ±23,44°.
+    let ete: f64 = 0.0
+    let hiver: f64 = 0.0
+    for i in 0..240u32 {
+        let h = 10.0 + i.to_f64() / 60.0
+        ete = std.f64.max(ete, soleil(172, h).hauteur)
+        hiver = std.f64.max(hiver, soleil(356, h).hauteur)
+    }
+    assert std.f64.abs(ete - (90.0 - LATITUDE + 23.44)) < 0.05
+    assert std.f64.abs(hiver - (90.0 - LATITUDE - 23.44)) < 0.05
+}
+
+test "l'heure change le 14 mars et le 7 novembre 2027" {
+    assert !heure_avancee(72, 12.0)
+    assert !heure_avancee(73, 1.9) && heure_avancee(73, 2.0)
+    assert heure_avancee(310, 12.0)
+    assert heure_avancee(311, 1.9) && !heure_avancee(311, 2.0)
+}
