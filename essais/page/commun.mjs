@@ -1,0 +1,20 @@
+// Ouvre la page de dist/ dans Chrome, à la taille d'un téléphone ou d'un ordinateur. Les images et les PDF vont dans essais/images/.
+import {chromium} from "playwright"; import {fileURLToPath} from "node:url";
+import http from "node:http"; import fs from "node:fs"; import path from "node:path";
+const ICI=path.dirname(fileURLToPath(import.meta.url)),R=path.join(ICI,"..","..","dist"),IMAGES=path.join(ICI,"..","images");
+if(!fs.existsSync(path.join(R,"index.html"))){console.error("dist/ est vide : lancez d'abord  python3 outils/construire.py");process.exit(1)}
+fs.mkdirSync(IMAGES,{recursive:true});process.chdir(IMAGES);
+const T={".html":"text/html",".js":"text/javascript",".json":"application/json",".wasm":"application/wasm",".jpg":"image/jpeg",".txt":"text/plain; charset=utf-8"};
+// Un faux compte : magasin de documents en mémoire du navigateur, téléchargements interceptés.
+export const FAUX=()=>{const K='faux-db',lire=()=>JSON.parse(localStorage.getItem(K)||'{}'),ecr=d=>localStorage.setItem(K,JSON.stringify(d));let ec=[];const avertir=()=>{const d=lire();for(const f of ec)f({metadata:{fromCache:false},docs:Object.entries(d).map(([id,v])=>({id,exists:true,data:()=>v}))})};
+ window.__fichiers=[];window.__db={lire,ecr,avertir};
+ window.claude={use:async n=>n==='downloads'?{save:async({filename,data})=>{window.__fichiers.push({filename,b:btoa(Array.from(new Uint8Array(data),c=>String.fromCharCode(c)).join(''))});return{status:'saved'}}}:n==='user'?{id:async()=>'moi'}:n==='db'?{collection:p=>({doc:id=>({set:async v=>{const d=lire();d[id]=v;ecr(d);setTimeout(avertir,30)},delete:async()=>{const d=lire();delete d[id];ecr(d);setTimeout(avertir,30)}}),onSnapshot:(f)=>{ec.push(f);setTimeout(avertir,120);return()=>{}}})}:null}};
+export async function ouvrir({w=390,h=760,theme='light',port=8130,faux=true,dpr=2,url='/',avant}={}){
+ const srv=http.createServer((q,r)=>{const f=path.join(R,decodeURIComponent(q.url.split("?")[0]).replace(/\/$/,"/index.html"));fs.readFile(f,(e,d)=>{if(e){r.writeHead(404).end();return}r.writeHead(200,{"content-type":T[path.extname(f)]||"application/octet-stream"}).end(d)})}).listen(port);
+ const b=await chromium.launch({channel:process.env.CANAL==="chromium"?undefined:"chrome",args:["--no-sandbox"]}),m=w<900,c=await b.newContext({viewport:{width:w,height:h},deviceScaleFactor:dpr,colorScheme:theme,hasTouch:m,isMobile:m,timezoneId:"America/Toronto",locale:"fr-CA",permissions:["clipboard-read","clipboard-write"]});
+ if(faux)await c.addInitScript(FAUX);if(avant)await c.addInitScript(avant); const p=await c.newPage(); p.on("console",m=>{if(!/404/.test(m.text()))console.log("console",m.type(),m.text())}); p.on("pageerror",e=>console.log("ERREUR",e.stack));
+ await p.goto(`http://localhost:${port}${url}`); await p.waitForTimeout(900);
+ const touches=async t=>{for(const d of t)await p.locator("#k-touches button",{hasText:new RegExp("^"+d+"$")}).tap()};
+ const cote=async(pi,po,f)=>{await touches(pi);if(po){await p.tap("[data-k=pipo]");await touches(po)}if(f)await p.tap(`#k-fractions [data-f="${f}"]`);await p.tap("#k-touches .suite")};
+ return{p,b,c,touches,cote,fin:async()=>{await b.close();srv.close()}};
+}

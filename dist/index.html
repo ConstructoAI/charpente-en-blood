@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<title>Charpente en Blood</title>
+<meta name="claude:search" content="Dessin de charpente au doigt : on trace le contour d'une maison, à angle droit ou en biais, chaque côté reçoit une lettre (A, B, C) et une cote en pieds, pouces et fraction, puis on trace les murs intérieurs. L'ossature de bois se construit en 3D, d'un à trois étages, avec sous-sol de béton, escaliers, poutrelles de plancher, murs, fermes, croupes et noues. Donne la fiche et la liste de coupe de chaque mur, les quantités, la commande de bois avec perte, les surfaces d'enveloppe et des fiches de chantier en PDF. Plusieurs plans enregistrés. Outil de métré, calcul en WebAssembly écrit en Blood.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--titre:"Barlow Condensed","Arial Narrow",sans-serif;--mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+ --marine:light-dark(#001a3d,#000d25);--fond:light-dark(#f3f8fd,#06193a);--carte:light-dark(#ffffff,#0d2449);--encre:light-dark(#0b2146,#eef4fb);--doux:light-dark(#4a5c73,#a9bace);--trait:light-dark(#b4cbe2,#2c4a75);--creux:light-dark(#e6f0fa,#112c57);
+ --bleu:#0078d4;--lien:light-dark(#005a9e,#6cb8f6);--cyan:#38bdf8;--orange:#f97316;--nuit:#00183a;--rouge:light-dark(#b42318,#ff9385);
+ --bleuet:radial-gradient(circle at 78% 32%,#05467f,#04305f 45%,#021c3f)}
+body,.feuille,.quantites,.pied{--quadrille:linear-gradient(var(--g1) 1px,#0000 1px) 0 0/120px 120px,linear-gradient(90deg,var(--g1) 1px,#0000 1px) 0 0/120px 120px,linear-gradient(var(--g2) 1px,#0000 1px) 0 0/24px 24px,linear-gradient(90deg,var(--g2) 1px,#0000 1px) 0 0/24px 24px;}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:#0000}[hidden]{display:none!important}
+body{--g1:light-dark(#3b8fd638,#6cb8f61c);--g2:light-dark(#3b8fd619,#6cb8f60e);margin:0;background:var(--quadrille),linear-gradient(150deg,light-dark(#f7fafe,#071c3f),light-dark(#e4eff9,#06193a) 45%,light-dark(#cfe2f5,#0a2347)) fixed,var(--fond);color:var(--encre);font:16px/1.55 Inter,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:var(--titre);font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:34px}h3{font-size:22px;font-weight:600}
+.no{display:inline-block;vertical-align:.18em;margin-right:12px;padding:5px 9px;background:var(--orange);color:var(--nuit);font:600 13px/1 var(--mono);font-style:normal}
+p{margin:0;max-width:66ch}button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;border-radius:0}a{color:inherit;text-underline-offset:3px}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+.cadre{max-width:1120px;margin:0 auto;padding-inline:18px}.chiffres{font-variant-numeric:tabular-nums}
+.note{font-size:15px;color:var(--doux)}
+.choix{display:inline-flex;overflow:hidden;background:var(--carte);border:1px solid var(--bleu)}
+.choix button{border:0;background:none;min-height:44px;padding:0 14px;font:500 14px/1 var(--mono);white-space:nowrap}.choix button+button{border-left:1px solid var(--bleu)}
+.choix button[aria-pressed=true]{background:var(--bleu);color:#fff;font-weight:600}
+.bouton{min-height:46px;padding:0 16px;border:1px solid var(--bleu);background:var(--carte);color:var(--lien);font:600 13.5px/1.2 var(--mono);letter-spacing:.03em;text-transform:uppercase}
+.bouton.plein{background:var(--bleu);color:#fff;box-shadow:4px 4px 0 var(--cyan)}.bouton.plein:active{transform:translate(2px,2px);box-shadow:2px 2px 0 var(--cyan)}.bouton:disabled{opacity:.4;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.fixe{position:sticky;top:0;z-index:3;background:var(--marine);color:#fff}
+.tete{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-block:9px}
+.marque{flex:none;width:34px;height:34px;color:#fff}
+.tete h1{font-size:23px;flex:1}.tete .choix{flex:none;background:#ffffff0f;border-color:#ffffff4d;padding:3px}.tete .choix button{min-height:38px;padding:0 12px;border:0;color:#d5e3f3;font-size:13px}.tete .choix button[aria-pressed=true]{color:#fff}
+#projet{display:grid;grid-template-columns:auto auto;justify-content:start;align-items:center;column-gap:8px;max-width:100%;min-height:44px;border:0;background:none;padding:0;font:inherit;text-align:left}#p-nom{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.1}#projet svg{width:12px;fill:none;stroke:currentColor;stroke-width:2.2}
+#projet small{grid-column:1/-1;font:400 11px/1.2 var(--mono);letter-spacing:.1em;color:#b9cbe0;white-space:nowrap}
+@media(max-width:420px){.tete{gap:8px}.tete h1{font-size:20px}.tete .choix button{padding:0 9px}}
+.fil{height:3px;background:#ffffff26}.fil i{display:block;height:100%;width:0;background:var(--orange);transition:width .25s}
+.panneau{position:relative;height:clamp(290px,54svh,620px);overflow:hidden}
+body[data-clavier] .panneau{height:clamp(150px,calc(100svh - var(--k,371px) - 66px),620px)}
+.feuille{--g1:#ffffff1c;--g2:#ffffff0d;background:var(--quadrille),var(--bleuet);color:#fff}
+#plan{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+#plan[data-geste=lire]:not([data-loupe]){touch-action:pan-y}
+#plan text{font:600 17px var(--titre);fill:#fff;paint-order:stroke;stroke:#03285a;stroke-width:4px;stroke-linejoin:round}
+#plan .lettre rect{fill:var(--orange)}#plan .lettre text{font-weight:700;font-size:18px;fill:var(--nuit);stroke:none}
+#plan .lettre.vise rect{stroke:#fff;stroke-width:3px}
+#plan .est{fill:#c3d6ea;font-weight:500}#plan .ded{fill:var(--cyan)}
+#plan .sol{fill:#ffffff12}#plan .mur{fill:none;stroke:#fff}#plan .mur.faux{stroke:#ff8a7d}#plan .choisi{stroke:var(--orange)}
+#plan .trou{stroke:#043060}#plan .vitre,#plan .toit{stroke:var(--cyan)}#plan .toit{opacity:.8;stroke-width:1.4}#plan .corniche{fill:none;stroke:#8ec6f5;stroke-width:1;stroke-dasharray:3 3;opacity:.75}
+#plan .doigt{fill:none;stroke:var(--orange);stroke-linecap:round;stroke-linejoin:round}#plan .prise{stroke:#0000;stroke-width:38;cursor:pointer}
+#plan .cloison{stroke:#a9c6e6}#plan .cloison.porteur{stroke:#fff}#plan .poutrelle{stroke:var(--cyan);stroke-width:1.1;opacity:.85}#plan .appui{stroke:var(--orange);stroke-width:3;stroke-dasharray:7 5}
+#plan .numero rect{fill:var(--bleu)}#plan .numero text{font-weight:700;font-size:14px;fill:#fff;stroke:none}
+#plan .escalier rect{stroke:#8ec6f5;stroke-width:1.1;fill:#0b3f78}#plan .escalier line{stroke:#8ec6f5;stroke-width:1}#plan .escalier .sens{fill:none;stroke:#fff;stroke-width:1.8}#plan .escalier .pointe{fill:#fff}
+#plan .escalier .tremie{fill:none;stroke:var(--orange);stroke-width:1.6;stroke-dasharray:6 4}#plan .escalier.vide .tremie{fill:#021c3f;stroke:#8ec6f5;stroke-dasharray:none}#plan .escalier .croix{fill:none;stroke:#8ec6f5;stroke-width:.9;opacity:.7}
+#plan .escalier.actif{cursor:grab;touch-action:none}#plan .escalier.actif .corps{fill:#0a5aa6;stroke:#fff}#plan .escalier.actif line{stroke:#cfe6fb}#plan .escalier.monte{cursor:pointer}#plan .chevetre{fill:var(--orange)}
+#plan .jauge{stroke:var(--orange);stroke-width:1.4}#plan .cote{fill:#03285a;stroke:var(--cyan);stroke-width:1.2}#plan .cote.vise{stroke:var(--orange);stroke-width:2.2}
+.invite{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:8px;text-align:center;padding:20px;pointer-events:none}
+.invite b{font:700 32px/1.05 var(--titre);max-width:14ch}
+.invite span{color:#cfe0f2;max-width:34ch}
+.outils{position:absolute;left:10px;right:10px;bottom:10px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;pointer-events:none}
+body[data-clavier] #outils,body[data-clavier] #z-plan{display:none}
+.outils button{pointer-events:auto;min-height:44px}
+.feuille .choix,.feuille .bouton{background:#001f4ee6;border-color:#8ec6f5;color:#fff}.feuille .choix button+button{border-color:#8ec6f5}.feuille .choix button[aria-pressed=true],.feuille .bouton.plein{background:var(--bleu)}
+#outils .choix{max-width:100%}#outils .choix button{padding:0 clamp(5px,2.4vw,15px);font:600 clamp(15px,4.4vw,17.5px)/1 var(--titre);letter-spacing:.01em}
+.niveaux{position:absolute;left:8px;top:8px;z-index:1}.niveaux button{min-height:42px;padding:0 10px;font:600 16.5px/1 var(--titre)}body[data-clavier] #n-plan{display:none}
+@media(max-width:350px){.niveaux button{padding:0 7px;font-size:15px}}
+.loupe{position:absolute;top:8px;right:8px;display:flex;z-index:1}.loupe button{width:42px;height:42px;padding:0;border:1px solid #8ec6f5;background:#001f4ee6;color:#fff;font:500 22px/1 var(--mono)}.loupe button+button{border-left:0}.loupe svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;display:block;margin:auto}
+.scene{background:#9db0c4;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}.scene:active{cursor:grabbing}
+.scene canvas,.scene img{position:absolute;inset:0;width:100%;height:100%;display:block}.scene img{object-fit:cover}
+#fin{opacity:0;transition:opacity .5s}.scene[data-net] #fin{opacity:1}
+.scene .choix{background:#001f4ee6;border-color:#8ec6f5;color:#fff;pointer-events:auto}.scene .choix button+button{border-color:#8ec6f5}
+.mesure{display:flex;justify-content:space-between;gap:12px;padding-block:7px;white-space:nowrap;overflow:hidden;font:500 16px/1.3 var(--titre);letter-spacing:.01em;color:#d3e2f2}
+.mesure .faux{color:#ffb3a8;font-weight:600;white-space:normal}
+</style>
+<div class="atelier">
+<div class="fixe">
+ <div class="cadre tete"><svg class="marque" viewBox="0 0 134 134" role="img" aria-label="Constructo AI"><path d="M4 70V38L67 5l63 33v91H86M4 77v56M22 133l26-55 27 55M31 116h34" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><path d="M57 29h8v8h-8zM68 29h8v8h-8zM57 40h8v8h-8zM68 40h8v8h-8z" fill="currentColor"/></svg><h1><button id="projet" aria-haspopup="dialog"><span id="p-nom">Charpente</span><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5"/></svg><small>CONSTRUCTO AI</small></button></h1><div class="choix" id="onglets" role="group" aria-label="Affichage"><button data-o="plan" aria-pressed="true">Dessin</button><button data-o="maison" aria-pressed="false">3D</button></div></div>
+ <div class="fil" aria-hidden="true"><i id="fil"></i></div>
+ <div class="panneau feuille" id="p-plan">
+  <svg id="plan" role="group" aria-label="Plan de la maison"></svg>
+  <div class="choix niveaux" id="n-plan" role="group" aria-label="Niveau affiché" hidden></div>
+  <div class="invite" id="invite"><b>Tracez le contour avec votre doigt</b><span>D'un seul trait ou un mur à la fois. Les coins se redressent ; un mur franchement oblique reste en biais.</span></div>
+  <div class="loupe" id="z-plan" role="group" aria-label="Zoom" hidden><button data-z="-" aria-label="Dézoomer">−</button><button data-z="+" aria-label="Zoomer">+</button><button data-z="0" aria-label="Tout voir" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg></button></div>
+  <div class="outils" id="outils"></div>
+ </div>
+ <div class="panneau scene" id="scene" hidden tabindex="0" role="group" aria-label="Vue 3D. Les flèches gauche et droite tournent autour de la maison.">
+  <canvas id="apercu"></canvas><canvas id="fin" role="img" aria-label="Charpente de bois calculée en direct"></canvas>
+  <div class="choix niveaux" id="n-vue" role="group" aria-label="Niveau visité" hidden></div>
+  <div class="loupe" id="z-vue" role="group" aria-label="Zoom"><button data-z="-" aria-label="Dézoomer">−</button><button data-z="+" aria-label="Zoomer">+</button><button data-z="0" aria-label="Tout voir" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg></button></div>
+  <div class="outils"><div class="choix" id="vues" role="group" aria-label="Point de vue"><button data-v="0" aria-pressed="true">Extérieur</button><button data-v="1" aria-pressed="false">Intérieur</button><button data-v="2" aria-pressed="false">Dessus</button></div></div>
+ </div>
+ <div class="cadre mesure chiffres"><span id="stat">Démarrage du module Blood…</span><span id="posees"></span></div>
+</div>
+
+<style>
+.corps{padding-block:18px 38px;display:grid;gap:26px 48px}.bloc{display:grid;gap:16px;align-content:start}
+@media(min-width:860px){.corps{grid-template-columns:1fr 1fr}}
+.cotes{list-style:none;margin:0;padding:0;display:grid}
+.cotes button{width:100%;display:grid;grid-template-columns:38px 1fr auto;align-items:center;gap:12px;min-height:54px;padding:6px 4px;border:0;border-bottom:1px solid var(--trait);background:none;text-align:left}
+.cotes button[aria-current=true]{background:var(--creux)}
+.pastille{display:grid;place-items:center;width:34px;height:34px;background:var(--orange);color:var(--nuit);font:700 19px/1 var(--titre)}
+.cotes b{font:600 23px/1.1 var(--titre)}.cotes .est b{color:var(--doux);font-weight:500}.cotes .ded b{color:var(--lien)}
+.cotes small{font-size:14px;text-align:right;color:var(--doux)}
+.etat{padding:10px 14px;background:var(--creux);border-left:4px solid var(--bleu);font-weight:500}.etat.faux{background:light-dark(#fde9e7,#3a1613);border-color:var(--rouge);color:light-dark(#8e130b,#ffb4ac)}
+.retrait{border-left:3px solid var(--orange);padding-left:14px}
+.ligne{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 14px}.ligne>span{font-weight:600;line-height:1.25}.ligne>.bouton{justify-self:end}
+/* Sur un téléphone, les choix forment une colonne de même largeur, rangée après rangée. */
+@media(max-width:560px){.ligne:has(>.choix),.ligne:has(>.pas){grid-template-columns:minmax(0,1fr) minmax(0,61%)}.ligne>.pas{grid-template-columns:46px minmax(0,1fr) 46px}.ligne>.choix{display:flex;width:100%}.ligne>.choix button{flex:1 1 auto;padding-inline:3px}.ligne.compter{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:350px){.ligne>.choix button{font-size:12.5px}}
+.ruban{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:2px 12px}
+.ruban label{font-weight:600}.ruban output{font:600 22px/1.1 var(--titre);font-variant-numeric:tabular-nums}
+.piste{grid-column:1/-1;position:relative;height:48px}
+.piste::before{content:"";position:absolute;inset:8px 0;background:repeating-linear-gradient(90deg,#ffffffb3 0 1.5px,#0000 1.5px calc(100%/var(--n))) 14px 0/calc(100% - 28px) 7px no-repeat,linear-gradient(#ffffffb3,#ffffffb3) calc(100% - 13px) 0/1.5px 7px no-repeat,light-dark(#04305f,#0a3b72)}
+.piste>span{position:absolute;inset:0;pointer-events:none}.piste i{position:absolute;top:19px;left:calc(14px + (100% - 28px)*var(--f));transform:translateX(-50%);font:600 15px/1 var(--titre);color:#d9ecff;pointer-events:none;white-space:nowrap}
+.piste input{position:absolute;inset:0;width:100%;height:48px;margin:0;background:none;appearance:none;-webkit-appearance:none;cursor:pointer;touch-action:pan-y}
+.piste input::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:28px;height:46px;border-radius:0;border:2px solid var(--bleu);background:linear-gradient(90deg,#0000 10.5px,var(--orange) 10.5px 13.5px,#0000 13.5px),#fff;box-shadow:0 2px 7px #0004}
+.piste input::-moz-range-thumb{width:24px;height:42px;border-radius:0;border:2px solid var(--bleu);background:linear-gradient(90deg,#0000 10.5px,var(--orange) 10.5px 13.5px,#0000 13.5px),#fff;box-shadow:0 2px 7px #0004}
+.piste input::-moz-range-track{background:none}
+.pas{display:grid;grid-template-columns:46px minmax(0,auto) 46px;align-items:center;border:1px solid var(--bleu);background:var(--carte)}.pas button{min-height:44px;border:0;background:none;font:500 21px/1 var(--mono);color:var(--lien)}.pas button:disabled{opacity:.35;cursor:default}.pas output{padding:0 10px;text-align:center;font:600 18px/1.1 var(--titre);border-inline:1px solid var(--bleu);min-height:44px;display:grid;place-items:center}
+.donnees{margin:0;display:grid;border-top:1px solid var(--trait)}.donnees div{display:grid;grid-template-columns:minmax(7.4em,1fr) minmax(0,auto);gap:12px;padding:8px 0;border-bottom:1px solid var(--trait);align-items:baseline}.donnees dt{color:var(--doux)}.donnees dd{margin:0;font-weight:600;text-align:right}
+#x-sens svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.4;display:block;margin:auto}
+.moments{display:flex;flex-wrap:wrap;gap:8px}.moments button{min-height:44px;padding:0 14px;border:1px solid var(--trait);background:var(--carte);font-weight:500}
+.lever{display:inline-flex;align-items:center;gap:10px;justify-self:start}.lever svg{width:15px;height:17px;fill:currentColor}.lever .stoppe,.lever[data-jeu] .joue{display:none}.lever[data-jeu] .stoppe{display:inline}
+</style>
+<div class="cadre corps" id="c-plan">
+ <section class="bloc" id="b-escalier" hidden><h2 id="x-titre">Escalier</h2><p class="etat faux" id="x-alerte" role="status"></p>
+  <button class="bouton plein" id="x-ajouter" hidden>Ajouter un escalier</button>
+  <div class="bloc" id="x-reglages">
+   <div class="ligne"><span>Forme</span><div class="choix" id="x-forme" role="group" aria-label="Forme de l'escalier"><button data-x="0">Droit</button><button data-x="1">En L</button><button data-x="2">En U</button></div></div>
+   <div class="ligne" id="l-gauche"><span>Virage</span><div class="choix" id="x-gauche" role="group" aria-label="Côté du virage"><button data-x="1">À gauche</button><button data-x="0">À droite</button></div></div>
+   <div class="ligne"><span>Départ vers</span><div class="choix" id="x-sens" role="group" aria-label="Direction du départ, sur le plan"><button data-x="2" aria-label="La gauche"><svg viewBox="0 0 20 20"><path d="M17 10H4M9 4l-6 6 6 6"/></svg></button><button data-x="1" aria-label="Le haut"><svg viewBox="0 0 20 20"><path d="M10 17V4M4 9l6-6 6 6"/></svg></button><button data-x="3" aria-label="Le bas"><svg viewBox="0 0 20 20"><path d="M10 3v13M4 11l6 6 6-6"/></svg></button><button data-x="0" aria-label="La droite"><svg viewBox="0 0 20 20"><path d="M3 10h13M11 4l6 6-6 6"/></svg></button></div></div>
+   <div class="ligne"><span>Largeur, po</span><div class="choix" id="x-large" role="group" aria-label="Largeur de l'escalier"><button data-x="34">34</button><button data-x="36">36</button><button data-x="38">38</button><button data-x="42">42</button></div></div>
+   <div class="ligne"><span>Giron, po</span><div class="choix" id="x-giron" role="group" aria-label="Giron"><button data-x="10.25">10 1/4</button><button data-x="10.5">10 1/2</button><button data-x="11">11</button></div></div>
+   <div class="ligne"><span>Contremarches</span><div class="pas"><button id="x-n-" aria-label="Une contremarche de moins">−</button><output id="x-n"></output><button id="x-n+" aria-label="Une contremarche de plus">+</button></div></div>
+   <div class="ligne" id="l-avant"><span>Palier, après la contremarche</span><div class="pas"><button id="x-avant-" aria-label="Palier plus bas">−</button><output id="x-avant"></output><button id="x-avant+" aria-label="Palier plus haut">+</button></div></div>
+   <dl class="donnees chiffres" id="x-faits"></dl>
+   <div class="moments"><button class="bouton" id="x-cage">Ajouter les murs de la cage</button><button class="bouton" id="x-retirer">Retirer l'escalier</button></div>
+   <p class="note">Contremarches de 7 7/8 po au plus et échappée de 6 pi 5 po au moins, d'après les escaliers privés du Code de construction. L'édition qui s'applique, la main courante et les garde-corps se vérifient avec votre municipalité.</p>
+  </div>
+ </section>
+ <section class="bloc" id="b-cotes" hidden><div class="ligne"><h2><i class="no">01</i>Cotes</h2><button class="bouton" id="redessiner">Redessiner</button></div><p class="etat" id="etat" role="status"></p><ol class="cotes chiffres" id="cotes"></ol><p class="note">Cotes hors tout de la charpente, à la face extérieure des poteaux.</p></section>
+ <section class="bloc" id="b-reglages"><h2><i class="no">02</i>Construction</h2>
+  <div class="ligne"><span>Étages hors sol</span><div class="choix" id="b-n" role="group" aria-label="Nombre d'étages hors sol"><button data-x="1">1</button><button data-x="2">2</button><button data-x="3">3</button></div></div>
+  <div class="ligne"><span>Sous-sol</span><div class="choix" id="b-ss" role="group" aria-label="Sous-sol"><button data-x="0">Non</button><button data-x="1">Oui</button></div></div>
+  <div class="bloc retrait" id="d-beton" hidden>
+   <div class="ligne"><span>Hauteur des murs de béton</span><div class="choix" id="b-beton" role="group" aria-label="Hauteur des murs de béton"><button data-x="90">7 1/2 pi</button><button data-x="96">8 pi</button><button data-x="108">9 pi</button></div></div>
+   <div class="ligne"><span>Épaisseur</span><div class="choix" id="b-ep" role="group" aria-label="Épaisseur des murs de béton"><button data-x="8">8 po</button><button data-x="10">10 po</button></div></div>
+   <div id="r-hors"></div><p class="note">Hauteur coulée sur la semelle ; la dalle de 4 po en cache le pied. Semelle, armature et drainage restent à confirmer.</p>
+  </div>
+  <div class="ligne"><span>Entraxe des poteaux</span><div class="choix" id="E" role="group" aria-label="Entraxe des poteaux"><button data-x="12">12 po</button><button data-x="16">16 po</button><button data-x="24">24 po</button></div></div>
+  <div class="ligne" id="l-H"><span id="t-H">Hauteur des murs</span><div class="choix" id="H" role="group" aria-label="Hauteur des murs"><button data-x="8">8 pi</button><button data-x="9">9 pi</button></div></div>
+  <div id="r-S"></div>
+  <div id="r-egout"></div><div id="r-rive"></div><p class="note">Aux pignons, la corniche est en porte-à-faux : des 2 × 4 à plat, aux 24 po, passent par-dessus la ferme de pignon et portent le chevron de rive.</p>
+  <div class="ligne"><span id="t-s-t">Plancher</span><div class="choix" id="s-t" role="group" aria-label="Plancher"><button data-x="0">Dalle</button><button data-x="1">Ajourées</button><button data-x="2">En I</button></div></div>
+  <div class="ligne" id="l-et" hidden><span>Planchers des étages</span><div class="choix" id="b-et" role="group" aria-label="Planchers des étages"><button data-x="1">Ajourées</button><button data-x="2">En I</button></div></div>
+  <div class="bloc retrait" id="s-detail" hidden>
+   <div class="ligne"><span>Profondeur des poutrelles, po</span><div class="choix" id="s-prof" role="group" aria-label="Profondeur des poutrelles"><button data-x="9.5">9 1/2</button><button data-x="11.875">11 7/8</button><button data-x="14">14</button><button data-x="16">16</button></div></div>
+   <div class="ligne"><span>Entraxe, po</span><div class="choix" id="s-ep" role="group" aria-label="Entraxe des poutrelles"><button data-x="12">12</button><button data-x="16">16</button><button data-x="19.2">19,2</button><button data-x="24">24</button></div></div>
+   <div class="ligne" id="l-sens"><span id="t-sens">Sens</span><div class="choix" id="s-sens" role="group" aria-label="Sens des poutrelles"><button data-x="0">En largeur</button><button data-x="1">En hauteur</button></div></div>
+   <div id="r-portee"></div><p class="note">Portée à lire dans la table du fabricant. Une longueur libre plus grande s'appuie sur un mur porteur du dessous s'il y en a un, sinon sur un appui intérieur, en orange sur le plan. Au bord d'une trémie, des chevêtres portent les poutrelles coupées.</p>
+  </div>
+  <button class="bouton plein" id="voir">Voir la maison en 3D</button>
+ </section>
+</div>
+<div class="cadre corps" id="c-maison" hidden>
+ <section class="bloc"><button class="bouton plein lever" id="lever"><svg viewBox="0 0 15 17" aria-hidden="true"><path class="joue" d="M0 0l15 8.5L0 17z"/><path class="stoppe" d="M0 1h15v15H0z"/></svg><span>Lever la charpente</span></button><div id="r-av"></div></section>
+ <section class="bloc"><div id="r-h"></div><div class="moments" id="moments" role="group" aria-label="Moments de la journée"><button data-m="matin">Matin</button><button data-m="midi">Midi</button><button data-m="soir">Fin du jour</button><button data-m="nuit">Nuit, sous la lampe</button></div><div id="r-j"></div><p class="note" id="soleil"></p></section>
+</div>
+</div>
+
+<main>
+<style>
+.niveau{display:block;margin-top:6px;font:500 13px/1.3 var(--mono);color:var(--lien);text-transform:uppercase;letter-spacing:.04em}
+.murs{padding-block:8px 44px;display:grid;gap:18px}
+.lettres{display:flex;gap:8px;overflow-x:auto;padding:4px 2px}.lettres button{flex:none;width:46px;height:46px;border:1px solid var(--trait);background:var(--carte);font:700 21px/1 var(--titre)}
+.lettres button[aria-pressed=true]{background:var(--orange);border-color:var(--orange);color:var(--nuit)}
+.defile{position:relative;overflow-x:auto;background:var(--carte);border:1px solid var(--trait)}#elev{width:100%;height:auto;display:block;touch-action:pan-x pan-y}.regle{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}#z-elev{position:static;flex:none}#z-elev button{background:var(--carte);color:var(--lien);border-color:var(--bleu)}
+#elev text{font:600 15px var(--titre);fill:var(--encre)}
+.etat:empty{display:none}.lettres .interieur{border-color:var(--bleu)}.lettres .interieur[aria-pressed=true]{background:var(--bleu);border-color:var(--bleu);color:#fff}.pastille.bleue{background:var(--bleu);color:#fff}
+.distances{display:flex;flex-wrap:wrap;gap:8px}.distances button{flex:1 1 140px;min-height:52px;padding:4px 12px;border:1px solid var(--trait);background:var(--carte);text-align:left;line-height:1.25;font-weight:600}.distances small{display:block;font-weight:400;font-size:14px;color:var(--doux)}#cl-retirer{justify-self:start}
+.baies{display:grid;gap:0}.baie{display:grid;grid-template-columns:1fr auto auto 46px;gap:8px;align-items:end;border-top:1px solid var(--trait);padding-block:8px}
+.baie b{font:600 18px/1.15 var(--titre);align-self:center;min-width:0;overflow-wrap:anywhere}.baie button{min-height:46px;padding:3px 10px;border:1px solid var(--trait);background:var(--carte);text-align:left;line-height:1.2}
+.baie button[data-x]{padding:0;text-align:center;font-size:20px}.baie button small{display:block;font-size:14px;color:var(--doux)}.baie .faux{grid-column:1/-1;font-size:15px;color:var(--rouge)}
+table{width:100%;border-collapse:collapse}th,td{padding:9px 0 9px 10px;border-top:1px solid var(--trait);text-align:right;vertical-align:baseline}
+th{font-weight:500}tr>:first-child{text-align:left;padding-left:0}thead th{border:0;font:500 12.5px/1.3 var(--mono);color:var(--lien)}
+</style>
+<section class="cadre murs" id="s-murs" hidden>
+ <h2><i class="no">03</i><span id="m-titre">Mur A</span><small class="niveau" id="m-niveau" hidden></small></h2><div class="lettres" id="lettres" role="group" aria-label="Choisir un mur"></div>
+ <div class="defile"><svg id="elev" role="img"></svg></div>
+ <div class="regle"><p class="note" id="m-note"></p><div class="loupe" id="z-elev" role="group" aria-label="Zoom de l'élévation"><button data-z="-" aria-label="Dézoomer">−</button><button data-z="+" aria-label="Zoomer">+</button></div></div>
+ <div class="bloc" id="m-cloison" hidden><p class="etat faux" id="cl-alerte" role="status"></p>
+  <div class="ligne"><span>Rôle</span><div class="choix" id="cl-role" role="group" aria-label="Rôle du mur"><button data-x="0">Cloison</button><button data-x="1">Porteur</button></div></div>
+  <div class="ligne"><span>Poteaux</span><div class="choix" id="cl-prof" role="group" aria-label="Largeur des poteaux"><button data-x="3.5">2 × 4</button><button data-x="5.5">2 × 6</button></div></div>
+  <div class="distances" id="cl-cotes"></div><button class="bouton" id="cl-retirer">Retirer ce mur</button></div>
+ <div class="ligne" id="m-toit"><span>Au-dessus de ce mur</span><div class="choix" id="pignon" role="group" aria-label="Forme du toit au-dessus du mur"><button data-x="0">Versant</button><button data-x="1">Pignon</button></div></div>
+ <div><h3 style="margin-bottom:8px">Ouvertures</h3><div class="baies" id="baies"></div><div class="moments" id="ajouts" style="margin-top:12px"><button data-t="porte">+ Porte</button><button data-t="patio">+ Porte-patio</button><button data-t="fenetre">+ Fenêtre</button><button data-t="interieure" hidden>+ Porte</button></div></div>
+ <div id="m-coupe"><h3>Liste de coupe</h3><table class="chiffres"><thead><tr><th>Pièce</th><th>Qté</th><th>Longueur</th></tr></thead><tbody id="coupe"></tbody></table></div>
+</section>
+
+<style>
+.quantites{--g1:#ffffff14;--g2:#ffffff0a;background:var(--quadrille),linear-gradient(165deg,#043567,#002352 55%,#001f4e);color:#fff;padding-block:40px 44px}
+.quantites .gros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-block:22px;border:1px solid #ffffff40}.gros>div{padding:14px 12px}.gros>div+div{border-left:1px solid #ffffff40}
+.gros b{display:block;font:700 clamp(34px,10vw,60px)/1 var(--titre)}.gros span{font:400 12.5px/1.4 var(--mono);display:block;margin-top:6px;color:#c9daec}
+.quantites th,.quantites td{border-color:#ffffff33}.quantites thead th{color:var(--cyan)}.quantites .somme>*{border-top:2px solid var(--cyan);font-weight:600}
+.quantites small{display:block;font-size:14px;font-weight:400;color:#c3d6ea}.quantites .note{color:#c3d6ea;margin-top:16px}
+#q-achat td,.quantites thead th{white-space:nowrap}.quantites .second{margin:48px 0 16px}.quantites .groupe th{border:0;padding-top:26px;font:600 22px/1.1 var(--titre);color:var(--cyan)}
+.compter{max-width:560px;margin-bottom:18px}#q-formules{margin-bottom:18px;justify-items:start}#q-formules .note{margin-top:0}#q-formules ul{margin:4px 0 0;padding-left:20px}
+.partie{margin:18px 0 0}.partie .choix button{padding:0 11px}#s-quantites .partie+.moments{margin-top:18px!important}
+.pertes{display:grid;gap:12px;margin-bottom:22px;max-width:560px}.quantites .choix{background:#ffffff14;border-color:#8ec6f5}.quantites .choix button+button{border-color:#8ec6f5}
+.actions{margin-top:24px;gap:12px}.quantites .bouton{border-color:#8ec6f5;background:#ffffff14;color:#fff}.quantites .bouton.plein{background:var(--bleu);border-color:var(--bleu)}.confirmer{color:#ffb27a;font-weight:600}
+</style>
+<section class="quantites" id="s-quantites" hidden><div class="cadre">
+ <h2><i class="no">04</i><span id="q-titre">Quantités</span></h2><p class="note" id="q-etat"></p>
+ <div class="ligne compter partie" hidden><span>Compter</span><div class="choix" id="q-partie" role="group" aria-label="Partie du bâtiment à compter"></div></div>
+ <div class="gros chiffres"><div><b id="g-pmp">–</b><span>PMP de bois dans les murs</span></div><div><b id="g-fermes">–</b><span>fermes de toit aux 24 po</span></div><div><b id="g-feuilles">–</b><span id="g-ou">feuilles de 4 × 8 au toit et aux murs</span></div></div>
+ <table class="chiffres"><thead><tr><th>Pièce</th><th>Qté</th><th>Pi lin.</th><th>PMP</th></tr></thead><tbody id="q-corps"></tbody></table>
+ <h2 class="second"><i class="no">05</i><span id="q-commande">À commander</span></h2>
+ <div class="ligne compter"><span>Compter selon</span><div class="choix" id="q-liste" role="group" aria-label="Façon de compter" hidden><button data-x="plan" aria-pressed="true">Pièces du plan</button><button data-x="formules" aria-pressed="false">Formules de métré</button></div></div>
+ <div class="bloc" id="q-formules" hidden><p class="note" id="q-source"></p><div id="q-ouvertes" hidden><p>Les formules attendent encore vos réponses à ces questions :</p><ul id="q-questions"></ul></div><button class="bouton" id="q-regles">Montrer les règles de calcul</button></div>
+ <div class="pertes" id="q-pertes"><div class="ligne"><span>Perte sur le bois</span><div class="choix" data-perte="bois" role="group" aria-label="Perte sur le bois"><button data-x="0">0 %</button><button data-x="5">5 %</button><button data-x="10">10 %</button><button data-x="15">15 %</button></div></div>
+ <div class="ligne"><span>Sur les panneaux</span><div class="choix" data-perte="panneaux" role="group" aria-label="Perte sur les panneaux"><button data-x="0">0 %</button><button data-x="5">5 %</button><button data-x="10">10 %</button><button data-x="15">15 %</button></div></div>
+ <div class="ligne"><span>Sur l'enveloppe</span><div class="choix" data-perte="enveloppe" role="group" aria-label="Perte sur l'enveloppe"><button data-x="0">0 %</button><button data-x="5">5 %</button><button data-x="10">10 %</button><button data-x="15">15 %</button></div></div></div>
+ <table class="chiffres"><thead><tr><th>Article</th><th id="q-net">Net</th><th id="q-total">À commander</th></tr></thead><tbody id="q-achat"></tbody></table>
+ <p class="note">Les pièces courtes sont regroupées dans les longueurs du commerce, avec un trait de scie de 1/8 po. Les linteaux de deux 2 × 10 servent d'exemple.</p>
+ <h2 class="second"><i class="no">06</i>Imprimer et envoyer</h2>
+ <p class="note" style="margin:0 0 16px">Les fiches de chantier contiennent le plan coté, une page par mur avec sa liste de coupe, les planchers, les escaliers et la commande, en format lettre.</p>
+ <div class="ligne compter partie" hidden><span>Imprimer</span><div class="choix" id="i-partie" role="group" aria-label="Partie du bâtiment à imprimer"></div></div>
+ <div class="moments actions" style="margin-top:0"><button class="bouton plein" id="f-pdf" hidden>Fiches de chantier en PDF</button><button class="bouton" id="c-pdf" hidden>Commande en PDF</button><button class="bouton" id="c-copier">Copier la commande</button></div>
+ <p class="note" id="c-etat" role="status"></p><p class="note" id="c-sans">Les fichiers PDF s'enregistrent depuis la page ouverte dans Claude.</p>
+</div></section>
+
+<style>
+.moteur{padding-block:40px 56px;display:grid;gap:18px}
+.faits{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px 24px;border-top:3px solid var(--bleu);padding-top:18px}
+.faits b{display:block;font:700 34px/1.05 var(--titre)}.faits span{font-size:15px;color:var(--doux);line-height:1.35;display:block}
+details{border-top:1px solid var(--trait)}details:last-of-type{border-bottom:1px solid var(--trait)}
+summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;font-weight:600;list-style:none}summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font:600 26px/1 var(--titre)}details[open]>summary::after{content:"–"}summary small{font-weight:400;color:var(--doux);margin-left:auto;font-size:14px;text-align:right;min-width:0;overflow-wrap:anywhere}
+pre{margin:0 0 14px;max-height:70vh;overflow:auto;background:var(--carte);border:1px solid var(--trait);padding:14px 16px;font:13.5px/1.6 var(--mono);tab-size:4}
+pre .c{color:light-dark(#5a6b80,#94a8c0)}pre .k{color:light-dark(#005a9e,#6cb8f6);font-weight:600}pre .s{color:light-dark(#b04a08,#ffb27a)}
+.pied{--g1:#ffffff12;--g2:#ffffff08;background:var(--quadrille),var(--marine);color:#fff;border-top:3px solid var(--orange)}.pied .cadre{display:flex;align-items:center;gap:14px;padding-block:26px calc(30px + env(safe-area-inset-bottom))}.pied .marque{width:44px;height:44px}.pied b{display:block;font:700 23px/1.1 var(--titre)}.pied a{font:400 13.5px/1.6 var(--mono);color:#8fd0ff}
+</style>
+<section class="cadre moteur"><h2><i class="no">07</i>Le moteur est écrit en Blood</h2>
+ <p>Murs, toiture, listes de coupe, quantités et image sont calculés par un seul module, dans votre appareil. La page redresse votre tracé, vérifie que les cotes ferment et affiche les résultats.</p>
+ <div class="faits chiffres" id="faits"></div>
+ <p class="note">Blood est un langage en pré-alpha, publié le 22 décembre 2026 : <a href="https://blood-lang.org">blood-lang.org</a>. Ce programme aide à dessiner et à compter. Il ne remplace ni un plan pour construction ni un calcul de structure.</p>
+ <h3>Le code complet</h3><div id="sources"></div>
+</section>
+<footer class="pied"><div class="cadre"><svg class="marque" viewBox="0 0 134 134" aria-hidden="true"><path d="M4 70V38L67 5l63 33v91H86M4 77v56M22 133l26-55 27 55M31 116h34" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><path d="M57 29h8v8h-8zM68 29h8v8h-8zM57 40h8v8h-8zM68 40h8v8h-8z" fill="currentColor"/></svg><p><b>Gracieuseté de Constructo&nbsp;AI</b><a href="https://constructoai.ca/" target="_blank" rel="noopener">constructoai.ca</a></p></div></footer>
+</main>
+
+<style>
+.clavier{position:fixed;inset:auto 0 0;z-index:9;background:var(--fond);border-top:3px solid var(--orange);box-shadow:0 -10px 30px #0003;padding:10px 12px calc(12px + env(safe-area-inset-bottom))}
+.clavier>div{max-width:520px;margin:0 auto}
+.valeur{display:grid;grid-template-columns:auto repeat(3,1fr) auto;gap:8px;align-items:center;margin-bottom:9px}
+.valeur .case{display:flex;align-items:baseline;justify-content:center;gap:5px;min-height:48px;border:2px solid var(--trait);background:var(--carte);padding:0 4px;color:var(--doux)}
+.valeur .case b{font:700 27px/44px var(--titre);color:var(--encre)}.valeur.devine .case b{color:var(--doux);font-weight:500}.valeur .case[aria-pressed=true]{border-color:var(--orange)}
+.valeur .fermer{border:0;background:none;width:44px;height:44px;font-size:26px;line-height:1}
+.fractions{display:grid;grid-template-columns:repeat(8,1fr);gap:4px;margin-bottom:8px}
+.fractions button{min-height:38px;border:1px solid var(--trait);background:var(--carte);font:600 15px/1 var(--titre);padding:0}.fractions button[aria-pressed=true]{background:var(--bleu);color:#fff}
+.angles{display:grid;grid-template-columns:40px 52px 40px repeat(4,1fr);gap:4px;align-items:center;margin-bottom:8px}.angles b{text-align:center;font:700 20px/1 var(--titre)}.angles button{min-height:38px;border:1px solid var(--trait);background:var(--carte);font:600 16px/1 var(--titre);padding:0}.angles button[aria-pressed=true]{background:var(--bleu);color:#fff}
+.touches{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.touches button{min-height:46px;border:1px solid var(--trait);background:var(--carte);font:600 23px/1 var(--titre)}
+.touches .large{grid-column:span 2}.touches .suite{grid-row:span 2;background:var(--bleu);color:#fff;border-color:var(--bleu)}.touches .petite{font-size:18px}
+@media(max-height:660px){.touches button{min-height:40px}.fractions button{min-height:34px}.valeur{margin-bottom:6px}.valeur .case{min-height:44px}.valeur .case b{line-height:40px}.clavier{padding-block:7px calc(8px + env(safe-area-inset-bottom))}}
+</style>
+<div class="clavier" id="clavier" hidden role="dialog" aria-label="Saisie d'une cote"><div>
+ <p class="note" id="k-titre" hidden></p>
+ <div class="valeur chiffres" id="k-valeur"><span class="pastille" id="k-lettre">A</span><button class="case" data-c="pi"><b id="k-pi">0</b>pi</button><button class="case" data-c="po"><b id="k-po">0</b>po</button><button class="case" data-c="fr"><b id="k-fr">0</b></button><button class="fermer" id="k-fermer" aria-label="Fermer">×</button></div>
+ <div class="angles" id="k-angles" hidden role="group" aria-label="Angle du mur avec l'horizontale du plan"><button data-g="-1" aria-label="Un degré de moins">−</button><b id="k-degres">45°</b><button data-g="1" aria-label="Un degré de plus">+</button><button data-a="22.5">22,5°</button><button data-a="30">30°</button><button data-a="45">45°</button><button data-a="60">60°</button></div>
+ <div class="fractions" id="k-fractions"></div>
+ <div class="touches" id="k-touches"><button>1</button><button>2</button><button>3</button><button data-k="efface" aria-label="Effacer un chiffre">⌫</button><button>4</button><button>5</button><button>6</button><button data-k="pipo" class="petite">pi → po</button><button>7</button><button>8</button><button>9</button><button data-k="suite" class="suite">Suivant</button><button data-k="vider" class="petite">Vider</button><button class="large">0</button></div>
+</div></div>
+
+<style>
+.voile{position:fixed;inset:0;z-index:12;background:#0a121ab3;display:flex;align-items:flex-end;justify-content:center}
+.tiroir{background:var(--fond);width:100%;max-width:620px;max-height:86svh;overflow:auto;border-top:3px solid var(--orange);padding:16px 18px calc(20px + env(safe-area-inset-bottom));display:grid;gap:14px}
+@media(min-width:760px){.voile{align-items:center}}
+.tiroir .fermer{border:0;background:none;width:44px;height:44px;font-size:28px;line-height:1}
+#pr-liste{list-style:none;margin:0;padding:0}#pr-liste li{display:grid;grid-template-columns:1fr 48px;border-top:1px solid var(--trait)}#pr-liste li[aria-current]{background:var(--creux)}
+.ouvrir{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:center;min-height:62px;border:0;background:none;text-align:left;padding:6px 4px}.ouvrir svg{width:44px;height:44px}.ouvrir path{fill:var(--carte);stroke:var(--lien);stroke-width:2.4}
+.ouvrir b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ouvrir small{color:var(--doux);font-size:14px}
+.plus{border:0;background:none}.plus svg{width:20px;fill:currentColor}
+.menu{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:2px 4px 12px}.menu button{min-height:44px;padding:0 14px;border:1px solid var(--trait);background:var(--carte)}.menu input{flex:1 1 180px;min-height:44px;font:inherit;font-size:16px;color:inherit;background:var(--carte);border:1px solid var(--bleu);padding:0 12px}
+</style>
+<div class="voile" id="projets" hidden role="dialog" aria-modal="true" aria-label="Vos plans"><div class="tiroir"><div class="ligne"><h2>Vos plans</h2><button class="fermer" id="pr-fermer" aria-label="Fermer">×</button></div><button class="bouton plein" id="pr-nouveau">Nouveau plan</button><ul id="pr-liste"></ul><p class="note" id="pr-note"></p></div></div>
+
+<script id="ouvrier" type="text/plain">
+// Un ouvrier par cœur : chacun possède sa copie du module Blood et calcule ses lignes de l'image.
+function ouvrier(port){
+  let CP=0,CN=0,x,T,k,n,pp,pr,pn,pv,pi0,pt,np=0,nr=0,cle=-1,cleA='',tache=0,ps=0,cs=0,pi=0,ci=0;
+  const canal=new MessageChannel();let reprise;canal.port1.onmessage=()=>reprise();
+  const souffle=()=>new Promise(r=>{reprise=r;canal.port2.postMessage(0)});
+  const al=t=>{const p=x.blood_alloc(t,16)>>>0;if(!p)throw new Error('mémoire');return p};
+  function regler(m){
+    if(m.cle!==cle){
+      // Les tampons grandissent avec la maison : un nœud pour deux pièces suffit toujours.
+      if(m.pieces>CP){if(CP){x.blood_free(pp,T[0]*CP);x.blood_free(pr,T[1]*CP);x.blood_free(pn,T[2]*CN)}CP=Math.ceil(m.pieces*1.3)+500;CN=Math.ceil(CP*.6);pp=al(T[0]*CP);pr=al(T[1]*CP);pn=al(T[2]*CN)}
+      const E=[];let ou=pt;for(const d of[m.contour,m.pignons,m.baies,m.cloisons,m.escaliers,m.options]){new(d instanceof Uint32Array?Uint32Array:Float32Array)(x.memory.buffer,ou,d.length).set(d);E.push(ou,d.length);ou+=d.length*4}
+      np=Math.min(CP,x.c_batir(...E,pp,CP,pi0,90));cle=m.cle;cleA=''}
+    const a=m.av+'|'+m.lampe;if(cleA!==a){nr=x.c_assembler(pp,np,m.av,m.lampe,pr,CP,pn,CN);cleA=a}
+    x.c_vue(pv,m.w,m.h,k,n,pi0,90,m.j,m.heure,m.cad,m.niveau,m.tour,m.site,m.loupe.k,m.loupe.x,m.loupe.y);
+    const nl=x.c_lignes(pv),q=m.w*nl;
+    if(q*12>cs){if(ps)x.blood_free(ps,cs);cs=q*12;ps=al(cs)}
+    if(q*4>ci){if(pi)x.blood_free(pi,ci);ci=q*4;pi=al(ci)}
+    new Float32Array(x.memory.buffer,ps,q*3).fill(0);
+    return{nl,q};
+  }
+  function livrer(m,d,ech,rayons,ms){
+    x.c_developper(ps,d.q*3,Math.max(1,ech),pi,d.q*4);
+    const b=x.memory.buffer.slice(pi,pi+d.q*4);
+    port.postMessage({t:'bande',id:m.id,k,ech,b,w:m.w,h:m.h,rayons,ms},[b]);
+  }
+  port.onmessage=async ev=>{
+    const m=ev.data;
+    try{
+      if(m.t==='init'){
+        x=new WebAssembly.Instance(m.module,{}).exports;if(x.__wasm_call_ctors)x.__wasm_call_ctors();
+        k=m.k;n=m.n;const p=al(32);x.c_tailles(p,5);T=[...new Uint32Array(x.memory.buffer,p,5)];
+        pv=al(T[3]);pi0=al(512);pt=al(131072);port.postMessage({t:'pret',k});return}
+      if(m.t==='stop'){tache=-1;return}
+      tache=m.id;const d=regler(m);
+      if(m.apercu){const t0=performance.now(),r=Number(x.c_rendre(pv,pn,CN,pr,nr,0,0,d.nl,ps,d.q*3));livrer(m,d,0,r,performance.now()-t0);return}
+      let ech=0,rayons=0,pas=8,dernier=performance.now();const t0=dernier;
+      while(ech<m.max){
+        ech++;
+        for(let a=0;a<d.nl;){
+          const u=performance.now(),b=Math.min(a+pas,d.nl);
+          rayons+=Number(x.c_rendre(pv,pn,CN,pr,nr,ech,a,b,ps,d.q*3));a=b;
+          const v=performance.now()-u;await souffle();if(tache!==m.id)return;
+          if(v<12&&pas<256)pas*=2;else if(v>45&&pas>8)pas/=2;
+        }
+        const mt=performance.now();
+        if(ech<5||mt-dernier>420||ech===m.max){dernier=mt;livrer(m,d,ech,rayons,mt-t0)}
+      }
+    }catch(e){port.postMessage({t:'panne',m:String(e)})}
+  };
+}
+</script>
+<script src="dessin.js"></script>
+<script src="pdf.js"></script>
+<script src="fiches.js"></script><script src="formules.js"></script>
+<script src="projets.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

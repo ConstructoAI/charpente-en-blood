@@ -1,0 +1,10 @@
+/// Une maison à ossature de bois : géométrie, soleil, image et quantités.
+/// Aucun accès au système : le module ne fait que calculer.
+Package {
+    name: "charpente"
+    version: "0.1.0"
+    entry: "charpente.version"
+    caps: []
+    test_deps: [Dep { name: "verify", source: .Blood }]
+    ffi: Ffi { symbols: ["c_*"] }
+}

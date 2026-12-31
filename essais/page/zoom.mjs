@@ -1,0 +1,17 @@
+// Pincer, déplacer, boutons, tracé dans le plan grossi, élévation, vue 3D.
+import {ouvrir} from "./commun.mjs"; const {p,c,cote,fin}=await ouvrir({w:390,h:760,theme:process.argv[2]||"light",port:8135});const cdp=await c.newCDPSession(p);
+const T=(type,pts)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints:pts.map(([x,y],id)=>({x,y,id}))});
+async function pincer(c0,d0,c1,d1){const P=(c,d)=>[[c[0]-d,c[1]-d*.4],[c[0]+d,c[1]+d*.4]];await T("touchStart",[P(c0,d0)[0]]);await T("touchStart",P(c0,d0));for(let i=1;i<=10;i++){const t=i/10;await T("touchMove",P([c0[0]+(c1[0]-c0[0])*t,c0[1]+(c1[1]-c0[1])*t],d0+(d1-d0)*t))}await T("touchEnd",[]);await p.waitForTimeout(150)}
+const mur=async i=>p.evaluate(i=>{const l=document.querySelectorAll("#plan .prise[data-mur]")[i];return[l.x1,l.y1,l.x2,l.y2].map(v=>Math.round(v.baseVal.value))},i);
+await p.locator('[data-n="L"]').tap();await p.waitForTimeout(100);await p.tap("#k-fermer");const b=await p.locator("#plan").boundingBox();console.log("cadre",b,"mur A",await mur(0));
+await p.screenshot({path:"z1.png"});await pincer([200,280],40,[200,280],100);console.log("pincé ×2,5",await mur(0),"défilement",await p.evaluate(()=>scrollY));await p.screenshot({path:"z2.png"});
+await pincer([200,280],60,[260,330],60);console.log("déplacé à deux doigts",await mur(0));
+await T("touchStart",[[200,300]]);for(let i=1;i<=8;i++)await T("touchMove",[[200-i*6,300-i*4]]);await T("touchEnd",[]);await p.waitForTimeout(100);console.log("glissé à un doigt",await mur(0),"clavier fermé",!(await p.isVisible("#clavier")));
+await p.tap('#z-plan [data-z="0"]');await p.waitForTimeout(80);console.log("tout voir",await mur(0));await p.tap('#z-plan [data-z="+"]');console.log("bouton +",await mur(0));await p.waitForTimeout(500);
+{const q=await p.locator('#plan g[data-mur="1"] rect').boundingBox();await p.touchscreen.tap(q.x+q.width/2,q.y+q.height/2)}await p.waitForTimeout(80);console.log("toucher une lettre ouvre le clavier",await p.isVisible("#clavier"),"mur A",await mur(0));await p.tap("#k-fermer");
+// Tracé d'un mur intérieur dans le plan agrandi.
+await p.tap('[data-vue="cloisons"]');await p.tap('#z-plan [data-z="+"]');const m=await p.evaluate(()=>{const r=document.querySelector("#plan .mur").getBoundingClientRect();return[r.x,r.y,r.width,r.height]});console.log("emprise",m.map(Math.round));
+await T("touchStart",[[m[0]+m[2]*.3,m[1]+16]]);for(let i=1;i<=20;i++)await T("touchMove",[[m[0]+m[2]*.3+Math.sin(i)*2,m[1]+16+(m[3]*.44)*i/20]]);await T("touchEnd",[]);await p.waitForTimeout(150);console.log("mur tracé en zoom:",await p.textContent("#m-titre"),"|",await p.textContent("#cl-cotes"));await p.screenshot({path:"z3.png"});
+await p.locator("#z-elev").scrollIntoViewIfNeeded();await p.tap('#z-elev [data-z="+"]');await p.tap('#z-elev [data-z="+"]');console.log("élévation",await p.evaluate(()=>[document.querySelector("#elev").clientWidth,document.querySelector(".defile").clientWidth,document.documentElement.scrollWidth-innerWidth]));await p.screenshot({path:"z4.png"});
+await p.evaluate(()=>scrollTo(0,0));await p.tap('[data-o="maison"]');await p.waitForTimeout(1500);await p.screenshot({path:"z5.png"});await pincer([200,250],40,[200,250],140);await p.waitForTimeout(2500);console.log("3D, tout voir visible",await p.isVisible('#z-vue [data-z="0"]'));await p.screenshot({path:"z6.png"});
+await p.tap('#vues [data-v="1"]');await p.waitForTimeout(400);console.log("changer de vue remet à 1",!(await p.isVisible('#z-vue [data-z="0"]')));await fin();

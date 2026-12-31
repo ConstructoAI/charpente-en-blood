@@ -1,0 +1,6 @@
+// La page ouverte seule dans Chrome, sans Claude autour : les PDF passent par les téléchargements du navigateur.
+import {ouvrir} from "./commun.mjs"; import fs from "node:fs"; const {p,fin}=await ouvrir({w:412,h:800,theme:"light",port:8171,faux:false});
+await p.locator('[data-n="L"]').tap();await p.waitForTimeout(200);await p.tap("#k-fermer");await p.locator('#s-t [data-x="1"]').tap();await p.waitForTimeout(200);
+await p.locator("#f-pdf").scrollIntoViewIfNeeded();await p.waitForTimeout(200);console.log("boutons visibles",await p.isVisible("#f-pdf"),await p.isVisible("#c-pdf"),"note cachée",!(await p.isVisible("#c-sans")));await p.screenshot({path:"i1.png"});
+for(const b of["#f-pdf","#c-pdf"]){const[d]=await Promise.all([p.waitForEvent("download",{timeout:8000}),p.tap(b)]);const f=d.suggestedFilename();await d.saveAs(f);const o=fs.readFileSync(f);console.log(d.suggestedFilename(),o.length,o.subarray(0,8).toString(),"|",await p.textContent("#c-etat"))}
+await p.locator('#q-liste [data-x="formules"]').tap();await p.waitForTimeout(200);console.log(await p.textContent("#q-source"));await p.locator("#q-liste").scrollIntoViewIfNeeded();await p.evaluate(()=>scrollBy(0,-120));await p.waitForTimeout(150);await p.screenshot({path:"i2.png"});await fin();

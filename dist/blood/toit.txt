@@ -1,0 +1,629 @@
+/// Le toit : des fermes préfabriquées là où l'aile est régulière ; des chevrons, des arêtiers et des noues ailleurs.
+/// Les parties en chevrons sont schématiques : leurs sections restent à confirmer par un calcul de structure.
+namespace charpente
+
+pub const ENTRAXE_FERMES: f32 = 24.0
+
+@derive(Copy)
+pub struct Toit {
+    /// Dessus des murs.
+    pub zt: f32
+    pub s: f32
+    /// Longueur en pente pour un pouce en plan.
+    pub biais: f32
+    /// Dessus de la structure du toit, au droit de la face extérieure des murs.
+    pub base: f32
+    /// Vrai si des chevrons côtoient les fermes : leurs dessus doivent s'aligner.
+    pub mixte: bool
+    /// Débords, à l'horizontale : aux égouts, puis aux pignons.
+    pub egout: f32
+    pub rive: f32
+}
+
+pub fn toit(p: Plan, c: Vec<Cote>) -> Toit {
+    let biais = std.f32.sqrt(1.0 + p.pente * p.pente)
+    let zt = p.haut_murs()
+    let pignons: u32 = 0
+    for q in c { if q.pignon { pignons += 1 } }
+    let mixte = !(c.len() == 4 && pignons == 2)
+    // Chevron 2 × 8 entaillé de 3 1/2 po sur la sablière ; sinon, ferme posée à même la sablière.
+    let base = if mixte { zt - 3.5 * p.pente + L8 * biais } else { zt + L4 * biais }
+    Toit { zt, s: p.pente, biais, base, mixte, egout: p.egout, rive: p.saillie() }
+}
+
+/// Débord aux pignons ; en dessous de 4 po, il ne reste pas la place d'un chevron de rive et le toit s'arrête au mur.
+@inline pub fn Plan.saillie(p: Plan) -> f32 { if p.rive < 4.0 { 0.0 } else { p.rive } }
+
+/// De combien la ferme de pignon s'abaisse, à la verticale, pour laisser passer les traverses de rive.
+@inline fn Toit.baisse(t: Toit) -> f32 { if t.rive > 0.0 { EP * t.biais } else { 0.0 } }
+
+/// Le plan du versant d'un côté, relevé de `plus`.
+fn Toit.pente_de(t: Toit, q: Cote, plus: f32) -> Pente {
+    let px = -t.s * q.uy
+    let py = t.s * q.ux
+    Pente { z0: t.base + plus - px * q.x - py * q.y, px, py }
+}
+
+/// Une ferme : sa portée part de la face extérieure du mur `i`, à `u`, et rejoint le mur opposé.
+@derive(Copy)
+pub struct Ferme { i: u64, u: f32, j: u64, v: f32, portee: f32, pignon: bool }
+
+/// Avant-toit au droit de `u`, écourté près d'une noue.
+fn Toit.queue(t: Toit, q: Cote, u: f32) -> f32 {
+    let r = t.egout
+    if q.rentrant0 { r = std.f32.min(r, (u - EP * 0.5) / -q.biais0) }
+    if q.rentrant1 { r = std.f32.min(r, (q.long - u - EP * 0.5) / -q.biais1) }
+    std.f32.max(r, 0.0)
+}
+
+/// Les positions aux 24 po, mesurées depuis le coin du bâtiment, qui tombent entre `a` et `b` le long du côté.
+fn positions(q: Cote, a: f32, b: f32) -> Vec<f32> {
+    let (g0, sens) = q.repere()
+    let lo = std.f32.min(g0 + sens * a, g0 + sens * b)
+    let hi = std.f32.max(g0 + sens * a, g0 + sens * b)
+    let out: Vec<f32> = []
+    let k = std.f32.ceil((lo - 0.01) / ENTRAXE_FERMES)
+    while k * ENTRAXE_FERMES <= hi + 0.01 {
+        out.push((k * ENTRAXE_FERMES - g0) * sens)
+        k += 1.0
+    }
+    out
+}
+
+pub fn trouver_fermes(c: Vec<Cote>, h: Toiture) -> Vec<Ferme> {
+    let out: Vec<Ferme> = []
+    let n = c.len()
+    for i in 0..n {
+        let q = c[i]
+        if q.pignon {
+            out.push(Ferme { i, u: 0.0, j: i, v: q.long, portee: q.long, pignon: true })
+            continue
+        }
+        // Un seul des deux murs opposés porte l'inscription.
+        if q.repere().1 < 0.0 { continue }
+        let avant = c[(i + n - 1) % n].pignon
+        let apres = c[(i + 1) % n].pignon
+        for u in positions(q, 0.0, q.long) {
+            if avant && u < EP * 1.5 + 0.1 { continue }
+            if apres && u > q.long - EP * 1.5 - 0.1 { continue }
+            if h.versants[i].en(q.long, u) is .Some(r) {
+                if r.0 > 0.01 { continue }
+                let (x, y) = q.point(u, 0.0)
+                for j in 0..n {
+                    let o = c[j]
+                    if o.pignon || o.ux * q.ux + o.uy * q.uy > -0.99999 { continue }
+                    let portee = -(o.x - x) * q.uy + (o.y - y) * q.ux
+                    let v = (x - o.x) * o.ux + (y - o.y) * o.uy
+                    if portee < 48.0 || v < -0.01 || v > o.long + 0.01 { continue }
+                    if std.f32.abs(r.1 - portee * 0.5) > 0.2 { continue }
+                    if h.versants[j].en(o.long, borne(v, 0.01, o.long - 0.01)) is .Some(r2) {
+                        if r2.0 < 0.01 && std.f32.abs(r2.1 - portee * 0.5) < 0.2 {
+                            out.push(Ferme { i, u, j, v, portee, pignon: false })
+                            break
+                        }
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Une âme : bande de 3 1/2 po coupée à plat sur l'entrait et en biais sous l'arbalétrier (z = zh + s * b).
+fn ame(yb: f32, yh: f32, zb: f32, zh: f32, s: f32) -> ([f32; 4], [f32; 4]) {
+    let dy = yh - yb
+    let dz = zh + s * yh - zb
+    let k = 1.0 / std.f32.sqrt(dy * dy + dz * dz)
+    let uy = dy * k
+    let uz = dz * k
+    let o = L4 * 0.5
+    let tg = (zh + s * (yb - uz * o) - zb - uy * o) / (uz - s * uy)
+    let td = (zh + s * (yb + uz * o) - zb + uy * o) / (uz - s * uy)
+    (
+        [yb - uz * o - uy * (uy * o / uz), yb + uz * o + uy * (uy * o / uz), yb + uz * o + uy * td, yb - uz * o + uy * tg],
+        [zb, zb, zb - uy * o + uz * td, zb + uy * o + uz * tg],
+    )
+}
+
+/// Un arbalétrier : le débord, puis la partie au-dessus de la maison, qui ne descend jamais sous la sablière.
+fn arbaletrier(mut out: Vec<Piece>, p: Plan2, b0: f32, z0: f32, b1: f32, z1: f32, c: f32, zt: f32, e0: f32, e1: f32, rang: u32) {
+    let (a, za, b, zb) = if b0 < b1 { (b0, z0, b1, z1) } else { (b1, z1, b0, z0) }
+    if std.f32.min(z0, z1) >= zt - 0.001 {
+        out.push(planche(p, [a, b, b, a], [za, zb, zb + c, za + c], e0, e1, .Ferme, 4, ETAPE_TOIT, rang))
+        return
+    }
+    let coins: Vec<(f32, f32)> = [(a, za), (b, zb), (b, zb + c), (a, za + c)]
+    out.push(profil(p, sommets(rogner(coins, 0.0, -1.0, -zt)), e0, e1, .Ferme, v3(p.u.x * (b - a), p.u.y * (b - a), zb - za), 4, ETAPE_TOIT, rang))
+}
+
+fn poser_ferme(mut out: Vec<Piece>, t: Toit, p: Plan2, w: f32, e0: f32, e1: f32, gauche: f32, droite: f32, rang: u32, pignon: bool) {
+    let s = t.s
+    let c = L4 * t.biais
+    let zt = t.zt
+    let zh = t.base - c - (if pignon { t.baisse() } else { 0.0 })
+    let zb = zt + L4
+    let zf = zh + s * w * 0.5
+    let a = (L4 - (zh - zt)) / s
+    // Entrait, puis les deux arbalétriers.
+    if zh >= zt - 0.001 {
+        out.push(planche(p, [0.0, w, w - a, a], [zt, zt, zb, zb], e0, e1, .Ferme, 4, ETAPE_TOIT, rang))
+        out.push(planche(p, [-gauche, w * 0.5, w * 0.5, -gauche], [zh - s * gauche, zf, zf + c, zh - s * gauche + c], e0, e1, .Ferme, 4, ETAPE_TOIT, rang))
+        out.push(planche(p, [w * 0.5, w + droite, w + droite, w * 0.5], [zf, zh - s * droite, zh - s * droite + c, zf + c], e0, e1, .Ferme, 4, ETAPE_TOIT, rang))
+    } else {
+        // Ferme abaissée : au-dessus du mur, l'arbalétrier est taillé au niveau de la sablière.
+        let b0 = (zt - zh) / s
+        out.push(planche(p, [b0, w - b0, w - a, a], [zt, zt, zb, zb], e0, e1, .Ferme, 4, ETAPE_TOIT, rang))
+        arbaletrier(mut out, p, 0.0, zh, w * 0.5, zf, c, zt, e0, e1, rang)
+        arbaletrier(mut out, p, w, zh, w * 0.5, zf, c, zt, e0, e1, rang)
+        // Le débord repart devant le panneau du mur d'à côté.
+        let j = EP_MUR + 0.06
+        let zj = zh - s * j
+        if gauche > 2.0 { out.push(planche(p, [-gauche, -j, -j, -gauche], [zh - s * gauche, zj, zj + c, zh - s * gauche + c], e0, e1, .Ferme, 4, ETAPE_TOIT, rang)) }
+        if droite > 2.0 { out.push(planche(p, [w + j, w + droite, w + droite, w + j], [zj, zh - s * droite, zh - s * droite + c, zj + c], e0, e1, .Ferme, 4, ETAPE_TOIT, rang)) }
+    }
+    let o = L4 * 0.5
+    let petite = w < 120.0 || s * w * 0.5 < 30.0
+    if pignon || petite {
+        // Ferme de pignon : des montants aux 24 po. Petite portée : un seul poinçon.
+        let y = if pignon { ENTRAXE_FERMES } else { w * 0.5 }
+        while y < w {
+            let g = y - o
+            let d = y + o
+            let zg = zh + s * std.f32.min(g, w - g)
+            let zd = zh + s * std.f32.min(d, w - d)
+            if std.f32.min(zg, zd) > zb + 2.0 { out.push(planche(p, [g, d, d, g], [zb, zb, zd, zg], e0, e1, .Ferme, 4, ETAPE_TOIT, rang)) }
+            y += if pignon { ENTRAXE_FERMES } else { w }
+        }
+        return
+    }
+    let tiers = w / 3.0
+    let courte = ame(tiers - 3.0, w * 0.25, zb, zh, s)
+    let ecart: f32 = 1.0
+    while courte.0[1] > tiers - 0.03 && ecart < 24.0 {
+        courte = ame(tiers - ecart, w * 0.25, zb, zh, s)
+        ecart += 0.125
+    }
+    let longue = ame(tiers + 3.0, w * 0.5 - 3.0, zb, zh, s)
+    let pied: f32 = 1.0
+    let tete: f32 = 1.0
+    loop (n: u64 = 0) {
+        longue = ame(tiers + pied, w * 0.5 - tete, zb, zh, s)
+        let bon_pied = longue.0[0] >= tiers + 0.03
+        let bonne_tete = std.f32.max(longue.0[2], longue.0[3]) <= w * 0.5 - 0.03
+        if (bon_pied && bonne_tete) || n > 400 { break }
+        if !bon_pied { pied += 0.125 }
+        if !bonne_tete { tete += 0.125 }
+        continue(n + 1)
+    }
+    for q in [courte, longue] {
+        out.push(planche(p, q.0, q.1, e0, e1, .Ferme, 4, ETAPE_TOIT, rang))
+        out.push(planche(p, [w - q.0[1], w - q.0[0], w - q.0[3], w - q.0[2]], [q.1[1], q.1[0], q.1[3], q.1[2]], e0, e1, .Ferme, 4, ETAPE_TOIT, rang))
+    }
+}
+
+/// Les lignes du toit vues de dessus.
+@repr(u32) @derive(Copy, Eq, Show)
+pub enum Ligne2 { Faite, Aretier, Noue }
+
+@repr(C) @derive(Copy)
+pub struct Arete {
+    pub x0: f32
+    pub y0: f32
+    /// Avancée au départ, à l'arrivée : elle donne la hauteur.
+    pub t0: f32
+    pub x1: f32
+    pub y1: f32
+    pub t1: f32
+    pub sorte: Ligne2
+    /// Vrai si le départ est au coin d'un mur.
+    pub coin: u32
+}
+
+fn Arete.longueur(a: Arete) -> f32 {
+    let dx = a.x1 - a.x0
+    let dy = a.y1 - a.y0
+    std.f32.sqrt(dx * dx + dy * dy)
+}
+
+/// Longueur réelle, en pente.
+pub fn Arete.reelle(a: Arete, s: f32) -> f32 {
+    let l = a.longueur()
+    let dz = (a.t1 - a.t0) * s
+    std.f32.sqrt(l * l + dz * dz)
+}
+
+/// Avancée en plan d'une arête pour un pouce de montée du versant : 1,414 à un angle droit.
+@inline fn Arete.allonge(a: Arete) -> f32 { if a.t1 - a.t0 < 0.01 { 0.0 } else { a.longueur() / (a.t1 - a.t0) } }
+
+/// Faîtes, arêtiers et noues : les lignes entre deux versants qui ne sont pas dans le même plan.
+pub fn aretes(c: Vec<Cote>, h: Toiture) -> Vec<Arete> {
+    let out: Vec<Arete> = []
+    for r in h.traces {
+        let a = c[r.a.to_u64()]
+        let b = c[r.b.to_u64()]
+        if a.pignon || b.pignon || a.ux * b.ux + a.uy * b.uy > 0.99999 { continue }
+        let q = Arete { x0: r.x0, y0: r.y0, t0: r.t0, x1: r.x1, y1: r.y1, t1: r.t1, sorte: .Aretier, coin: if r.t0 < 0.01 { 1 } else { 0 } }
+        if q.longueur() < 1.0 { continue }
+        if r.t1 - r.t0 < 0.02 * q.longueur() { q.sorte = .Faite } else if r.rentrant { q.sorte = .Noue }
+        out.push(q)
+    }
+    out
+}
+
+/// Une longue pièce posée de chant le long d'une arête, entre `a` et `b` pouces de son départ.
+fn poser_arete(mut out: Vec<Piece>, t: Toit, r: Arete, a: f32, b: f32, chute: f32, genre: Genre, rang: u32) {
+    if b - a < 3.0 { return }
+    let l = r.longueur()
+    let dx = (r.x1 - r.x0) / l
+    let dy = (r.y1 - r.y0) / l
+    let g = t.s * (r.t1 - r.t0) / l
+    let px = g * dx
+    let py = g * dy
+    let z0 = t.base + t.s * r.t0 - chute - px * r.x0 - py * r.y0
+    let k = EP * 0.5
+    let xa = r.x0 + dx * a
+    let ya = r.y0 + dy * a
+    let xb = r.x0 + dx * b
+    let yb = r.y0 + dy * b
+    let coins = [(xa + dy * k, ya - dx * k), (xb + dy * k, yb - dx * k), (xb - dy * k, yb + dx * k), (xa - dy * k, ya + dx * k)]
+    out.push(tranche(coins, Pente { z0, px, py }, L10 * std.f32.sqrt(1.0 + g * g), genre, v3(dx, dy, g), 10, ETAPE_TOIT, rang))
+}
+
+/// Fin d'un chevron : au faîte, on laisse la demi-épaisseur de la faîtière ; à l'arêtier, sa demi-épaisseur en biais.
+fn bout(traits: Vec<Trait>, u: f32) -> f32 {
+    let q = trait_en(traits, u)
+    let p = q.pente()
+    q.en(u) - EP * 0.5 * std.f32.sqrt(1.0 + p * p)
+}
+
+pub fn poser_toit(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture) -> u32 {
+    let n = c.len()
+    let fermes = trouver_fermes(c, h)
+    let rang: u32 = 0
+    for f in fermes {
+        let q = c[f.i]
+        if f.pignon {
+            // Au nu extérieur du mur de pignon.
+            let p = Plan2 { o: v3(q.x, q.y, 0.0), u: v3(q.ux, q.uy, 0.0), e: v3(-q.uy, q.ux, 0.0) }
+            poser_ferme(mut out, t, p, q.long, 0.0, EP, t.egout, t.egout, rang, true)
+        } else {
+            let (x, y) = q.point(f.u, 0.0)
+            let p = Plan2 { o: v3(x, y, 0.0), u: v3(-q.uy, q.ux, 0.0), e: v3(-q.ux, -q.uy, 0.0) }
+            poser_ferme(mut out, t, p, f.portee, -EP * 0.5, EP * 0.5, t.queue(q, f.u), t.queue(c[f.j], f.v), rang, false)
+        }
+        rang += 1
+    }
+    if t.rive > 0.0 { for i in 0..n { if c[i].pignon { rang = poser_rive(mut out, t, c, i, rang) } } }
+    if !t.mixte { return rang }
+
+    for r in aretes(c, h) {
+        let l = r.longueur()
+        // Au coin d'un mur, la pièce se prolonge jusqu'au bout de l'avant-toit.
+        let depart = if r.coin == 1 { -t.egout * r.allonge() } else { 1.0 }
+        match r.sorte {
+            .Faite => {
+                // La faîtière ne sert qu'entre les fermes : on repère celles qui portent ce faîte.
+                let marques: Vec<f32> = [0.0, l]
+                let dx = (r.x1 - r.x0) / l
+                let dy = (r.y1 - r.y0) / l
+                for f in fermes {
+                    let q = c[f.i]
+                    let (x, y) = if f.pignon { q.point(f.portee * 0.5, EP * 0.5) } else { q.point(f.u, f.portee * 0.5) }
+                    let s = (x - r.x0) * dx + (y - r.y0) * dy
+                    let e = std.f32.abs((x - r.x0) * dy - (y - r.y0) * dx)
+                    if e < 1.0 && s > -1.0 && s < l + 1.0 { marques.push(s) }
+                }
+                marques.sort_by { a, b => if a < b { Ordering.Less } else if a > b { Ordering.Greater } else { Ordering.Equal } }
+                for k in 1..marques.len() {
+                    let a = marques[k - 1] + (if k == 1 { 0.0 } else { EP * 0.5 })
+                    let b = marques[k] - (if k == marques.len() - 1 { 0.0 } else { EP * 0.5 })
+                    if marques[k] - marques[k - 1] > ENTRAXE_FERMES + 0.6 || ((k == 1 || k == marques.len() - 1) && b - a > 3.0 && !pres_pignon(c, r, k == 1)) {
+                        poser_arete(mut out, t, r, a, b, EP * 0.5 * t.s, .Faitiere, rang)
+                        rang += 1
+                    }
+                }
+            }
+            .Aretier => {
+                // Les deux versants descendent de part et d'autre : le dessus de l'arêtier s'abaisse d'autant.
+                let k = r.allonge()
+                poser_arete(mut out, t, r, depart, l - 1.0, EP * 0.5 * std.f32.sqrt(std.f32.max(1.0 - 1.0 / (k * k), 0.0)) * t.s, .Aretier, rang)
+                rang += 1
+            }
+            .Noue => {
+                poser_arete(mut out, t, r, depart, l - 1.0, 0.0, .Noue, rang)
+                rang += 1
+            }
+        }
+    }
+
+    for i in 0..n {
+        let q = c[i]
+        if q.pignon { continue }
+        let traits = h.versants[i].haut
+        let noues = h.versants[i].bas
+        if traits.len() == 0 { continue }
+        let ua = h.versants[i].u0
+        let ub = h.versants[i].u1
+        let avant = c[(i + n - 1) % n].pignon
+        let apres = c[(i + 1) % n].pignon
+        let dessus = t.pente_de(q, 0.0)
+        for u in positions(q, ua, ub) {
+            if porte_ferme(fermes, i, u) { continue }
+            if avant && u < EP * 1.5 + 0.1 || apres && u > q.long - EP * 1.5 - 0.1 { continue }
+            let g = u - EP * 0.5
+            let d = u + EP * 0.5
+            let tg: f32 = 0.0
+            let td: f32 = 0.0
+            if u < 0.0 || u > q.long {
+                if noues.len() == 0 { continue }
+                let r = trait_en(noues, u)
+                let jeu = EP * 0.5 * std.f32.sqrt(1.0 + r.pente() * r.pente())
+                tg = r.en(g) + jeu
+                td = r.en(d) + jeu
+            } else {
+                tg = -t.queue(q, u)
+                td = tg
+            }
+            let hg = bout(traits, g)
+            let hd = bout(traits, d)
+            if std.f32.min(hg, hd) - std.f32.max(tg, td) < 5.0 { continue }
+            let coins = [q.point(g, tg), q.point(d, td), q.point(d, hd), q.point(g, hg)]
+            out.push(tranche(coins, dessus, L8 * t.biais, .Chevron, v3(-q.uy, q.ux, t.s), 8, ETAPE_TOIT, rang))
+            rang += 1
+        }
+    }
+    rang
+}
+
+/// Distance du nu du pignon à la première pièce de charpente parallèle, sur le versant du côté `i`.
+fn voisine(q: Cote, au_depart: bool) -> f32 {
+    let r: f32 = ENTRAXE_FERMES
+    for u in positions(q, 0.0, q.long) {
+        let d = if au_depart { u } else { q.long - u }
+        if d >= EP * 1.5 + 0.1 && (d < r || r == ENTRAXE_FERMES) { r = std.f32.min(r, d) }
+    }
+    r - EP * 0.5
+}
+
+/// La corniche d'un pignon, en porte-à-faux. Des 2 × 4 à plat, aux 24 po le long de la pente, partent de la ferme voisine,
+/// passent par-dessus la ferme de pignon, abaissée de leur épaisseur, et portent un chevron de rive.
+fn poser_rive(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, i: u64, rang0: u32) -> u32 {
+    let rang = rang0
+    let n = c.len()
+    let q = c[i]
+    let demi = q.long * 0.5
+    let e = v3(q.uy, -q.ux, 0.0)
+    let long = (demi + t.egout) * t.biais
+    let haut = L4 * t.biais
+    let z0 = t.base - t.s * t.egout
+    let zf = t.base + t.s * demi
+    for cote in 0..2u32 {
+        // Le premier versant part du bout gauche du pignon ; l'autre, en miroir, du bout droit.
+        let p = if cote == 0 { Plan2 { o: v3(q.x, q.y, 0.0), u: v3(q.ux, q.uy, 0.0), e } } else { Plan2 { o: v3(q.x + q.ux * q.long, q.y + q.uy * q.long, 0.0), u: v3(-q.ux, -q.uy, 0.0), e } }
+        let voisin = if cote == 0 { c[(i + n - 1) % n] } else { c[(i + 1) % n] }
+        let recul = voisine(voisin, cote == 1)
+        // Au bout d'un petit mur qui finit dans un angle rentrant, la noue limite la place derrière le pignon.
+        let noue: f32 = if cote == 0 && voisin.rentrant0 { -voisin.biais0 } else if cote == 1 && voisin.rentrant1 { -voisin.biais1 } else { 0.0 }
+        let place = voisin.long - 3.0
+        let fil = e
+        // La dernière s'arrête à la faîtière, qui occupe le milieu.
+        let dernier = long - L4 - EP * t.s - EP * 0.5 * t.biais - 0.1
+        let k: f32 = 0.0
+        while true {
+            let l = std.f32.min(k * 24.0, dernier)
+            let b = -t.egout + l / t.biais
+            let z = z0 + l * t.s / t.biais
+            // Un pas le long de la pente, puis un pas sous le toit.
+            let (db, dz) = (L4 / t.biais, L4 * t.s / t.biais)
+            let (nb, nz) = (EP * t.s / t.biais, -EP / t.biais)
+            let coins: Vec<(f32, f32)> = [(b + nb, z + nz), (b + db + nb, z + dz + nz), (b + db, z + dz), (b, z)]
+            let appui = std.f32.min(recul, place + noue * std.f32.min(b, 0.0))
+            if appui > 2.0 {
+                let r = profil(p, coins, -appui, t.rive - EP, .Traverse, fil, 4, ETAPE_TOIT, rang)
+                r.longueur = t.rive - EP + appui
+                out.push(r)
+                rang += 1
+            }
+            if l >= dernier { break }
+            k += 1.0
+            if k * 24.0 > dernier - 6.0 { k = 1.0e6 }
+        }
+        let b0 = if noue > 0.0 { std.f32.max(-t.egout, -(place + t.rive) / noue) } else { -t.egout }
+        let zb = t.base + t.s * b0
+        out.push(planche(p, [b0, demi, demi, b0], [zb - haut, zf - haut, zf, zb], t.rive - EP, t.rive, .Bordure, 4, ETAPE_TOIT, rang))
+        rang += 1
+    }
+    rang
+}
+
+/// Vrai si ce bout du faîte arrive à un pignon : la ferme de pignon s'y trouve déjà.
+fn pres_pignon(c: Vec<Cote>, r: Arete, debut: bool) -> bool {
+    let (x, y) = if debut { (r.x0, r.y0) } else { (r.x1, r.y1) }
+    for q in c {
+        if !q.pignon { continue }
+        let t = -(x - q.x) * q.uy + (y - q.y) * q.ux
+        let s = (x - q.x) * q.ux + (y - q.y) * q.uy
+        if std.f32.abs(t) < 3.0 && s > 0.0 && s < q.long { return true }
+    }
+    false
+}
+
+fn porte_ferme(fermes: Vec<Ferme>, i: u64, u: f32) -> bool {
+    for f in fermes {
+        if f.pignon { continue }
+        if f.i == i && std.f32.abs(f.u - u) < 0.5 || f.j == i && std.f32.abs(f.v - u) < 0.5 { return true }
+    }
+    false
+}
+
+// ── Panneaux de toit ────────────────────────────────────────────────────────────────────────
+
+/// Garde la partie du polygone où `a * u + b * t <= k`.
+pub fn rogner(p: Vec<(f32, f32)>, a: f32, b: f32, k: f32) -> Vec<(f32, f32)> {
+    let out: Vec<(f32, f32)> = []
+    let n = p.len()
+    for i in 0..n {
+        let (u, t) = p[i]
+        let (u2, t2) = p[(i + 1) % n]
+        let e = a * u + b * t - k
+        let e2 = a * u2 + b * t2 - k
+        if e <= 0.0 { out.push((u, t)) }
+        if (e < 0.0 && e2 > 0.0) || (e > 0.0 && e2 < 0.0) {
+            let f = e / (e - e2)
+            out.push((u + (u2 - u) * f, t + (t2 - t) * f))
+        }
+    }
+    out
+}
+
+/// Les sommets d'un polygone, sans ceux qui se confondent.
+pub fn sommets(p: Vec<(f32, f32)>) -> Vec<(f32, f32)> {
+    let out: Vec<(f32, f32)> = []
+    for s in p {
+        let n = out.len()
+        if n > 0 && std.f32.abs(out[n - 1].0 - s.0) + std.f32.abs(out[n - 1].1 - s.1) < 0.05 { continue }
+        out.push(s)
+    }
+    let n = out.len()
+    if n > 3 && std.f32.abs(out[0].0 - out[n - 1].0) + std.f32.abs(out[0].1 - out[n - 1].1) < 0.05 { let _ = out.try_pop() }
+    out
+}
+
+pub fn aire(p: Vec<(f32, f32)>) -> f32 {
+    let r: f32 = 0.0
+    for i in 0..p.len() {
+        let (u, t) = p[i]
+        let (u2, t2) = p[(i + 1) % p.len()]
+        r += u * t2 - u2 * t
+    }
+    r * 0.5
+}
+
+/// Couvre un versant de panneaux 4 × 8 perpendiculaires aux chevrons, joints décalés d'un rang à l'autre.
+pub fn couvrir(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, i: u64, rang0: u32) -> u32 {
+    let rang = rang0
+    let n = c.len()
+    let q = c[i]
+    let traits = h.versants[i].haut
+    let noues = h.versants[i].bas
+    if traits.len() == 0 { return rang }
+    let ua = h.versants[i].u0
+    let ub = h.versants[i].u1
+    // Au-delà d'un pignon voisin, le versant couvre le débord ; un autre versant le prolonge jusqu'au bout de l'avant-toit.
+    let avant = c[(i + n - 1) % n].pignon
+    let apres = c[(i + 1) % n].pignon
+    let k0: f32 = if avant { 0.0 } else { q.biais0 }
+    let k1: f32 = if apres { 0.0 } else { q.biais1 }
+    // Le versant, en tronçons où ses bords haut et bas sont droits.
+    let debut = std.f32.min(ua, if avant { -t.rive } else { -t.egout * std.f32.max(k0, 0.0) })
+    let fin = std.f32.max(ub, q.long + (if apres { t.rive } else { t.egout * std.f32.max(k1, 0.0) }))
+    let coupes: Vec<f32> = [ua, ub, 0.0, q.long, debut, fin]
+    // Près d'un angle rentrant, la noue atteint l'égout un peu plus loin le long du mur, si celui-ci est assez long.
+    if k0 < 0.0 && -t.egout * k0 < fin { coupes.push(-t.egout * k0) }
+    if k1 < 0.0 && q.long + t.egout * k1 > debut { coupes.push(q.long + t.egout * k1) }
+    for a in traits {
+        coupes.push(a.u0)
+        coupes.push(a.u1)
+    }
+    for a in noues {
+        coupes.push(a.u0)
+        coupes.push(a.u1)
+    }
+    coupes.sort_by { a, b => if a < b { Ordering.Less } else if a > b { Ordering.Greater } else { Ordering.Equal } }
+    let plus_haut: f32 = 0.0
+    for a in traits { plus_haut = std.f32.max(plus_haut, std.f32.max(a.t0, a.t1)) }
+    let dessus = t.pente_de(q, EP_TOIT * t.biais)
+    let (g0, sens) = q.repere()
+    let pas = 48.0 / t.biais
+    let r0 = -t.egout
+    let impair = false
+    while r0 < plus_haut - 0.3 {
+        let ta = r0 + 0.05
+        let tb = r0 + pas - 0.05
+        let decale: f32 = if impair { 48.0 } else { 0.0 }
+        let g_min = std.f32.min(g0 + sens * coupes[0], g0 + sens * coupes[coupes.len() - 1])
+        let g_max = std.f32.max(g0 + sens * coupes[0], g0 + sens * coupes[coupes.len() - 1])
+        let g = std.f32.floor((g_min - decale) / 96.0) * 96.0 + decale
+        while g < g_max {
+            let u0 = std.f32.min((g - g0) * sens, (g + 96.0 - g0) * sens)
+            let u1 = u0 + 96.0
+            let pose = false
+            for k in 1..coupes.len() {
+                if coupes[k] - coupes[k - 1] < 0.05 { continue }
+                let a = std.f32.max(coupes[k - 1], u0 + 0.06)
+                let b = std.f32.min(coupes[k], u1 - 0.06)
+                if b - a < 0.05 { continue }
+                let m = (coupes[k - 1] + coupes[k]) * 0.5
+                let poly: Vec<(f32, f32)> = [(a, ta), (b, ta), (b, tb), (a, tb)]
+                // Bord haut : arêtier prolongé au-delà d'un coin saillant, ou faîte et arêtiers du versant.
+                if m < 0.0 && k0 > 0.0 {
+                    poly = rogner(poly, -1.0 / k0, 1.0, 0.0)
+                } else if m > q.long && k1 > 0.0 {
+                    poly = rogner(poly, 1.0 / k1, 1.0, q.long / k1)
+                } else {
+                    let r = trait_en(traits, m)
+                    poly = rogner(poly, -r.pente(), 1.0, r.t0 - r.pente() * r.u0)
+                }
+                // Bord bas : la noue, prolongée sous l'avant-toit.
+                if (m < 0.0 && k0 < 0.0 || m > q.long && k1 < 0.0) && noues.len() > 0 {
+                    let r = trait_en(noues, m)
+                    poly = rogner(poly, r.pente(), -1.0, r.pente() * r.u0 - r.t0)
+                } else {
+                    if k0 < 0.0 { poly = rogner(poly, 1.0 / k0, -1.0, 0.0) }
+                    if k1 < 0.0 { poly = rogner(poly, -1.0 / k1, -1.0, -q.long / k1) }
+                }
+                if poly.len() < 3 || aire(poly) < 3.0 { continue }
+                // Un prisme compte au plus six côtés : une forme plus riche est coupée en deux.
+                let parts: Vec<Vec<(f32, f32)>> = []
+                if sommets(poly).len() > 6 {
+                    let milieu = (a + b) * 0.5
+                    parts.push(rogner(poly, 1.0, 0.0, milieu))
+                    parts.push(rogner(poly, -1.0, 0.0, -milieu))
+                } else {
+                    parts.push(poly)
+                }
+                for part in parts {
+                    let coins: Vec<(f32, f32)> = []
+                    for s in sommets(part) { coins.push(q.point(s.0, s.1)) }
+                    if coins.len() < 3 || coins.len() > 6 { continue }
+                    out.push(tranche(coins, dessus, EP_TOIT * t.biais, .PanneauToit, v3(q.ux, q.uy, 0.0), 0, ETAPE_PANNEAUX, rang))
+                    pose = true
+                }
+            }
+            if pose { rang += 1 }
+            g += 96.0
+        }
+        r0 += pas
+        impair = !impair
+    }
+    rang
+}
+
+/// Revêtement du triangle d'un pignon, jusqu'au toit.
+pub fn revetir_pignon(mut out: Vec<Piece>, t: Toit, q: Cote, no: u32, rang0: u32) -> u32 {
+    let rang = rang0
+    let p = Plan2 { o: v3(q.x, q.y, 0.0), u: v3(q.ux, q.uy, 0.0), e: v3(q.uy, -q.ux, 0.0) }
+    let demi = q.long * 0.5
+    let y: f32 = 0.0
+    let zb = t.zt + 0.06
+    let haut = t.base - t.baisse()
+    while y < demi - 0.5 {
+        let a = y + 0.06
+        let b = std.f32.min(y + 48.0, demi) - 0.06
+        let w = q.long
+        for q2 in [planche(p, [a, b, b, a], [zb, zb, haut + t.s * b, haut + t.s * a], 0.0, EP_MUR, .PanneauMur, 0, ETAPE_PANNEAUX, rang),
+            planche(p, [w - b, w - a, w - a, w - b], [zb, zb, haut + t.s * a, haut + t.s * b], 0.0, EP_MUR, .PanneauMur, 0, ETAPE_PANNEAUX, rang + 1)] {
+            let r = q2
+            r.mur = no
+            r.surface = (b - a) * (haut + t.s * (a + b) * 0.5 - zb)
+            r.fil = v3(q.ux, q.uy, 0.0)
+            // Hors élévation : seuls les murs y paraissent.
+            r.s0 = -1.0
+            r.s1 = -1.0
+            out.push(r)
+        }
+        rang += 2
+        y += 48.0
+    }
+    rang
+}

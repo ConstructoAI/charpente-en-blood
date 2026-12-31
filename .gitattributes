@@ -1,0 +1,4 @@
+# Mêmes fins de ligne partout : les scripts et le compilateur tournent sous Linux.
+* text=auto eol=lf
+*.wasm binary
+*.jpg binary

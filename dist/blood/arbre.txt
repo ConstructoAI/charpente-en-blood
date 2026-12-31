@@ -1,0 +1,250 @@
+/// Prépare la scène : chaque pièce devient un prisme, rangé dans un arbre de boîtes englobantes à quatre branches.
+namespace charpente
+
+/// Une pièce prête au calcul : huit demi-espaces unitaires, rangés par quatre.
+@repr(C) @derive(Copy)
+pub struct Prisme {
+    pub nx: [simd<f32, 4>; 2]
+    pub ny: [simd<f32, 4>; 2]
+    pub nz: [simd<f32, 4>; 2]
+    pub d: [simd<f32, 4>; 2]
+    pub fil: V3
+    pub teinte: f32
+    pub genre: Genre
+    pub reserve: [u32; 3]
+}
+
+/// Quatre boîtes, testées d'un seul coup. `fils` désigne un autre nœud ou une feuille.
+@repr(C) @derive(Copy)
+pub struct Noeud {
+    pub x0: simd<f32, 4>
+    pub x1: simd<f32, 4>
+    pub y0: simd<f32, 4>
+    pub y1: simd<f32, 4>
+    pub z0: simd<f32, 4>
+    pub z1: simd<f32, 4>
+    pub fils: [u32; 4]
+}
+
+pub const GRAND: f32 = 1.0e30
+pub const FEUILLE: u32 = 0x8000_0000
+/// Au plus tant de prismes par feuille.
+const PAR_FEUILLE: u64 = 3
+const TRANCHES: u64 = 12
+
+@derive(Copy)
+struct Boite { bas: V3, haut: V3 }
+
+const VIDE: Boite = Boite { bas: V3 { x: 1.0e30, y: 1.0e30, z: 1.0e30 }, haut: V3 { x: -1.0e30, y: -1.0e30, z: -1.0e30 } }
+
+@inline(always)
+fn Boite.avec(a: Boite, b: Boite) -> Boite {
+    Boite {
+        bas: v3(std.f32.min(a.bas.x, b.bas.x), std.f32.min(a.bas.y, b.bas.y), std.f32.min(a.bas.z, b.bas.z)),
+        haut: v3(std.f32.max(a.haut.x, b.haut.x), std.f32.max(a.haut.y, b.haut.y), std.f32.max(a.haut.z, b.haut.z)),
+    }
+}
+
+@inline(always)
+fn Boite.aire(a: Boite) -> f32 {
+    let e = a.haut.moins(a.bas)
+    if e.x < 0.0 { 0.0 } else { e.x * e.y + e.y * e.z + e.z * e.x }
+}
+
+@inline(always)
+fn Boite.axe(a: Boite, k: u32) -> f32 {
+    match k {
+        0 => a.bas.x + a.haut.x,
+        1 => a.bas.y + a.haut.y,
+        _ => a.bas.z + a.haut.z,
+    }
+}
+
+fn boite_piece(q: Piece, dz: f32) -> Boite {
+    Boite { bas: v3(q.bas.x, q.bas.y, q.bas.z + dz), haut: v3(q.haut.x, q.haut.y, q.haut.z + dz) }
+}
+
+/// Nombre pseudo-aléatoire entre 0 et 1, propre à un entier.
+@inline(always) @overflow(wrap)
+pub fn hasard(n: u32) -> f32 {
+    let h = n * 747796405 + 2891336453
+    let w = ((h >> ((h >> 28) + 4)) ^ h) * 277803737
+    ((w >> 22) ^ w).to_f32() * 2.3283064e-10
+}
+
+@inline(always) fn quatre(a: f32, b: f32, c: f32, d: f32) -> simd<f32, 4> { std.simd.f32x4.from_array([a, b, c, d]) }
+
+fn prisme_de(q: Piece, dz: f32, graine: u32) -> Prisme {
+    Prisme {
+        nx: [quatre(q.n[0].x, q.n[1].x, q.n[2].x, q.n[3].x), quatre(q.n[4].x, q.n[5].x, q.n[6].x, q.n[7].x)],
+        ny: [quatre(q.n[0].y, q.n[1].y, q.n[2].y, q.n[3].y), quatre(q.n[4].y, q.n[5].y, q.n[6].y, q.n[7].y)],
+        nz: [quatre(q.n[0].z, q.n[1].z, q.n[2].z, q.n[3].z), quatre(q.n[4].z, q.n[5].z, q.n[6].z, q.n[7].z)],
+        d: [
+            quatre(q.d[0] + q.n[0].z * dz, q.d[1] + q.n[1].z * dz, q.d[2] + q.n[2].z * dz, q.d[3] + q.n[3].z * dz),
+            quatre(q.d[4] + q.n[4].z * dz, q.d[5] + q.n[5].z * dz, q.d[6] + q.n[6].z * dz, q.d[7] + q.n[7].z * dz),
+        ],
+        fil: q.fil, teinte: hasard(graine), genre: q.genre, reserve: [0, 0, 0],
+    }
+}
+
+/// Coupe `ordre[a..b]` en deux là où les rayons auront le moins de boîtes à visiter.
+fn couper(boites: Vec<Boite>, mut ordre: [u32], a: u64, b: u64) -> u64 {
+    let c0 = v3(GRAND, GRAND, GRAND)
+    let c1 = v3(-GRAND, -GRAND, -GRAND)
+    for i in a..b {
+        let o = boites[ordre[i].to_u64()]
+        let c = o.bas.plus(o.haut)
+        c0 = v3(std.f32.min(c0.x, c.x), std.f32.min(c0.y, c.y), std.f32.min(c0.z, c.z))
+        c1 = v3(std.f32.max(c1.x, c.x), std.f32.max(c1.y, c.y), std.f32.max(c1.z, c.z))
+    }
+    let meilleur: f32 = GRAND
+    let choix_axe: u32 = 0
+    let choix: f32 = 0.0
+    for k in 0..3u32 {
+        let bas = match k { 0 => c0.x, 1 => c0.y, _ => c0.z }
+        let haut = match k { 0 => c1.x, 1 => c1.y, _ => c1.z }
+        if haut - bas < 0.01 { continue }
+        let pas = TRANCHES.to_f32() / (haut - bas)
+        let tranches: [Boite; 12] = [VIDE; 12]
+        let nombres: [u32; 12] = [0; 12]
+        for i in a..b {
+            let o = boites[ordre[i].to_u64()]
+            let t = std.num.min(((o.axe(k) - bas) * pas).to_u64(), TRANCHES - 1)
+            tranches[t] = tranches[t].avec(o)
+            nombres[t] += 1
+        }
+        // Coût de droite cumulé, puis balayage de gauche à droite.
+        let droite: [f32; 12] = [0.0; 12]
+        let acc = VIDE
+        let n: u32 = 0
+        for i in 1..TRANCHES {
+            let t = TRANCHES - i
+            acc = acc.avec(tranches[t])
+            n += nombres[t]
+            droite[t] = acc.aire() * n.to_f32()
+        }
+        let gauche = VIDE
+        let m: u32 = 0
+        for t in 1..TRANCHES {
+            gauche = gauche.avec(tranches[t - 1])
+            m += nombres[t - 1]
+            let cout = gauche.aire() * m.to_f32() + droite[t]
+            if m > 0 && m.to_u64() < b - a && cout < meilleur {
+                meilleur = cout
+                choix_axe = k
+                choix = bas + t.to_f32() / pas
+            }
+        }
+    }
+    if meilleur == GRAND { return (a + b) / 2 }
+    let i = a
+    let j = b
+    while i < j {
+        if boites[ordre[i].to_u64()].axe(choix_axe) < choix {
+            i += 1
+        } else {
+            j -= 1
+            let x = ordre[i]
+            ordre[i] = ordre[j]
+            ordre[j] = x
+        }
+    }
+    if i == a || i == b { (a + b) / 2 } else { i }
+}
+
+fn englober(boites: Vec<Boite>, ordre: [u32], a: u64, b: u64) -> Boite {
+    let e = VIDE
+    for i in a..b { e = e.avec(boites[ordre[i].to_u64()]) }
+    e
+}
+
+/// Bâtit le nœud qui couvre `ordre[a..b]` et rend son numéro.
+fn batir_noeud(boites: Vec<Boite>, mut ordre: [u32], mut noeuds: [Noeud], mut nb: u32, a: u64, b: u64) -> u32 {
+    let ici = nb
+    nb += 1
+    // Jusqu'à quatre lots : on recoupe chaque fois le plus coûteux.
+    let debuts: [u64; 4] = [a, 0, 0, 0]
+    let fins: [u64; 4] = [b, 0, 0, 0]
+    let lots: u64 = 1
+    while lots < 4 {
+        let pire: f32 = 0.0
+        let k: u64 = 9
+        for i in 0..lots {
+            let n = fins[i] - debuts[i]
+            if n > PAR_FEUILLE {
+                let c = englober(boites, ordre, debuts[i], fins[i]).aire() * n.to_f32()
+                if c >= pire {
+                    pire = c
+                    k = i
+                }
+            }
+        }
+        if k == 9 { break }
+        let m = couper(boites, mut ordre, debuts[k], fins[k])
+        debuts[lots] = m
+        fins[lots] = fins[k]
+        fins[k] = m
+        lots += 1
+    }
+    let bas: [V3; 4] = [VIDE.bas, VIDE.bas, VIDE.bas, VIDE.bas]
+    let haut: [V3; 4] = [VIDE.haut, VIDE.haut, VIDE.haut, VIDE.haut]
+    let fils: [u32; 4] = [FEUILLE, FEUILLE, FEUILLE, FEUILLE]
+    for i in 0..lots {
+        let n = fins[i] - debuts[i]
+        if n == 0 { continue }
+        let e = englober(boites, ordre, debuts[i], fins[i])
+        bas[i] = e.bas
+        haut[i] = e.haut
+        fils[i] = if n <= PAR_FEUILLE {
+            FEUILLE | (n.to_u32() << 24) | debuts[i].to_u32()
+        } else {
+            batir_noeud(boites, mut ordre, mut noeuds, mut nb, debuts[i], fins[i])
+        }
+    }
+    noeuds[ici.to_u64()] = Noeud {
+        x0: std.simd.f32x4.from_array([bas[0].x, bas[1].x, bas[2].x, bas[3].x]),
+        x1: std.simd.f32x4.from_array([haut[0].x, haut[1].x, haut[2].x, haut[3].x]),
+        y0: std.simd.f32x4.from_array([bas[0].y, bas[1].y, bas[2].y, bas[3].y]),
+        y1: std.simd.f32x4.from_array([haut[0].y, haut[1].y, haut[2].y, haut[3].y]),
+        z0: std.simd.f32x4.from_array([bas[0].z, bas[1].z, bas[2].z, bas[3].z]),
+        z1: std.simd.f32x4.from_array([haut[0].z, haut[1].z, haut[2].z, haut[3].z]),
+        fils,
+    }
+    ici
+}
+
+/// Hauteur de chute restante d'une pièce selon l'avancement du chantier ; rien si elle est encore sur la pile.
+@inline
+pub fn Piece.chute(q: Piece, avancement: f32) -> Option<f32> {
+    if avancement >= q.pose { return .Some(0.0) }
+    if avancement <= q.depart { return .None }
+    let r = 1.0 - (avancement - q.depart) / (q.pose - q.depart)
+    // Les murs du contour se lèvent de moins haut que le reste.
+    let mur = q.etape < ETAPE_TOIT && q.etape % PAR_ETAGE is 2 | 3 | 4
+    .Some(r * r * r * (if mur { 54.0 } else { 90.0 }))
+}
+
+/// Remplit `prismes` et `noeuds` pour l'état du chantier demandé. Rend le nombre de prismes.
+/// `lampe` : 0 si elle est rangée, sinon 1 de plus que le niveau qu'elle éclaire.
+pub fn assembler(pieces: [Piece], avancement: f32, lampe: u32, mut prismes: [Prisme], mut noeuds: [Noeud]) -> u32 {
+    let boites = Vec.with_capacity<Boite>(pieces.len())
+    let source = Vec.with_capacity<(u32, f32)>(pieces.len())
+    for i in 0..pieces.len() {
+        // Le pied de la lampe n'est là que lorsqu'elle éclaire.
+        if pieces[i].genre == .Pied && pieces[i].mur + 1 != LAMPES + lampe { continue }
+        if pieces[i].chute(avancement) is .Some(dz) {
+            boites.push(boite_piece(pieces[i], dz))
+            source.push((i.to_u32(), dz))
+        }
+    }
+    let n = boites.len()
+    let ordre = Vec.with_capacity<u32>(n)
+    for i in 0..n { ordre.push(i.to_u32()) }
+    let nb: u32 = 0
+    let _racine = batir_noeud(boites, mut ordre, mut noeuds, mut nb, 0, n)
+    for i in 0..n {
+        let (k, dz) = source[ordre[i].to_u64()]
+        prismes[i] = prisme_de(pieces[k.to_u64()], dz, k)
+    }
+    n.to_u32()
+}

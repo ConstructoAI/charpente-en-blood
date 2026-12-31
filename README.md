@@ -1,0 +1,31 @@
+# Charpente en Blood
+
+**[Ouvrir l'outil en ligne](https://constructoai.github.io/charpente-en-blood/)** : gratuit, sans compte et sans installation, sur téléphone, tablette ou ordinateur.
+
+<img src="page/affiche.jpg" alt="Charpente d'une maison de bois au soleil d'hiver, calculée par l'outil" width="480">
+
+On dessine le contour d'une maison au doigt ou à la souris, on entre les cotes en pieds, pouces et fractions, et la page donne la charpente :
+
+- murs, planchers de poutrelles, escaliers et toit, d'un à trois étages, avec ou sans sous-sol, à angle droit ou en biais ;
+- fiche et liste de coupe de chaque mur ;
+- quantités et liste à commander, pour toute la maison ou niveau par niveau ;
+- fiches de chantier en PDF ;
+- vue 3D, avec le soleil à l'heure et à la date voulues.
+
+Tout se calcule dans votre appareil, et vos plans y restent.
+
+> **English** — A free wood-framing sketch and takeoff tool that runs in the browser: draw an outline, type the dimensions in feet, inches and sixteenths, get the framing, cut lists, quantities, PDF sheets and a 3D view. The interface is in Québec French.
+
+## Licence
+
+Logiciel libre, sous [licence Apache 2.0](LICENSE) : vous pouvez l'utiliser, le modifier et le redistribuer, même pour un usage commercial, en conservant la licence et l'avis [NOTICE](NOTICE).
+
+## Le modifier
+
+La page est en HTML, CSS et JavaScript, sans bibliothèque ; le calcul est un module WebAssembly écrit en [Blood](https://blood-lang.org). [LISEZMOI.md](LISEZMOI.md) explique comment la faire tourner chez vous, la changer et lancer les essais ; [MOTEUR.md](MOTEUR.md) décrit le moteur.
+
+## Limites
+
+Cet outil aide à dessiner et à compter. Il ne remplace ni un plan pour construction ni un calcul de structure. Vérifiez vos quantités avant de commander ; les sections marquées « à confirmer » demandent un calcul.
+
+Gracieuseté de [Constructo AI](https://constructoai.ca/).

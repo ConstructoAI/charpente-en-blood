@@ -1,0 +1,16 @@
+// Les plans : enregistrer, renommer, dupliquer, supprimer, synchroniser, reprendre.
+import {ouvrir} from "./commun.mjs"; import fs from "node:fs"; const {p,cote,fin,c}=await ouvrir();
+await p.tap('[data-n="L"]'); await cote("36"); await cote("18"); await cote("16"); await cote("14","6",8); await p.waitForTimeout(200);
+console.log("nom:",await p.textContent("#p-nom")); await p.tap('[data-perte="bois"] [data-x="5"]'); 
+await p.tap("#c-copier"); console.log(await p.textContent("#c-etat")); const txt=await p.evaluate(()=>navigator.clipboard.readText()); console.log(txt);
+await p.tap("#c-pdf"); await p.tap("#f-pdf"); await p.waitForTimeout(300); const F=await p.evaluate(()=>window.__fichiers); for(const f of F){fs.writeFileSync((f.filename.startsWith("C")?"commande":"fiches")+".pdf",Buffer.from(f.b,"base64"));console.log(f.filename,Math.round(f.b.length*.75),"octets")}
+await p.locator("#s-quantites").screenshot({path:"g-quantites.png"});
+// Plans : renommer, dupliquer, nouveau, rouvrir, supprimer.
+await p.evaluate(()=>scrollTo(0,0)); await p.tap("#projet"); await p.tap("#pr-liste .plus"); await p.tap('[data-a="nom"]'); await p.fill("#pr-liste input","Maison Tremblay"); await p.tap('[data-a="ok"]'); console.log("renommé:",await p.textContent("#p-nom")); await p.tap("#pr-liste .plus"); await p.tap('[data-a="copie"]'); await p.tap("#pr-nouveau"); await p.waitForTimeout(150); console.log("nouveau:",await p.textContent("#p-nom"),"| invite",await p.isVisible("#invite"));
+await p.tap('[data-n="T"]'); await p.tap("#k-fermer"); await p.tap("#projet"); await p.waitForTimeout(1800); console.log((await p.locator("#pr-liste li").allTextContents()).join(" | "),"|",await p.textContent("#pr-note")); await p.screenshot({path:"g-projets.png"});
+console.log("compte:",await p.evaluate(()=>Object.values(__db.lire()).map(d=>d.nom+" "+Math.round(d.aire)).join(" | ")));
+await p.locator("#pr-liste li",{hasText:"copie"}).locator(".ouvrir").tap(); await p.waitForTimeout(200); console.log("ouvert:",await p.textContent("#p-nom"),"| cotes",(await p.locator("#cotes li").allTextContents()).join(" "),"| perte bois",await p.textContent('[data-perte="bois"] [aria-pressed=true]'));
+await p.tap("#projet"); const li=p.locator("#pr-liste li",{hasText:"copie"}); await li.locator(".plus").tap(); await li.locator('[data-a="efface"]').tap(); await li.locator('[data-a="oui"]').tap(); await p.waitForTimeout(300); console.log("après suppression:",(await p.locator("#pr-liste li b").allTextContents()).join(" | "),"| titre",await p.textContent("#p-nom")); await p.tap("#pr-fermer");
+// Autre appareil : un plan plus récent arrive du compte, un autre y est supprimé.
+await p.evaluate(()=>{const d=__db.lire();for(const k in d)if(/Tremblay/.test(d[k].nom)){d[k].nom='Maison Tremblay, révisée';d[k].maj=Date.now()+5000}else delete d[k];__db.ecr(d);__db.avertir()}); await p.waitForTimeout(200); await p.tap("#projet"); console.log("synchro:",(await p.locator("#pr-liste li b").allTextContents()).join(" | ")); await p.locator("#pr-liste .ouvrir").first().tap();
+await p.reload(); await p.waitForTimeout(900); console.log("après rechargement:",await p.textContent("#p-nom"),"|",await p.textContent("#stat")); await fin();

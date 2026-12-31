@@ -1,0 +1,315 @@
+/// Les lignes du toit au-dessus d'un contour à angles quelconques.
+/// Les murs porteurs avancent vers l'intérieur, tous à la même vitesse ; les pignons ne bougent pas. Les coins de ce contour
+/// qui rétrécit dessinent les arêtiers et les noues ; là où deux murs se rejoignent naît un faîte.
+namespace charpente
+
+/// Un coin en mouvement : le lieu et le moment où il est né, puis le côté qui le suit.
+@derive(Copy)
+struct Coin { x: f64, y: f64, t: f64, e: u64 }
+
+/// Une droite qui avance : n . p = d + w * t.
+@derive(Copy)
+struct Front { nx: f64, ny: f64, d: f64, w: f64 }
+
+/// Un coin arrivé à l'instant étudié. `neuf` : il vient d'y naître.
+@derive(Copy)
+struct Etape { x: f64, y: f64, ne: Coin, e: u64, neuf: bool }
+
+/// Une ligne du toit, entre les versants des côtés `a` et `b`. `t` est l'avancée depuis les murs : elle donne la hauteur.
+@derive(Copy)
+pub struct Trace {
+    pub x0: f32
+    pub y0: f32
+    pub t0: f32
+    pub x1: f32
+    pub y1: f32
+    pub t1: f32
+    pub a: u32
+    pub b: u32
+    pub rentrant: bool
+}
+
+/// Deux points plus proches que cela n'en font qu'un.
+const PRES: f64 = 0.004
+
+@inline fn ecart(x0: f64, y0: f64, x1: f64, y1: f64) -> f64 { std.f64.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)) }
+
+/// Place d'un coin à l'instant `t` : la rencontre de ses deux droites.
+fn placer(f: Vec<Front>, avant: u64, c: Coin, t: f64) -> (f64, f64) {
+    let a = f[avant]
+    let b = f[c.e]
+    let det = a.nx * b.ny - a.ny * b.nx
+    // Deux côtés alignés : le coin avance droit devant.
+    if std.f64.abs(det) < 1.0e-6 { return (c.x + b.nx * b.w * (t - c.t), c.y + b.ny * b.w * (t - c.t)) }
+    let ha = a.d + a.w * t
+    let hb = b.d + b.w * t
+    ((ha * b.ny - hb * a.ny) / det, (a.nx * hb - b.nx * ha) / det)
+}
+
+pub fn squelette(c: Vec<Cote>) -> Vec<Trace> {
+    let n = c.len()
+    let f: Vec<Front> = []
+    let depart: Vec<Coin> = []
+    for i in 0..n {
+        let j = (i + 1) % n
+        // Direction recalculée en double précision.
+        let dx = c[j].x.to_f64() - c[i].x.to_f64()
+        let dy = c[j].y.to_f64() - c[i].y.to_f64()
+        let l = std.f64.sqrt(dx * dx + dy * dy)
+        let nx = -dy / l
+        let ny = dx / l
+        f.push(Front { nx, ny, d: nx * c[i].x.to_f64() + ny * c[i].y.to_f64(), w: if c[i].pignon { 0.0 } else { 1.0 } })
+        depart.push(Coin { x: c[i].x.to_f64(), y: c[i].y.to_f64(), t: 0.0, e: i })
+    }
+    let out: Vec<Trace> = []
+    let boucles: Vec<Vec<Coin>> = [depart]
+    let temps: Vec<f64> = [0.0]
+    let garde: u32 = 0
+    while boucles.len() > 0 && garde < 600 {
+        garde += 1
+        let vide: Vec<Coin> = []
+        let b = boucles.try_pop() ?? vide
+        let t = temps.try_pop() ?? 0.0
+        if b.len() < 3 { continue }
+        let te = prochain(f, b, t)
+        if te > 1.0e8 { continue }
+        avancer(f, b, te, mut out, mut boucles, mut temps)
+    }
+    out
+}
+
+/// L'instant du prochain événement : un côté qui s'éteint, ou un coin rentrant qui heurte un mur d'en face.
+fn prochain(f: Vec<Front>, b: Vec<Coin>, t: f64) -> f64 {
+    let n = b.len()
+    let r: f64 = 1.0e9
+    let p0: Vec<(f64, f64)> = []
+    let p1: Vec<(f64, f64)> = []
+    for i in 0..n {
+        let avant = b[(i + n - 1) % n].e
+        p0.push(placer(f, avant, b[i], t))
+        p1.push(placer(f, avant, b[i], t + 1.0))
+    }
+    for i in 0..n {
+        let j = (i + 1) % n
+        let e = f[b[i].e]
+        // Longueur du côté, mesurée dans son sens : elle varie à vitesse constante.
+        let l0 = (p0[j].0 - p0[i].0) * e.ny - (p0[j].1 - p0[i].1) * e.nx
+        let l1 = (p1[j].0 - p1[i].0) * e.ny - (p1[j].1 - p1[i].1) * e.nx
+        if l1 < l0 - 1.0e-9 { r = std.f64.min(r, t + std.f64.max(l0, 0.0) / (l0 - l1)) }
+    }
+    for i in 0..n {
+        let avant = b[(i + n - 1) % n].e
+        let a = f[avant]
+        let e = f[b[i].e]
+        if a.nx * e.ny - a.ny * e.nx > -1.0e-6 { continue }
+        for k in 0..n {
+            if k == i || k == (i + n - 1) % n { continue }
+            let q = f[b[k].e]
+            let h0 = q.nx * p0[i].0 + q.ny * p0[i].1 - q.d - q.w * t
+            let h1 = q.nx * p1[i].0 + q.ny * p1[i].1 - q.d - q.w * (t + 1.0)
+            if h0 < PRES || h1 > h0 - 1.0e-9 { continue }
+            let te = t + h0 / (h0 - h1)
+            if te >= r { continue }
+            // Le coin touche-t-il le côté lui-même, et non son prolongement ?
+            let j = (k + 1) % n
+            let (x, y) = placer(f, avant, b[i], te)
+            let (xa, ya) = placer(f, b[(k + n - 1) % n].e, b[k], te)
+            let (xb, yb) = placer(f, b[k].e, b[j], te)
+            let s = (x - xa) * q.ny - (y - ya) * q.nx
+            let l = (xb - xa) * q.ny - (yb - ya) * q.nx
+            if s > -PRES && s < l + PRES { r = te }
+        }
+    }
+    r
+}
+
+fn tracer(mut out: Vec<Trace>, f: Vec<Front>, avant: u64, p: Etape, t: f64) {
+    if p.neuf || ecart(p.ne.x, p.ne.y, p.x, p.y) < 1.0e-6 { return }
+    let a = f[avant]
+    let b = f[p.e]
+    out.push(Trace {
+        x0: p.ne.x.to_f32(), y0: p.ne.y.to_f32(), t0: p.ne.t.to_f32(), x1: p.x.to_f32(), y1: p.y.to_f32(), t1: t.to_f32(),
+        a: avant.to_u32(), b: p.e.to_u32(), rentrant: a.nx * b.ny - a.ny * b.nx < -1.0e-6,
+    })
+}
+
+fn faite(mut out: Vec<Trace>, x0: f64, y0: f64, x1: f64, y1: f64, t: f64, a: u64, b: u64) {
+    if ecart(x0, y0, x1, y1) < PRES { return }
+    out.push(Trace { x0: x0.to_f32(), y0: y0.to_f32(), t0: t.to_f32(), x1: x1.to_f32(), y1: y1.to_f32(), t1: t.to_f32(), a: a.to_u32(), b: b.to_u32(), rentrant: false })
+}
+
+/// Amène une boucle à l'instant `t`, la débarrasse de ses côtés éteints et la coupe là où elle se touche.
+fn avancer(f: Vec<Front>, b: Vec<Coin>, t: f64, mut out: Vec<Trace>, mut boucles: Vec<Vec<Coin>>, mut temps: Vec<f64>) {
+    let n = b.len()
+    let p: Vec<Etape> = []
+    for i in 0..n {
+        let (x, y) = placer(f, b[(i + n - 1) % n].e, b[i], t)
+        p.push(Etape { x, y, ne: b[i], e: b[i].e, neuf: false })
+    }
+    let tas: Vec<Vec<Etape>> = [p]
+    let garde: u32 = 0
+    while tas.len() > 0 && garde < 200 {
+        garde += 1
+        let vide: Vec<Etape> = []
+        let q = tas.try_pop() ?? vide
+        nettoyer(f, mut q, t, mut out)
+        if q.len() < 3 { continue }
+        if scinder(f, q, t, mut out, mut tas) { continue }
+        let suite: Vec<Coin> = []
+        for s in q { suite.push(if s.neuf { Coin { x: s.x, y: s.y, t, e: s.e } } else { s.ne }) }
+        boucles.push(suite)
+        temps.push(t)
+    }
+}
+
+/// Retire les côtés éteints et rabat les replis, où deux murs opposés se sont rejoints. Vide la boucle quand elle est finie.
+fn nettoyer(f: Vec<Front>, mut q: Vec<Etape>, t: f64, mut out: Vec<Trace>) {
+    let garde: u32 = 0
+    while garde < 200 {
+        garde += 1
+        let n = q.len()
+        if n < 2 { return }
+        if n == 2 {
+            faite(mut out, q[0].x, q[0].y, q[1].x, q[1].y, t, q[0].e, q[1].e)
+            tracer(mut out, f, q[1].e, q[0], t)
+            tracer(mut out, f, q[0].e, q[1], t)
+            q.clear()
+            return
+        }
+        let change = false
+        for i in 0..n {
+            let j = (i + 1) % n
+            if ecart(q[i].x, q[i].y, q[j].x, q[j].y) < PRES {
+                tracer(mut out, f, q[(i + n - 1) % n].e, q[i], t)
+                tracer(mut out, f, q[i].e, q[j], t)
+                q[j].neuf = true
+                let _ = q.try_remove(i)
+                change = true
+                break
+            }
+        }
+        if change { continue }
+        for i in 0..n {
+            let h = (i + n - 1) % n
+            let j = (i + 1) % n
+            let a = f[q[h].e]
+            let b = f[q[i].e]
+            if a.nx * b.nx + a.ny * b.ny > -0.5 || std.f64.abs(a.nx * b.ny - a.ny * b.nx) > 1.0e-5 { continue }
+            let la = ecart(q[h].x, q[h].y, q[i].x, q[i].y)
+            let lb = ecart(q[i].x, q[i].y, q[j].x, q[j].y)
+            let (x, y) = if la <= lb { (q[h].x, q[h].y) } else { (q[j].x, q[j].y) }
+            faite(mut out, q[i].x, q[i].y, x, y, t, q[h].e, q[i].e)
+            tracer(mut out, f, q[h].e, q[i], t)
+            q[i].x = x
+            q[i].y = y
+            q[i].neuf = true
+            change = true
+            break
+        }
+        if !change { return }
+    }
+}
+
+/// Coupe la boucle au premier endroit où un coin touche un côté qui n'est pas le sien.
+fn scinder(f: Vec<Front>, q: Vec<Etape>, t: f64, mut out: Vec<Trace>, mut tas: Vec<Vec<Etape>>) -> bool {
+    let n = q.len()
+    for i in 0..n {
+        for k in 0..n {
+            if k == i || k == (i + n - 1) % n { continue }
+            let j = (k + 1) % n
+            let dx = q[j].x - q[k].x
+            let dy = q[j].y - q[k].y
+            let l = std.f64.sqrt(dx * dx + dy * dy)
+            let s = std.f64.min(std.f64.max(((q[i].x - q[k].x) * dx + (q[i].y - q[k].y) * dy) / l, 0.0), l)
+            if ecart(q[i].x, q[i].y, q[k].x + dx * s / l, q[k].y + dy * s / l) >= PRES { continue }
+            tracer(mut out, f, q[(i + n - 1) % n].e, q[i], t)
+            // De ce coin jusqu'au côté touché, puis du côté touché jusqu'à ce coin.
+            let un: Vec<Etape> = [Etape { neuf: true, ..q[i] }]
+            let m = (i + 1) % n
+            while m != j {
+                un.push(q[m])
+                m = (m + 1) % n
+            }
+            let deux: Vec<Etape> = [Etape { neuf: true, e: q[k].e, ..q[i] }]
+            m = j
+            while m != i {
+                deux.push(q[m])
+                m = (m + 1) % n
+            }
+            tas.push(un)
+            tas.push(deux)
+            return true
+        }
+    }
+    false
+}
+
+/// Un trait d'un versant : de (u0, t0) à (u1, t1), dans le repère de son mur, avec u0 < u1.
+@derive(Copy)
+pub struct Trait { pub u0: f32, pub t0: f32, pub u1: f32, pub t1: f32 }
+
+/// Pente en plan d'un trait : 0 pour un faîte.
+@inline pub fn Trait.pente(a: Trait) -> f32 { (a.t1 - a.t0) / (a.u1 - a.u0) }
+@inline pub fn Trait.en(a: Trait, u: f32) -> f32 { a.t0 + (a.t1 - a.t0) * (u - a.u0) / (a.u1 - a.u0) }
+
+/// Un versant : ce qui le borne vers le haut, ce qui le borne vers le bas au-delà des coins rentrants, et son étendue.
+pub struct Versant { pub haut: Vec<Trait>, pub bas: Vec<Trait>, pub u0: f32, pub u1: f32 }
+
+/// Le toit entier : ses lignes, puis un versant par côté du contour. Celui d'un pignon est vide.
+pub struct Toiture { pub traces: Vec<Trace>, pub versants: Vec<Versant> }
+
+pub fn toiture(c: Vec<Cote>) -> Toiture {
+    let traces = squelette(c)
+    let versants: Vec<Versant> = []
+    for i in 0..c.len() {
+        let q = c[i]
+        let v = Versant { haut: [], bas: [], u0: 0.0, u1: q.long }
+        if !q.pignon {
+            let tous: Vec<Trait> = []
+            for r in traces {
+                if r.a.to_u64() != i && r.b.to_u64() != i { continue }
+                let ua = (r.x0 - q.x) * q.ux + (r.y0 - q.y) * q.uy
+                let ub = (r.x1 - q.x) * q.ux + (r.y1 - q.y) * q.uy
+                v.u0 = std.f32.min(v.u0, std.f32.min(ua, ub))
+                v.u1 = std.f32.max(v.u1, std.f32.max(ua, ub))
+                if std.f32.abs(ub - ua) < 0.02 { continue }
+                tous.push(if ua < ub { Trait { u0: ua, t0: r.t0, u1: ub, t1: r.t1 } } else { Trait { u0: ub, t0: r.t1, u1: ua, t1: r.t0 } })
+            }
+            tous.sort_by { p, r => if p.u0 < r.u0 { Ordering.Less } else if p.u0 > r.u0 { Ordering.Greater } else { Ordering.Equal } }
+            for k in 0..tous.len() {
+                let r = tous[k]
+                let m = (r.u0 + r.u1) * 0.5
+                // Au droit du mur, tout trait est en haut. Au-delà, le plus bas des deux est une noue.
+                let dessous = false
+                if m < 0.0 || m > q.long {
+                    for j in 0..tous.len() { if j != k && m > tous[j].u0 - 0.02 && m < tous[j].u1 + 0.02 && tous[j].en(m) > r.en(m) + 0.02 { dessous = true } }
+                }
+                if dessous { v.bas.push(r) } else { v.haut.push(r) }
+            }
+        }
+        versants.push(v)
+    }
+    Toiture { traces, versants }
+}
+
+/// Le trait qui passe au droit de `u`, ou le plus proche.
+pub fn trait_en(traits: Vec<Trait>, u: f32) -> Trait {
+    let k: u64 = 0
+    let pire: f32 = 1.0e9
+    for i in 0..traits.len() {
+        let e = std.f32.max(traits[i].u0 - u, std.f32.max(u - traits[i].u1, 0.0))
+        if e < pire {
+            pire = e
+            k = i
+        }
+    }
+    traits[k]
+}
+
+/// Étendue du versant au droit de `u` : de quelle avancée à quelle avancée il couvre la maison.
+pub fn Versant.en(v: Versant, long: f32, u: f32) -> Option<(f32, f32)> {
+    if v.haut.len() == 0 || u <= v.u0 || u >= v.u1 { return .None }
+    let bas: f32 = if u >= 0.0 && u <= long || v.bas.len() == 0 { 0.0 } else { trait_en(v.bas, u).en(u) }
+    let haut = trait_en(v.haut, u).en(u)
+    if haut > bas + 0.004 { .Some((bas, haut)) } else { .None }
+}

@@ -1,0 +1,245 @@
+/// L'escalier d'un niveau au suivant : droit, en quart tournant ou en demi-tour, avec un palier.
+/// Les limites viennent des escaliers privés du Code de construction ; la municipalité dit quelle édition s'applique.
+namespace charpente
+
+/// Contremarche la plus haute, 200 mm, et échappée la plus basse, 1 950 mm.
+pub const CONTREMARCHE_MAX: f32 = 7.874
+pub const ECHAPPEE: f32 = 76.78
+/// Nez, épaisseur d'une marche en 2 × 12, puis d'une contremarche.
+pub const NEZ: f32 = 1.0
+pub const EP_MARCHE: f32 = 1.5
+pub const EP_CONTREMARCHE: f32 = 0.75
+pub const L12: f32 = 11.25
+/// Fourrures et gypse sous les poutrelles, puis la finition du bord de la trémie.
+const EP_PLAFOND: f32 = 1.25
+const FINITION: f32 = 1.0
+/// La petite branche d'une trémie en L laisse la place de deux poutrelles jumelées.
+const BRANCHE: f32 = 8.0
+
+@derive(Copy)
+pub struct Escalier {
+    /// Niveau de départ : 0, 1, ou SOUS_SOL.
+    pub niveau: u32
+    /// Le bas de la première contremarche, au bord d'où part la largeur.
+    pub x: f32
+    pub y: f32
+    /// Direction de la montée : 0 vers l'est, 1 vers le nord, 2 vers l'ouest, 3 vers le sud.
+    pub sens: u32
+    /// 0 : droit ; 1 : quart tournant ; 2 : demi-tour.
+    pub forme: u32
+    /// Vrai si la largeur, et le virage, vont vers la gauche de celui qui monte.
+    pub gauche: bool
+    pub large: f32
+    pub giron: f32
+    /// Nombre de contremarches, puis celles d'avant le palier ; 0 pour laisser le calcul choisir.
+    pub nombre: u32
+    pub avant: u32
+    /// Espace entre les deux volées d'un demi-tour.
+    pub jour: f32
+}
+
+/// Une volée : son repère (départ, sens de la montée, côté), les contremarches franchies avant elle, puis les siennes.
+@derive(Copy)
+pub struct Volee { pub p: Plan2, pub base: u32, pub n: u32 }
+
+/// L'escalier calculé.
+pub struct Montee {
+    /// Hauteur à franchir, nombre de contremarches, hauteur de chacune.
+    pub h: f32
+    pub n: u32
+    pub r: f32
+    pub giron: f32
+    pub large: f32
+    pub volees: Vec<Volee>
+    /// Le palier, vu de dessus, et sa hauteur ; zéro s'il n'y en a pas.
+    pub palier: Carre
+    pub z_palier: f32
+    /// Les ouvertures à laisser dans le plancher du dessus.
+    pub trous: Vec<Carre>
+    pub emprise: Carre
+}
+
+/// Le rectangle qui va de `u0` à `u1` dans le sens de la montée et de `v0` à `v1` vers le côté.
+fn local(p: Plan2, u0: f32, u1: f32, v0: f32, v1: f32) -> Carre {
+    let a = p.en(u0, 0.0, v0)
+    let b = p.en(u1, 0.0, v1)
+    Carre { x0: std.f32.min(a.x, b.x), y0: std.f32.min(a.y, b.y), x1: std.f32.max(a.x, b.x), y1: std.f32.max(a.y, b.y) }
+}
+
+fn Carre.reuni(a: Carre, b: Carre) -> Carre { Carre { x0: std.f32.min(a.x0, b.x0), y0: std.f32.min(a.y0, b.y0), x1: std.f32.max(a.x1, b.x1), y1: std.f32.max(a.y1, b.y1) } }
+
+/// Calcule l'escalier qui franchit `h` pouces sous un plancher de poutrelles de `prof` pouces.
+pub fn tracer_escalier(e: Escalier, h: f32, prof: f32) -> Montee {
+    let u = match e.sens % 4 { 0 => v3(1.0, 0.0, 0.0), 1 => v3(0.0, 1.0, 0.0), 2 => v3(-1.0, 0.0, 0.0), _ => v3(0.0, -1.0, 0.0) }
+    let v = v3(-u.y, u.x, 0.0).fois(if e.gauche { 1.0 } else { -1.0 })
+    let p = Plan2 { o: v3(e.x, e.y, 0.0), u, e: v }
+    let mini = std.f32.ceil(h / CONTREMARCHE_MAX - 0.001).to_u32()
+    let n = std.num.max(if e.nombre >= 3 { e.nombre } else { mini }, 3)
+    let r = h / n.to_f32()
+    let g = e.giron
+    let l = e.large
+    let plafond = h - EP_PLANCHER - prof - EP_PLAFOND
+    let forme = if n < 5 { 0 } else { e.forme }
+    // Le palier vient après deux contremarches au moins, et il en reste deux.
+    let m1 = if forme == 0 { n } else { std.num.min(std.num.max(if e.avant > 0 { e.avant } else { n / 2 }, 2), n - 2) }
+    let m2 = n - m1
+    let u1 = (m1 - 1).to_f32() * g
+    let fin2 = l + (if forme == 2 { e.jour + l } else { 0.0 })
+    let volees: Vec<Volee> = [Volee { p, base: 0, n: m1 }]
+    let trous: Vec<Carre> = []
+    // Où l'échappée vient à manquer sous le plafond, compté du départ de la volée.
+    let manque0 = std.f32.max(((plafond - ECHAPPEE) / r - 1.0) * g - NEZ - FINITION, -NEZ)
+    let palier = Carre { x0: 0.0, y0: 0.0, x1: 0.0, y1: 0.0 }
+    let z_palier: f32 = 0.0
+    let emprise = local(p, 0.0, u1 + EP_CONTREMARCHE, 0.0, l)
+    if forme == 0 {
+        trous.push(local(p, std.f32.min(manque0, u1 - 24.0), u1 + EP_CONTREMARCHE, 0.0, l))
+    } else {
+        z_palier = m1.to_f32() * r
+        let bas = z_palier + ECHAPPEE > plafond
+        palier = local(p, u1 + EP_CONTREMARCHE, u1 + l, 0.0, if forme == 1 { l } else { fin2 })
+        let q = if forme == 1 { Plan2 { o: p.en(u1, 0.0, l), u: v, e: u } } else { Plan2 { o: p.en(u1 + EP_CONTREMARCHE, 0.0, l + e.jour), u: u.fois(-1.0), e: v } }
+        volees.push(Volee { p: q, base: m1, n: m2 })
+        let t2 = (m2 - 1).to_f32() * g + EP_CONTREMARCHE
+        emprise = emprise.reuni(palier).reuni(local(q, 0.0, t2, 0.0, l))
+        let manque1 = std.f32.max(((plafond - ECHAPPEE) / r - m1.to_f32() - 1.0) * g - NEZ - FINITION, -NEZ)
+        if forme == 1 {
+            // La deuxième volée, avec le palier s'il le faut ; puis le haut de la première.
+            trous.push(if bas { local(p, u1, u1 + l, 0.0, l + t2) } else { local(q, std.f32.min(manque1, t2 - 24.0), t2, 0.0, l) })
+            if bas && manque0 < u1 - 1.0 { trous.push(local(p, std.f32.min(manque0, u1 - BRANCHE), u1, 0.0, l)) }
+        } else {
+            let arrivee = u1 + EP_CONTREMARCHE - t2
+            trous.push(local(p, arrivee, u1 + l, 0.0, fin2))
+            if manque0 < arrivee - 1.0 { trous.push(local(p, std.f32.min(manque0, arrivee - BRANCHE), arrivee, 0.0, l)) }
+        }
+    }
+    Montee { h, n, r, giron: g, large: l, volees, palier, z_palier, trous, emprise }
+}
+
+/// Longueur de coupe d'un limon, dans la planche de 2 × 12 : le long de la pente, du plancher à la dernière contremarche.
+pub fn Montee.limon(m: Montee, k: u64) -> f32 {
+    let q = m.volees[k]
+    let c = std.f32.sqrt(m.giron * m.giron + m.r * m.r)
+    let l = (q.n - 1).to_f32() * c
+    if q.base == 0 { l - EP_MARCHE * m.r / c } else { l + (L12 * c / m.giron - m.r) * m.r / c }
+}
+
+/// Trois limons, ou davantage pour qu'il n'y ait jamais plus de 24 po entre deux.
+pub fn Montee.limons(m: Montee) -> u32 { std.num.max(std.f32.ceil((m.large - EP) / 24.0 - 0.001).to_u32() + 1, 3) }
+
+/// Une pièce droite dans le repère d'une volée.
+fn poutre_droite(p: Plan2, u0: f32, u1: f32, v0: f32, v1: f32, z0: f32, z1: f32, genre: Genre, fil: V3, nominal: u32, etape: u32, rang: u32) -> Piece {
+    let c = local(p, u0, u1, v0, v1)
+    let q = bloc(c.x0, c.x1, c.y0, c.y1, z0, z1, genre, fil, etape)
+    q.nominal = nominal
+    q.rang = rang
+    q
+}
+
+/// Pose l'escalier sur le plancher du niveau `e.niveau`, dont le dessus est à zéro. Rend le nombre de rangs.
+pub fn poser_escalier(mut out: Vec<Piece>, m: Montee, no: u32) -> u32 {
+    let etape = no * PAR_ETAGE + 6
+    let depart = out.len()
+    let rang: u32 = 0
+    let g = m.giron
+    let r = m.r
+    let c = std.f32.sqrt(g * g + r * r)
+    // Épaisseur verticale de la planche de 2 × 12 couchée dans la pente.
+    let th = L12 * c / g
+    let l = m.large
+    let nb = m.limons()
+    for k in 0..m.volees.len() {
+        let v = m.volees[k]
+        let p = v.p
+        if k == 1 { rang = poser_palier(mut out, m, etape, rang) }
+        let zb = v.base.to_f32() * r
+        let marches = v.n - 1
+        let fin = marches.to_f32() * g + EP_CONTREMARCHE
+        let fil = v3(p.u.x * g, p.u.y * g, r)
+        // Ligne des creux de crémaillère, puis dessous de la planche.
+        let haut0 = zb - EP_MARCHE - r * EP_CONTREMARCHE / g
+        let bas0 = haut0 + r - th
+        let pente = r / g
+        for i in 0..nb {
+            if marches == 0 { break }
+            let e0 = (l - EP) * i.to_f32() / (nb - 1).to_f32()
+            let coins: Vec<(f32, f32)> = [(EP_CONTREMARCHE, bas0 + pente * EP_CONTREMARCHE), (fin, bas0 + pente * fin), (fin, haut0 + pente * fin), (EP_CONTREMARCHE, haut0 + pente * EP_CONTREMARCHE)]
+            // Le limon repose à plat sur le plancher.
+            let bande = sommets(rogner(coins, 0.0, -1.0, 0.0))
+            let premier = out.len()
+            if bande.len() >= 3 && aire(bande) > 1.0 { out.push(profil(p, bande, e0, e0 + EP, .Limon, fil, 0, etape, rang)) }
+            for j in 0..marches {
+                let a = j.to_f32() * g + EP_CONTREMARCHE
+                let z = zb + j.to_f32() * r - EP_MARCHE
+                let dent: Vec<(f32, f32)> = [(a, z), (a + g, z + r), (a, z + r)]
+                let reste = sommets(rogner(dent, 0.0, -1.0, 0.0))
+                if reste.len() >= 3 { out.push(profil(p, reste, e0, e0 + EP, .Limon, fil, 0, etape, rang)) }
+            }
+            // La première pièce du limon porte sa longueur : elle seule est comptée.
+            if out.len() > premier {
+                out[premier].nominal = 12
+                out[premier].longueur = m.limon(k)
+            }
+            rang += 1
+        }
+        for j in 0..v.n {
+            let a = j.to_f32() * g
+            let z = zb + j.to_f32() * r
+            let derniere = j == v.n - 1
+            // Contremarche, puis marche.
+            let q = poutre_droite(p, a, a + EP_CONTREMARCHE, 0.0, l, z, if derniere { z + r } else { z + r - EP_MARCHE }, .Contremarche, p.e, 0, etape, rang)
+            q.surface = l * (q.z1 - q.z0)
+            out.push(q)
+            rang += 1
+            if !derniere {
+                let t = poutre_droite(p, a - NEZ, a + g, 0.0, l, z + r - EP_MARCHE, z + r, .Marche, p.e, if g + NEZ <= L12 + 0.05 { 12 } else { 0 }, etape, rang)
+                if t.nominal == 0 { t.surface = l * (g + NEZ) }
+                out.push(t)
+                rang += 1
+            }
+        }
+    }
+    for k in depart..out.len() { out[k].mur = ESCALIERS + no }
+    rang
+}
+
+/// Le palier : un cadre de 2 × 8 aux 16 po, des poteaux de deux 2 × 4 et un panneau de sous-plancher.
+fn poser_palier(mut out: Vec<Piece>, m: Montee, etape: u32, rang0: u32) -> u32 {
+    let rang = rang0
+    let c = m.palier
+    let zh = m.z_palier - EP_PLANCHER
+    let zb = zh - L8
+    let (lx, ly) = (c.x1 - c.x0, c.y1 - c.y0)
+    let p = if lx >= ly { Plan2 { o: v3(c.x0, c.y0, 0.0), u: v3(1.0, 0.0, 0.0), e: v3(0.0, 1.0, 0.0) } } else { Plan2 { o: v3(c.x0, c.y0, 0.0), u: v3(0.0, 1.0, 0.0), e: v3(1.0, 0.0, 0.0) } }
+    let long = std.f32.max(lx, ly)
+    let court = std.f32.min(lx, ly)
+    // Des poteaux aux coins, et au milieu d'un long palier.
+    if zb > 3.0 {
+        let places: Vec<f32> = if long > 60.0 { [0.0, (long - 3.0) * 0.5, long - 3.0] } else { [0.0, long - 3.0] }
+        for a in places {
+            for b in [0.0f32, court - L4] {
+                for k in 0..2u32 {
+                    let x = a + k.to_f32() * EP
+                    out.push(poutre_droite(p, x, x + EP, b, b + L4, 0.0, zb, .CadrePalier, v3(0.0, 0.0, 1.0), 4, etape, rang))
+                }
+                rang += 1
+            }
+        }
+    }
+    for b in [0.0f32, court - EP] {
+        out.push(poutre_droite(p, 0.0, long, b, b + EP, zb, zh, .CadrePalier, p.u, 8, etape, rang))
+        rang += 1
+    }
+    // La dernière solive ferme le cadre ; celle d'avant saute si elle la toucherait.
+    let n = std.f32.ceil((long - 2.0 * EP - 1.0) / 16.0).to_u32()
+    for k in 0..(n + 1) {
+        let x = if k == n { long - EP } else { k.to_f32() * 16.0 }
+        out.push(poutre_droite(p, x, x + EP, EP, court - EP, zb, zh, .CadrePalier, p.e, 8, etape, rang))
+        rang += 1
+    }
+    let q = bloc(c.x0, c.x1, c.y0, c.y1, zh, m.z_palier, .Palier, p.u, etape)
+    q.surface = lx * ly
+    q.rang = rang
+    out.push(q)
+    rang + 1
+}
