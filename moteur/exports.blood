@@ -128,14 +128,14 @@ fn lire_escaliers(l: [f32]) -> Vec<Escalier> {
 /// débords aux égouts et aux pignons ; plancher des étages, nombre de niveaux, sens des poutrelles de chacun ;
 /// sous-sol, hauteur et épaisseur du béton, partie hors du sol ; longueur des poteaux du deuxième, puis du troisième niveau ;
 /// enfin, si le tableau compte 28 nombres : côtés du contour propre à chaque niveau, pente des toits bas, côtés du contour du toit principal,
-/// recul des fermes maîtresses de croupe. Au-delà, des enregistrements de cinq nombres : voir `regler_poutres`.
+/// recul des fermes maîtresses de croupe. Au-delà, des enregistrements de cinq nombres : voir `regler_poutres` et `lire_conduit`.
 fn lire_reglages(o: [f32]) -> Reglages {
     let plus = o.len() >= 28
     Reglages {
         nombres: if plus { [o[20].to_u32(), o[21].to_u32(), o[22].to_u32(), o[23].to_u32()] } else { [0, 0, 0, 0] },
         pente_basse: if plus { o[24] } else { 0.0 }, nombre_toit: if plus { o[25].to_u32() } else { 0 }, recul: if plus { o[26] } else { 0.0 },
         plan: Plan { poteau: o[0], entraxe: o[1], pente: o[2], egout: o[7], rive: o[8] },
-        f: Plancher { sorte: o[3].to_u32(), prof: o[4], entraxe: o[5], sens: o[11].to_u32(), portee: o[6] },
+        f: Plancher { sorte: o[3].to_u32(), prof: o[4], entraxe: o[5], sens: o[11].to_u32(), portee: o[6], conduit: lire_conduit(o) },
         etages: o[9].to_u32(), niveaux: o[10].to_u32(), sens: [o[11].to_u32(), o[12].to_u32(), o[13].to_u32()],
         sous_sol: o[14] > 0.5, beton: o[15], ep_beton: o[16], hors_sol: o[17], poteaux: [o[0], o[18], o[19]],
     }
@@ -283,7 +283,8 @@ pub fn c_achat(pieces: [Piece], nominal: u32, partie: u32, de: u32, a: u32, mut 
 }
 
 /// Le plancher d'un niveau : les poutrelles, une par portée, puis les appuis à prévoir, trois nombres chacun (en travers, départ,
-/// arrivée) ; enfin les chevêtres, quatre nombres chacun (rectangle vu de dessus).
+/// arrivée) ; enfin les chevêtres, quatre nombres chacun (rectangle vu de dessus). Si `nombres` a quatre places : ensuite, pour chaque poutrelle,
+/// le milieu de son ouverture pour les conduits, mesuré comme son départ, ou -1.
 @export("c_poutrelles")
 pub fn c_poutrelles(contour: [f32], cloisons: [f32], escaliers: [f32], options: [f32], niveau: u32, mut sortie: [f32], mut nombres: [u32]) {
     let rien: Vec<u32> = []
@@ -316,6 +317,15 @@ pub fn c_poutrelles(contour: [f32], cloisons: [f32], escaliers: [f32], options: 
         n += 1
     }
     nombres[2] = n
+    if nombres.len() < 4 { return }
+    n = 0
+    for q in s.conduits {
+        if k >= sortie.len() { break }
+        sortie[k] = if q is .Some(x) { x } else { -1.0 }
+        k += 1
+        n += 1
+    }
+    nombres[3] = n
 }
 
 /// L'escalier calculé : hauteur, contremarches, hauteur de chacune, giron, largeur, volées, hauteur du palier, limons par volée,
