@@ -1935,10 +1935,13 @@ $('pr-sauver').onclick=()=>{const l=Projets.exporter();if(!l.length){etatPlans('
 $('pr-fichier').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const r=Projets.importer(await Partage.lire(f)),s=n=>n>1?'s':'';plans();etatPlans(r.ajout||r.maj?[r.ajout&&`${r.ajout} plan${s(r.ajout)} ajouté${s(r.ajout)}`,r.maj&&`${r.maj} remplacé${s(r.maj)} par une version plus récente`].filter(Boolean).join(', ')+'.':'Tous les plans de ce fichier étaient déjà ici.');if(r.maj&&Projets.courant)charger(Projets.courant.plan)}catch{etatPlans('Ce fichier n’est pas une sauvegarde de plans.')}};
 const fermerPlans=()=>{$('projets').hidden=true;ouvertMenu=null;phase='';etatPlans('');$('projet').focus()};
 $('projet').onclick=()=>{fermerClavier();plans();$('projets').hidden=false;$('pr-fermer').focus()};$('pr-fermer').onclick=fermerPlans;$('projets').onclick=e=>{if(e.target===$('projets'))fermerPlans()};
-// Les maisons toutes faites : celle qu'on touche devient un plan de plus, à changer à son goût.
-const voirModeles=()=>{$('projet').click();$('pr-modeles').open=true;$('pr-modeles').querySelector('button').focus()};
-$('pr-modeles').lastElementChild.innerHTML=Maisons.LISTE.map((m,i)=>`<button data-i="${i}">${vignette(Maisons.plan(m))}<b>${m.nom}</b><small>${insecable(m.dit)}</small></button>`).join('');
-$('pr-modeles').onclick=e=>{const m=Maisons.LISTE[e.target.closest('button')?.dataset.i];if(!m||!x)return;charger(Maisons.plan(m));Projets.recevoir(m.nom,plan_(),bati?.aire||0);oublier();memoriser();onglet('plan');titre();$('pr-modeles').open=false;fermerPlans();scrollTo({top:0});
+// Les maisons toutes faites, par genre : celle qu'on touche devient un plan de plus, à changer à son goût. Leurs petits plans ne se dessinent qu'à la première ouverture.
+const voirModeles=()=>{$('projet').click();$('pr-modeles').open=true;modeles();$('pr-modeles').querySelector('button').focus()};
+function modeles(g){const c=$('pr-modeles').lastElementChild,L=Maisons.LISTE,G=Maisons.GENRES;
+ if(!c.firstChild)c.innerHTML=`<div class="genres" role="group" aria-label="Genre de bâtiment">${['Tous',...G.map(([n])=>n)].map((n,k)=>`<button data-g="${k}" aria-pressed="${!k}">${n}</button>`).join('')}</div>`+G.map(([n,noms],k)=>`<section data-g="${k+1}"><h3>${n}</h3><div class="cartes">${noms.map(nom=>{const i=L.findIndex(m=>m.nom===nom),m=L[i];return`<button data-i="${i}">${vignette(Maisons.plan(m))}<b>${nom}</b><small>${insecable(m.dit).replace(/ × /g,'\u00a0×\u00a0').replace(/(\d) pi/g,'$1\u00a0pi')}</small></button>`}).join('')}</div></section>`).join('');
+ if(g!=null){for(const b of c.querySelectorAll('.genres button'))b.setAttribute('aria-pressed',b.dataset.g===g);for(const s of c.querySelectorAll('section'))s.hidden=g!=='0'&&s.dataset.g!==g}}
+$('pr-modeles').ontoggle=()=>{if($('pr-modeles').open)modeles()};
+$('pr-modeles').onclick=e=>{const b=e.target.closest('button');if(b?.dataset.g){modeles(b.dataset.g);return}const m=Maisons.LISTE[b?.dataset.i];if(!m||!x)return;charger(Maisons.plan(m));Projets.recevoir(m.nom,plan_(),bati?.aire||0);oublier();memoriser();onglet('plan');titre();$('pr-modeles').open=false;fermerPlans();scrollTo({top:0});
  annoncer(`« ${m.nom} » est un point de départ : touchez une cote, un mur ou un réglage pour en faire votre maison.`)};
 $('pr-nouveau').onclick=()=>{Projets.nouveau();charger(null);onglet('plan');titre();fermerPlans();scrollTo({top:0})};
 $('pr-liste').onclick=e=>{const b=e.target.closest('button'),li=e.target.closest('li');if(!b||!li)return;const id=li.dataset.id,a=b.dataset.a;
