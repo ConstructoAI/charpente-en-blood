@@ -15,7 +15,8 @@ const ATTENDU=[["Bungalow",/^1 120 pi² par niveau, un étage et sous-sol/,3],["
  ["Bungalow surélevé",/^1 144 pi² par niveau, un étage et sous-sol/,5],["Bungalow et logement",/^1 232 pi² par niveau, un étage et sous-sol/,5],["Maison de campagne",/^936 pi² par niveau, 2 étages et sous-sol/,3],["Maison sur garage",/^864 pi² par niveau, 3 étages,/,3],
  ["Triplex",/^1 152 pi² par niveau, 3 étages et sous-sol/,9],["Cottage carré",/^676 pi² par niveau, 2 étages et sous-sol/,3],["Quatre logements",/^1 664 pi² par niveau, 2 étages et sous-sol/,8]];
 // Les six premiers ne changent plus : des plans enregistrés en partent, et d'autres essais en ont les quantités.
-const FIGES=["d9e3ef59bf","49e474b1e6","af4ace402c","86e245e3a5","8833dcbb1f","8b1aa2766e"];
+// Les deux maisons à étage ont changé une fois, le 1er janvier 2027 : la porte de la salle de bain, de 28 à 30 po (9.5.5.3.). Rien d'autre.
+const FIGES=["d9e3ef59bf","59dd82c085","89d1955fc7","86e245e3a5","8833dcbb1f","8b1aa2766e"];
 // Le passage le plus étroit, en pouces, mesuré sur une trame d'un pouce : un corridor de 36 po y fait 35 ou plus. Dans le Bungalow, la trémie ne laisse que 4 po devant le corridor des chambres.
 const ETROIT={"Bungalow":4};
 // Les pièces des six premiers, quand le modèle ne les nomme pas lui-même : [nom, x, y], en pieds, par niveau.
@@ -74,6 +75,10 @@ for(let i=0;i<n;i++){if(seuls.length&&!seuls.includes(i))continue;await tiroir()
   // Une fenêtre qui coulisse n'ouvre que de moitié : il faut 0,35 m² (542 po²) et 380 mm (15 po) de jour.
   dire(r.nom+" : pas de fenêtre par où sortir",r.fen.some(f=>f.l/2-3>=15&&(f.l/2-3)*(f.h-6)>=542));if(neuf&&est(r,/^Chambre/))dire(r.nom+" : pas de garde-robe",r.portes.some(d=>/^Garde-robe/.test(d.autre?.nom)))}
  for(const r of P.filter(r=>est(r,/^Salle de bain/)))dire(mesures(r)+" : trop petite",r.libre[0]>=4.9&&r.aire>=38);
+ // Les portes qui demandent plus que l'usage (9.5.5.1. à 9.5.5.3.) : 32 po à une buanderie, à la mécanique et à des toilettes publiques ; et d'un corridor de 860 mm ou plus, 30 po à une salle d'eau au moins.
+ if(neuf)for(const r of P){const eau=d=>/^Salle (de bain|d’eau)/.test(d.autre.nom),L=r.portes.filter(d=>["battante","pliante","double"].includes(d.t)&&d.autre?.portes);
+  if(est(r,/mécanique|buanderie|lavage|^Salle de toilettes/i))for(const d of L)dire(`« ${r.nom} » : une porte de ${d.n} po, il en faut 32`,d.n>=32||placard(d.autre)||eau(d));
+  if(est(r,/^(Corridor|Palier|Entrée|Vestibule)/)&&r.libre[0]*304.8>=850){const l=L.filter(eau);dire(`« ${r.nom} » : pas de porte de 30 po vers une salle d'eau`,!l.length||l.some(d=>d.n>=30))}}
  if(chambres){dire("pas de salle de bain",P.some(r=>est(r,/^Salle de bain/)));if(!V[0].A.some(r=>r.existant))dire("pas de cuisine",P.some(r=>est(r,/^Cuisine/)));if(neuf&&!N.some((k,j)=>j===3&&k.esc)&&!P.some(r=>r.existant))dire("ni sous-sol, ni place pour la mécanique",P.some(r=>est(r,/mécanique|rangement/i)))}
  // Dans un bâtiment chauffé, un garage se sépare du reste par un mur isolé et une porte de 34 po. Un atelier ouvert sur le garage en fait partie ; une pièce nommée où donne une grande porte n'en est pas un.
  if(M.L[i].chauffe)for(const r of P.filter(r=>r.garage&&/^(Garage|$)/.test(r.nom)))for(const d of r.portes)if(d.autre!=="dehors"&&!/^Garage/.test(d.autre?.nom))dire(`du garage à « ${d.autre?.nom} », ni mur isolé ni porte pleine`,d.iso&&d.t==="battante"&&d.n>=34);
