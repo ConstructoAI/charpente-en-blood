@@ -331,7 +331,7 @@ function calculer(){
   bati.charges=Charges.lire(F(mem.q,nc_*Charges.NB).slice(),nc_);bati.semelles=Charges.semelles(bati.charges,voisinsDe,(c,e)=>solivesSur(c,e).max);charge_=null;
   trouverPieces();sale=true;montrer();
  }
- const a=!!etat.forme&&!!bati;$('b-cotes').hidden=$('s-murs').hidden=$('s-quantites').hidden=$('code').hidden=!a;if(!a)$('charges').hidden=true;$('b-bref').hidden=!!etat.forme;document.body.toggleAttribute('data-barre',a);
+ const a=!!etat.forme&&!!bati;$('b-cotes').hidden=$('s-murs').hidden=$('s-quantites').hidden=$('code').hidden=$('comparer').hidden=!a;if(!a)$('charges').hidden=true;$('b-bref').hidden=!!etat.forme;document.body.toggleAttribute('data-barre',a);
  if(a){etat.mur=borne(etat.mur,0,bati.tous.length-1);if(bati.tous[etat.mur].absent)etat.mur=bati.ici.r.part[etat.mur]?.m??premier();cotes();fiche();quantites();selonLeCode();ficheCharges()}
  escalier_();dessiner();statut();
 }
@@ -1464,6 +1464,27 @@ function selonLeCode(){const P=points_=conformite(),v=Normes.VILLES.get(etat.vil
 // Un point se corrige d'un seul réglage, et seulement quand on le demande : « Annuler » ramène le plan d'avant.
 const CORRIGER={E:c=>{etat.E=c.v},semelle:c=>{etat.bat={...etat.bat,sl:c.l,se:c.v}},beton:c=>{etat.bat={...etat.bat,beton:c.v}},ep:c=>{etat.bat={...etat.bat,ep:c.v}},pente:c=>{if(etat.S===c.de)etat.S=c.v;if(etat.Sb===c.de)etat.Sb=c.v},large:c=>{const E=bati.niv[c.k].esc;poser(c.k,{esc:{...E.src,p:partDe(E.c),large:c.v,auto:0}})}};
 $('code').onclick=e=>{const c=points_.find(p=>p.id===e.target.closest('[data-corrige]')?.dataset.corrige)?.corrige;if(!c)return;if(choisie||cible)fermerClavier();CORRIGER[c.cle](c);montrer();calculer();memoriser();annoncer(`Corrigé : ${c.dit}.`,'Annuler',()=>revenir(passe,futur))};
+// ── Comparer les entraxes ── La même maison, bâtie à un autre entraxe dans une zone à part, puis mesurée comme celle du plan : ni le plan, ni l'image, ni la
+// commande n'en savent rien tant qu'on ne garde pas l'autre. La zone se réserve à la première demande.
+function auBanc(E,f){
+ const B=bati,o=Float32Array.from(B.o),z=mem.banc||={n:CP,p:reserver(mem.tp*CP),i:reserver(4*INFOS)};o[1]=E;
+ F(mem.c,B.contour.length).set(B.contour);U(mem.g,B.drapeaux.length).set(B.drapeaux);F(mem.b,B.bt.length).set(B.bt);F(mem.k,B.ct.length).set(B.ct);F(mem.s,B.et.length).set(B.et);F(mem.o,o.length).set(o);
+ const batir=()=>x.c_batir(mem.c,B.contour.length,mem.g,B.drapeaux.length,mem.b,B.bt.length,mem.k,B.ct.length,mem.s,B.et.length,mem.o,o.length,z.p,z.n,z.i,usine()?INFOS:97);
+ let n=batir();if(n>z.n){x.blood_free(z.p,mem.tp*z.n);z.n=n+2000;z.p=reserver(mem.tp*z.n);n=batir()}F(mem.o,o.length).set(B.o);
+ const plan=[mem.p,pieces];[mem.p,pieces]=[z.p,n];try{return f(E)}finally{[mem.p,pieces]=plan}}
+// Ce que la comparaison retient d'une maison : les poteaux et le bois de ses murs, comme aux quantités, et sa commande par article.
+const releve=E=>{const K=bati.ordre,q=metre(...K.filter(k=>k!==SS).map(contourDe),...K.flatMap(mursDe));return{E,poteaux:q(2)[0],petits:q(4)[0],pmp:[1,2,3,4,5,6,7,16].reduce((s,i)=>s+q(i)[2],0),groupes:parFormules()?[]:parArticle({K,toit:true,tout:true,ter:terB(),nom:''})}};
+// Le tableau se fait à l'ouverture, et se refait quand la maison change, une fois le doigt levé. Jusque-là, l'ancien pâlit.
+function comparer(maintenant){
+ clearTimeout(comparer.z);if(!bati||!etat.forme)return;const plan=bati.o[1],E=Comparer.entraxes(plan),corps=$('co-corps');$('co-titre').textContent=`Comparer ${liste(E.map(String))} po`;if(!$('comparer').open)return;
+ if(!maintenant){corps.classList.add('vieux');comparer.z=setTimeout(comparer,250,true);return}
+ const q=dossier({K:bati.ordre,toit:true,tout:true}),hauts=constats(bati.ordre).filter(c=>c.g===1&&c.a===Comparer.TABLEAU).map(c=>c.t),cols=E.map(e=>({...(e===plan?releve(e):auBanc(e,releve)),verdict:Comparer.juger(q.niveaux,e,hauts)}));
+ corps.innerHTML=Comparer.rendre({plan,cols,fige:fautes.length>0,perte:etat.perte.bois,formules:parFormules(),usine:usine(),logement:q.logement&&q.chauffe&&q.niveaux.some(n=>n.poteaux),nattes:q.chauffe,dehors:q.niveaux.some(n=>n.poteaux),seisme:Normes.seisme(etat.ville)?nomVille():''},t=>html_(uni(t)));corps.classList.remove('vieux')}
+$('comparer').ontoggle=()=>comparer(true);
+$('comparer').onclick=e=>{const E=+(e.target.closest('[data-garde]')?.dataset.garde||0);if(!E)return;if(choisie||cible)fermerClavier();
+ // La maison vient peut-être de changer : le Code se relit avant de garder.
+ if($('co-corps').classList.contains('vieux')){comparer(true);if(!$('co-corps').querySelector(`[data-garde="${E}"]`))return}
+ etat.E=E;montrer();calculer();memoriser();$('co-titre').focus({preventScroll:true});annoncer(`Poteaux aux ${E} po.`,'Annuler',()=>revenir(passe,futur))};
 // Un mur porteur du niveau du dessous passe-t-il sous celui-ci ?
 const porteAuDessous=(z,k)=>{const N=bati.niv[dessous(k)];return!!N&&N.Z.some(w=>w.ok&&(w.porteur||w.poutre)&&Math.abs(w.u[0]*z.u[1]-w.u[1]*z.u[0])<.01&&Math.abs((z.x0-w.x0)*w.m[0]+(z.y0-w.y0)*w.m[1])<6)};
 const vueDe=M=>M.z?(M.z.u[0]>.5?'Vue du bas du plan':'Vue de la droite du plan'):'Vue de l’extérieur';
@@ -2067,6 +2088,7 @@ function lister(){
  if(f){$('q-source').textContent=`Formules de métré du ${formules.date}, appliquées aux mesures de ce plan${plusieurs()?', sur tout le bâtiment':''}. Les pertes y sont déjà comprises. Les poteaux et les ancrages s’y comptent au pied de mur, pas à la pièce : il y en a plus que dans « Par partie ». Les produits sont ceux des formules : un sous-plancher de 5/8 po, par exemple.${terB().length?` Elles n’ont pas d’article pour ${terB().length>1?'les terrasses et les balcons : leur bois et leurs appuis viennent':`${terB()[0].k?'un balcon':'une terrasse'} : son bois et ses appuis viennent`} du plan, à la fin de la liste.`:''}`;
   $('q-questions').innerHTML=L.questions.map(q=>`<li><b>${q.code}</b> ${q.texte}</li>`).join('');$('q-ouvertes').hidden=!L.questions.length;$('q-regles').textContent=regles?'Cacher les règles de calcul':'Montrer les règles de calcul';for(const c of['canexel','trappes'])for(const b of $('q-'+c).children)b.setAttribute('aria-pressed',+b.dataset.x===etat.reponses[c])}
  const regler=garages().length;$('q-achat').innerHTML=L.groupes.map(g=>`<tr class="groupe"><th scope="colgroup" colspan="3">${g.titre}</th></tr>`+g.lignes.map(l=>`<tr><th scope="row">${mesure_(l.nom)}${l.note?`<small${l.doute?' class="confirmer"':''}>${mesure_(l.note)}${regler&&/^garage compris/.test(l.note)?' <button class="vers">Régler</button>':''}</small>`:''}</th><td>${l.net}</td><td${l.t==null?' class="confirmer"':''}>${l.total}</td></tr>`).join('')).join('');
+ comparer();
 }
 for(const c of['canexel','trappes'])$('q-'+c).onclick=e=>{const b=e.target.closest('button');if(b){etat.reponses={...etat.reponses,[c]:+b.dataset.x};lister();memoriser()}};
 const liste_a_commander=()=>parFormules()?commandeFormules():{groupes:etat.liste==='article'?parArticle():commande(),questions:[],colonnes:['Net','À commander'],perte:`Perte comprise : bois ${etat.perte.bois} %, panneaux ${etat.perte.panneaux} %, enveloppe ${etat.perte.enveloppe} %.${etat.liste==='article'?' Appliquée au total de chaque article.':''}`};
