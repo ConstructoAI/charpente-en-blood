@@ -809,6 +809,8 @@ fn poser_perron(mut f: Atelier, p: Plan2, t: Baie, sorte: u32, sol: f32) {
     let (marge, prof) = if bois { (26.0f32, 96.0f32) } else { (10.0f32, 46.0f32) }
     let m = if bois { 512u32 } else { 0u32 }
     let n = std.f32.ceil((-sol - 1.75) / 7.625)
+    // À côté d'une terrasse, le palier se fait plus étroit ; dessous, il n'y en a pas.
+    while marge > 1.0 && f.sous_une_terrasse(p, t.a - marge, t.b + marge, prof, fond, -1.75) { marge -= 2.0 }
     if f.sous_une_terrasse(p, t.a - marge, t.b + marge, prof, fond, -1.75) || f.sous_une_terrasse(p, t.a - 2.0, t.b + 2.0, prof + 11.0 * std.f32.max(n - 1.0, 0.0), fond, -1.75) { return }
     f.mettre(AUX_ABORDS, caisse(p, t.a - marge, t.b + marge, -prof, -0.2, fond, -1.75, .Perron), m)
     // Des marches égales, d'au plus 7 5/8 po.

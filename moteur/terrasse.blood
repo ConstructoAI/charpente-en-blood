@@ -1334,7 +1334,7 @@ fn Terrasse.devant_les_baies(t: Terrasse, niv: Vec<Niveau>, r: Reglages, baies: 
             for b in baies_du_mur(baies, m) {
                 if s + b.b < t.a + 1.0 || s + b.a > t.b - 1.0 { continue }
                 let haut = if j == SOUS_SOL { r.haut_beton() } else { r.plan_de(j).tete(b, true) }
-                if z + b.bas < t.dessus - 0.5 && z + haut > t.bas_solives() { signes |= SIGNE_BAIE }
+                if z + b.bas < t.dessus - 0.1 && z + haut > t.bas_solives() { signes |= SIGNE_BAIE }
                 if j == SOUS_SOL { signes |= SIGNE_DESSOUS }
                 if j == k && b.bas == 0.0 { porte = true }
             }
@@ -1434,6 +1434,11 @@ pub fn Terrasse.nombres(t: Terrasse, niv: Vec<Niveau>, r: Reglages) -> Vec<f32> 
                 (e.n - 1).to_f32(), if e.n > 1 { t.profil_du_limon(e).1 } else { 0.0 }, if e.n > 1 { e.nez(e.n - 1) } else { 0.0 }, if e.garde { 1.0 } else { 0.0 }, if e.rampe { 1.0 } else { 0.0 },
             ]
             for i in 0..13u64 { l[51 + i] = w[i] }
+            if e.n > 1 {
+                let p = e.sous_le_pied()
+                l[38] = e.x1 - e.x0 + e.marges[0] + e.marges[1]
+                l[39] = p.1 - p.0
+            }
             for (i, x, y) in [(0u64, e.x0, 0.0f32), (1u64, e.x1, 0.0f32), (2u64, e.x1, w[10]), (3u64, e.x0, w[10])] {
                 let c = f.en(x, y)
                 let p = t.monde(c.0, c.1)

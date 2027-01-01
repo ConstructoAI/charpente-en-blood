@@ -180,7 +180,7 @@ Le premier nombre d'un enregistrement est `131072 + 16 × rang + r`, avec r de 0
 | 32, 33, 34 | plus grande portée des solives ; plus grand écart entre deux appuis ; porte-à-faux |
 | 35 | la lambourde touche : 1 la rive du plancher, 2 du béton, 3 autre chose ; 0 pour une terrasse autoportante |
 | 36, 37 | 1 pour des piliers de béton ; 1 si elle est autoportante |
-| 38, 39 | réservés, à 0 |
+| 38, 39 | dalle au pied de l'escalier : le long du bord, puis vers le dehors ; 0, 0 sans elle |
 | 40 à 47 | x, y des quatre coins de la charpente : départ et fin côté maison, fin et départ côté vide |
 | 48, 49 | étendue où l'escalier peut se placer, mesurée comme `v[16]` ; 0, 0 sans escalier demandé |
 | 50 | hauteur du garde-corps |
@@ -286,7 +286,7 @@ Deux coins qui se suivent ne doivent pas être confondus : un côté de longueur
 | … par niveau | pourtours extérieur et intérieur (pi) ; aire hors tout, aire entre les murs, ouvertures, béton d'une face (pi²) ; béton des murs (pi³) ; aire en porte-à-faux au-delà du niveau du dessous (pi²) ; pourtours extérieur et intérieur des murs à bâtir (pi) |
 | … par toit | niveau ; aire en pente avec ses avant-toits, soffite, triangles de pignon et murs rampants, plafond entre les murs (pi²) ; faîtes, arêtiers, noues, égouts, rives, solins (pi) ; aire en pente dont la charpente est en chevrons (pi²), 0 quand tout est en fermes |
 | `c_sous_toit(contour, pignons, cloisons, options, niveau, sortie)` | cinq nombres par mur du niveau, le contour puis l'intérieur, disposés comme les hauteurs des `options` : le profil qui monte juste sous la charpente du toit. Mur de pignon : le dessus de la ferme de pignon, abaissée sous les traverses de rive. Bout d'appentis : le dessous du chevron. Toit d'un seul versant : le profil que le mur prend de lui-même ; pour un mur intérieur, comme sous un appentis, celui qui touche le dessous des chevrons. Ailleurs, la hauteur du niveau. Rend le nombre de murs |
-| `c_elevation(pieces, mur, sortie)` | les pièces d'un mur vu de l'extérieur, neuf nombres chacune : genre, place au bout gauche et au bout droit, pied et tête au bout gauche, retrait, longueur de coupe, pied et tête au bout droit |
+| `c_elevation(pieces, mur, sortie)` | les pièces d'un mur vu de l'extérieur, neuf nombres chacune : genre, place au bout gauche et au bout droit, pied et tête au bout gauche, retrait, longueur de coupe, pied et tête au bout droit. Avec le numéro d'une terrasse, ses pièces vues de devant ; le retrait est alors leur distance au mur |
 | `c_poteaux(pieces, de, a, sortie)` | les poteaux à part des murs de `de` à `a` exclu, trois nombres par groupe : largeur nominale, longueur, nombre ; du plus long au plus court |
 | `c_achat(pieces, nominal, partie, de, a, sortie)` | les 2 × `nominal` à acheter en 8, 10, 12, 14 et 16 pi, puis le nombre de pièces trop longues. Parties : 0 murs, 1 toit, 2 lisse d'assise, 3 escalier, 4 poteaux à part |
 | `c_terrasses(contour, pignons, options, sortie, baies)` | les terrasses que `c_batir` bâtit, et ce qui les gêne (voir plus haut) ; rend combien de nombres il faut, même s'ils dépassent la place |
@@ -395,7 +395,7 @@ Chaque point est suivi de l'œil vers la lumière. Les lignes sont réparties pa
 - Une ligne d'appui qui passe entre 6 1/2 et 15 1/2 po d'une trémie ne sert pas aux poutrelles que celle-ci coupe : si leur portée l'exige, elles en demandent une autre (environ 1 plancher à escalier sur 100).
 - Le long d'une ligne d'appui, le nez d'une marche peut entamer une colonne de moins d'un pouce (environ 1 cage sur 200).
 - Un chevron posé juste au-dessus du mur de retour d'un renfoncement entame le coin du panneau de ce mur ; un chevron à forte pente est entaillé plus bas que la sablière double.
-- Une terrasse ne tourne pas le coin d'un seul tenant, et n'a pas de toit. Une porte ou une fenêtre qu'elle cache reste où elle est. Les boulons de la lambourde, les vis et les ancrages ne sont pas comptés.
+- Une terrasse ne tourne pas le coin d'un seul tenant, et n'a pas de toit. Son escalier est droit et descend toujours jusqu'au terrain, jamais sur une autre terrasse. Une porte ou une fenêtre qu'elle cache reste où elle est. Les boulons de la lambourde, les vis et les ancrages ne sont pas comptés.
 - La maison finie n'a ni gouttières, ni cheminée, ni garde-corps au bord de ses planchers en retrait, et ses pièces n'ont ni meubles ni armoires. Un rebord de moins de 6 po entre deux étages y montre le dessus du mur du bas. Un mur du contour plus bas que son niveau y laisse un vide au-dessus de lui, comme dans la charpente. La visite à pied traverse les portes extérieures, fermées, et les vantaux ouverts.
 - Les parties en chevrons, les poutres et les colonnes sont schématiques : leurs sections sont à faire calculer.
 
