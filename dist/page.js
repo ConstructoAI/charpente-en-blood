@@ -2246,6 +2246,36 @@ function fichePlancher(k){
  const Q=etudeDe(k),pas=mem.tp/4,S=sorteDe(k)===1?etat.sol.conduit:0,nos=s=>[...new Set(Q.appuis.filter(a=>a.sorte===s).map(a=>s==='facade'?a.nom:a.no))].sort((a,b)=>a>b?1:-1).map(String),noms=(s,un,des)=>{const L=nos(s);return L.length?[`${L.length>1?des:un} ${liste(L)}`]:[]},
   dits=[...noms('mur','le mur porteur','les murs porteurs'),...noms('poutre','la poutre','les poutres'),...noms('facade','le mur','les murs')];
  return{...Q,prof:etat.sol.prof,large:S,conduit:S&&Q.bandes.length?insecable(Planchers.phrase(S,etat.sol.prof)):'',portent:dits.length?`Entre leurs bouts, les poutrelles portent sur ${liste(dits)} du ${NIVEAU[dessous(k)]}.`:'',type:sorteDe(k)===1?Planchers.deFace(Q,F(mem.p,pieces*pas),U(mem.p,pieces*pas),pieces,pas,P_+k):null}}
+// ── Panneaux ── Où va chaque feuille de 4 × 8 et quels morceaux en sortent, d'après les panneaux que le module a posés. Les murs se comptent comme dans la
+// commande ; au moindre écart avec elle, pas de plan : rend `{sur: false}`.
+function planDesPanneaux(quoi=partie()){
+ const{K,toit}=quoi,hors=K.filter(k=>k!==SS),n=mem.tp/4,X={sur:mem.tp===232,perte:etat.perte.panneaux,formules:parFormules()};if(!X.sur)return X;
+ const P=Panneaux.lire(F(mem.p,pieces*n),U(mem.p,pieces*n),pieces,n),achat=commande(quoi).flatMap(g=>g.lignes),compte=nom=>{const l=achat.find(l=>l.nom.startsWith(nom));return l?{n:l.n,t:l.t}:null},grand=t=>t[0].toUpperCase()+t.slice(1),
+  murs=hors.flatMap(k=>bati.niv[k].tous.filter(M=>M.i!=null&&!M.z).map(M=>({k,M,Q:P.filter(p=>p.g===Panneaux.MUR&&p.m===256*k+M.i)})).filter(o=>o.Q.length)),fl=K.filter(k=>P.some(p=>p.g===Panneaux.PLANCHER&&p.m===P_+k));
+ if(murs.length){
+  const L=murs.map(({k,M,Q})=>{const[ux,uy,x0,y0]=axe(M.i,bati.niv[k]),m=Panneaux.mur(Q,{u:[ux,uy],o:[x0,y0],sol:bati.infos[6+6*k],L:M.L});return{k,nom:M.nom,L:M.L,M:m,trous:ouverturesDe(M,bati.niv[k]).map(o=>[o.coin??o.a,(o.coin??o.a)+o.l,o.bas,o.tete]),couches:jointsSansBois(m,elevation(M.i,k)),joints:(sectionsDe(M,k)?.sections||[]).slice(1).map(s=>s.de)}}),
+   R=Panneaux.ranger(L.flatMap(w=>w.M)),T=Panneaux.marquer(L.flatMap(w=>w.M),'P',{miroir:true}),c=compte('Panneau mural');
+  if(!c||R.compte!==feuillesMur(hors)||R.compte!==c.n)return{...X,sur:false};
+  for(const t of T)t.ou=hors.flatMap(k=>{const l=L.filter(w=>w.k===k&&w.M.some(m=>m.no===t.no)).map(w=>w.nom);return l.length?[(plusieurs()?COURT[k]+' ':'')+l.join(', ')]:[]}).join(' ; ');
+  X.murs={mur:1,pareil:R.length===R.compte,nom:'Panneau mural 7/16 po',R,T,commande:c,niveaux:hors.filter(k=>L.some(w=>w.k===k)).map(k=>({nom:plusieurs()?grand(NIVEAU[k]):'',murs:L.filter(w=>w.k===k)}))}}
+ if(fl.length){
+  const niveaux=fl.map(k=>{const N=bati.niv[k],pts=polyDe(k);return{...Panneaux.plancher(P.filter(p=>p.g===Panneaux.PLANCHER&&p.m===P_+k)),nom:'Plancher du '+NIVEAU[k],pts,trous:N.venu?.trous||[],
+    cotes:pts.map((p,i)=>{const q=pts[(i+1)%pts.length],l=Math.hypot(q[0]-p[0],q[1]-p[1])||1;return{p:[(p[0]+q[0])/2,(p[1]+q[1])/2],n:[(q[1]-p[1])/l,(p[0]-q[0])/l],nom:D.lettre(N.c.noms[i])}})}}),M=niveaux.flatMap(N=>N.M),T=Panneaux.marquer(M,'S'),c=compte('Sous-plancher');
+  if(!c)return{...X,sur:false};X.plancher={nom:'Sous-plancher 23/32 po',dessus:'du dessus',niveaux,R:Panneaux.aligner(M,{tourner:false}),T,commande:c}}
+ const Q=toit?P.filter(p=>p.g===Panneaux.TOIT):[];
+ if(Q.length){const versants=nommerVersants(Panneaux.versants(Q)),M=versants.flatMap(V=>V.M),T=Panneaux.marquer(M,'T'),c=compte('Panneau de toit');if(!c)return{...X,sur:false};X.toit={nom:'Panneau de toit 5/8 po',versants,R:Panneaux.aligner(M),T,commande:c}}
+ return X}
+// Les joints couchés d'un mur qui tombent à côté du bois : rien de couché, lisse, sablière ou linteau, n'y reçoit les clous des deux feuilles. Au coin, la
+// sablière du mur voisin prend la place.
+function jointsSansBois(M,Q){const B=Q.filter(q=>q[2]-q[1]>10),bois=(s,z)=>B.some(q=>{const f=(s-q[1])/(q[2]-q[1]);return f>=0&&f<=1&&q[3]+(q[7]-q[3])*f<=z&&q[4]+(q[8]-q[4])*f>=z}),r=new Set();
+ for(const m of M)if(m.joint!=null){let n=0,rate=0;for(let s=m.a+3;s<m.b-2;s+=6)if(!m.perce.some(([a,b,i,j])=>s>a&&s<b&&m.joint>i-1&&m.joint<j+1)){n++;if(!bois(s,m.joint-.35)||!bois(s,m.joint+.35))rate++}if(rate>n/4)r.add(Math.round(m.joint*16)/16)}
+ return[...r]}
+// Chaque versant porte le nom du mur sous son égout ; les autres, un numéro. Ceux d'un toit bas le disent.
+function nommerVersants(V){const egout=etat.corniche.egout||0,noms=V.map(({v,u,c,M})=>{const bas=Math.min(...M.map(m=>m.y0)),pied=M.filter(m=>m.y0<bas+24),a=Math.min(...pied.map(m=>m.x0)),b=Math.max(...pied.map(m=>m.x0+m.h)),l=new Map();
+   for(const T of bati.toits)T.pts.forEach((p,i)=>{if(T.sortes[i])return;const q=T.pts[(i+1)%T.pts.length],L=Math.hypot(q[0]-p[0],q[1]-p[1])||1,s=((p[0]+q[0])*v[0]+(p[1]+q[1])*v[1])/2,x=((p[0]+q[0])*u[0]+(p[1]+q[1])*u[1])/2;
+    if(((q[1]-p[1])*v[0]-(q[0]-p[0])*v[1])/L<-.99&&Math.abs(s-bas*c-egout)<8&&x>a&&x<b&&nomCote(T,i))l.set(nomCote(T,i),T)});
+   const k=[...l.keys()].sort();return k.length?{nom:`Versant ${k.length>1?'des murs':'du mur'} ${liste(k)}`,T:[...l.values()][0]}:{nom:''}});
+ return V.map((o,i)=>{const{nom,T}=noms[i],haut=T&&plusieurs()&&bati.toits.length>1?T.bas?', toit bas':', toit du '+NIVEAU[T.niveau]:'',n=nom+haut;return{...o,rang:T?T.i:99,nom:n||'Versant '+(i+1)}}).sort((a,b)=>b.rang-a.rang||a.nom.localeCompare(b.nom,'fr')).map((o,i,l)=>l.filter(q=>q.nom===o.nom).length>1?{...o,nom:`${o.nom} (${l.slice(0,i+1).filter(q=>q.nom===o.nom).length})`}:o)}
 // Données des fiches de chantier, telles que calculées pour l'écran, pour la partie choisie.
 function donnees(){
  const r=resolu,A=liste_a_commander(),{K,toit}=partie(),mots={sai:'saisie',ded:'déduite',est:'estimée'},bas=bati.toits.find(T=>T.bas&&T.pente!==etat.S),hauts=[...new Set(bati.ordre.filter(k=>k!==SS).map(ditH))];
@@ -2312,14 +2342,14 @@ let telecharger=null;
 const seule=(()=>{try{return window.top===window}catch{return false}})();
 const TYPE={jpg:'image/jpeg',pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',json:'application/json',dxf:'application/dxf'},typeDe=nom=>TYPE[nom.split('.').pop()];
 function enregistrer(nom,octets){const u=URL.createObjectURL(new Blob([octets],{type:typeDe(nom)})),a=document.createElement('a');a.href=u;a.download=nom;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4)}
-const boutonsPdf=()=>{const ok=!!telecharger||seule;$('c-pdf').hidden=$('f-pdf').hidden=$('c-excel').hidden=$('c-dxf').hidden=$('n-pdf').hidden=!ok;$('c-sans').hidden=ok};boutonsPdf();
+const boutonsPdf=()=>{const ok=!!telecharger||seule;$('c-pdf').hidden=$('c-panneaux').hidden=$('f-pdf').hidden=$('c-excel').hidden=$('c-dxf').hidden=$('n-pdf').hidden=!ok;$('c-sans').hidden=ok};boutonsPdf();
 const propre=t=>t.replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/ +/g,' ').trim(),doigts_=matchMedia('(pointer:coarse)').matches;
 // Un fichier prêt s'enregistre ; sur un téléphone ou une tablette, il peut aussi partir aussitôt par courriel ou par message.
 let dernier=null;
 const envoyable=()=>{try{if(!dernier||!seule||!doigts_)return null;const f=new File([dernier.octets],dernier.nom,{type:typeDe(dernier.nom)});return navigator.canShare?.({files:[f]})?f:null}catch{return null}};
 const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1,installee=()=>matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
 async function livrer(nom,octets,quoi){
- if(!telecharger&&!seule)return;dernier={nom,octets};$('f-envoyer').hidden=!envoyable();$('f-envoyer').textContent='Envoyer '+(/\.xlsx$/.test(nom)?'le classeur Excel':/\.dxf$/.test(nom)?'le plan en DXF':/\.jpg$/.test(nom)?'l’image':/^Commande/.test(nom)?'la commande':/^Étiquettes/.test(nom)?'les étiquettes':'les fiches');
+ if(!telecharger&&!seule)return;dernier={nom,octets};$('f-envoyer').hidden=!envoyable();$('f-envoyer').textContent='Envoyer '+(/\.xlsx$/.test(nom)?'le classeur Excel':/\.dxf$/.test(nom)?'le plan en DXF':/\.jpg$/.test(nom)?'l’image':/^Commande/.test(nom)?'la commande':/^Panneaux/.test(nom)?'le plan des panneaux':/^Étiquettes/.test(nom)?'les étiquettes':'les fiches');
  // Dans l'application installée d'un iPhone, un téléchargement mène à un aperçu sans retour : la feuille d'envoi sert alors à enregistrer.
  if(ios&&installee()){const f=envoyable();if(f)try{await navigator.share({files:[f]});dit(`${quoi} est prêt.`);return}catch(e){if(e?.name==='AbortError'){dit('Enregistrement annulé.');return}
    // Le toucher qui a tout lancé est trop loin : l'appareil en veut un autre.
@@ -2328,12 +2358,14 @@ async function livrer(nom,octets,quoi){
  try{await telecharger.save({filename:nom,data:octets.buffer});dit(`${quoi} est prêt.`)}catch(e){dit({declined:'Enregistrement annulé.',rate_limited:'Une demande est déjà ouverte : réessayez dans un instant.',host_unavailable:'Cette application ne peut pas enregistrer de fichier : ouvrez la page dans un navigateur.'}[e?.code]||'Le fichier n’a pas pu être enregistré ici.')}
 }
 $('f-envoyer').onclick=()=>{const f=envoyable();if(f)navigator.share({files:[f],title:f.name.replace(/\.\w+$/,'')}).catch(e=>{if(e?.name!=='AbortError')dit('L’envoi a été refusé par l’appareil : le fichier reste dans vos téléchargements.')})};
-const nomFichier=(quoi,d,ext)=>propre(({commande:'Commande',etiquettes:'Étiquettes des sections',conformite:'Conformité'}[quoi]||'Fiches de chantier')+' - '+[d.nom,quoi==='commande'?d.partie:partie().nom].filter(Boolean).join(' - '))+'.'+ext;
+const nomFichier=(quoi,d,ext)=>propre(({commande:'Commande',panneaux:'Panneaux',etiquettes:'Étiquettes des sections',conformite:'Conformité'}[quoi]||'Fiches de chantier')+' - '+[d.nom,quoi==='commande'?d.partie:partie().nom].filter(Boolean).join(' - '))+'.'+ext;
 let enCours=false;
 async function pdf(quoi){if(enCours)return;enCours=true;
  try{let images=null;if(quoi==='chantier'&&entreprise().images!=='0'&&equipe.length){dit('Les images 3D se préparent…');images=await photos()}
-  const d=donnees();livrer(nomFichier(quoi,d,'pdf'),Fiches[quoi]({...d,images}),'Le fichier PDF')}finally{enCours=false}}
-$('c-pdf').onclick=()=>pdf('commande');$('f-pdf').onclick=()=>pdf('chantier');$('b-etiquettes').onclick=()=>pdf('etiquettes');$('n-pdf').onclick=()=>pdf('conformite');
+  const d=donnees();
+  if(quoi==='panneaux'){const X=d.panneaux=planDesPanneaux();if(!X.sur){dit('Le plan des panneaux ne suit pas la commande : il n’est pas imprimé. Les quantités à commander restent bonnes.');return}if(!X.murs&&!X.plancher&&!X.toit){dit('Cette partie n’a aucun panneau à découper.');return}}
+  livrer(nomFichier(quoi,d,'pdf'),Fiches[quoi]({...d,images}),'Le fichier PDF')}finally{enCours=false}}
+$('c-pdf').onclick=()=>pdf('commande');$('c-panneaux').onclick=()=>pdf('panneaux');$('f-pdf').onclick=()=>pdf('chantier');$('b-etiquettes').onclick=()=>pdf('etiquettes');$('n-pdf').onclick=()=>pdf('conformite');
 // ── Images ── Une image à part, pour un document : la maison vue du dehors, à la taille voulue. Rend un canevas, ou rien si elle tarde trop.
 function photographier({w,h,av,tour}){
  if(!equipe.length||!filtre||!bati)return Promise.resolve(null);
@@ -2366,11 +2398,21 @@ function classeur(){
   // Le rang du haut de la sablière ne part pas avec les sections, mais il se coupe aussi.
   for(const h of N.sections?.haute||[])h.l.forEach((l,i)=>C.push([N.titre||NIVEAU[0],(h.interieur?'Mur intérieur ':'Mur ')+h.mur,'au chantier',`Sablière ${h.bois}, rang du haut`,T(1,8),h.dit[i],Math.round(l*16)/16]))}
  for(const t of d.terrasses)for(const c of t.coupe)C.push([t.niveau,t.titre,t.cote,c.nom,T(c.n,8),c.long,Math.round(c.l*16)/16]);
- return Xlsx.classeur([{nom:parA?'Par article':'Commande',...F1},...(autre?[{nom:parA?'Par partie':'Par article',...autre}]:[]),...(C.length>fiC?[{nom:'Liste de coupe',largeurs:[18,18,18,30,11,16,14],fige:fiC,lignes:C}]:[]),...(O.length>fiO?[{nom:'Ouvertures',largeurs:[18,18,24,13,13,12,18],fige:fiO,lignes:O}]:[]),...(d.niveaux.some(N=>N.sections)?[feuilleSections(d,haut,T)]:[]),...(d.pieces.length?[feuillePieces(d,haut,T)]:[])],'Gracieuseté de Constructo AI, constructoai.ca')}
+ return Xlsx.classeur([{nom:parA?'Par article':'Commande',...F1},...(autre?[{nom:parA?'Par partie':'Par article',...autre}]:[]),...(C.length>fiC?[{nom:'Liste de coupe',largeurs:[18,18,18,30,11,16,14],fige:fiC,lignes:C}]:[]),...(O.length>fiO?[{nom:'Ouvertures',largeurs:[18,18,24,13,13,12,18],fige:fiO,lignes:O}]:[]),...(d.niveaux.some(N=>N.sections)?[feuilleSections(d,haut,T)]:[]),...feuillePanneaux(haut,T),...(d.pieces.length?[feuillePieces(d,haut,T)]:[])],'Gracieuseté de Constructo AI, constructoai.ca')}
 // La feuille « Par pièce » : une ligne par pièce, un total par niveau, et comment c'est mesuré.
 function feuilleSections(d,haut,T){const A=[...haut('Sections de murs'),[T('Poids approximatif, panneaux compris, sans portes ni fenêtres. Le rang du haut de la sablière se pose au chantier.',10)],...d.niveaux.filter(N=>N.sections?.pignon).map(N=>[T((N.titre?N.titre[0].toUpperCase()+N.titre.slice(1)+'. ':'')+N.sections.pignon.replace(/ : (chacun|il) a sa fiche/,''),10)]),[]],fige=A.push([['Niveau',2],['Section',2],['Longueur',2],['Hauteur',2],['Poids, lb',11],['Ouvertures',11],['Remarque',2]].map(c=>T(...c)));
  for(const N of d.niveaux)for(const s of N.sections?.liste||[])A.push([N.titre||NIVEAU[0],s.nom,s.long,s.haut,T(s.lb,8),T(s.n,8),s.trop.length?T('Dépasse le camion en '+liste(s.trop.map(c=>({long:'longueur',haut:'hauteur',panneaux:'hauteur, panneaux compris'})[c])),7):'']);
  return{nom:'Sections',largeurs:[18,12,18,18,12,12,34],fige,lignes:A}}
+// La feuille « Panneaux » : chaque morceau et sa taille, puis les feuilles à débiter. Rien quand le plan ne suit pas la commande.
+function feuillePanneaux(haut,T){
+ const X=planDesPanneaux(),nom=partie().nom,G=[['Murs',X.murs,'Du bord gauche','du bas'],['Plancher',X.plancher,'Du bout gauche','du bord du bas'],['Toit',X.toit]].filter(g=>g[1]);if(!X.sur||!G.length)return[];
+ const po=v=>D.pouces(Math.round(v*16)/16),seize=v=>Math.round(v*16)/16,A=[...haut('Panneaux'+(nom?', '+nom:'')),[T('Feuilles de 4 × 8, vues de leur face du dehors. Marques et places : voir le PDF des panneaux. Trait de scie de 1/8 po.',10)],[]],tete=l=>A.push(l.map(c=>T(...c))),
+  fige=tete([['Partie',2],['Marque',2],['Quantité',11],['Long, po',11],['Large, po',11],['À savoir',2],['Où',2]]);
+ for(const[n,g,a,b]of G){const e=g.R.filter(q=>q.P.length===1&&Panneaux.entiere(q.P[0].m)&&!q.P[0].m.no).length;if(e)A.push([n,'Feuille entière',T(e,8),96,48,'','']);
+  for(const t of g.T)A.push([n,t.no,T(t.M.length,8),seize(t.m.long),seize(t.m.large),[...(t.m.biais?['en biais, coté dans le PDF']:[]),...t.m.vides.map(v=>`découpe de ${po(g.mur?v.dy:v.dx)} × ${po(g.mur?v.dx:v.dy)}, à ${po(g.mur?v.y:v.x)} ${a.toLowerCase()} et ${po(g.mur?v.x:v.y)} ${b}`)].join(' ; '),t.ou||''])}
+ A.push([]);tete([['Partie',2],['Feuilles à débiter',2],['Quantité',11],['',2],['Chute, %',11],['Morceaux dans chacune',2],['',2]]);
+ for(const[n,g]of G)Panneaux.motifs(g.R).forEach((k,i)=>A.push([n,'Façon '+(i+1),T(k.n,8),'',T(Math.round(Panneaux.bilan([k]).chute*100),8),[...k.P.reduce((m,o)=>m.set(o.m.no,(m.get(o.m.no)||0)+1),new Map())].map(([c,n])=>n>1?`${n} × ${c}`:c).join(', '),'']));
+ return[{nom:'Panneaux',largeurs:[12,18,11,11,11,58,26],fige,lignes:A}]}
 function feuillePieces(d,haut,T){const A=[...haut('Par pièce'),[T(d.notePieces,10)],[]],fige=A.push([['Niveau',2],['Pièce',2],['Mesures',2],['Plancher, pi²',11],['Plafond, pi²',11],['Murs, pi²',11],['Plinthes, pi',11],...(etat.bat.chauffe?[['Chauffée',2]]:[])].map(c=>T(...c))),n=(l,s)=>SURFACES.map(c=>T(Math.round(l[c]*10)/10,s));
  for(const g of d.pieces){for(const l of g.lignes)A.push([g.titre,l.nom,l.dit,...n(l,5),...(etat.bat.chauffe?[l.froid?'Non':'Oui']:[])]);A.push([T(g.titre,3),T('Total',3),T('',3),...n(g.total,9)])}return{nom:'Par pièce',largeurs:[18,26,44,13,13,13,13,...(etat.bat.chauffe?[11]:[])],fige,lignes:A}}
 $('c-excel').onclick=()=>{const d=donnees();livrer(nomFichier('commande',d,'xlsx'),classeur(),'Le classeur Excel')};
