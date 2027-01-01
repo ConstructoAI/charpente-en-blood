@@ -16,9 +16,9 @@ const esc=(x,y,sens=0,o)=>({sens,forme:0,gauche:1,large:36,giron:10.25,n:0,avant
 // Les pièces d'un étage de 32 × 26 pi, escalier au centre, servent aux deux maisons à étage.
 const LISTE=[
  {nom:'Bungalow',dit:'40 × 28 pi, sous-sol, trois chambres',cadre:[40,28],v:[40,28,0,0],bat:{n:1,ss:1},niveaux:{
-   3:{esc:esc(14.1,15.7292)},
+   3:{esc:esc(11.1,15.7292)},
    0:{baies:[fen(0,4,72,24),porte(0,14.8),fen(0,22.2,48),fen(0,33.4,48),fen(1,20.5,48),fen(2,5,60),fen(2,15.3,30,54),fen(2,24,48,44),porte(2,31.5,60.5),fen(3,18.5,48)],
-      murs:[mur(8.4,14,40,14,[['battante',30,12,0],['battante',30,21.7,0]],{c:[0,1]}),mur(20,17.7,40,17.7,[['battante',28,1,1],['battante',30,9.6,3],['pliante',36,15]],{c:[0,1]}),
+      murs:[mur(6.2125,14,40,14,[['battante',30,14.1875,0],['battante',30,23.8875,0]],{c:[0,1]}),mur(20,17.7,40,17.7,[['battante',28,1,1],['battante',30,9.6,3],['pliante',36,15]],{c:[0,1]}),
        mur(20,17.7,20,28),mur(27.6,17.7,27.6,28),mur(33.6,14,33.6,17.7),mur(20,0,20,14),mur(29.7,0,29.7,14),
        mur(27.3,7.354,27.3,14,[['coulissante',60,.85]],{c:[0,1]}),mur(27.3,7.5,29.7,7.5),mur(32.1,0,32.1,6.746,[['coulissante',60,.8]],{c:[1,0]}),mur(29.7,6.6,32.1,6.6)],
       pieces:[['Cuisine et salon',10.2,7.2],['Chambre',23.7,7.2],['Garde-robe',28.5,10.8],['Chambre 2',35.9,7.2],['Garde-robe 2',30.9,3.5],['Salle de bain',23.8,22.7],['Chambre 3',33.6,22.7],['Garde-robe 3',36.6,15.8]]}}},
@@ -346,7 +346,7 @@ LISTE.push(
    0:{esc:esc(17.63,12.185,1),
       baies:[porte(0,3.4,111,{t:'garage'}),porte(0,17),fen(1,9,36),fen(1,24,24,54),porte(2,3.8),fen(2,14.75,54,44),fen(3,14,48,44),fen(3,24,48,44)],
       murs:[mur(15.9,0,15.9,36,[['battante',34,18.5,1],['battante',32,29,1]],{p:1,e:5.5,iso:1}),mur(0,27,15.9,27,[],{e:5.5,iso:1}),
-        mur(21.15,0,21.15,5.5,[['coulissante',48,.4]],{c:[1,0]}),mur(21.004,5.5,24,5.5,[],{c:[0,1]}),
+        mur(21.4,0,21.4,4.35,[['coulissante',36,.4]],{c:[1,0]}),mur(21.254,4.35,24,4.35,[],{c:[0,1]}),
         mur(19.404,28.55,24,28.55,[],{c:[0,1]}),mur(19.55,22.25,19.55,28.55,[['battante',30,1,0]],{c:[0,1]}),mur(19.404,22.25,24,22.25,[],{c:[0,1]})],
       pieces:[['Entrée',18,3],['Vestiaire',22.4,3],['Salle d’eau',21.7,25],['Buanderie et mécanique',8,31]]},
    1:{esc:esc(17.63,12.185,1),
@@ -387,7 +387,7 @@ LISTE.push(
 // Le plan d'un modèle, prêt à charger par-dessus les réglages d'usage.
 function plan(m){
  const[lx,ly]=m.cadre,d=m.d||[0,1,2,3],cotes=m.cotes||[lx,ly,lx,ly],q=m.niveaux;
- return{forme:{d,l0:cotes.map(po),v:m.v.map(v=>v?po(v):null)},pig:m.pig||null,bat:{n:1,ss:0,et:1,beton:96,ep:8,hors:12,chauffe:1,...m.bat},...m.reglages,
+ return{forme:{d,l0:cotes.map(po),v:m.v.map(v=>v?po(v):null)},pig:m.pig||null,bat:{n:1,ss:0,et:1,beton:96,ep:8,hors:12,chauffe:1,recul:1.125,...m.bat},...m.reglages,
   niveaux:[0,1,2,3].map(k=>{const N=q[k]||{};return{baies:N.baies||null,cloisons:N.murs?N.murs.map(z=>({f:[z.x0/lx,z.y0/ly,z.x1/lx,z.y1/ly],g:z.x0===z.x1?90:0,c:z.c||[1,1],e:z.e||3.5,p:z.p||0,...(z.pt?{pt:z.pt}:{}),...(z.haut?{haut:z.haut}:{}),...(z.iso?{iso:1}:{}),
     portes:z.portes.map(([t,n,a,o])=>({t,n,l:n*SORTES[t][0]+SORTES[t][1],a:po(a),...(o!=null?{o}:{})}))})):null,esc:N.esc?{...N.esc,p:[N.esc.p[0]/lx,N.esc.p[1]/ly]}:null,sens:N.sens??null,H:N.H||8,rec:N.rec||null,exi:N.exi||null,pig:N.pig||null,hauts:N.hauts||null,sansEsc:0,...(N.pieces?{pieces:N.pieces.map(([nom,x,y,froid=0])=>({p:[x/lx,y/ly],nom,froid}))}:{}),...(N.balcons?{terrasses:N.balcons.map(([m,a,l,p])=>({m,a:po(a),l:po(l),p:po(p)}))}:{})}})}}
 const api={LISTE,plan};

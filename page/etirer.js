@@ -25,10 +25,10 @@ function pousser(r,i,t){
   va(i,p.A.u,t*p.g[0]);va(p.b,p.B.u,-t*p.g[1]);L[p.a]+=t*p.g[0];L[p.b]+=t*p.g[1];L[i]+=t*p.g[2];return{...r,pts,L}}
 const tient=r=>r.L.every(l=>l>=COURT-.01)&&!D.croisement(r.pts);
 // Tire le côté `i` de `t` pouces, arrêtés à une mesure ronde du voisin `ref`. À moins de `pres` pouces, il se cale sur sa place de départ ou sur la ligne d'un
-// autre mur. Rend le contour et le déplacement retenu, ou rien si la forme n'y tient pas.
-function tirer(r,i,t,{pas:q=1,pres=0,ref}={}){
+// autre mur. Rend le contour et le déplacement retenu, ou rien si la forme n'y tient pas. `plus` : ce que la page ajoute à chaque longueur avant de l'afficher.
+function tirer(r,i,t,{pas:q=1,pres=0,ref,plus}={}){
   const p=prise(r,i);if(!p)return null;const s=ref??(r.L[p.a]>=r.L[p.b]?p.a:p.b),g=s===p.b?p.g[1]:p.g[0],lignes=[0,...D.alignements(r,i).map(o=>-o.d)].filter(v=>v>=p.de-.01&&v<=p.jusque+.01&&Math.abs(v-t)<=pres).sort((a,b)=>Math.abs(a-t)-Math.abs(b-t));
-  const v=lignes.length?lignes[0]:borne((rond(r.L[s]+g*t,q)-r.L[s])/g,p.de,p.jusque),c=pousser(r,i,v);return c&&tient(c)?{r:c,t:v}:null}
+  const v=lignes.length?lignes[0]:borne((rond(r.L[s]+(plus?.[s]||0)+g*t,q)-r.L[s]-(plus?.[s]||0))/g,p.de,p.jusque),c=pousser(r,i,v);return c&&tient(c)?{r:c,t:v}:null}
 // Le coin où commence le côté `i`, tiré de `d` : les deux murs qui s'y rencontrent avancent, chacun arrêté à une mesure ronde de l'autre.
 function tirerCoin(r,i,d,o={}){
   const h=(i+r.pts.length-1)%r.pts.length,a=tirer(r,h,sca(d,cote(r,h).w),{...o,ref:i})||{r,t:0},b=tirer(a.r,i,sca(d,cote(r,i).w),{...o,ref:h})||{r:a.r,t:0};return a.t||b.t||!o.strict?{r:b.r,t:[a.t,b.t]}:null}

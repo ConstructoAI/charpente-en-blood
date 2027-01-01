@@ -2,7 +2,7 @@
 // D'abord une maison et son garage comptés à la main. Puis des maisons au hasard, sur dalle, sur poutrelles ou sur sous-sol, le garage devant, derrière ou
 // en retrait : sans abaissement, rien ne change, à l'octet près ; avec lui, les murs du garage posent sur sa dalle et finissent à la hauteur des autres,
 // ceux de la maison ne bougent pas, et aucune pièce n'en traverse une autre.
-import {M,OPT,MUR,maison,finition,baiesDe} from "./etages.mjs";import {rect,ADMIS} from "./niveaux.mjs";import {recouvrements,genresDe,poteauxDe,elevation} from "./hauteurs.mjs";import {SECTIONS,net,avecGarage,limite} from "./avec-garage.mjs";import {pathToFileURL} from "node:url";
+import {M,OPT,MUR,maison,finition,baiesDe} from "./etages.mjs";import {rect,ADMIS} from "./niveaux.mjs";import {recouvrements,genresDe,poteauxDe,elevation} from "./hauteurs.mjs";import {SECTIONS,net,avecGarage,aireDalle,limite} from "./avec-garage.mjs";import {pathToFileURL} from "node:url";
 const{x,mettre,F,U,al}=M,f=v=>+v.toFixed(3),vus={},fautes={},sg=al(4000);let ratees=0;
 const verifier=(quoi,bon,detail)=>{vus[quoi]=(vus[quoi]||0)+1;if(!bon){ratees++;(fautes[quoi]??=[]).push(detail)}};
 const octets=n=>Buffer.from(new Uint8Array(x.memory.buffer,M.pp,n*M.T[0])),vider=()=>new Uint8Array(x.memory.buffer,M.pp,M.T[0]*M.CP).fill(0);
@@ -10,6 +10,17 @@ const pres=(a,b,e=.02)=>Math.abs(a-b)<e,somme=(l,g)=>l.reduce((s,q)=>s+g(q),0),m
 // Les murs, ou parties de murs, que le moteur descend : [numéro, début, fin, abaissement].
 const descendus=m=>{const n=x.c_garage(...mettre(0,m.contour),...mettre(1,m.pignons,true),...mettre(3,m.cloisons||[]),...mettre(4,m.options),sg,1000),v=F(sg,n*4);return Array.from({length:n},(_,i)=>[...v.slice(i*4,i*4+4)].map(f))};
 const volume=(l,aire)=>somme(l,q=>(q.haut[2]-q.bas[2])*aire(q)),boite=q=>(q.haut[0]-q.bas[0])*(q.haut[1]-q.bas[1]);
+// Ce qu'un recul de la charpente change au bois : rien, que la poutre du sous-sol, qui va d'un mur de béton à l'autre. Le pied de la lampe de chantier, lui,
+// cherche sa place entre ces murs.
+const cle=q=>[q.genre,q.mur,...q.bas,...q.haut].map(v=>typeof v==="number"?Math.round(v*500)/500:v).join(),bois=P=>P.filter(q=>!["Dalle","Fondation","Pied"].includes(q.genre)&&!(["Poutre","Colonne"].includes(q.genre)&&q.haut[2]<-9));
+// Le béton de la maison mord au plus l'épaisseur du panneau posé devant lui, au coin du garage : cela s'entaille au chantier.
+const entaille=t=>/PanneauMur/.test(genresDe(t))&&/Dalle|Fondation/.test(genresDe(t))&&t.p<.45;
+const ecart=(A,B)=>{const m=new Map();for(const q of A)m.set(cle(q),(m.get(cle(q))||0)+1);for(const q of B)m.set(cle(q),(m.get(cle(q))||0)-1);return[...m].filter(([,n])=>n)};
+// Le contour `c`, d'équerre, avancé de `d` pouces de tous ses côtés, et l'aire d'un contour.
+const avance=(c,d)=>{const n=c.length/2,p=i=>[c[(i%n)*2],c[(i%n)*2+1]],u=i=>{const[a,b]=[p(i),p(i+1)],l=Math.hypot(b[0]-a[0],b[1]-a[1]);return[(b[0]-a[0])/l,(b[1]-a[1])/l]};return Array.from({length:n},(_,i)=>{const a=u((i+n-1)%n),b=u(i),[X,Y]=p(i);return[X+(a[1]+b[1])*d,Y-(a[0]+b[0])*d]}).flat()};
+const aireDe=c=>{let s=0;const n=c.length/2;for(let i=0;i<n;i++){const j=(i+1)%n;s+=c[i*2]*c[j*2+1]-c[j*2]*c[i*2+1]}return s/2};
+// Ce que `c_enveloppe` dit du garage, après les niveaux et les toits : six nombres.
+const mesures=m=>{const nt=x.c_enveloppe(...mettre(0,m.contour),...mettre(1,m.pignons,true),...mettre(2,m.baies||[]),...mettre(4,m.options),sg,400);return[...F(sg,400).slice(40+12*nt,46+12*nt)]};
 if(import.meta.url===pathToFileURL(process.argv[1]??"").href){
 
 // ── Une maison de 32 × 26 pi et son garage de 14 × 24 pi, 20 po plus bas, comptés à la main ──
@@ -34,6 +45,13 @@ if(import.meta.url===pathToFileURL(process.argv[1]??"").href){
  const c=maison(cas(8)),murets=c.P.filter(q=>q.genre==="Fondation"&&milieu(q)[0]>384);verifier("un muret sous une dalle plus haute que le terrain",murets.length===3&&murets.every(q=>pres(q.haut[2],-17)),murets.map(q=>[...q.bas,...q.haut].map(f).join()).join(" ; "));
  verifier("ni plancher ni dalle de plus dans la maison",["Poutrelle","Rive","SousPlancher","Chevetre","Blocage"].every(g=>b.P.filter(q=>q.genre===g).every(q=>q.haut[0]<384.01)),"");
  verifier("le toit ne bouge pas",JSON.stringify(a.P.filter(q=>["Ferme","PanneauToit","Bordure"].includes(q.genre)).map(q=>[...q.bas,...q.haut].map(f)))===JSON.stringify(b.P.filter(q=>["Ferme","PanneauToit","Bordure"].includes(q.genre)).map(q=>[...q.bas,...q.haut].map(f))),"");
+ // Charpente en retrait de 1 1/8 po du béton, qui dépasse aussi le long du garage, comme derrière lui : la dalle fait 14 pi sur 24 pi 2 1/4 po, 338,6 pi².
+ {const r={recul:1.125,joint:1.125},C=cas(D,r),c=maison(C),d=c.P.filter(q=>q.genre==="Dalle"&&q.bas[2]>-60),A=somme(d,boite),E=mesures({...C,pignons:c.pignons}),e=ecart(bois(b.P),bois(c.P));
+  verifier("avec un recul, la dalle s'avance au dehors, pas dans la maison",pres(A,168*290.25,1)&&pres(aireDalle({a:384,b:312,e:168,y0:0,y1:288,...r}),A,1)&&pres(Math.min(...d.map(q=>q.bas[0])),385.125)&&pres(Math.max(...d.map(q=>q.haut[0])),553.125),d.map(q=>[...q.bas,...q.haut].map(f).join()).join(" ; "));
+  verifier("avec un recul, les mesures du garage",pres(E[0],52)&&pres(E[2],336)&&pres(E[5],338.625),E.map(f).join());
+  // Le fond du garage arrive à la maison : il s'arrête au béton, à 1 1/8 po d'elle ; sa façade aussi. Le mur du côté, lui, ne touche à rien.
+  const l=(m,no)=>de(m,no,"Lisse").filter(q=>q.bas[2]<-1).map(q=>[q.bas[0],q.haut[0]].map(f)),[b0,b2,c0,c2]=[l(b,0),l(b,2),l(c,0),l(c,2)];
+  verifier("avec un recul, les murs du garage s'arrêtent au béton",pres(Math.min(...b0.flat()),384)&&pres(Math.min(...b2.flat()),384)&&pres(Math.min(...c0.flat()),385.125)&&pres(Math.min(...c2.flat()),385.125)&&e.every(([c])=>/^[^,]+,[02],/.test(c)),JSON.stringify([c0,c2])+e.filter(([c])=>!/^[^,]+,[02],/.test(c)).slice(0,3).map(([c,n])=>n+" × "+c).join(" | "))}
  const l=poteauxDe(b.n,0,255).map(q=>q.map(f));verifier("les poteaux du garage s'achètent à part",l.length>0&&l.every(q=>q[1]>0),JSON.stringify(l))}
 
 // ── Au hasard ──
@@ -57,6 +75,16 @@ for(let k=DE;k<DE+N&&ratees<12;k++){
  // Rien ne se traverse, que ce qui se traversait déjà sans abaissement.
  const deja=new Set(recouvrements(a.P).map(genresDe)),neufs=recouvrements(m.P).filter(t=>!ADMIS.has(genresDe(t))&&!deja.has(genresDe(t)));
  verifier("aucune pièce n'en traverse une autre",neufs.length===0,`${dit} : ${neufs.slice(0,3).map(t=>t.paire.map(q=>`${q.genre}#${q.mur} [${q.bas.map(f)} – ${q.haut.map(f)}]`).join(" × ")+`, de ${f(t.p)} po`)}`);
+ // La charpente en retrait du béton : le bois ne bouge pas, la dalle s'avance au dehors, et sur une dalle, celles de la maison et du garage font toute l'emprise.
+ {const r=[1.125,.5,2,4][k%4],dehors=g.y0>0||g.y1<g.b,z={...g,recul:r,joint:g.o.ss&&!g.partie&&dehors?r:0},Q={...avecGarage(z),pignons:m.pignons},q=maison(Q),t=`${dit}, recul de ${r} po`,e=ecart(bois(m.P),bois(q.P));
+  // Quand le béton du sous-sol dépasse aussi le long du garage, les murs qui y arrivent s'arrêtent à lui ; rien d'autre ne bouge, que ce que le recul change
+  // déjà sans garage plus bas.
+  const nu0=avecGarage({...z,d:0}),e0=new Set(z.o.ss?ecart(bois(a.P),bois(maison({...nu0,pignons:[...pig,...Array(nu0.n).fill(0)]}).P)).map(([c])=>c):[]),bouge=e.filter(([c])=>{const no=+c.split(",")[1];return!e0.has(c)&&!(z.joint&&d.some(w=>w[0]===no))});verifier("avec un recul, le bois ne bouge pas",!bouge.length,`${t} : ${bouge.slice(0,3).map(([c,n])=>n+" × "+c).join(" | ")}`);
+  const s=q.P.filter(q=>q.genre==="Dalle"&&pres(q.haut[2],-D)),A=somme(s,boite);verifier("avec un recul, la dalle s'avance au dehors, pas dans la maison",pres(A,aireDalle(z),1),`${t} : ${f(A)} po² pour ${f(aireDalle(z))}`);
+  if(g.partie){const s=somme(q.P.filter(q=>q.genre==="Dalle"&&pres(q.haut[2],0)),boite),v=(g.a-g.partie)*(g.b+2*r);verifier("hors du sous-sol, la dalle de la maison s'arrête au garage",pres(s,v,1),`${t} : ${f(s)} po² pour ${f(v)}`)}
+  const E=mesures(Q);verifier("avec un recul, les mesures du garage",pres(E[2]*144,(g.y1-g.y0)*g.e,1)&&pres(E[5]*144,A,1),`${t} : ${E.map(f)}`);
+  if(!g.o.sorte){const tout=somme(q.P.filter(q=>q.genre==="Dalle"),boite);verifier("sur dalle, maison et garage font l'emprise du béton",pres(tout,aireDe(avance(avec.rez,r)),1),`${t} : ${f(tout)} po² pour ${f(aireDe(avance(avec.rez,r)))}`)}
+  const n=recouvrements(q.P).filter(t=>!ADMIS.has(genresDe(t))&&!deja.has(genresDe(t))&&!entaille(t));verifier("aucune pièce n'en traverse une autre, avec un recul",n.length===0,`${t} : ${n.slice(0,2).map(t=>t.paire.map(q=>`${q.genre}#${q.mur} [${q.bas.map(f)} – ${q.haut.map(f)}]`).join(" × ")+`, de ${f(t.p)} po`)}`)}
  // Un garage se coupe en sections comme le reste ; à la limite, un joint.
  if(k%5===0){const s=maison({...avec,pignons:m.pignons,options:[...avec.options,...SECTIONS(240)]}),n=recouvrements(s.P).filter(t=>!ADMIS.has(genresDe(t))&&!deja.has(genresDe(t)));verifier("aucune pièce n'en traverse une autre, en usine",n.length===0,`${dit} : ${n.slice(0,2).map(t=>t.paire.map(q=>`${q.genre}#${q.mur} [${q.bas.map(f)} – ${q.haut.map(f)}]`).join(" × "))}`)}
 }

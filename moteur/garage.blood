@@ -168,9 +168,46 @@ fn Partie.abaisser(t: Partie, mut l: Vec<Piece>, debut: u64, poteau: f32) {
     }
 }
 
+/// De `s`, à la profondeur `v`, jusqu'où il faut aller le long d'un mur, dans le sens `sens`, pour sortir du contour `b`. Zéro si l'on est dehors.
+fn Cote.sortir_de(q: Cote, b: Vec<Cote>, s: f32, v: f32, sens: f32) -> f32 {
+    let (x, y) = q.point(s, v)
+    if !dedans(b, x, y) { return 0.0 }
+    let loin: f32 = 0.0
+    for w in b {
+        let det = q.ux * w.uy - q.uy * w.ux
+        if std.f32.abs(det) < 0.001 { continue }
+        let (dx, dy) = (w.x - x, w.y - y)
+        let t = (dx * w.uy - dy * w.ux) / det * sens
+        let z = (dx * q.uy - dy * q.ux) / det
+        if t > 0.0 && z > -0.01 && z < w.long + 0.01 && (loin == 0.0 || t < loin) { loin = t }
+    }
+    loin
+}
+
+/// Un mur posé sur la dalle du garage, `bas` pouces plus bas, s'arrête au béton du sous-sol, `b`, qui dépasse la charpente de la maison là aussi.
+fn Mur.contre_le_beton(m: Mur, b: Vec<Cote>, bas: f32) -> Mur {
+    if bas <= 0.0 || b.len() == 0 { return m }
+    let v: [f32; 3] = [0.1, m.prof * 0.5, m.prof - 0.1]
+    let (g, d): (f32, f32) = (0.0, 0.0)
+    for i in 0..3u64 {
+        g = std.f32.max(g, m.c.sortir_de(b, m.s0 + 0.05, v[i], 1.0))
+        d = std.f32.max(d, m.c.sortir_de(b, m.s1 - 0.05, v[i], -1.0))
+    }
+    let r = m
+    if g > 0.0 {
+        r.s0 += g + 0.05
+        r.fin0 = .Libre
+    }
+    if d > 0.0 {
+        r.s1 -= d + 0.05
+        r.fin1 = .Libre
+    }
+    if r.s1 - r.s0 < PARTIE_MIN { m } else { r }
+}
+
 /// Lève un mur par parties. La limite tombe entre deux poteaux, un à chacune ; le rang du haut de la sablière passe par-dessus et les lie. `m` : le mur
-/// entier ; `p` : la charpente du niveau.
-pub fn lever_par_parties(mut out: Vec<Piece>, p: Plan, m: Mur, l: Vec<Partie>, baies: [Baie], jonctions: Vec<Jonction>, etapes: [u32; 3], entailles: Vec<Entaille>, mut charges: Vec<Charge>) {
+/// entier ; `p` : la charpente du niveau ; `beton` : le contour d'un sous-sol qui dépasse la charpente, sinon rien.
+pub fn lever_par_parties(mut out: Vec<Piece>, p: Plan, m: Mur, l: Vec<Partie>, beton: Vec<Cote>, baies: [Baie], jonctions: Vec<Jonction>, etapes: [u32; 3], entailles: Vec<Entaille>, mut charges: Vec<Charge>) {
     let tout: Vec<Piece> = []
     for t in l {
         // À chaque partie les charges et les poutres qui lui viennent, celles-ci mesurées d'où elle pose.
@@ -179,7 +216,7 @@ pub fn lever_par_parties(mut out: Vec<Piece>, p: Plan, m: Mur, l: Vec<Partie>, b
         let poches: Vec<Entaille> = []
         for e in entailles { if e.mur == m.no && e.b > t.m.s0 && e.a < t.m.s1 { poches.push(Entaille { z0: e.z0 + t.bas, z1: e.z1 + t.bas, ..e }) } }
         let debut = tout.len()
-        lever_sous_charges(mut tout, t.p, t.m, baies_du_mur(baies, t.m), jonctions, etapes, poches, mut ici)
+        lever_sous_charges(mut tout, t.p, t.m.contre_le_beton(beton, t.bas), baies_du_mur(baies, t.m), jonctions, etapes, poches, mut ici)
         // D'une hauteur quelconque, un mur allongé peut avoir son dernier blocage dans la sablière : il se serre dessous.
         if t.bas > 0.0 && !t.m.haut.actif {
             let zp = t.p.haut_poteaux()
@@ -246,6 +283,130 @@ pub fn allonger_les_colonnes(mut out: Vec<Piece>, debut: u64, g: Vec<Vec<Cote>>,
 
 // ── La dalle ────────────────────────────────────────────────────────────────────────────────
 
+/// Le béton sous les murs de `c`, quand la charpente est en retrait de `d` : chaque côté à bâtir s'avance d'autant, pas le joint avec ce qui se coule à
+/// côté. Dans un même alignement, un décroché les sépare, à la face du béton voisin. Un mur qui en prolonge un existant ne bouge pas.
+fn avancer_le_beton(c: Vec<Cote>, d: f32) -> Vec<Cote> {
+    let n = c.len()
+    if d <= 0.0 { return c.clone() }
+    let l: Vec<f32> = []
+    for q in c { l.push(if q.butee == .Aucune { d } else { 0.0 }) }
+    for i in 0..n {
+        let j = (i + 1) % n
+        if dans_le_fil(c[i], c[j]) && (c[i].butee == .Existant || c[j].butee == .Existant) {
+            l[i] = 0.0
+            l[j] = 0.0
+        }
+    }
+    let p = decaler(c, l)
+    let plat: Vec<f32> = []
+    let de: Vec<(u64, bool)> = []
+    for i in 0..n {
+        let k = (i + n - 1) % n
+        let q = c[i]
+        if l[k] == l[i] || !dans_le_fil(c[k], q) {
+            plat.push(p[i].0)
+            plat.push(p[i].1)
+            de.push((i, false))
+            continue
+        }
+        let s = if l[i] > 0.0 { d } else { -d }
+        let (a, b) = (q.point(s, -l[k]), q.point(s, -l[i]))
+        plat.push(a.0)
+        plat.push(a.1)
+        de.push((i, true))
+        plat.push(b.0)
+        plat.push(b.1)
+        de.push((i, false))
+    }
+    let m = de.len()
+    for i in 0..m {
+        if de[i].1 { continue }
+        let q = c[de[i].0]
+        let j = (i + 1) % m
+        // Un décroché plus court que le recul disparaîtrait : on laisse alors le béton au nu des murs.
+        if (plat[j * 2] - plat[i * 2]) * q.ux + (plat[j * 2 + 1] - plat[i * 2 + 1]) * q.uy < 0.5 { return c.clone() }
+    }
+    let out = cotes_nus(plat)
+    for i in 0..m {
+        out[i].butee = if de[i].1 { .Etage } else { c[de[i].0].butee }
+        out[i].origine = c[de[i].0].origine
+    }
+    out
+}
+
+/// Le même mur, regardé de l'autre côté.
+fn Cote.retourne(q: Cote) -> Cote { Cote { x: q.x + q.ux * q.long, y: q.y + q.uy * q.long, ux: -q.ux, uy: -q.uy, ..q } }
+
+/// La dalle de la maison, à côté d'un garage plus bas : ses côtés s'arrêtent à la limite, et s'avancent partout ailleurs.
+pub fn dalle_du_logis(logis: Niveau, g: Vec<Vec<Cote>>, d: f32) -> Vec<Cote> {
+    if d <= 0.0 || g.len() == 0 { return beton_sous(logis.c, d) }
+    let plat: Vec<f32> = []
+    let de: Vec<(u64, bool)> = []
+    for i in 0..logis.c.len() {
+        let q = logis.c[i]
+        let l: Vec<(f32, f32)> = []
+        if q.butee == .Aucune { for c in g { for w in c { if w.butee == .Etage { if meme_ligne(q, w.retourne()) is .Some(z) { l.push(z) } } } } }
+        l.sort_by { a, b => if a.0 < b.0 { Ordering.Less } else if a.0 > b.0 { Ordering.Greater } else { Ordering.Equal } }
+        let bords: Vec<(f32, bool)> = []
+        let s: f32 = 0.0
+        for z in l {
+            if z.0 > s + 0.1 { bords.push((s, false)) }
+            bords.push((if z.0 > s + 0.1 { z.0 } else { s }, true))
+            s = z.1
+        }
+        if s < q.long - 0.1 { bords.push((s, false)) }
+        for z in bords {
+            let (x, y) = q.point(z.0, 0.0)
+            plat.push(x)
+            plat.push(y)
+            de.push((i, z.1))
+        }
+    }
+    let c = cotes_nus(plat)
+    for i in 0..c.len() {
+        c[i].butee = if de[i].1 { .Etage } else { logis.c[de[i].0].butee }
+        c[i].origine = logis.c[de[i].0].origine
+    }
+    avancer_le_beton(c, d)
+}
+
+/// Le béton sous une partie de la maison, `logis`, comme `beton_sous` : le long d'un garage plus bas, il reste au nu du mur mitoyen.
+pub fn beton_du_logis(logis: Vec<Cote>, g: Vec<Vec<Cote>>, d: f32) -> Vec<Cote> {
+    let c = logis.clone()
+    let mitoyens: Vec<u64> = []
+    for i in 0..c.len() {
+        let q = c[i]
+        if q.butee != .Aucune { continue }
+        for l in g { for w in l { if w.butee == .Etage && meme_ligne(q, w.retourne()) is .Some(_z) { c[i].butee = .Etage } } }
+        if c[i].butee == .Etage { mitoyens.push(i) }
+    }
+    let out = beton_sous(c, d)
+    for i in mitoyens { out[i].butee = .Aucune }
+    out
+}
+
+/// Le béton de chaque garage, tel qu'il se coule : avancé devant les murs à bâtir, et moins ce qu'en prend un sous-sol qui dépasse la charpente, lui aussi.
+pub fn beton_des_garages(niv: Vec<Niveau>, g: Vec<Vec<Cote>>, r: Reglages) -> Vec<Vec<Cote>> {
+    let out: Vec<Vec<Cote>> = []
+    let coins: Vec<(f32, f32)> = []
+    if r.sous_sol && r.debord_beton > 0.0 { for q in niv[SOUS_SOL.to_u64()].c { coins.push((q.x, q.y)) } }
+    for c in g {
+        let b = avancer_le_beton(c, r.debord_beton)
+        if coins.len() == 0 {
+            out.push(move b)
+            continue
+        }
+        let drapeaux: Vec<u32> = []
+        for q in b { drapeaux.push(if q.butee == .Existant { MUR_EXISTANT } else { 0 }) }
+        for z in depasser(b, coins) {
+            let l = z.cotes(drapeaux)
+            for q in mut l { if q.butee == .Aucune && b[q.origine.to_u64()].butee == .Etage { q.butee = .Etage } }
+            out.push(move l)
+        }
+    }
+    out
+}
+
 /// La dalle d'un garage, `d` pouces sous le plancher de la maison, et le muret sous ses murs, du terrain jusqu'à elle. `assise` : le pied des bâtiments
 /// existants au droit du plancher voisin ; `suspendu` : sans sous-sol, jusqu'où descend la fondation de la maison, le long du garage.
 pub fn daller_plus_bas(mut out: Vec<Piece>, c: Vec<Cote>, sol: f32, assise: f32, d: f32, suspendu: Option<f32>) {
@@ -260,7 +421,7 @@ pub fn daller_plus_bas(mut out: Vec<Piece>, c: Vec<Cote>, sol: f32, assise: f32,
         // La fondation de la maison descend au moins jusque sous la dalle du garage.
         if c[i].butee == .Etage {
             if suspendu is .Some(z) {
-                if z < dessous + 1.0 { continue }
+                if z < dessous + 1.0 || c[i].long < PARTIE_MIN { continue }
                 let q = mur_epais(c, i, EP_FONDATION).piece(0.0, c[i].long, -EP_FONDATION, 0.0, dessous, z, .Fondation, 0)
                 q.mur = SANS_MUR
                 out.push(q)
@@ -270,9 +431,10 @@ pub fn daller_plus_bas(mut out: Vec<Piece>, c: Vec<Cote>, sol: f32, assise: f32,
 }
 
 /// Ce que la page doit savoir d'un garage plus bas, pour ses surfaces de finition : pourtour extérieur et pourtour intérieur de ses murs à bâtir, aire de
-/// sa dalle, aire entre ses murs, puis longueur de sa limite avec la maison (pi et pi²).
-pub fn mesures_des_garages(g: Vec<Vec<Cote>>, ep: f32) -> Vec<f32> {
-    let t: [f32; 5] = [0.0; 5]
+/// sa dalle au nu des murs, aire entre ses murs, longueur de sa limite avec la maison, puis aire de sa dalle telle que coulée, `beton` (pi et pi²).
+pub fn mesures_des_garages(g: Vec<Vec<Cote>>, ep: f32, beton: Vec<Vec<Cote>>) -> Vec<f32> {
+    let t: [f32; 6] = [0.0; 6]
+    for c in beton { t[5] += aire_de(points_de(c)) / 144.0 }
     for c in g {
         let d: Vec<f32> = []
         for q in c { d.push(if q.butee == .Aucune { ep } else { 0.0 }) }

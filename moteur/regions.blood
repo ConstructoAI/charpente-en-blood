@@ -406,6 +406,52 @@ pub fn plancher_du_sous_sol(niv: Vec<Niveau>) -> Vec<Cote> {
     cotes(points, drapeaux)
 }
 
+/// De chaque côté du plancher `c` au dedans des murs de béton qui le portent, épais de `ep`, quand la charpente est en retrait de leur face ;
+/// vide si elle ne l'est nulle part. Un mur existant ne porte rien.
+pub fn dedans_du_beton(niv: Vec<Niveau>, c: Vec<Cote>, ep: f32) -> Vec<f32> {
+    let d = rapprocher(c, niv[SOUS_SOL.to_u64()].c)
+    let l: Vec<f32> = []
+    let retrait = false
+    for i in 0..c.len() {
+        let existant = c[i].butee == .Existant
+        if d[i] > 0.01 && !existant { retrait = true }
+        l.push(if existant { 0.0 } else { ep - std.f32.max(d[i], 0.0) })
+    }
+    let rien: Vec<f32> = []
+    if retrait { l } else { rien }
+}
+
+/// Le contour du béton coulé sous les murs de `c`, en retrait de `d` : chaque côté à bâtir s'avance d'autant. Un mur existant et le joint avec le
+/// sous-sol ne bougent pas, ni deux côtés d'un même alignement dont un seul s'avancerait.
+pub fn beton_sous(c: Vec<Cote>, d: f32) -> Vec<Cote> {
+    let n = c.len()
+    if d <= 0.0 { return c.clone() }
+    let l: Vec<f32> = []
+    for q in c { l.push(if q.butee == .Aucune { d } else { 0.0 }) }
+    for i in 0..n {
+        let j = (i + 1) % n
+        if dans_le_fil(c[i], c[j]) && l[i] != l[j] {
+            l[i] = 0.0
+            l[j] = 0.0
+        }
+    }
+    let p = decaler(c, l)
+    let plat: Vec<f32> = []
+    for i in 0..n {
+        let (a, b) = (p[i], p[(i + 1) % n])
+        // Un décroché plus court que le recul disparaîtrait : on laisse alors le béton au nu des murs.
+        if (b.0 - a.0) * c[i].ux + (b.1 - a.1) * c[i].uy < 0.5 { return c.clone() }
+        plat.push(a.0)
+        plat.push(a.1)
+    }
+    let out = cotes_nus(plat)
+    for i in 0..n {
+        out[i].butee = c[i].butee
+        out[i].origine = c[i].origine
+    }
+    out
+}
+
 /// Aire de ce que le contour `p` a de plus que `q`, sans les bandes de moins de 6 po.
 pub fn aire_en_trop(p: Vec<Cote>, q: Vec<Cote>) -> f32 {
     let r: f64 = 0.0

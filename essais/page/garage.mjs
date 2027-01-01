@@ -26,10 +26,11 @@ await baisser("20"); const B = await achat(), q = await plan();
 verifier("20 po saisis, 20 po gardés avec le plan", q.bat.dg === 20 && /20 po/.test(await t("#b-dg")), JSON.stringify(q.bat));
 const long = L => L.filter(l => /^Poteaux|^2 × 6/.test(l.nom) && /contour/.test(l.g)).map(l => `${l.nom} : ${l.v} (${l.note})`);
 verifier("les poteaux du garage ont leur ligne, en 10 pi", B.some(l => l.nom === "2 × 6 × 10 pi" && /^poteaux du garage, jusqu’à sa dalle$/.test(l.note)) && !A.some(l => /garage, jusqu/.test(l.note)), long(B).join(" ; "));
+// Le béton dépasse la charpente de 1 1/8 po au dehors, pas le long de la maison : sa dalle fait 169 1/8 sur 290 1/4 po, 341 pi².
 // Le garage a 14 + 24 + 14 pi de murs, plus hauts de 20 po ; ses ouvertures ne changent pas d'aire.
 const plus = 52 * 20 / 12;
 verifier("isolant des murs : les 20 po de plus du garage", pres(v(B, "Isolant des murs, 2 × 6") - v(A, "Isolant des murs, 2 × 6"), plus, 1.01), v(A, "Isolant des murs, 2 × 6") + " puis " + v(B, "Isolant des murs, 2 × 6"));
-verifier("la dalle garde son aire en tout, et sa note dit celle du garage", v(A, "Béton de la dalle de 4 po") === v(B, "Béton de la dalle de 4 po") && /336 pi² au garage, à 20 po sous le plancher/.test(B.find(l => l.nom === "Béton de la dalle de 4 po")?.note), B.find(l => /Béton de la dalle/.test(l.nom))?.note);
+verifier("la dalle garde son aire en tout, et sa note dit celle du garage", v(A, "Béton de la dalle de 4 po") === v(B, "Béton de la dalle de 4 po") && /341 pi² au garage, à 20 po sous le plancher/.test(B.find(l => l.nom === "Béton de la dalle de 4 po")?.note), B.find(l => /Béton de la dalle/.test(l.nom))?.note);
 verifier("rien du toit ne change", JSON.stringify(A.filter(l => /oit|ermes/.test(l.g))) === JSON.stringify(B.filter(l => /oit|ermes/.test(l.g))));
 { const C = await code(); verifier("le Code : les marches à prévoir, et le bois de ses 52 pi de murs posé sur sa dalle", [/Du garage à la maison, il y a 20 po à monter : 3 contremarches/, /Bois posé sur la dalle du garage : 52 pi/].every(r => C.some(l => r.test(l))), C.filter(l => /arage/.test(l)).join("\n"));
   verifier("une dalle sous le terrain se dit en rouge", C.some(l => /^ROUGE.*Garage : sa dalle serait à 11 po sous le terrain/.test(l)), C.filter(l => /terrain/.test(l)).join("\n")) }
@@ -45,7 +46,8 @@ await ecrire(Maisons.plan(Maisons.LISTE[2])); const A2 = await achat(); await ba
 // Ses murs à bâtir font 4 + 14 + 24 + 14 = 56 pi ; au dedans, 42 1/2 + 157 + 277 + 162 1/2 po = 53 1/4 pi.
 verifier("revêtement : 56 pi de murs plus hauts de 20 po", pres(v(B2, "Revêtement extérieur") - v(A2, "Revêtement extérieur"), 56 * 20 / 12, 1.01), v(A2, "Revêtement extérieur") + " puis " + v(B2, "Revêtement extérieur"));
 verifier("gypse : 53 1/4 pi de faces plus hautes de 20 po", pres(v(B2, "Gypse des murs du contour") - v(A2, "Gypse des murs du contour"), 639 / 12 * 20 / 12, 1.01), v(A2, "Gypse des murs du contour") + " puis " + v(B2, "Gypse des murs du contour"));
-verifier("la dalle hors du sous-sol dit sa hauteur", /336 pi² ; à 20 po sous le plancher/.test(B2.find(l => l.nom === "Béton de la dalle de 4 po" && hors.test(l.g))?.note), JSON.stringify(B2.filter(l => hors.test(l.g))));
+// Le béton du sous-sol dépasse aussi le long du garage, sur 20 pi 2 1/4 po : sa dalle y perd 1 1/8 po, et il en reste 339 pi².
+verifier("la dalle hors du sous-sol dit sa hauteur", /339 pi² ; à 20 po sous le plancher/.test(B2.find(l => l.nom === "Béton de la dalle de 4 po" && hors.test(l.g))?.note), JSON.stringify(B2.filter(l => hors.test(l.g))));
 verifier("planchers, toits et étage ne changent pas", JSON.stringify(A2.filter(l => /lancher|oit/.test(l.g))) === JSON.stringify(B2.filter(l => /lancher|oit/.test(l.g))));
 { const C = await code(); verifier("le remblai contre le mur du sous-sol se compte jusqu’à la dalle du garage", C.some(l => /le long de la dalle du garage : le remblai y monte sur 7 pi 2 1\/8 po/.test(l)), C.filter(l => /remblai/.test(l)).join("\n"));
   verifier("à 6 1/8 po du terrain, le revêtement de bois est à surveiller", C.some(l => /sa dalle est à 6 1\/8 po au-dessus du terrain/.test(l)) && !C.some(l => /^ROUGE.*arage/.test(l)), C.filter(l => /terrain/.test(l)).join("\n")) }

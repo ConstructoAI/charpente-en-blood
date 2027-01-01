@@ -80,8 +80,8 @@ function dessiner(d,p,t,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,ECHELLES,
    ga=s0<84?Math.min(0,s0):s0-18,dr=t.L-s1<84?Math.max(t.L,s1):s1+18,S=unique(L(5).map(e=>e.s0)),Dp=unique(L(5).map(e=>e.d0)),
    [pieds,echelle]=ECHELLES.find(([k])=>(dr-ga)*k/12<=W-62&&d1*k/12<=(L(5).length>8?225:300))||ECHELLES.at(-1),z=pieds/12,ox=M+(W-62-(dr-ga)*z)/2,X=s=>ox+(s-ga)*z,haut=y+26,Y=d=>haut+d*z,ligne=(e,s)=>p.trait(X(e.s0),Y(e.d0),X(e.s1),Y(e.d1),s),ep=Math.max(.9,1.5*z);
   const mur0=Math.max(0,ga),mur1=Math.min(t.L,dr);p.rect(X(mur0),haut-7,(mur1-mur0)*z,7,{f:MARINE,c:null});
-  // Les noms des coins passent avant celui d'une porte voisine, qui monte d'une ligne. Sur un mur très court, ils s'écartent l'un de l'autre.
-  const court=t.L*z<96,nomme=x=>[X(mur0),X(mur1)].some((c,i)=>!court&&Math.abs(c+(i?-34:34)-x)<46);
+  // Les noms des coins passent avant celui d'une porte voisine, qui monte d'une ligne. Sur un bout de mur très court, le nom d'un coin s'écrit en dehors.
+  const court=(mur1-mur0)*z<118,nomme=x=>[X(mur0),X(mur1)].some((c,i)=>!(court&&(i?dr>t.L-.1:ga<.1))&&Math.abs(c+(i?-34:34)-x)<46);
   for(const b of t.portes){const a=Math.max(mur0,b.a),c=Math.min(mur1,b.a+b.l),x=X((a+c)/2);if(c>a)p.rect(X(a),haut-7,(c-a)*z,7,{f:'#ffffff',c:MARINE,e:.6}).texte(x,haut-(nomme(x)?19.5:10),'porte',{t:7.5,a:'c',c:GRIS})}
   for(const[s,nom]of[[0,'coin gauche'],[t.L,'coin droit']]){if(s>=ga-.1&&s<=dr+.1)p.texte(X(s),haut-11,nom,{t:8,g:true,a:!s===court?'d':'g',c:MARINE});else{const x=X(s?mur1:mur0);for(const e of[-2.2,2.2])p.trait(x+e-2,haut+1.5,x+e+2,haut-8.5,{c:'#ffffff',e:1.3});p.texte(x+(s?-6:6),haut-11,'vers le '+nom,{t:7.5,a:s?'d':'g',c:GRIS})}}
   p.rect(X(T.a),Y(0),(T.b-T.a)*z,T.prof*z,{f:'#fdf8ef',c:null});for(const e of L(4))p.rect(X(e.s0),Y(e.d0)-Math.max(1.6,.75*e.n*z),(e.s1-e.s0)*z,Math.max(3.2,1.5*e.n*z),{f:'#efd3a8',c:FONCE,e:.5});
@@ -96,7 +96,7 @@ function dessiner(d,p,t,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,ECHELLES,
   y=bl+20;phrases([`Échelle : ${echelle} po = 1 pi. Vue de dessus, la maison en haut ; les cotes du bas partent du coin gauche du mur, et celles de droite, du mur. Solives ${nomSolive(v.hs)} aux ${v.ep} po, de gauche à droite ; la dernière travée peut être plus courte.`]);
   // ── Les appuis, en chiffres.
   y+=10;p.texte(M,y,`${T.appuis} ${T.pilier?'piliers de béton de 10 po':'pieux vissés'}`,{t:14,g:true});y+=14;
-  phrases([`Tout se mesure de la face extérieure des poteaux du mur${t.niveau==='rez-de-chaussée'?'':` ${t.mur} du ${t.niveau}, descendue d’aplomb`} : par-dessus un parement, ajoutez son épaisseur. Les deux dernières distances se prennent au ruban, de niveau, des coins du mur.${A.some(e=>rond(e.s0)<0)?' Une distance négative se mesure à gauche du coin gauche.':''}`]);y+=2;
+  phrases([`Tout se mesure de la face extérieure des poteaux du mur${t.niveau==='rez-de-chaussée'?'':` ${t.mur} du ${t.niveau}, descendue d’aplomb`} : par-dessus un parement, ajoutez son épaisseur${t.beton?` ; à partir du béton, qui dépasse les poteaux, retranchez ${t.beton}`:''}. Les deux dernières distances se prennent au ruban, de niveau, des coins du mur.${A.some(e=>rond(e.s0)<0)?' Une distance négative se mesure à gauche du coin gauche.':''}`]);y+=2;
   const C=[['N°',M+14,'d'],['Le long du mur,|du coin gauche',M+112,'d'],['Du mur|au centre',M+186,'d'],['Ruban, du|coin gauche',M+262,'d'],['Ruban, du|coin droit',M+338,'d'],['Tête, au-dessus|du sol',M+434,'d'],['Tête, sous le plancher|du rez-de-chaussée',L_,'d']],tete=()=>{for(const[n,x,a]of C)n.split('|').forEach((q,i)=>p.texte(x,y+i*9.5,q,{t:8,c:GRIS,a}));y+=14};tete();
   A.forEach((e,i)=>{if(y>728){suite();tete()}p.trait(M,y-1,L_,y-1,{e:.4,c:'#b4cbe2'});y+=12.5;
    [String(i+1),pl(e.s0),pl(e.d0),pl(Math.hypot(e.s0,e.d0)),pl(Math.hypot(t.L-e.s0,e.d0)),po(e.m),(e.z1>0?'+':'')+po(Math.abs(e.z1))].forEach((q,j)=>p.texte(C[j][1],y,q,{t:10,g:j===0||j<5,a:'d',c:j?'#000000':ROUGE}));y+=5});p.trait(M,y-1,L_,y-1,{e:.4,c:'#b4cbe2'});y+=12;
