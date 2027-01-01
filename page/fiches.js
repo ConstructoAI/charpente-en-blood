@@ -199,14 +199,15 @@ function chaineDe(m,e,B){
   const S=T.slice(1).map((b,i)=>{const a=T[i],g=i%2===1,t=D.pieds(b-a),w=Pdf.largeur(t,8,g);return{a,b,g,t,w,c:(a+b)/2*e,vide:b-a<=.01,couche:w<=(b-a)*e}}).filter(s=>!s.vide);
   S.forEach((s,i)=>{const libre=o=>!o?.couche||Math.abs(o.c-s.c)>=(o.w+s.w)/2+3;if(!s.couche&&s.w<(s.b-s.a)*e+10&&libre(S[i-1])&&libre(S[i+1]))s.couche=true});
   return{baies,S,v:baies.length?20+Math.max(0,...S.filter(s=>!s.couche).map(s=>Pdf.largeur(s.t,7)-6)):0}}
-const hauteurs=m=>[Math.min(0,...m.pieces.map(q=>q[3])),Math.max(...m.pieces.map(q=>q[4]),m.beton?80:97)];
+const hauteurs=m=>[Math.min(0,...m.pieces.map(q=>q[3])),Math.max(...m.pieces.map(q=>Math.max(q[4],q[8])),m.beton?80:97)];
 
 // L'élévation d'un mur, sur `max` points de haut, avec la chaîne de cotes de ses ouvertures au-dessus. `B` : n'en dessiner qu'une bande.
 function elevation(p,m,y,max,B){
   const[pied,haut]=hauteurs(m),[g,dr]=B?[B.g,B.dr]:bouts(m),e=Math.min(B?.e??W/(dr-g),max/(haut-pied)),x0=M+(B?0:(W-(dr-g)*e)/2)-g*e,X=s=>x0+s*e,Y=z=>y+14+(haut-z)*e,{baies,S,v}=chaineDe(m,e,B);
   if(baies.length){
     y+=v;for(const s of S){const a=X(s.a),b=X(s.b);p.trait(a,y-8,b,y-8,{e:.5,c:GRIS}).trait(a,y-11,a,y-5,{e:.7}).trait(b,y-11,b,y-5,{e:.7});if(s.couche)p.texte((a+b)/2,y-12,s.t,{t:8,g:s.g,a:'c'});else p.texte((a+b)/2+2.5,y-12,s.t,{t:7,v:true})}}
-  for(const q of[...m.pieces].sort((a,b)=>b[5]-a[5])){const a=Math.max(g,q[1]),b=Math.min(dr,q[2]);if(b>a)p.rect(X(a),Y(q[4]),(b-a)*e,(q[4]-q[3])*e,{f:q===B?.de||q===B?.a?ORANGE:TEINTE[q[0]]||'#eeeeee',c:q[0]===22?null:'#3b2a12',e:.35})}
+  for(const q of[...m.pieces].sort((a,b)=>b[5]-a[5])){const a=Math.max(g,q[1]),b=Math.min(dr,q[2]);if(b<=a)continue;const f={f:q===B?.de||q===B?.a?ORANGE:TEINTE[q[0]]||'#eeeeee',c:q[0]===22?null:'#3b2a12',e:.35},z=(s,i,j)=>q[i]+(q[j]-q[i])*(s-q[1])/(q[2]-q[1]);
+    if(q[3]===q[7]&&q[4]===q[8])p.rect(X(a),Y(q[4]),(b-a)*e,(q[4]-q[3])*e,f);else p.poly([[[a,3,7],[b,3,7],[b,4,8],[a,4,8]].map(([s,i,j])=>[X(s),Y(z(s,i,j))])],f)}
   // Le raccord d'une bande : le bois continue au-delà, sans bout dessiné.
   for(const[q,x]of[[B?.de,g],[B?.a,dr]])if(q){const a=X((q[1]+q[2])/2),b=y+14+(haut-pied)*e;p.trait(X(x),Y(haut)-1,X(x),b+1,{e:1.4,c:'#ffffff'}).trait(a,Y(haut)-9,a,Y(haut),{e:1.2,c:ORANGE}).texte(X(x),b+57,'Raccord',{t:8.5,g:true,a:x===g?'g':'d',c:'#9a3412'})}
   for(const o of baies){const cx=X(o.a+o.l/2),cy=Y((o.bas+o.tete)/2);const a=D.pouces(o.l).replace(' po','')+' ×',b=D.pouces(o.tete-o.bas),t=[m.beton?7.5:9,7.5,6.5].find(t=>Pdf.largeur(b,t,true)<o.l*e-3);if(t)p.texte(cx,cy,a,{t,g:true,a:'c'}).texte(cx,cy+t*1.2,b,{t,g:true,a:'c'});else if(o.l*e>8){const s=a+' '+b,w=Pdf.largeur(s,6.5,true);if(w<(o.tete-o.bas)*e)p.texte(cx+2.3,cy+w/2,s,{t:6.5,g:true,v:true})}}
@@ -215,7 +216,7 @@ function elevation(p,m,y,max,B){
 function hors_tout(p,m,X,y){p.trait(X(0),y,X(m.L),y,{e:.6}).trait(X(0),y-4,X(0),y+4,{e:.9}).trait(X(m.L),y-4,X(m.L),y+4,{e:.9});const tt=D.pieds(m.L),lw=Pdf.largeur(tt,11,true)+10;p.rect(X(m.L/2)-lw/2,y-6,lw,12,{f:'#ffffff',c:null}).texte(X(m.L/2),y+4,tt,{t:11,g:true,a:'c'})}
 
 // Posées debout, des feuilles de la longueur courante s'arrêtent à un pouce du haut du mur : mieux vaut le savoir avant de commander.
-function noteFeuilles(m){const h=Math.max(...m.pieces.map(q=>q[4])),n=Math.floor(h/12+.001);return h-n*12>.06&&h-n*12<4?`Posées debout, des feuilles de 4 × ${n} ne couvrent pas ce mur de ${D.pouces(h)} : prévoyez des feuilles plus longues ou une rangée de plus. La commande les compte à la surface.`:''}
+function noteFeuilles(m){if(m.profil)return'';const h=Math.max(...m.pieces.map(q=>q[4])),n=Math.floor(h/12+.001);return h-n*12>.06&&h-n*12<4?`Posées debout, des feuilles de 4 × ${n} ne couvrent pas ce mur de ${D.pouces(h)} : prévoyez des feuilles plus longues ou une rangée de plus. La commande les compte à la surface.`:''}
 
 function mur(d,p,m,note){
   let y=entete(d,p,m.titre,m.cote);const B=bandes(m),pieds=debout(m),lisses=m.pieces.filter(q=>q[0]===1),org=lisses.length?Math.min(...lisses.map(q=>q[1])):0,suite=()=>{y=entete(d,p,m.titre+' (suite)',m.cote)};

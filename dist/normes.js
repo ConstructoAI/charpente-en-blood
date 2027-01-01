@@ -22,6 +22,11 @@ function poteaux({e,etages=0,dedans=false}){
   if(dedans)return etages<2?24:etages===2?16:e===6?12:0;
   return e===6?[24,24,16,12][Math.min(3,etages)]:[24,16,12,0][Math.min(3,etages)]}
 
+// Hauteur permise des poteaux sans appui, en pouces (même tableau) ; au-delà, leur section et leur entraxe se calculent.
+const hautPoteaux=({e,etages=0,dedans=false})=>po(dedans?e===6?4.2:3.6:etages===2?3.6:3);
+// Une volée d'escalier monte de 3,7 m au plus (9.8.3.3.).
+const VOLEE=po(3.7);
+
 // Terre qu'un mur de béton non armé peut retenir au-dessus de la dalle (tableau 9.15.4.2.-A), pour du béton de 20 et de 15 MPa.
 function beton({haut,ep,hors}){
   const retenue=haut-4-hors,h=haut<=po(2.5)?0:haut<=po(2.75)?1:2,T=ep<10?{20:[2.3,2.3,2.2],15:[2.15,2.15,2.1]}:{20:[2.3,2.6,2.85],15:[2.3,2.6,2.5]};
@@ -32,6 +37,6 @@ const ancrage=etages=>etages>1?po(1.7):po(2.4),boulons=(longs,etages)=>longs.red
 // Les localités où le contreventement demande plus que le revêtement d'usage (9.23.13.).
 const seisme=ville=>(VILLES.get(ville)?.Sa??0)>.7;
 
-const api={VILLES,neige,linteau,poteaux,beton,ancrage,boulons,seisme,po};
+const api={VILLES,neige,linteau,poteaux,hautPoteaux,VOLEE,beton,ancrage,boulons,seisme,po};
 if(typeof module!=='undefined')module.exports=api;else racine.Normes=api;
 })(typeof window!=='undefined'?window:globalThis);

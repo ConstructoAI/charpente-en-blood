@@ -314,7 +314,7 @@ pub fn lever_mur(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, jonctio
     if fin - dernier > p.entraxe + 0.01 && d - EP > dernier + EP * 0.5 - 0.01 {
         debout.push(m.piece(d - EP, d, 0.0, m.prof, EP, zp, .Poteau, e))
     }
-    echelles(mut debout, m, trous, jonctions, e)
+    echelles(mut debout, m, trous, jonctions, zp, e)
     debout.sort_by { a, b => if a.s0 + a.s1 < b.s0 + b.s1 { Ordering.Less } else if a.s0 + a.s1 > b.s0 + b.s1 { Ordering.Greater } else { Ordering.Equal } }
     for q in debout { out.push(q) }
 
@@ -324,8 +324,10 @@ pub fn lever_mur(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, jonctio
     poser_longue(mut out, m, a1, k1, b1, k2, zp + EP, .Sabliere, etapes[2], p.entraxe, LONGUEUR_MAX * 0.5)
 }
 
-/// Là où une cloison arrive entre deux poteaux, trois blocages à plat lui donnent prise.
-fn echelles(mut debout: Vec<Piece>, m: Mur, trous: Vec<Baie>, jonctions: Vec<Jonction>, etape: u32) {
+/// Là où une cloison arrive entre deux poteaux, des blocages à plat lui donnent prise, ainsi qu'au gypse : tous les 2 pi, et jamais
+/// plus de 600 mm de vide jusqu'à la sablière, de dessous `zp` (CNB 2020, 9.23.10.5. 2) et tableau 9.29.5.3.). Trois pour un mur de
+/// 8 pi, quatre pour un mur de 9 pi.
+fn echelles(mut debout: Vec<Piece>, m: Mur, trous: Vec<Baie>, jonctions: Vec<Jonction>, zp: f32, etape: u32) {
     for j in jonctions {
         if j.mur != m.no { continue }
         let prise = false
@@ -344,7 +346,11 @@ fn echelles(mut debout: Vec<Piece>, m: Mur, trous: Vec<Baie>, jonctions: Vec<Jon
         let deja = false
         for q in debout { if q.genre == .Blocage && std.f32.abs(q.s0 - g) < 0.1 && std.f32.abs(q.creux - creux) < 0.1 { deja = true } }
         if deja { continue }
-        for z in [24.0f32, 48.0f32, 72.0f32] { debout.push(m.piece(g, d, creux, creux + EP, z - L4 * 0.5, z + L4 * 0.5, .Blocage, etape)) }
+        let z = 24.0f32
+        while zp - (z - 24.0 + L4 * 0.5) > 600.0 / 25.4 {
+            debout.push(m.piece(g, d, creux, creux + EP, z - L4 * 0.5, z + L4 * 0.5, .Blocage, etape))
+            z += 24.0
+        }
     }
 }
 

@@ -11,6 +11,9 @@ export const reunir=(niveaux,toit=null)=>({contour:[...niveaux,toit].flatMap(c=>
 export function maison({contour,pignons,existants=[],baies=[],cloisons=[],escaliers=[],options}){
  const c=mettre(0,contour),n=contour.length/2,g=mettre(1,pignons||Array.from({length:n},(_,i)=>existants.includes(i)?2:0),true);if(!pignons)x.c_proposer_pignons(...c,...g,...mettre(4,options));const pg=[...U(...g)];
  const k=x.c_batir(...c,...g,...mettre(2,baies),...mettre(3,cloisons),...mettre(5,escaliers),...mettre(4,options),M.pp,M.CP,pi,90),P=[];for(let i=0;i<Math.min(k,M.CP);i++)P.push(M.piece(i));return{n:k,P,infos:[...F(pi,90)],pignons:pg}}
+// La maison finie, pour l'image : ses pièces, écrites dans M.pp à la suite des `n` de la charpente. À appeler juste après `maison`, avec les mêmes tableaux.
+export function finition({contour,pignons,baies=[],sortes=[],options,choix=[]},n){
+ const k=x.c_finir(M.pp,n,...mettre(0,contour),...mettre(1,pignons,true),...mettre(2,baies),...mettre(6,sortes,true),...mettre(4,options),...mettre(7,choix,true),M.pp+n*M.T[0],M.CP-n),P=[];for(let i=0;i<Math.min(k,M.CP-n);i++)P.push(M.piece(n+i));return P}
 export function baiesDe(contour,pignons,options,niv){const n=x.c_proposer_baies(...mettre(0,contour),...mettre(1,pignons,true),...mettre(4,options),niv,sortie,1600),v=F(sortie,n*4),r=[];for(let i=0;i<n;i++)r.push(v[i*4]+256*niv,v[i*4+1],v[i*4+2],v[i*4+3],0);return r}
 export const dans=(q,p,e)=>q.d.every((d,i)=>d>9e5||q.n[i][0]*p[0]+q.n[i][1]*p[1]+q.n[i][2]*p[2]<=d-e);
 // Paires de pièces qui partagent un même volume, trouvées par échantillonnage. Des casiers de 4 pi évitent de comparer des pièces éloignées.

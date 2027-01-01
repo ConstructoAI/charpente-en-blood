@@ -15,6 +15,8 @@ pub struct V3 {
 /// Produit terme à terme : une couleur filtrée par une autre.
 @inline(always) pub fn V3.filtre(a: V3, b: V3) -> V3 { V3 { x: a.x * b.x, y: a.y * b.y, z: a.z * b.z } }
 @inline(always) pub fn V3.scalaire(a: V3, b: V3) -> f32 { a.x * b.x + a.y * b.y + a.z * b.z }
+/// Clarté d'une couleur, telle que l'œil la pèse.
+@inline(always) pub fn V3.clarte(a: V3) -> f32 { a.x * 0.2126 + a.y * 0.7152 + a.z * 0.0722 }
 @inline(always) pub fn V3.croix(a: V3, b: V3) -> V3 {
     V3 { x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x }
 }

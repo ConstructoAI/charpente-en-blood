@@ -1,0 +1,540 @@
+/// Le grain de l'image : un bruit bleu pour tirer les rayons, des empreintes pour savoir ce que chaque point a vu, un filtre pour n'en garder que l'image.
+namespace charpente
+
+/// Côté de la tuile de bruit bleu.
+pub const TUILE: u64 = 64
+const RAYON_NOYAU: i64 = 7
+
+/// Ce que les échantillons d'un point ont en commun : la lumière douce, seule à porter du grain, et de quoi reconnaître ses semblables.
+@repr(C) @derive(Copy)
+pub struct Empreinte {
+    /// Somme de la part bruitée de la couleur : ciel en partie masqué et rebonds, déjà filtrés par la matière.
+    pub douce: V3
+    /// Somme des carrés de sa clarté : elle dit combien il reste de grain.
+    pub carre: f32
+    /// Somme des inverses de la distance, mesurée le long de l'axe de la vue. Nulle pour le ciel.
+    pub proche: f32
+    /// Somme des couleurs propres, de 0 à 255 par échantillon.
+    pub matiere: [u16; 3]
+    /// Somme des normales, de -100 à 100 par échantillon.
+    pub normale: [i16; 3]
+}
+
+// ── Bruit bleu ──────────────────────────────────────────────────────────────────────────────
+
+/// Ce qui distingue une case prise d'une case libre, ajouté à son énergie : d'un seul coup d'œil, la plus petite valeur est une case libre
+/// et la plus grande une case prise.
+const PRISE: f32 = 1000.0
+
+/// Ajoute ou retire l'influence d'une case sur ses voisines. La tuile se referme sur elle-même.
+@overflow(wrap)
+fn rayonner(mut cle: [f32], noyau: [f32], c: u64, signe: f32) {
+    let cx = (c % TUILE).to_i64()
+    let cy = (c / TUILE).to_i64()
+    let k: u64 = 0
+    for j in (-RAYON_NOYAU)..(RAYON_NOYAU + 1) {
+        let y = ((cy + j) & 63).to_u64() * TUILE
+        for i in (-RAYON_NOYAU)..(RAYON_NOYAU + 1) {
+            cle[y + ((cx + i) & 63).to_u64()] += signe * noyau[k]
+            k += 1
+        }
+    }
+    cle[c] += signe * PRISE
+}
+
+/// La case prise la plus entourée, ou la case libre la plus isolée.
+fn extreme(cle: [f32], prise: bool) -> u64 {
+    let m = voies(if prise { -GRAND } else { GRAND })
+    let n = cle.len() / 4
+    for i in 0..n {
+        let x = std.simd.f32x4.load_slice(cle, i * 4)
+        m = if prise { m.max(x) } else { m.min(x) }
+    }
+    let r = if prise { m.reduce_max() } else { m.reduce_min() }
+    for i in 0..cle.len() { if cle[i] == r { return i } }
+    0
+}
+
+/// Remplit une tuile de 64 × 64 seuils, de 0 à 1, où deux voisins diffèrent toujours beaucoup : chaque seuil comble le plus grand vide
+/// laissé par les précédents. Un grain réparti ainsi se voit moins et se filtre mieux.
+pub fn tisser(mut t: [f32]) {
+    let n = TUILE * TUILE
+    let noyau: [f32; 225] = [0.0; 225]
+    for j in 0..15i64 { for i in 0..15i64 { noyau[(j * 15 + i).to_u64()] = std.f32.exp(-((i - 7) * (i - 7) + (j - 7) * (j - 7)).to_f32() / 4.5) } }
+    let cle = Vec.filled(n, 0.0f32)
+    // Un dixième des cases au hasard ; puis, tant que c'est utile, une case quitte le plus gros amas pour le plus grand vide.
+    let depart = n / 10
+    let k: u64 = 0
+    let g: u32 = 1
+    while k < depart {
+        let c = std.num.min((hasard(g) * n.to_f32()).to_u64(), n - 1)
+        g += 1
+        if cle[c] >= PRISE { continue }
+        rayonner(mut cle, noyau, c, 1.0)
+        k += 1
+    }
+    for _i in 0..depart * 3 {
+        let a = extreme(cle, true)
+        rayonner(mut cle, noyau, a, -1.0)
+        let b = extreme(cle, false)
+        rayonner(mut cle, noyau, b, 1.0)
+        if a == b { break }
+    }
+    // Les rangs du motif de départ, en retirant chaque fois la case la plus entourée.
+    let reste = cle.clone()
+    for i in 0..depart {
+        let a = extreme(reste, true)
+        rayonner(mut reste, noyau, a, -1.0)
+        t[a] = (depart - 1 - i).to_f32()
+    }
+    // Les suivants, en comblant les vides.
+    for r in depart..n {
+        let b = extreme(cle, false)
+        rayonner(mut cle, noyau, b, 1.0)
+        t[b] = r.to_f32()
+    }
+    for i in 0..n { t[i] = (t[i] + 0.5) / n.to_f32() }
+}
+
+// ── Du calcul au filtre ─────────────────────────────────────────────────────────────────────
+
+/// Un point prêt à voyager d'un ouvrier à l'autre : vingt octets.
+@repr(C) @derive(Copy)
+pub struct Paquet {
+    /// Couleur moyenne, puis sa part douce : trois mantisses de neuf bits, un exposant commun.
+    pub couleur: u32
+    pub douce: u32
+    /// Couleur propre, racine carrée sur huit bits ; au-dessus, le grain qui reste.
+    pub matiere: u32
+    /// Normale moyenne, huit bits par axe.
+    pub normale: u32
+    pub proche: f32
+}
+
+@inline(always) fn mantisse(x: f32, k: f32) -> u32 { std.num.min((std.f32.max(x, 0.0) * k + 0.5).to_u32(), 511) }
+
+/// Serre une couleur dans 32 bits, sans dépasser un demi pour cent d'erreur.
+fn serrer_ton(c: V3) -> u32 {
+    let m = std.f32.max(c.x, std.f32.max(c.y, c.z))
+    if !(m > 1.0e-5) { return 0 }
+    // Exposant de la composante la plus forte, lu dans ses bits.
+    let e = std.num.max(((m * 1.002).to_bits() >> 23).to_i32() - 126, -15)
+    let k = std.f32.from_bits((9 - e + 127).to_u32() << 23)
+    mantisse(c.x, k) | (mantisse(c.y, k) << 9) | (mantisse(c.z, k) << 18) | ((e + 15).to_u32() << 27)
+}
+
+@inline
+fn desserrer(u: u32) -> V3 {
+    let k = std.f32.from_bits(((u >> 27) + 127 - 15 - 9) << 23)
+    v3((u & 511).to_f32() * k, ((u >> 9) & 511).to_f32() * k, ((u >> 18) & 511).to_f32() * k)
+}
+
+/// Prépare les points d'une bande pour le filtre, après `echantillons` échantillons.
+pub fn emballer(somme: [f32], empreintes: [Empreinte], echantillons: u32, mut paquets: [Paquet]) {
+    let n = echantillons.to_f32()
+    let k = 1.0 / n
+    for i in 0..paquets.len() {
+        let t = empreintes[i]
+        let d = t.douce.fois(k)
+        let l = d.clarte()
+        // Écart probable de la moyenne, rapporté à elle-même.
+        let ecart: f32 = if n > 1.5 && l > 1.0e-7 { std.f32.sqrt(std.f32.max(t.carre * k - l * l, 0.0) / (n - 1.0)) / l } else { 0.0 }
+        let attendu = 0.75 / std.f32.sqrt(n)
+        let grain = if n > 3.5 { std.f32.max(ecart, attendu * 0.35) } else { std.f32.max(ecart, attendu) }
+        let m: [u32; 3] = [0; 3]
+        let w: [u32; 3] = [0; 3]
+        for j in 0..3u64 {
+            m[j] = (std.f32.sqrt(t.matiere[j].to_f32() * k / 255.0) * 255.0 + 0.5).to_u32()
+            w[j] = (t.normale[j].to_f32() * k * 1.27 + 127.5).to_u32()
+        }
+        paquets[i] = Paquet {
+            couleur: serrer_ton(v3(somme[i * 3], somme[i * 3 + 1], somme[i * 3 + 2]).fois(k)),
+            douce: serrer_ton(d),
+            matiere: m[0] | (m[1] << 8) | (m[2] << 16) | (std.num.min((std.f32.sqrt(grain * 0.25) * 255.0 + 0.5).to_u32(), 255) << 24),
+            normale: w[0] | (w[1] << 8) | (w[2] << 16),
+            proche: t.proche * k,
+        }
+    }
+}
+
+// ── Le filtre ───────────────────────────────────────────────────────────────────────────────
+
+/// Passes du filtre : chacune regarde deux fois plus loin que la précédente, soit 31 points au total.
+const PASSES: u64 = 5
+/// Bordure vide de chaque côté d'une ligne : les voisines d'un point du bord y tombent et ne comptent pas.
+const MARGE_L: u64 = 20
+/// Lignes gardées pour les repères (normale, distance), communes à toutes les passes.
+const GARDEES: u64 = 64
+/// Retard, en lignes, de chaque passe sur la lecture des paquets ; la ligne finie sort après la dernière.
+const RETARD: [u64; 6] = [1, 2, 4, 8, 16, 32]
+/// Nombres par point dans les repères : normale, inverse de la distance, sa pente, échelle, poids.
+const REPERES: u64 = 8
+
+@inline(always) fn anneau(passe: u64) -> u64 { 4 << passe }
+
+/// Place d'une ligne dans le tampon de travail : les repères d'abord, la lumière telle qu'elle arrive, puis ce qui entre dans chaque passe,
+/// dans un anneau juste assez long.
+@inline(always)
+fn place_passe(large: u64, passe: u64, ligne: u64) -> u64 {
+    (GARDEES * REPERES + 16 + (anneau(passe) - 4) * 4 + (ligne & (anneau(passe) - 1)) * 4) * large
+}
+
+@inline(always) fn place_brute(large: u64, ligne: u64) -> u64 { (GARDEES * REPERES + (ligne & 3) * 4) * large }
+
+@inline(always) fn large_de(v: Vue) -> u64 { (v.largeur.to_u64() + 3) / 4 * 4 + 2 * MARGE_L }
+
+/// Place de l'image réduite qui sert au halo, après les anneaux et la ligne qui sort de la dernière passe.
+@inline fn place_petite(v: Vue) -> u64 { place_passe(large_de(v), PASSES, 0) + 4 * large_de(v) }
+
+/// Taille de l'image réduite : un point pour huit sur huit.
+@inline fn petite(v: Vue) -> (u64, u64) { ((v.largeur.to_u64() + 7) / 8, (v.hauteur.to_u64() + 7) / 8) }
+
+/// Taille du tampon de travail du filtre, en nombres.
+pub fn taille_travail(v: Vue) -> u64 {
+    let (l, h) = petite(v)
+    place_petite(v) + l * h * 3
+}
+
+/// Retire le grain de l'image entière, ligne par ligne, puis la développe.
+///
+/// Seule la lumière douce est lissée, divisée par la matière : le fil du bois, les ombres du soleil et le ciel restent nets. Chaque point
+/// ne se mêle qu'à ceux du même plan, de même orientation, et dont la clarté ne s'écarte pas plus que le grain ne l'explique. Quand le
+/// grain disparaît, le filtre s'efface : l'image tend vers le calcul exact.
+@overflow(wrap)
+pub fn filtrer(v: Vue, echantillons: u32, mut paquets: [Paquet], mut travail: [f32]) {
+    let h = v.hauteur.to_u64()
+    // Peu d'échantillons : des voisins très inégaux sont alors dans l'ordre des choses. Un point resté noir ne sait pas qu'il manque de
+    // lumière ; `doute` lui fait accepter ce que voient les autres, sans quoi l'image serait trop sombre au début.
+    let marge = 1.15 + 8.0 / echantillons.to_f32()
+    let doute = 0.30 / echantillons.to_f32()
+    let large = large_de(v)
+    for i in 0..travail.len() { travail[i] = 0.0 }
+    for y in 0..(h + RETARD[PASSES]) {
+        deballer(v, paquets, y, mut travail)
+        if y > 0 { if y <= h { ecreter(v, large, y - 1, marge, mut travail) } else { effacer(large, 0, y - 1, mut travail) } }
+        for e in 0..PASSES {
+            if y < RETARD[e + 1] { break }
+            let ligne = y - RETARD[e + 1]
+            if ligne < h { lisser(v, large, e, ligne, doute, mut travail) } else { effacer(large, e + 1, ligne, mut travail) }
+        }
+        if y >= RETARD[PASSES] { recomposer(v, y - RETARD[PASSES], mut paquets, mut travail) }
+    }
+}
+
+/// Une ligne au-delà de l'image : rien à y voir.
+fn effacer(large: u64, passe: u64, ligne: u64, mut travail: [f32]) {
+    if passe >= PASSES { return }
+    let o = place_passe(large, passe, ligne)
+    for i in o..(o + large * 4) { travail[i] = 0.0 }
+}
+
+/// Étale une ligne de paquets : repères du filtre, et lumière douce divisée par la matière.
+fn deballer(v: Vue, paquets: [Paquet], y: u64, mut travail: [f32]) {
+    let large = large_de(v)
+    let w = v.largeur.to_u64()
+    let o = (y & (GARDEES - 1)) * REPERES * large
+    let q = place_brute(large, y)
+    for i in o..(o + REPERES * large) { travail[i] = 0.0 }
+    for i in q..(q + 4 * large) { travail[i] = 0.0 }
+    if y >= v.hauteur.to_u64() { return }
+    let kx = 2.0 / v.largeur.to_f32()
+    let ky = 2.0 / v.hauteur.to_f32()
+    let sy = 1.0 - (y.to_f32() + 0.5) * ky
+    let point = v.droite.longueur() * kx
+    for x in 0..w {
+        let p = paquets[y * w + x]
+        if p.proche <= 0.0 { continue }
+        let m = matiere_de(p)
+        let c = borne((m.x + m.y + m.z) * 4.0, 0.0, 1.0)
+        if c <= 0.0 { continue }
+        let n = v3(
+            ((p.normale & 255).to_f32() - 127.0) / 127.0, (((p.normale >> 8) & 255).to_f32() - 127.0) / 127.0,
+            (((p.normale >> 16) & 255).to_f32() - 127.0) / 127.0,
+        )
+        // Sur un plan, l'inverse de la distance varie en ligne droite d'un point à l'autre : la normale dit de combien.
+        let d = v.avant.plus(v.droite.fois((x.to_f32() + 0.5) * kx - 1.0)).plus(v.haut.fois(sy))
+        let nd = n.scalaire(d)
+        let s = if std.f32.abs(nd) < 0.03 { if nd < 0.0 { -0.03 } else { 0.03 } } else { nd }
+        let z = 1.0 / p.proche
+        let i = o + MARGE_L + x
+        travail[i] = n.x
+        travail[i + large] = n.y
+        travail[i + large * 2] = n.z
+        travail[i + large * 3] = p.proche
+        travail[i + large * 4] = n.scalaire(v.droite) * kx / s
+        travail[i + large * 5] = -n.scalaire(v.haut) * ky / s
+        travail[i + large * 6] = z / (point * z + 0.15)
+        travail[i + large * 7] = c
+        let l = desserrer(p.douce)
+        let j = q + MARGE_L + x
+        let u = v3(l.x / std.f32.max(m.x, 0.004), l.y / std.f32.max(m.y, 0.004), l.z / std.f32.max(m.z, 0.004))
+        travail[j] = u.x
+        travail[j + large] = u.y
+        travail[j + large * 2] = u.z
+        let g = (p.matiere >> 24).to_f32() / 255.0
+        let e = g * g * 4.0 * u.clarte()
+        travail[j + large * 3] = e * e
+    }
+}
+
+@inline
+fn matiere_de(p: Paquet) -> V3 {
+    let a = (p.matiere & 255).to_f32() / 255.0
+    let b = ((p.matiere >> 8) & 255).to_f32() / 255.0
+    let c = ((p.matiere >> 16) & 255).to_f32() / 255.0
+    v3(a * a, b * b, c * c)
+}
+
+@inline(always) fn lire4(t: [f32], i: u64) -> simd<f32, 4> { std.simd.f32x4.load_slice(t, i) }
+
+/// Un point beaucoup plus clair que tous ses voisins, sauf un, est un éclat du hasard : il est ramené à leur niveau, à `marge` près, avant
+/// de se répandre.
+@overflow(wrap)
+fn ecreter(v: Vue, large: u64, y: u64, marge: f32, mut travail: [f32]) {
+    let zero = voies(0.0)
+    let ici = place_brute(large, y)
+    let sortie = place_passe(large, 0, y)
+    let l3: [u64; 3] = [place_brute(large, y - 1), ici, place_brute(large, y + 1)]
+    let x = MARGE_L
+    let fin = MARGE_L + (v.largeur.to_u64() + 3) / 4 * 4
+    while x < fin {
+        let un = zero
+        let deux = zero
+        for j in 0..3u64 {
+            if j == 0 && y == 0 { continue }
+            for i in 0..3u64 {
+                if i == 1 && j == 1 { continue }
+                let c = clarte4(travail, l3[j] + x + i - 1, large)
+                deux = deux.max(un.min(c))
+                un = un.max(c)
+            }
+        }
+        let c = clarte4(travail, ici + x, large)
+        let plafond = std.simd.f32x4.select(deux > zero, deux, std.simd.f32x4.select(un > zero, un, c)) * voies(marge)
+        let k = std.simd.f32x4.select(c > plafond, plafond / c.max(voies(1.0e-9)), voies(1.0))
+        for i in 0..3u64 { std.simd.f32x4.store_slice(lire4(travail, ici + large * i + x) * k, mut travail, sortie + large * i + x) }
+        std.simd.f32x4.store_slice(lire4(travail, ici + large * 3 + x) * k * k, mut travail, sortie + large * 3 + x)
+        x += 4
+    }
+}
+
+@inline(always)
+fn clarte4(t: [f32], i: u64, large: u64) -> simd<f32, 4> {
+    lire4(t, i) * voies(0.2126) + lire4(t, i + large) * voies(0.7152) + lire4(t, i + large * 2) * voies(0.0722)
+}
+
+/// Une passe sur une ligne, quatre points à la fois : chaque point se mêle à ses huit voisins, à la distance de la passe.
+@overflow(wrap)
+fn lisser(v: Vue, large: u64, passe: u64, y: u64, doute: f32, mut travail: [f32]) {
+    let pas: u64 = 1 << passe
+    let sortie = if passe + 1 < PASSES { place_passe(large, passe + 1, y) } else { place_passe(large, PASSES, 0) }
+    let zero = voies(0.0)
+    let un = voies(1.0)
+    let quart = voies(0.25)
+    let gr = (y & (GARDEES - 1)) * REPERES * large
+    let ici = place_passe(large, passe, y)
+    let dessus = place_passe(large, passe, y - 1)
+    let dessous = place_passe(large, passe, y + 1)
+    // Trois lignes voisines : leurs repères, leur lumière. Au-dessus de l'image, une ligne déjà vide.
+    let hors = y < pas
+    let g3: [u64; 3] = [((y - pas) & (GARDEES - 1)) * REPERES * large, gr, ((y + pas) & (GARDEES - 1)) * REPERES * large]
+    let l3: [u64; 3] = [place_passe(large, passe, y - pas), ici, place_passe(large, passe, y + pas)]
+    let x = MARGE_L
+    let fin = MARGE_L + (v.largeur.to_u64() + 3) / 4 * 4
+    while x < fin {
+        let poids = lire4(travail, gr + large * 7 + x)
+        if poids.reduce_max() <= 0.0 {
+            for k in 0..4u64 { std.simd.f32x4.store_slice(zero, mut travail, sortie + large * k + x) }
+            x += 4
+            continue
+        }
+        let n0 = lire4(travail, gr + x)
+        let n1 = lire4(travail, gr + large + x)
+        let n2 = lire4(travail, gr + large * 2 + x)
+        let proche = lire4(travail, gr + large * 3 + x)
+        let px = lire4(travail, gr + large * 4 + x) * voies(pas.to_f32())
+        let py = lire4(travail, gr + large * 5 + x) * voies(pas.to_f32())
+        let ech = lire4(travail, gr + large * 6 + x)
+        let r = lire4(travail, ici + x)
+        let g = lire4(travail, ici + large + x)
+        let b = lire4(travail, ici + large * 2 + x)
+        let e = lire4(travail, ici + large * 3 + x)
+        let clair = r * voies(0.2126) + g * voies(0.7152) + b * voies(0.0722)
+        // Le grain attendu, lissé entre voisins immédiats pour ne pas suivre ses propres hasards.
+        let autour = lire4(travail, ici + large * 3 + x - 1) + lire4(travail, ici + large * 3 + x + 1) + lire4(travail, dessous + large * 3 + x)
+            + (if y > 0 { lire4(travail, dessus + large * 3 + x) } else { zero })
+        let ecart = ((e * voies(4.0) + autour) * voies(0.125)).sqrt()
+        let sensible = un / (ecart * voies(3.0) + clair * voies(0.002) + voies(doute + 1.0e-5))
+        let inv = std.simd.f32x4.select(proche > zero, un / proche.max(voies(1.0e-12)), zero)
+        let sp = poids * voies(4.0)
+        let sr = r * sp
+        let sg = g * sp
+        let sb = b * sp
+        let se = e * sp * sp
+        for j in 0..3u64 {
+            if j == 0 && hors { continue }
+            let gl = g3[j] + x
+            let ll = l3[j] + x
+            let dy = voies(j.to_f32() - 1.0)
+            for i in 0..3u64 {
+                if i == 1 && j == 1 { continue }
+                let gv = gl + i * pas - pas
+                let lv = ll + i * pas - pas
+                let q = lire4(travail, gv + large * 7)
+                let d0 = n0 - lire4(travail, gv)
+                let d1 = n1 - lire4(travail, gv + large)
+                let d2 = n2 - lire4(travail, gv + large * 2)
+                let prevu = un + px * voies(i.to_f32() - 1.0) + py * dy
+                let dz = (lire4(travail, gv + large * 3) * inv - prevu).abs() * ech
+                let r2 = lire4(travail, lv)
+                let v2 = lire4(travail, lv + large)
+                let b2 = lire4(travail, lv + large * 2)
+                let dl = (r2 * voies(0.2126) + v2 * voies(0.7152) + b2 * voies(0.0722) - clair).abs() * sensible
+                let t = un / (un + ((d0 * d0 + d1 * d1 + d2 * d2) * voies(6.0) + dz + dl) * quart)
+                let t2 = t * t
+                let k = t2 * t2 * q * voies(if i == 1 || j == 1 { 2.0 } else { 1.0 })
+                sp = sp + k
+                sr = sr + r2 * k
+                sg = sg + v2 * k
+                sb = sb + b2 * k
+                se = se + lire4(travail, lv + large * 3) * k * k
+            }
+        }
+        let inverse_poids = un / sp.max(voies(1.0e-6))
+        std.simd.f32x4.store_slice(sr * inverse_poids, mut travail, sortie + x)
+        std.simd.f32x4.store_slice(sg * inverse_poids, mut travail, sortie + large + x)
+        std.simd.f32x4.store_slice(sb * inverse_poids, mut travail, sortie + large * 2 + x)
+        std.simd.f32x4.store_slice(se * inverse_poids * inverse_poids, mut travail, sortie + large * 3 + x)
+        x += 4
+    }
+}
+
+/// Remet une ligne filtrée à sa place : la couleur calculée, où la lumière douce lissée remplace la lumière douce bruitée.
+fn recomposer(v: Vue, y: u64, mut paquets: [Paquet], mut travail: [f32]) {
+    let w = v.largeur.to_u64()
+    let large = large_de(v)
+    let o = place_passe(large, PASSES, 0) + MARGE_L
+    let (l, _h) = petite(v)
+    let r = place_petite(v) + y / 8 * l * 3
+    for x in 0..w {
+        let p = paquets[y * w + x]
+        let c = desserrer(p.couleur)
+        let m = matiere_de(p)
+        if p.proche > 0.0 && m.x + m.y + m.z > 0.0 {
+            let d = desserrer(p.douce)
+            c = v3(
+                std.f32.max(c.x - d.x + travail[o + x] * std.f32.max(m.x, 0.004), 0.0),
+                std.f32.max(c.y - d.y + travail[o + large + x] * std.f32.max(m.y, 0.004), 0.0),
+                std.f32.max(c.z - d.z + travail[o + large * 2 + x] * std.f32.max(m.z, 0.004), 0.0),
+            )
+            paquets[y * w + x].couleur = serrer_ton(c)
+        }
+        let i = r + x / 8 * 3
+        travail[i] += c.x / 64.0
+        travail[i + 1] += c.y / 64.0
+        travail[i + 2] += c.z / 64.0
+    }
+}
+
+// ── La pellicule ────────────────────────────────────────────────────────────────────────────
+
+/// Finesse de la table : 128 pas chaque fois que la lumière double, sur 18 doublements.
+const CRANS: u64 = 2304
+const PREMIER_CRAN: i32 = 115 * 128
+
+/// La réponse de la pellicule, lue par les bits du nombre : un gris moyen reste un gris moyen, les ombres se tassent, les hautes lumières
+/// s'approchent du blanc sans jamais y buter.
+fn courbe() -> [f32; 2305] {
+    let t: [f32; 2305] = [0.0; 2305]
+    let contraste: f32 = 1.5
+    // 18 % de lumière donnent 19 % à l'écran.
+    let m = std.f32.pow(0.18, contraste) * 0.81 / 0.19
+    for i in 0..(CRANS + 1) {
+        let x = std.f32.from_bits(((i.to_i32() + PREMIER_CRAN) << 16).to_u32())
+        let p = std.f32.pow(x, contraste)
+        let y = p / (p + m)
+        t[i] = 255.0 * (if y <= 0.0031308 { y * 12.92 } else { 1.055 * std.f32.pow(y, 1.0 / 2.4) - 0.055 })
+    }
+    t
+}
+
+/// Valeur à l'écran, de 0 à 255, d'une quantité de lumière.
+@inline
+fn repondre(t: [f32; 2305], x: f32) -> f32 {
+    let b = std.f32.max(x, 0.00025).to_bits()
+    let i = (b >> 16).to_i32() - PREMIER_CRAN
+    if i >= CRANS.to_i32() { return t[CRANS] }
+    let k = i.to_u64()
+    t[k] + (t[k + 1] - t[k]) * (b & 0xffff).to_f32() / 65536.0
+}
+
+/// Développe un point. Les trois couches de la pellicule débordent un peu l'une sur l'autre : une couleur très vive pâlit au lieu de virer.
+@inline
+fn epreuve(t: [f32; 2305], c: V3) -> V3 {
+    let g = (c.x * 0.2627 + c.y * 0.6780 + c.z * 0.0593) * 0.12
+    v3(repondre(t, c.x * 0.88 + g), repondre(t, c.y * 0.88 + g), repondre(t, c.z * 0.88 + g))
+}
+
+/// Développe une bande telle quelle, sans filtre ni halo : c'est l'aperçu.
+pub fn developper(somme: [f32], echantillons: u32, mut rgba: [u8]) {
+    let t = courbe()
+    let k = 1.0 / echantillons.to_f32()
+    for i in 0..(rgba.len() / 4) {
+        let e = epreuve(t, v3(somme[i * 3], somme[i * 3 + 1], somme[i * 3 + 2]).fois(k))
+        rgba[i * 4] = (e.x + 0.5).to_u8()
+        rgba[i * 4 + 1] = (e.y + 0.5).to_u8()
+        rgba[i * 4 + 2] = (e.z + 0.5).to_u8()
+        rgba[i * 4 + 3] = 255
+    }
+}
+
+/// Développe l'image filtrée. Un léger halo entoure ce qui brille ; la tuile de bruit bleu cache les paliers des dégradés.
+pub fn tirer(v: Vue, tuile: [f32], paquets: [Paquet], mut travail: [f32], mut rgba: [u8]) {
+    let w = v.largeur.to_u64()
+    let h = v.hauteur.to_u64()
+    let (l, m) = petite(v)
+    let r = place_petite(v)
+    // Le verre de l'objectif étale un peu de lumière, de moins en moins loin de sa source.
+    for y in 0..m { trainer(mut travail, r + y * l * 3, 3, l) }
+    for x in 0..l { trainer(mut travail, r + x * 3, l * 3, m) }
+    let t = courbe()
+    for y in 0..h {
+        let fy = borne((y.to_f32() + 0.5) / 8.0 - 0.5, 0.0, (m - 1).to_f32())
+        let y0 = fy.to_u64()
+        let y1 = std.num.min(y0 + 1, m - 1)
+        let ky = fy - y0.to_f32()
+        for x in 0..w {
+            let fx = borne((x.to_f32() + 0.5) / 8.0 - 0.5, 0.0, (l - 1).to_f32())
+            let x0 = fx.to_u64()
+            let x1 = std.num.min(x0 + 1, l - 1)
+            let kx = fx - x0.to_f32()
+            let halo = point_de(travail, r + (y0 * l + x0) * 3).vers(point_de(travail, r + (y0 * l + x1) * 3), kx)
+                .vers(point_de(travail, r + (y1 * l + x0) * 3).vers(point_de(travail, r + (y1 * l + x1) * 3), kx), ky)
+            let e = epreuve(t, desserrer(paquets[y * w + x].couleur).vers(halo, 0.045))
+            let g = tuile[(y % TUILE) * TUILE + x % TUILE]
+            let i = (y * w + x) * 4
+            rgba[i] = std.f32.min(e.x + g, 255.0).to_u8()
+            rgba[i + 1] = std.f32.min(e.y + g, 255.0).to_u8()
+            rgba[i + 2] = std.f32.min(e.z + g, 255.0).to_u8()
+            rgba[i + 3] = 255
+        }
+    }
+}
+
+@inline(always) fn point_de(t: [f32], i: u64) -> V3 { v3(t[i], t[i + 1], t[i + 2]) }
+
+/// Étale une ligne de `n` points, dans un sens puis dans l'autre ; `saut` sépare deux points.
+fn trainer(mut t: [f32], depart: u64, saut: u64, n: u64) {
+    for c in 0..3u64 {
+        let a = t[depart + c]
+        for i in 0..n {
+            a += (t[depart + c + i * saut] - a) * 0.22
+            t[depart + c + i * saut] = a
+        }
+        for i in 0..n {
+            let k = depart + c + (n - 1 - i) * saut
+            a += (t[k] - a) * 0.22
+            t[k] = a
+        }
+    }
+}

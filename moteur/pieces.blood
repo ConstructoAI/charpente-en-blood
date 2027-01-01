@@ -42,8 +42,27 @@ pub enum Genre {
     Traverse
     /// Chevron de rive, au bout des traverses.
     Bordure
+    /// À partir d'ici, la maison finie (voir `finition`) : ces genres ne paraissent qu'à l'image, jamais aux quantités.
+    Revetement
+    Bardeau
+    /// Bardeaux pliés sur un faîte ou un arêtier.
+    Faitage
+    /// Fascia et soffite d'un avant-toit, d'un seul tenant.
+    Corniche
+    Moulure
+    /// Dormants, volets et meneaux.
+    Cadre
+    Vitre
+    /// Porte d'entrée ou porte de garage.
+    Vantail
+    /// Toile ou rideau, derrière une vitre.
+    Store
+    Perron
+    /// Seuils, poignées et luminaires.
+    Ferrure
 }
 
+/// Les genres que les quantités comptent.
 pub const GENRES: u64 = 32
 
 pub fn Genre.numero(g: Genre) -> u64 {
@@ -80,6 +99,17 @@ pub fn Genre.numero(g: Genre) -> u64 {
         .Colonne => 29
         .Traverse => 30
         .Bordure => 31
+        .Revetement => 32
+        .Bardeau => 33
+        .Faitage => 34
+        .Corniche => 35
+        .Moulure => 36
+        .Cadre => 37
+        .Vitre => 38
+        .Vantail => 39
+        .Store => 40
+        .Perron => 41
+        .Ferrure => 42
     }
 }
 

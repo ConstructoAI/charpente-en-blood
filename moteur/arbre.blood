@@ -83,7 +83,7 @@ fn prisme_de(q: Piece, dz: f32, graine: u32) -> Prisme {
             quatre(q.d[0] + q.n[0].z * dz, q.d[1] + q.n[1].z * dz, q.d[2] + q.n[2].z * dz, q.d[3] + q.n[3].z * dz),
             quatre(q.d[4] + q.n[4].z * dz, q.d[5] + q.n[5].z * dz, q.d[6] + q.n[6].z * dz, q.d[7] + q.n[7].z * dz),
         ],
-        fil: q.fil, teinte: hasard(graine), genre: q.genre, reserve: [0, 0, 0],
+        fil: q.fil, teinte: hasard(graine), genre: q.genre, reserve: [if q.genre.fini() { q.nominal } else { 0 }, 0, 0],
     }
 }
 

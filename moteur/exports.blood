@@ -4,7 +4,7 @@ namespace charpente
 @export("c_version")
 pub fn version() -> u32 { 7 }
 
-/// Taille en octets d'une pièce, d'un prisme, d'un nœud, d'une vue et d'une arête.
+/// Taille en octets d'une pièce, d'un prisme, d'un nœud, d'une vue, d'une arête et, si le tableau a six places, d'une empreinte.
 @export("c_tailles")
 pub fn tailles(mut t: [u32]) {
     t[0] = std.mem.size_of<Piece>().to_u32()
@@ -12,6 +12,7 @@ pub fn tailles(mut t: [u32]) {
     t[2] = std.mem.size_of<Noeud>().to_u32()
     t[3] = std.mem.size_of<Vue>().to_u32()
     t[4] = std.mem.size_of<Arete>().to_u32()
+    if t.len() > 5 { t[5] = std.mem.size_of<Empreinte>().to_u32() }
 }
 
 /// Les contours et leurs drapeaux, comme `c_batir` les reçoit : ceux des niveaux qui ont le leur, mis bout à bout, puis celui du toit principal.
@@ -175,6 +176,17 @@ pub fn c_batir(
 @export("c_assembler")
 pub fn c_assembler(pieces: [Piece], avancement: f32, lampe: u32, mut prismes: [Prisme], mut noeuds: [Noeud]) -> u32 {
     assembler(pieces, avancement, lampe, mut prismes, mut noeuds)
+}
+
+/// La maison finie, pour l'image seulement : une seconde liste de pièces, dont les moments vont de 1,00 à 1,25. `pieces` : celles que
+/// `c_batir` vient d'écrire, avec les mêmes tableaux. `sortes` : ce qui va dans chaque ouverture ; `choix` : les couleurs (voir
+/// `finition`) ; tous deux peuvent être vides. Rend le nombre de pièces, même si la place manque.
+@export("c_finir")
+pub fn c_finir(pieces: [Piece], contour: [f32], pignons: [u32], baies: [f32], sortes: [u32], options: [f32], choix: [u32], mut sortie: [Piece]) -> u32 {
+    let r = lire_reglages(options)
+    let l = finir(pieces, lire_niveaux(contour, pignons, r), lire_baies(baies), sortes, r, lire_choix(choix))
+    for i in 0..std.num.min(l.len(), sortie.len()) { sortie[i] = l[i] }
+    l.len().to_u32()
 }
 
 /// Pièces en place à ce stade, sans compter la dalle ni la lampe.
@@ -473,10 +485,36 @@ fn cadrer(
 @export("c_lignes")
 pub fn c_lignes(v: Vue) -> u32 { lignes(v) }
 
+/// Remplit la tuile de bruit bleu, 64 × 64 nombres. À faire une fois, avant le premier échantillon de l'image finale.
+@export("c_tisser")
+pub fn c_tisser(mut tuile: [f32]) { tisser(mut tuile) }
+
+/// Ajoute un échantillon aux lignes `[de, a)` de cette bande. L'échantillon 0 est l'aperçu : il se passe de tuile et d'empreintes.
 @export("c_rendre")
-pub fn c_rendre(v: Vue, noeuds: [Noeud], prismes: [Prisme], echantillon: u32, de: u32, jusqu_a: u32, mut somme: [f32]) -> u64 {
-    rendre(v, noeuds, prismes, echantillon, de, jusqu_a, mut somme)
+pub fn c_rendre(
+    v: Vue, tuile: [f32], noeuds: [Noeud], prismes: [Prisme], echantillon: u32, de: u32, jusqu_a: u32, mut somme: [f32], mut empreintes: [Empreinte],
+) -> u64 {
+    rendre(v, tuile, noeuds, prismes, echantillon, de, jusqu_a, mut somme, mut empreintes)
 }
 
+/// Développe une bande telle quelle : c'est l'aperçu.
 @export("c_developper")
 pub fn c_developper(somme: [f32], echantillons: u32, mut rgba: [u8]) { developper(somme, echantillons, mut rgba) }
+
+/// Prépare une bande pour le filtre : un paquet de vingt octets par point.
+@export("c_emballer")
+pub fn c_emballer(somme: [f32], empreintes: [Empreinte], echantillons: u32, mut paquets: [Paquet]) {
+    emballer(somme, empreintes, echantillons, mut paquets)
+}
+
+/// Taille du tampon de travail de `c_filtrer`, en nombres.
+@export("c_travail")
+pub fn c_travail(v: Vue) -> u32 { taille_travail(v).to_u32() }
+
+/// Retire le grain de l'image entière et la développe. Les paquets de toutes les bandes, au même nombre d'échantillons, sont remis dans
+/// l'ordre des lignes ; ils sont modifiés en place.
+@export("c_filtrer")
+pub fn c_filtrer(v: Vue, tuile: [f32], echantillons: u32, mut paquets: [Paquet], mut travail: [f32], mut rgba: [u8]) {
+    filtrer(v, echantillons, mut paquets, mut travail)
+    tirer(v, tuile, paquets, mut travail, mut rgba)
+}

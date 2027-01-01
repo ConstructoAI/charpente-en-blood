@@ -38,6 +38,95 @@ fn pan(mut out: Vec<Piece>, m: Mur, a: f32, ka: f32, b: f32, kb: f32, z0: f32, z
     out.push(q)
 }
 
+/// Appui du bout d'une poutre dans le béton : 89 mm au moins (CNB 2020, 9.23.8.1. 1)).
+pub const APPUI_POUTRE: f32 = 3.5
+/// Air au bout et de chaque côté d'une poutre logée dans le béton : 12 mm au moins (CNB 2020, 9.23.2.2. 1)).
+pub const AIR_POUTRE: f32 = 0.5
+/// Béton plein à garder autour d'une niche : de chaque côté, derrière (90 mm, comme en 9.15.4.7. 1)), et dessous.
+const PLEIN_COTE: f32 = 4.0
+const PLEIN_DERRIERE: f32 = 3.55
+const PLEIN_DESSOUS: f32 = 6.0
+
+/// Place, le long de `u`, de la face d'un mur de béton du sous-sol qui regarde à l'opposé de `u`.
+fn Piece.face_vers(q: Piece, u: V3) -> Option<f32> {
+    if q.genre != .Fondation || q.mur < SOUS_SOL * PAR_NIVEAU || q.mur >= (SOUS_SOL + 1) * PAR_NIVEAU { return .None }
+    for k in 0..8u64 { if q.n[k].scalaire(u) < -0.9999 { return .Some(-q.d[k]) } }
+    .None
+}
+
+/// Distance du point `p` à la face intérieure du béton, le long de `u`, vers le dehors. À moins de 6 po d'un mur du rez-de-chaussée, un
+/// sous-sol partiel porte un plancher un peu plus grand que lui. Zéro s'il n'y a pas de béton à cet endroit.
+pub fn jusqu_au_beton(ps: Vec<Piece>, p: V3, u: V3) -> f32 {
+    let cote = v3(-u.y, u.x, 0.0)
+    let s = p.scalaire(cote)
+    for q in ps {
+        if q.face_vers(u) is .Some(face) {
+            let pas = face - p.scalaire(u)
+            let (a, b) = (q.bas.scalaire(cote), q.haut.scalaire(cote))
+            if std.f32.abs(pas) < 6.5 && s > std.f32.min(a, b) && s < std.f32.max(a, b) { return if std.f32.abs(pas) < 0.01 { 0.0 } else { pas } }
+        }
+    }
+    0.0
+}
+
+/// Le mur de béton qui peut recevoir le bout d'une poutre. `p` : le dessous de la poutre, là où son axe arrive à la face intérieure du mur ;
+/// `u` : la direction de la poutre, vers le dehors ; `haut` : le dessus du béton. Rien si une ouverture, un coin, un mur oblique ou un
+/// bâtiment existant ne laisse pas assez de béton plein autour de la niche.
+pub fn beton_pour(ps: Vec<Piece>, p: V3, u: V3, large: f32, haut: f32) -> Option<u64> {
+    let cote = v3(-u.y, u.x, 0.0)
+    let n = large * 0.5 + AIR_POUTRE + PLEIN_COTE
+    for i in 0..ps.len() {
+        let face: f32 = if ps[i].face_vers(u) is .Some(v) { v } else { 1.0e9 }
+        if std.f32.abs(face - p.scalaire(u)) > 0.05 { continue }
+        let plein = true
+        for l in [-n, n] {
+            for e in [0.1f32, APPUI_POUTRE + AIR_POUTRE + PLEIN_DERRIERE] {
+                let v = p.plus(cote.fois(l)).plus(u.fois(e))
+                for z in [p.z - PLEIN_DESSOUS, haut - 0.05] { if !ps[i].contient(v3(v.x, v.y, z), 0.0) { plein = false } }
+            }
+        }
+        if plein { return .Some(i) }
+    }
+    .None
+}
+
+/// Creuse la niche dans le mur `i` : il devient quatre morceaux, de part et d'autre, dessous et derrière.
+pub fn nicher(mut out: Vec<Piece>, i: u64, p: V3, u: V3, large: f32) {
+    let mur = out[i]
+    let f = mur.fil
+    let s = p.scalaire(f)
+    let n = large * 0.5 + AIR_POUTRE
+    let haut = v3(0.0, 0.0, 1.0)
+    out[i] = mur.coupe(f, s - n)
+    out.push(mur.coupe(f.fois(-1.0), -(s + n)))
+    let milieu = mur.coupe(f, s + n).coupe(f.fois(-1.0), -(s - n))
+    out.push(milieu.coupe(haut, p.z))
+    out.push(milieu.coupe(haut.fois(-1.0), -p.z).coupe(u.fois(-1.0), -(p.scalaire(u) + APPUI_POUTRE + AIR_POUTRE)))
+}
+
+/// Ce qui reste d'un mur de béton parallèle à un axe, en deçà du plan « n · p = d », parallèle à un axe lui aussi. Sa place dans
+/// l'élévation du mur suit la coupe.
+fn Piece.coupe(q: Piece, n: V3, d: f32) -> Piece {
+    let r = q
+    // Un plan parallèle à une face la remplace ; autrement, il prend une place libre.
+    let k: u64 = 8
+    for i in 0..8u64 { if r.d[i] != INACTIF && r.n[i].scalaire(n) > 0.9999 { k = i } }
+    for i in 0..8u64 { if k == 8 && r.d[i] == INACTIF { k = i } }
+    r.n[k] = n
+    r.d[k] = d
+    if n.x > 0.5 { r.haut.x = d } else if n.x < -0.5 { r.bas.x = -d }
+    if n.y > 0.5 { r.haut.y = d } else if n.y < -0.5 { r.bas.y = -d }
+    if n.z > 0.5 { r.haut.z = d } else if n.z < -0.5 { r.bas.z = -d }
+    let depart = std.f32.min(q.bas.scalaire(q.fil), q.haut.scalaire(q.fil))
+    let sens = n.scalaire(q.fil)
+    if sens > 0.5 { r.s1 = q.s0 + d - depart } else if sens < -0.5 { r.s0 = q.s0 - d - depart }
+    r.z0 = q.z0 + r.bas.z - q.bas.z
+    r.z1 = q.z1 + r.haut.z - q.haut.z
+    r.longueur = r.s1 - r.s0
+    r.surface = (r.s1 - r.s0) * (r.z1 - r.z0)
+    r
+}
+
 /// Des fenêtres basses, aux 14 pi environ, sur les murs assez longs.
 pub fn proposer_fenetres_ss(c: Vec<Cote>, haut: f32, ep: f32) -> Vec<Baie> {
     let out: Vec<Baie> = []

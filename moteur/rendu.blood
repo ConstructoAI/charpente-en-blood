@@ -74,7 +74,7 @@ fn ambiance(v: Vue) -> Ambiance {
         + 0.33 * (ciel_moyen.x + ciel_moyen.y + ciel_moyen.z) + 0.40 * feu
     // Au sous-sol, l'œil s'habitue à la lampe, pas au ciel.
     if v.allumee != 0 { clarte = 0.95 }
-    Ambiance { soleil, zenith, horizon, braise, lampe, ciel_moyen, nuit: 1.0 - jour, pose: v.gain * (0.66 - 0.15 * v.neige * jour) / (clarte + 0.02) }
+    Ambiance { soleil, zenith, horizon, braise, lampe, ciel_moyen, nuit: 1.0 - jour, pose: v.gain * (0.90 - 0.15 * v.neige * jour) / (clarte + 0.02) }
 }
 
 /// Couleur du ciel dans une direction.
@@ -288,7 +288,8 @@ fn masque(noeuds: [Noeud], prismes: [Prisme], o: V3, d: V3, loin: f32) -> bool {
             let a = (f & 0x00ff_ffff).to_u64()
             let b = a + ((f >> 24) & 0x7f).to_u64()
             for i in a..b {
-                if entrer(prismes[i], q) < loin { return true }
+                // Maison finie : une vitre laisse passer le soleil.
+                if entrer(prismes[i], q) < loin && prismes[i].genre != .Vitre { return true }
             }
             continue
         }
@@ -444,12 +445,27 @@ fn terrain(v: Vue, q: V3) -> V3 {
 // ── Éclairage ───────────────────────────────────────────────────────────────────────────────
 
 /// Décalages d'une suite à faible discrépance, un par dimension.
-const PAS: [f32; 10] = [
+const PAS: [f32; 14] = [
     0.41421356, 0.73205081, 0.23606798, 0.64575131, 0.75487767, 0.56984029, 0.31662479, 0.60555128, 0.12310563, 0.35889894,
+    0.79583152, 0.38516481, 0.56776436, 0.08276253,
 ]
 
-@inline(always)
-fn tirage(base: f32, n: f32, k: u64) -> f32 { std.f32.fract(base + n * PAS[k]) }
+/// Les nombres au hasard d'un point : un par dimension. D'un échantillon à l'autre, une suite remplit l'intervalle sans trous ; d'un point
+/// à l'autre, la tuile de bruit bleu la décale. La place dans le point (0 et 1), sur le disque du soleil (2 et 3) et sur la lampe (6 et 7)
+/// est commune à toute l'image : les arêtes et les ombres sont nettes dès le premier échantillon.
+fn tirages(tuile: [f32], x: u32, y: u32, n: f32) -> [f32; 14] {
+    let b: [f32; 14] = [0.0; 14]
+    for k in 0..14u64 {
+        if k < 4 || k == 6 || k == 7 {
+            b[k] = std.f32.fract(0.5 + (n - 1.0) * PAS[k])
+            continue
+        }
+        let i = (x.to_u64() + k * 23 + 5) % TUILE
+        let j = (y.to_u64() + k * 41 + 11) % TUILE
+        b[k] = std.f32.fract(tuile[j * TUILE + i] + n * PAS[k])
+    }
+    b
+}
 
 @inline(always)
 fn quelconque(n: V3) -> (V3, V3) {
@@ -528,8 +544,72 @@ fn Vue.creuse(v: Vue, noeuds: [Noeud], prismes: [Prisme], q: V3) -> bool {
     r.i != 0xffff_ffff && prismes[r.i.to_u64()].genre is .Dalle
 }
 
-/// Un échantillon de couleur pour un rayon parti de l'œil.
-fn suivre(v: Vue, a: Ambiance, noeuds: [Noeud], prismes: [Prisme], d: V3, base: [f32; 5], n: f32, fin: bool, mut c: Compteur) -> V3 {
+/// Ce qu'un rayon parti de l'œil rapporte : sa couleur, et de quoi en retirer le grain.
+@derive(Copy)
+struct Vu {
+    couleur: V3
+    /// La part de la couleur qui vient du ciel et des rebonds, la seule bruitée, et la matière qui l'a filtrée.
+    douce: V3
+    matiere: V3
+    normale: V3
+    /// Distance à l'œil ; `GRAND` pour le ciel.
+    t: f32
+}
+
+@inline
+fn sans_grain(couleur: V3, t: f32) -> Vu { Vu { couleur, douce: v3(0.0, 0.0, 0.0), matiere: v3(0.0, 0.0, 0.0), normale: v3(0.0, 0.0, 0.0), t } }
+
+/// Couleur moyenne d'une matière, telle qu'un rebond la voit.
+fn renvoi(g: Genre) -> V3 {
+    match g {
+        .Dalle | .Fondation => v3(0.46, 0.45, 0.43)
+        .PanneauToit | .PanneauMur | .SousPlancher | .Palier => v3(0.66, 0.47, 0.26)
+        .Colonne => v3(0.34, 0.075, 0.05)
+        .Pied => v3(0.04, 0.04, 0.04)
+        _ => v3(0.76, 0.55, 0.32)
+    }
+}
+
+/// Lumière douce reçue en `p` : le ciel, là où il est visible, et ce que renvoient les surfaces voisines, sur deux rebonds.
+/// `plafond` borne ce qu'un seul rayon peut rapporter : un éclat trop vif piquerait l'image. Il monte avec le nombre d'échantillons.
+fn douce(v: Vue, a: Ambiance, noeuds: [Noeud], prismes: [Prisme], p0: V3, n0: V3, b: [f32; 14], plafond: f32, mut c: Compteur) -> V3 {
+    let l = v3(0.0, 0.0, 0.0)
+    let poids = v3(1.0, 1.0, 1.0)
+    let p = p0
+    let n = n0
+    for k in 0..2u64 {
+        let s = dome(n, b[4 + k * 8], b[5 + k * 8])
+        let ts = v.au_sol(p, s)
+        c.rayons += 1
+        let i = plus_proche(noeuds, prismes, p, s, ts)
+        if i.i == 0xffff_ffff && ts == GRAND { return l.plus(ciel(a, v, s, false).filtre(poids)) }
+        // Maison finie : du dedans, le jour entre par les vitres.
+        if i.i != 0xffff_ffff && prismes[i.i.to_u64()].genre == .Vitre { return l.plus(eclairer_par(prismes[i.i.to_u64()], a, v, s).filtre(poids)) }
+        let q = p.plus(s.fois(i.t))
+        let m = v3(0.0, 0.0, 1.0)
+        if i.i != 0xffff_ffff {
+            let (w, _b) = normale(prismes[i.i.to_u64()], q)
+            m = w
+            // Maison finie : la couleur de ses matières.
+            let fini = prismes[i.i.to_u64()].genre.fini() || v.allumee >= PAR_LA_VITRE
+            poids = poids.filtre(if fini { renvoyer(prismes[i.i.to_u64()], m) } else { renvoi(prismes[i.i.to_u64()].genre) })
+        } else {
+            poids = poids.filtre(v3(0.24, 0.20, 0.12).vers(v3(0.16, 0.18, 0.08), v.vert).vers(v3(0.84, 0.87, 0.91), v.neige))
+        }
+        p = q.plus(m.fois(0.012 + i.t * 2.0e-6))
+        n = m
+        let e = directe(v, a, noeuds, prismes, p, n, b[8], b[9], b[10], b[11], mut c)
+        // Au dernier rebond, le reste de la lumière est estimé.
+        if k == 1 { e = e.plus(diffuse(a, v, n).fois(if i.i != 0xffff_ffff { 0.35 } else { 0.80 })) }
+        let f = e.filtre(poids)
+        let fort = std.f32.max(f.x, std.f32.max(f.y, f.z)) * a.pose
+        l = l.plus(f.fois(if fort > plafond { plafond / fort } else { 1.0 }))
+    }
+    l
+}
+
+/// L'échantillon `n` d'un rayon parti de l'œil ; 0 pour l'aperçu.
+fn suivre(v: Vue, a: Ambiance, noeuds: [Noeud], prismes: [Prisme], d: V3, b: [f32; 14], n: f32, mut c: Compteur) -> Vu {
     let o = v.oeil
     let tsol = v.au_sol(o, d)
     if tsol < GRAND && v.creuse(noeuds, prismes, o.plus(d.fois(tsol))) { tsol = GRAND }
@@ -540,24 +620,43 @@ fn suivre(v: Vue, a: Ambiance, noeuds: [Noeud], prismes: [Prisme], d: V3, base: 
         let w = v.lampe.moins(o)
         let k = w.scalaire(d)
         let e = w.scalaire(w) - k * k
-        if k > 0.0 && k < r.t && e < RAYON_LAMPE * RAYON_LAMPE { return v3(1.0, 0.80, 0.52).fois(14.0) }
+        if k > 0.0 && k < r.t && e < RAYON_LAMPE * RAYON_LAMPE { return sans_grain(v3(1.0, 0.80, 0.52).fois(14.0), k) }
     }
     let touche = r.i != 0xffff_ffff
     if !touche && lisiere(a, v, o, d, tsol) is .Some(arbre) {
         let brume = 1.0 - std.f32.exp(-arbre.1 * 0.000075)
-        return arbre.0.vers(ciel(a, v, v3(d.x, d.y, 0.02), false), brume)
+        return sans_grain(arbre.0.vers(ciel(a, v, v3(d.x, d.y, 0.02), false), brume), arbre.1)
     }
     // Par une fenêtre de sous-sol, sous le niveau du terrain, on ne voit que la terre.
-    if !touche && tsol == GRAND && o.z < v.sol && d.z < 0.0 { return v3(0.05, 0.04, 0.03) }
-    if !touche && tsol == GRAND { return ciel(a, v, d, true) }
+    if !touche && tsol == GRAND && o.z < v.sol && d.z < 0.0 { return sans_grain(v3(0.05, 0.04, 0.03), GRAND) }
+    if !touche && tsol == GRAND { return sans_grain(ciel(a, v, d, true), GRAND) }
+    // Maison finie (voir `finition`) : une vitre ajoute son reflet à ce qu'on voit derrière elle.
+    if touche && prismes[r.i.to_u64()].genre == .Vitre {
+        let w = vitrer(v, a, noeuds, prismes, prismes[r.i.to_u64()], r.t, d, n > 0.0, mut c)
+        if w.passe.x <= 0.0 { return sans_grain(w.couleur, r.t) }
+        let x = suivre(w.derriere, a, noeuds, prismes, d, b, n, mut c)
+        return Vu {
+            couleur: w.couleur.plus(x.couleur.filtre(w.passe)), douce: x.douce.filtre(w.passe), matiere: x.matiere.filtre(w.passe),
+            normale: x.normale, t: if x.t >= GRAND { GRAND } else { r.t + x.t },
+        }
+    }
     let q = o.plus(d.fois(r.t))
-    let nm = v3(0.0, 0.0, 1.0)
+    // `plat` : la face sans son relief, celle que le filtre compare à ses voisines.
+    let plat = v3(0.0, 0.0, 1.0)
+    let nm = plat
     let teinte = v3(0.0, 0.0, 0.0)
     let pas = r.t * v.pixel
     if touche {
         let (m, bord) = normale(prismes[r.i.to_u64()], q)
+        plat = m
         nm = m
         teinte = couleur(prismes[r.i.to_u64()], q, m, bord, pas)
+        // Maison finie : ses matières, et la charpente peinte quand on la voit par une fenêtre.
+        if prismes[r.i.to_u64()].genre.fini() || v.allumee >= PAR_LA_VITRE {
+            let (relief, fini) = habiller(prismes[r.i.to_u64()], q, m, bord, pas, d, v.soleil)
+            nm = relief
+            teinte = fini
+        }
     } else {
         teinte = terrain(v, q)
         if v.neige > 0.3 && r.t < 2600.0 {
@@ -570,57 +669,27 @@ fn suivre(v: Vue, a: Ambiance, noeuds: [Noeud], prismes: [Prisme], d: V3, base: 
             nm = v3(-gx * k, -gy * k, 1.0).unitaire()
         }
     }
-    let p = q.plus(nm.fois(0.012 + r.t * 2.0e-6))
-    let l = v3(0.0, 0.0, 0.0)
-    if !fin {
-        // Aperçu : ombres franches et ambiance estimée, sans aucun grain.
-        l = directe(v, a, noeuds, prismes, p, nm, 0.0, 0.0, 0.0, 0.0, mut c)
-        l = l.plus(diffuse(a, v, nm).fois(if touche { 0.62 } else { 0.86 }))
-    } else {
-        l = directe(v, a, noeuds, prismes, p, nm, tirage(base[0], n, 2), tirage(base[1], n, 3), tirage(base[2], n, 6), tirage(base[3], n, 7), mut c)
-        let s = dome(nm, tirage(base[1], n, 4), tirage(base[4], n, 5))
-        let ts = v.au_sol(p, s)
-        c.rayons += 1
-        let i = plus_proche(noeuds, prismes, p, s, ts)
-        if i.i == 0xffff_ffff && ts == GRAND {
-            l = l.plus(ciel(a, v, s, false))
-        } else {
-            // Un rebond : la surface touchée renvoie à son tour ce qu'elle reçoit.
-            let q2 = p.plus(s.fois(i.t))
-            let n2 = v3(0.0, 0.0, 1.0)
-            let t2 = v3(0.0, 0.0, 0.0)
-            if i.i != 0xffff_ffff {
-                let (m, _b) = normale(prismes[i.i.to_u64()], q2)
-                n2 = m
-                t2 = match prismes[i.i.to_u64()].genre {
-                    .Dalle | .Fondation => v3(0.46, 0.45, 0.43)
-                    .PanneauToit | .PanneauMur | .SousPlancher | .Palier => v3(0.66, 0.47, 0.26)
-                    .Colonne => v3(0.34, 0.075, 0.05)
-                    .Pied => v3(0.04, 0.04, 0.04)
-                    _ => v3(0.76, 0.55, 0.32)
-                }
-            } else {
-                t2 = v3(0.24, 0.20, 0.12).vers(v3(0.16, 0.18, 0.08), v.vert).vers(v3(0.84, 0.87, 0.91), v.neige)
-            }
-            let p2 = q2.plus(n2.fois(0.012 + i.t * 2.0e-6))
-            let l2 = directe(v, a, noeuds, prismes, p2, n2, tirage(base[2], n, 8), tirage(base[0], n, 9), tirage(base[4], n, 1), tirage(base[3], n, 0), mut c)
-            l2 = l2.plus(diffuse(a, v, n2).fois(if i.i != 0xffff_ffff { 0.42 } else { 0.80 }))
-            let l3 = l2.filtre(t2)
-            let fort = std.f32.max(l3.x, std.f32.max(l3.y, l3.z)) * a.pose
-            l = l.plus(l3.fois(if fort > 1.1 { 1.1 / fort } else { 1.0 }))
-        }
-    }
-    let couleur = l.filtre(teinte)
     // Au loin, le sol se fond dans la brume.
     let brume = 1.0 - std.f32.exp(-std.f32.max(r.t - 1500.0, 0.0) * 0.00006)
-    let voile = ciel(a, v, v3(d.x, d.y, std.f32.max(d.z, 0.012)), false)
-    couleur.vers(voile, brume)
+    let voile = if brume > 0.0005 { ciel(a, v, v3(d.x, d.y, std.f32.max(d.z, 0.012)), false) } else { v3(0.0, 0.0, 0.0) }
+    let p = q.plus(nm.fois(0.012 + r.t * 2.0e-6))
+    let nette = directe(v, a, noeuds, prismes, p, nm, b[2], b[3], b[6], b[7], mut c)
+    // Maison finie : le soir, les pièces qu'on voit par les fenêtres sont éclairées.
+    if v.allumee >= PAR_LA_VITRE { nette = nette.plus(veiller(v, a, nm)) }
+    // Aperçu : ombres franches et ambiance estimée, sans aucun grain.
+    let floue = if n > 0.0 { douce(v, a, noeuds, prismes, p, nm, b, std.f32.sqrt(n) + 0.6, mut c) } else { diffuse(a, v, nm).fois(if touche { 0.62 } else { 0.86 }) }
+    let m = teinte.fois(1.0 - brume)
+    let f = floue.filtre(m)
+    Vu { couleur: nette.filtre(m).plus(f).plus(voile.fois(brume)), douce: f, matiere: m, normale: plat, t: r.t }
 }
 
-/// Ajoute un échantillon à chaque point des lignes `[de, a)` confiées à cette bande.
-/// Les lignes sont réparties par groupes de huit. Rend le nombre de rayons lancés.
+/// Ajoute un échantillon à chaque point des lignes `[de, a)` confiées à cette bande. Les lignes sont réparties par groupes de huit.
+/// L'échantillon 0 est l'aperçu : il ne remplit que `somme`. Les suivants laissent aussi leurs empreintes, pour le filtre.
+/// Rend le nombre de rayons lancés.
 @overflow(wrap)
-pub fn rendre(v: Vue, noeuds: [Noeud], prismes: [Prisme], echantillon: u32, de: u32, jusqu_a: u32, mut somme: [f32]) -> u64 {
+pub fn rendre(
+    v: Vue, tuile: [f32], noeuds: [Noeud], prismes: [Prisme], echantillon: u32, de: u32, jusqu_a: u32, mut somme: [f32], mut empreintes: [Empreinte],
+) -> u64 {
     let a = ambiance(v)
     let c = Compteur { rayons: 0 }
     let fin = echantillon > 0
@@ -629,31 +698,44 @@ pub fn rendre(v: Vue, noeuds: [Noeud], prismes: [Prisme], echantillon: u32, de: 
     let ky = 2.0 / v.hauteur.to_f32()
     for j in de..jusqu_a {
         let y = ligne_reelle(v, j)
-        let base = (j * v.largeur * 3).to_u64()
+        let base = (j * v.largeur).to_u64()
         for x in 0..v.largeur {
-            let h = (y * 65521 + x) * 2654435761
-            let b0 = hasard(h)
-            let b1 = hasard(h ^ 0x5bd1e995)
-            let b2 = hasard(h ^ 0x27d4eb2f)
-            let b3 = hasard(h ^ 0x165667b1)
-            let b4 = hasard(h ^ 0x9e3779b9)
+            let b: [f32; 14] = if fin { tirages(tuile, x, y, n) } else { [0.0; 14] }
             // Position dans le point : au centre pour l'aperçu, étalée ensuite pour lisser les contours.
-            let ju = if fin { filtre_tente(tirage(b0, n, 0)) } else { 0.0 }
-            let jv = if fin { filtre_tente(tirage(b3, n, 1)) } else { 0.0 }
+            let ju = if fin { filtre_tente(b[0]) } else { 0.0 }
+            let jv = if fin { filtre_tente(b[1]) } else { 0.0 }
             let sx = (x.to_f32() + 0.5 + ju) * kx - 1.0
             let sy = 1.0 - (y.to_f32() + 0.5 + jv) * ky
-            let d = v.avant.plus(v.droite.fois(sx)).plus(v.haut.fois(sy)).unitaire()
-            let l = suivre(v, a, noeuds, prismes, d, [b0, b1, b2, b3, b4], n, fin, mut c)
+            let brut = v.avant.plus(v.droite.fois(sx)).plus(v.haut.fois(sy))
+            let long = brut.longueur()
+            let r = suivre(v, a, noeuds, prismes, brut.fois(1.0 / long), b, n, mut c)
             // Un éclat isolé ne doit pas piquer toute l'image.
-            let vif = std.f32.max(l.x, std.f32.max(l.y, l.z)) * a.pose
-            let k = if vif > 9.0 { 9.0 / vif } else { 1.0 }
-            let i = base + x.to_u64() * 3
-            somme[i] += l.x * k * a.pose
-            somme[i + 1] += l.y * k * a.pose
-            somme[i + 2] += l.z * k * a.pose
+            let vif = std.f32.max(r.couleur.x, std.f32.max(r.couleur.y, r.couleur.z)) * a.pose
+            // Les coins d'une photo reçoivent un peu moins de lumière.
+            let k = (if vif > 9.0 { 9.0 / vif * a.pose } else { a.pose }) * (1.0 - 0.07 * (sx * sx + sy * sy))
+            let i = base + x.to_u64()
+            somme[i * 3] += r.couleur.x * k
+            somme[i * 3 + 1] += r.couleur.y * k
+            somme[i * 3 + 2] += r.couleur.z * k
+            if fin { empreintes[i].noter(r, r.douce.fois(k), if r.t < GRAND { long / r.t } else { 0.0 }) }
         }
     }
     c.rayons
+}
+
+/// Ajoute aux empreintes d'un point ce que vient de voir un échantillon.
+@inline
+fn Empreinte.noter(mut t: Empreinte, r: Vu, d: V3, proche: f32) {
+    t.douce = t.douce.plus(d)
+    let l = d.clarte()
+    t.carre += l * l
+    t.proche += proche
+    let m: [f32; 3] = [r.matiere.x, r.matiere.y, r.matiere.z]
+    let n: [f32; 3] = [r.normale.x, r.normale.y, r.normale.z]
+    for i in 0..3u64 {
+        t.matiere[i] += (borne(m[i], 0.0, 1.0) * 255.0 + 0.5).to_u16()
+        t.normale[i] += std.f32.round(n[i] * 100.0).to_i16()
+    }
 }
 
 /// Répartition triangulaire sur [-1, 1].
@@ -671,24 +753,4 @@ pub fn lignes(v: Vue) -> u32 {
     let j: u32 = 0
     while ligne_reelle(v, j) < v.hauteur { j += 1 }
     j
-}
-
-/// Développe la pellicule : courbe filmique, puis encodage sRGB.
-pub fn developper(somme: [f32], echantillons: u32, mut rgba: [u8]) {
-    let table: [u8; 1025] = [0; 1025]
-    for i in 0..1025u64 {
-        let x = i.to_f32() / 1024.0
-        let s = if x <= 0.0031308 { x * 12.92 } else { 1.055 * std.f32.pow(x, 1.0 / 2.4) - 0.055 }
-        table[i] = (s * 255.0 + 0.5).to_u8()
-    }
-    let k = 1.0 / echantillons.to_f32()
-    let n = rgba.len() / 4
-    for i in 0..n {
-        for c in 0..3u64 {
-            let x = somme[i * 3 + c] * k
-            let y = x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14)
-            rgba[i * 4 + c] = table[(borne(y, 0.0, 1.0) * 1024.0).to_u64()]
-        }
-        rgba[i * 4 + 3] = 255
-    }
 }

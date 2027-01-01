@@ -2,7 +2,7 @@
 
 Le moteur bâtit de un à trois niveaux hors sol, un sous-sol de béton et un escalier par niveau. Chaque niveau peut avoir son contour : là où l'étage ne couvre pas le niveau du dessous, un toit bas s'appuie contre lui ; là où il n'y a pas de sous-sol, le rez-de-chaussée est sur dalle. Un côté peut être un mur existant.
 
-Le moteur a 35 essais en Blood, dont 21 sur des maisons tirées au hasard, et huit séries dans Node (`node essais/moteur/tout.mjs`) ; `normes.mjs` vérifie une règle du Code par essai. Sur 1 500 maisons d'un seul niveau, croupes et noues en chevrons, il donne exactement les quantités de la version d'avant les étages (`essais/moteur/pareil.mjs`).
+Le moteur a 35 essais en Blood, dont 21 sur des maisons tirées au hasard, et neuf séries dans Node (`node essais/moteur/tout.mjs`) ; `normes.mjs` vérifie une règle du Code par essai. Sur 1 500 maisons d'un seul niveau, croupes et noues en chevrons, il donne exactement les quantités de la version d'avant les étages (`essais/moteur/pareil.mjs`).
 
 ## Compiler
 
@@ -27,8 +27,11 @@ cd moteur && blood test          # les essais de géométrie
 - Sur un plancher de bois, le revêtement du rez-de-chaussée descend jusqu'au béton et couvre la rive.
 - De chaque côté d'une ouverture : un poteau de huisserie et un poteau de pleine hauteur, soit 3 po. Au-delà de 3 m (118 1/8 po) dans un mur porteur, une deuxième huisserie, soit 4 1/2 po (CNB 2020, 9.23.10.6. 1)). `Mur.jambage` donne cette place, `Mur.appui` celle du linteau.
 - Une ouverture qui n'a pas cette place n'est pas bâtie. Il faut donc 6 po entre deux ouvertures, 7 1/2 po si l'une dépasse 3 m, 9 po si les deux la dépassent ; et, au bout d'un mur, l'étendue utile que rendent `c_murs` et `c_utiles`, moins 1 1/2 po de chaque côté pour une ouverture de plus de 3 m.
+- Là où un mur arrive entre deux poteaux d'un autre, des blocages à plat, aux 2 pi, tiennent le mur et le gypse : trois dans un mur de 8 pi, quatre dans un mur de 9 pi, pour ne jamais laisser plus de 600 mm de vide (CNB 2020, 9.23.10.5. 2)).
 - Les murs porteurs d'un niveau portent les poutrelles du niveau au-dessus. Des appuis « à confirmer » ne s'ajoutent que là où la portée permise est dépassée.
 - L'écart entre deux poutrelles voisines ne dépasse jamais l'entraxe, d'axe en axe (CNB 2020, 9.23.15.5.). Au bord d'une trémie, deux jumelées tiennent lieu de la courante dont elles occupent la place, d'un appui à l'autre seulement ; là où l'écart dépasserait l'entraxe, une courante se serre contre elles. Les poutrelles coupées par la trémie reposent sur les mêmes lignes d'appui que les autres.
+- Au-dessus d'un sous-sol, un appui à prévoir est une poutre de trois 2 × 10, à confirmer, sur des colonnes aux 8 pi au plus. Chaque bout entre de 3 1/2 po dans une niche du mur de béton, avec 1/2 po d'air au bout et de chaque côté (CNB 2020, 9.23.8.1. 1) et 9.23.2.2. 1)) : le mur y compte quatre solides (genre `Fondation`) au lieu d'un, de même surface. Là où le béton manque (fenêtre, coin, mur oblique, bâtiment existant, bord d'une trémie), le bout repose sur une colonne.
+- Les feuilles du sous-plancher se posent en travers des poutrelles et partent du même coin qu'elles, celui du plancher : leurs bouts tombent toujours sur une poutrelle, et se décalent d'un rang à l'autre (CNB 2020, 9.23.15.4.) : de 4 pi, ou de 38,4 po aux 19,2 po.
 
 ## Contours, toits et murs existants
 
@@ -121,14 +124,61 @@ Dans `c_toits`, le numéro d'un côté est son rang dans le contour de son nivea
 
 Les pièces d'une dalle de rez-de-chaussée et celles d'un plancher portent le même numéro : `c_metre` les distingue par genre. `essais/moteur/etages.mjs` contient des appels tout faits, `essais/moteur/niveaux.mjs` la lecture de `c_toits`, `c_fermes` et `c_enveloppe`, et `essais/moteur/fermes.mjs` celle de `c_disposition`.
 
+## L'image
+
+Chaque point est suivi de l'œil vers la lumière. Les lignes sont réparties par groupes de huit entre les bandes, une par ouvrier (`c_lignes`).
+
+| Fonction | Rôle |
+|---|---|
+| `c_vue(vue, …)` | prépare la caméra, le soleil et la saison |
+| `c_tisser(tuile)` | remplit une fois pour toutes la tuile de bruit bleu, 64 × 64 nombres |
+| `c_rendre(vue, tuile, noeuds, prismes, n, de, a, somme, empreintes)` | ajoute l'échantillon `n` aux lignes `[de, a)` de la bande. `n` = 0 est l'aperçu : la tuile et les empreintes peuvent alors être vides |
+| `c_developper(somme, n, rgba)` | développe une bande telle quelle : l'aperçu, ou l'image si le filtre manque |
+| `c_emballer(somme, empreintes, n, paquets)` | prépare une bande pour le filtre |
+| `c_travail(vue)` | taille du tampon de travail du filtre, en nombres |
+| `c_filtrer(vue, tuile, n, paquets, travail, rgba)` | retire le grain de l'image entière et la développe |
+
+| Tampon | Par point | Contenu |
+|---|---|---|
+| `somme` | 12 octets | somme des couleurs, à zéro au départ |
+| `empreintes` | 32 octets (`c_tailles`, 6e place) | lumière douce, son grain, distance, couleur propre, normale ; à zéro au départ |
+| `paquets` | 20 octets | les mêmes, en moyenne et serrés ; toutes les bandes dans l'ordre des lignes pour `c_filtrer`, qui les modifie |
+| `travail` | environ 3 Mo en tout | quelques dizaines de lignes, et l'image réduite du halo |
+
+- **Le filtre.** Il ne lisse que la lumière douce, c'est-à-dire le ciel en partie masqué et les rebonds, divisée par la couleur de la matière. Le fil du bois, les ombres du soleil et le ciel n'y passent pas. Deux points ne se mêlent que s'ils sont sur le même plan et que leur écart de clarté s'explique par le grain. Plus il y a d'échantillons, moins il agit : l'image tend vers le calcul exact.
+- **Les paliers.** La page filtre à 1, 2, 4, 8… échantillons, jusqu'à 128. Chaque ouvrier envoie ses paquets à un ouvrier de plus, par un canal direct. Si celui-ci manque, chaque ouvrier développe ses lignes avec `c_developper`.
+- **La vue.** `oeil` est à l'octet 16 et `gain` à l'octet 124 : la page les modifie après `c_vue` pendant une visite à pied. Tout nouveau champ de `Vue` va à la fin.
+
+## La maison finie
+
+`c_finir(pieces, contour, pignons, baies, sortes, options, choix, sortie)` écrit une seconde liste de pièces, pour l'image seulement : bardeaux, corniches, revêtement, fenêtres, portes, perrons. Elle part des pièces que `c_batir` vient d'écrire et reçoit les mêmes tableaux. Elle rend le nombre de pièces, même s'il dépasse la place réservée ; `sortie` est à zéro au départ, ou ne contient que des pièces.
+
+- **Où la mettre.** À la suite des pièces de charpente, dans le tampon des ouvriers seulement : `c_finir(pp, n, …, pp + n × taille, place − n)`, puis `c_assembler(pp, n + finies, …)`. `c_total`, `c_posees`, `c_metre` et `c_achat` ne reçoivent que les `n` premières.
+- **Moments.** Ils suivent ceux du chantier : toit de 1,00 à 1,06, ouvertures jusqu'à 1,11, revêtement jusqu'à 1,17, moulures jusqu'à 1,20, corniches jusqu'à 1,23, abords jusqu'à 1,25. À 1,00 et avant, rien ne paraît : l'image est la même, au bit près, avec ou sans cette liste.
+- **Genres.** De 32 à 42, à la suite des autres : `Revetement`, `Bardeau`, `Faitage`, `Corniche`, `Moulure`, `Cadre`, `Vitre`, `Vantail`, `Store`, `Perron`, `Ferrure`. `nominal` porte la couleur (8 bits), le motif (8 bits) et le numéro du lot.
+- **Vitres.** Elles laissent passer le soleil et la lampe. Un rayon de l'œil y perd sa part de reflet, puis continue derrière, où la charpente paraît peinte. `Vue.allumee` vaut alors 2 ou 3 : la pièce est éclairée le soir, ou reste sombre.
+- **D'où viennent les formes.** Chaque panneau de toit donne son bardeau ; ses bords libres, là où il n'y a ni autre panneau ni mur, donnent les fascias et les soffites. Chaque panneau mural donne son revêtement. Rien ne dépend donc de la façon dont le toit est charpenté.
+
+| Tableau | Contenu |
+|---|---|
+| `sortes`, 1 par ouverture, ou vide | 0 selon les proportions ; 1 fenêtre ; 2 porte ; 3 porte-patio ; 4 porte de garage ; 5 ouverte, rien n'y est posé (baie vers un ajout ou un bâtiment voisin). Selon les proportions : un appui de plus de 1/2 po fait une fenêtre ; sinon, une porte jusqu'à 60 po de large, une porte-patio jusqu'à 96 po, une porte de garage au-delà |
+| `choix[0]`, revêtement | 0 blanc, 1 gris pâle, 2 gris charbon, 3 beige, 4 bleu-gris, 5 bois |
+| `choix[1]`, pose | 0 clin horizontal, 1 planches verticales à couvre-joints |
+| `choix[2]`, bardeaux | 0 noir, 1 gris, 2 brun |
+| `choix[3]`, cadres, moulures et corniches | 0 blanc, 1 noir |
+
+`choix` peut être vide ou incomplet : ce qui manque, ou ce qui dépasse, prend la valeur d'usage, soit clin blanc, bardeaux noirs et cadres noirs.
+
 ## Limites
 
 - Un toit bas assez raide pour dépasser le haut du mur de l'étage rencontre le toit du dessus : ni refus, ni message.
 - Un étage très découpé peut laisser un toit bas impossible à adosser : environ 1 sur 1 000 dans des plans tirés au hasard.
 - Dans un décroché plus court que l'épaisseur du mur, les pièces des deux coins se chevauchent.
 - Un mur intérieur non porteur qui passe sous une poutre n'est pas entaillé.
+- Dans un mur de béton de 8 po, le bout de la poutre mord de 1 po dans la lisse d'assise, qui s'entaille au chantier : la lisse reste d'un seul morceau.
 - Une ligne d'appui à moins d'un pied d'une trémie ne sert pas aux poutrelles que celle-ci coupe : si leur portée l'exige, elles en demandent une autre (environ 1 plancher à escalier sur 100).
 - Un chevron posé juste au-dessus du mur de retour d'un renfoncement entame le coin du panneau de ce mur ; un chevron à forte pente est entaillé plus bas que la sablière double.
+- La maison finie n'a ni gouttières, ni garde-corps, ni cheminée. Un rebord de moins de 6 po entre deux étages y montre le dessus du mur du bas.
 - Les parties en chevrons, les poutres et les colonnes sont schématiques : leurs sections sont à faire calculer.
 
 ## Escalier

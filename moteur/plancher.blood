@@ -11,6 +11,8 @@ pub const EP_FONDATION: f32 = 8.0
 pub const HORS_SOL: f32 = 8.0
 /// Un chevêtre : deux pièces de 1 3/4 po.
 pub const EP_CHEVETRE: f32 = 3.5
+/// Une poutre de plancher : trois 2 × 10, à confirmer.
+const LARGE_POUTRE: f32 = 4.5
 /// Entre un mur et une trémie, une poutrelle plus courte que cela n'a pas lieu d'être.
 const RESTE: f32 = 9.5
 
@@ -583,6 +585,7 @@ pub fn poser_plancher(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, no: u32, d
     let s = solivage(c, f, trous, porteurs)
     let interieur = interieur_de(c, dessous.mur)
     // Un appui par alignement : il court d'un demi-entraxe avant le premier rang à un demi-entraxe après le dernier.
+    let niches: Vec<(V3, V3)> = []
     let fait: Vec<bool> = []
     for _a in s.appuis { fait.push(false) }
     for i in 0..s.appuis.len() {
@@ -612,19 +615,50 @@ pub fn poser_plancher(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, no: u32, d
                 au_mur1 = true
             }
         }
-        // Devant une trémie, elle s'arrête au bord.
+        // Devant une trémie, elle s'arrête au bord, loin du mur.
         for t in trous {
             let (s0, s1, p0, p1) = t.tourne(f.sens)
             if x < s0 || x > s1 { continue }
-            if p1 <= s.appuis[i].p + 0.1 && p1 > g { g = p1 }
-            if p0 >= dernier - 0.1 && p0 < d { d = p0 }
+            if p1 <= s.appuis[i].p + 0.1 && p1 > g {
+                g = p1
+                au_mur0 = false
+            }
+            if p0 >= dernier - 0.1 && p0 < d {
+                d = p0
+                au_mur1 = false
+            }
         }
-        let q = if f.sens == 0 { bloc(x - 2.25, x + 2.25, g, d, zb - L10, zb, .Poutre, v3(0.0, 1.0, 0.0), etape) } else { bloc(g, d, x - 2.25, x + 2.25, zb - L10, zb, .Poutre, v3(1.0, 0.0, 0.0), etape) }
+        // Au sous-sol, chaque bout entre de 3 1/2 po dans une niche du béton ; là où le béton manque, il reçoit une colonne.
+        let (entre0, entre1) = (0.0f32, 0.0f32)
+        if dessous.dalle < 0.0 {
+            for bout in 0..2u32 {
+                if !(if bout == 0 { au_mur0 } else { au_mur1 }) { continue }
+                let (ux, uy) = tourner(f.sens, 0.0, if bout == 0 { -1.0 } else { 1.0 })
+                let (px, py) = tourner(f.sens, x, if bout == 0 { g } else { d })
+                let u = v3(ux, uy, 0.0)
+                let p = v3(px, py, zb - L10)
+                let pas = jusqu_au_beton(out, p, u)
+                p = p.plus(u.fois(pas))
+                let niche = beton_pour(out, p, u, LARGE_POUTRE, zb - EP) is .Some(_)
+                if niche { niches.push((p, u)) }
+                if bout == 0 {
+                    g -= pas
+                    au_mur0 = niche
+                    if niche { entre0 = APPUI_POUTRE }
+                } else {
+                    d += pas
+                    au_mur1 = niche
+                    if niche { entre1 = APPUI_POUTRE }
+                }
+            }
+        }
+        let (g1, d1, demi) = (g - entre0, d + entre1, LARGE_POUTRE * 0.5)
+        let q = if f.sens == 0 { bloc(x - demi, x + demi, g1, d1, zb - L10, zb, .Poutre, v3(0.0, 1.0, 0.0), etape) } else { bloc(g1, d1, x - demi, x + demi, zb - L10, zb, .Poutre, v3(1.0, 0.0, 0.0), etape) }
         q.rang = rang
         out.push(q)
         rang += 1
         if dessous.dalle < 0.0 {
-            // Des colonnes aux 8 pi au plus, et une à chaque bout qui n'arrive pas au mur.
+            // Des colonnes aux 8 pi au plus, et une à chaque bout qui n'est pas dans le béton.
             let travees = std.f32.ceil((d - g) / 96.0 - 0.001)
             for k in 0..(travees.to_u32() + 1) {
                 if k == 0 && au_mur0 || k == travees.to_u32() && au_mur1 { continue }
@@ -657,6 +691,7 @@ pub fn poser_plancher(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, no: u32, d
     }
     let feuilles = couvrir_plancher(mut out, c, f, etape + 1, trous)
     for k in depart..out.len() { out[k].mur = PLANCHERS + no }
+    for (p, u) in niches { if beton_pour(out, p, u, LARGE_POUTRE, zb - EP) is .Some(i) { nicher(mut out, i, p, u, LARGE_POUTRE) } }
     (rang, feuilles)
 }
 
@@ -692,20 +727,31 @@ fn retrancher(p: Vec<(f32, f32)>, trous: Vec<Carre>) -> Vec<Vec<(f32, f32)>> {
     l
 }
 
+/// Le coin sud-ouest du rectangle qui contient un plancher : poutrelles et feuilles se mesurent toutes de là.
+fn coin_de(c: Vec<Cote>) -> (f32, f32) {
+    let (x, y) = (c[0].x, c[0].y)
+    for q in c {
+        x = std.f32.min(x, q.x)
+        y = std.f32.min(y, q.y)
+    }
+    (x, y)
+}
+
 /// Feuilles de 4 × 8 posées en travers des poutrelles, joints décalés, découpées au contour et aux trémies. Rend leur nombre.
 fn couvrir_plancher(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, etape: u32, trous: Vec<Carre>) -> u32 {
     let morceaux = trapezes(c)
     let (xm, ym) = etendue(c)
-    let (xd, yd) = origine_de(c)
+    // Parties du même coin que les poutrelles, les feuilles ont leurs bouts sur elles (CNB 2020, 9.23.15.4. 2)).
+    let (ox, oy) = coin_de(c)
     // Le grand côté d'une feuille va en travers des poutrelles.
     let (dx, dy): (f32, f32) = if f.sens == 0 { (48.0, 96.0) } else { (96.0, 48.0) }
     let rang: u32 = 0
-    // Un étage en porte-à-faux peut commencer avant l'origine : on recule d'un nombre pair de rangs.
-    let (ox, oy) = (std.f32.floor(xd / dx * 0.5) * 2.0 * dx, std.f32.floor(yd / dy * 0.5) * 2.0 * dy)
+    // Un rang sur deux se décale d'une demi-feuille, ramenée à un nombre entier d'entraxes : 4 pi, mais 38,4 po aux 19,2 po.
+    let demie = std.f32.floor(48.0 / f.entraxe + 0.001) * f.entraxe
     let nx = std.f32.ceil((xm - ox) / dx).to_u32() + 1
     let ny = std.f32.ceil((ym - oy) / dy).to_u32() + 1
     for j in 0..(if f.sens == 0 { nx } else { ny }) {
-        let decale: f32 = if j % 2 == 0 { 0.0 } else { -48.0 }
+        let decale: f32 = if j % 2 == 0 { 0.0 } else { -demie }
         for k in 0..(if f.sens == 0 { ny } else { nx }) {
             let x0 = ox + (if f.sens == 0 { j.to_f32() * dx } else { k.to_f32() * dx + decale })
             let y0 = oy + (if f.sens == 0 { k.to_f32() * dy + decale } else { j.to_f32() * dy })
