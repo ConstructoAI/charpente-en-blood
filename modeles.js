@@ -302,7 +302,7 @@ LISTE.push(
        mur(11.6,8,11.6,14.5,[['coulissante',60,.4]],{c:[1,0]}),mur(11.454,14.5,14.23,14.5,[],{c:[0,1]}),mur(11.6,27.5,11.6,34,[['coulissante',60,.4]],{c:[0,1]}),mur(11.454,27.5,14.23,27.5,[],{c:[0,1]}),
        mur(29.77,15.1,44,15.1),mur(36,8,36,15.1,[['battante',32,.5,0]]),mur(29.77,12.7,36,12.7,[['coulissante',48,.9]]),mur(29.77,21.1,44,21.1,[['battante',28,1,0],['battante',30,8,0]]),mur(36.25,15.1,36.25,21.1)],
       pieces:[['Cuisine et salon',22,16],['Chambre',5,13],['Garde-robe',12.9,11],['Salle de bain',5,21],['Corridor',12,21],['Chambre 2',5,29],['Garde-robe 2',12.9,31],['Entrée',33,10.5],['Vestiaire',33,13.9],['Buanderie et mécanique',40,12],['Garde-robe 3',33,18],['Salle de bain 2',40,18],['Chambre principale',37,28]]}}},
- {nom:'Bungalow surélevé',dit:'44 × 26 pi, plancher à 4 pi du sol ; trois chambres en haut, deux chambres et salle familiale au sous-sol',cadre:[44,26],v:[44,26,0,0],bat:{n:1,ss:1,hors:48},niveaux:{
+ {nom:'Bungalow surélevé',dit:'44 × 26 pi, sous-sol à demi hors du sol ; trois chambres en haut, deux chambres et salle familiale au sous-sol',cadre:[44,26],v:[44,26,0,0],bat:{n:1,ss:1,hors:44},niveaux:{
    3:{esc:esc(11.6,14.7292,2),
       baies:[fen(0,4.25,40,24,{h:34}),fen(0,14.25,40,24,{h:34}),fen(0,25,46,24,{h:34}),fen(1,4.5,46,24,{h:34}),fen(1,19.25,30),fen(2,8,36),fen(2,28,36),fen(3,16,46,24,{h:34})],
       murs:[mur(0,13,44,13,[['libre',48,16.9],['battante',30,26.5,0],['battante',30,33.9,2]],{p:1,e:5.5}),
@@ -315,7 +315,7 @@ LISTE.push(
         mur(29.1,15,29.1,26),mur(31.5,18.6,31.5,26,[['coulissante',60,.8]],{c:[0,1]}),mur(29.1,18.6,31.6458,18.6,[],{c:[1,0]}),mur(21,20.9,29.1,20.9),
         mur(18.5,0,18.5,5.5,[['coulissante',48,.4]],{c:[1,0]}),mur(18.354,5.5,21,5.5,[],{c:[0,1]})],
       pieces:[['Cuisine et salon',10,6],['Vestiaire',19.8,3],['Chambre',26,5],['Garde-robe',32.3,3],['Garde-robe 2',32.3,9],['Chambre 2',39,5],['Corridor',26,13.2],['Salle de bain',25,18],['Garde-manger',25,23],['Chambre principale',38,20],['Garde-robe 3',30.3,22]]}}},
- {nom:'Bungalow et logement',dit:'44 × 28 pi, trois chambres ; au sous-sol, logement de deux chambres ; séparation coupe-feu et issues à vérifier',cadre:[44,28],v:[44,28,0,0],bat:{n:1,ss:1,hors:48},niveaux:{
+ {nom:'Bungalow et logement',dit:'44 × 28 pi, trois chambres ; au sous-sol, logement de deux chambres ; séparation coupe-feu et issues à vérifier',cadre:[44,28],v:[44,28,0,0],bat:{n:1,ss:1,hors:44},niveaux:{
    3:{esc:esc(10.185,15.7292,2),
       baies:[fen(0,3.5,46,24,{h:34}),fen(0,12,46,24,{h:34}),fen(0,20.5,46,24,{h:34}),fen(0,35.5,46,24,{h:34}),fen(1,5,46,24,{h:34}),fen(1,20.5,46,24,{h:34}),fen(2,7,46,24,{h:34}),fen(2,19.8,36),fen(2,33,36),fen(3,19.2,46,24,{h:34})],
       murs:[mur(0,14,44,14,[['libre',48,20.35],['battante',30,32.35,0]],{p:1,e:5.5}),mur(20,14,20,28,[['battante',34,.42,0]]),mur(4.25,17.5,15.946,17.5,[],{c:[0,0],e:5.5}),mur(4.4,14,4.4,17.5),
