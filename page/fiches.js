@@ -1,7 +1,7 @@
 // Les fiches de chantier, niveau par niveau : plan coté, implantation, plancher, escalier, une page par mur, puis la commande. Tout vient des données déjà calculées par le moteur.
 (function(racine){
 'use strict';
-const D=typeof module!=='undefined'?require('./dessin.js'):racine.Dessin,Coupe=typeof module!=='undefined'?require('./coupe.js'):racine.Coupe,Pdf=typeof module!=='undefined'?require('./pdf.js'):racine.Pdf,{dansBoite}=typeof module!=='undefined'?require('./implantation.js'):racine.Implantation,Fe=typeof module!=='undefined'?require('./fermes.js'):racine.Fermes,Pl=typeof module!=='undefined'?require('./planchers.js'):racine.Planchers,Ter=typeof module!=='undefined'?require('./terrasses.js'):racine.Terrasses;
+const D=typeof module!=='undefined'?require('./dessin.js'):racine.Dessin,Coupe=typeof module!=='undefined'?require('./coupe.js'):racine.Coupe,Pdf=typeof module!=='undefined'?require('./pdf.js'):racine.Pdf,{dansBoite}=typeof module!=='undefined'?require('./implantation.js'):racine.Implantation,Fe=typeof module!=='undefined'?require('./fermes.js'):racine.Fermes,Pl=typeof module!=='undefined'?require('./planchers.js'):racine.Planchers,Ter=typeof module!=='undefined'?require('./terrasses.js'):racine.Terrasses,Plaf=typeof module!=='undefined'?require('./plafond.js'):racine.Plafond;
 const M=36,L=612,L_=L-M,W=L-2*M,GRIS='#4a5c73',ORANGE='#f97316',ROUGE='#b42318',BLEU='#0078d4',MARINE='#00204f';
 const TEINTE=['#ffffff','#e3c79c','#f3e2c2','#dcb27c','#f7ecd6','#c79a62','#e3c79c','#e3c79c'];TEINTE[16]='#c9a36c';TEINTE[22]='#d5dbe1';TEINTE[28]='#a87440';
 
@@ -386,21 +386,22 @@ function montage(d,p,N,T){
 
 // Les modèles à faire fabriquer : profil, portée, hauteur, pente et débords, deux par rangée.
 function modelesFermes(d,p,T){
-  const nom=T.titre.replace('Plan de montage des fermes','Fermes à fabriquer');let y=entete(d,p,nom,T.sous);const larg=(W-22)/2,haut=128,haute=v=>v<24?D.pouces(v):D.pieds(v),libre=larg-82,tout=m=>m.portee+m.debord[0]+m.debord[1],base=Math.min(...T.modeles.map(m=>libre/tout(m)));
+  const nom=T.titre.replace('Plan de montage des fermes','Fermes à fabriquer');let y=entete(d,p,nom,T.sous);// Ce qu'on dit d'un plafond en pente : une ligne, ou deux s'il commence plus loin que le mur.
+  const larg=(W-22)/2,dites=m=>m.plafond?couper(Plaf.lier(Fe.ditPlafond(m.plafond).replace(/^p/,'P')),larg,8.5):[],haut=128+Math.max(0,...T.modeles.map(m=>dites(m).length-1))*10.5,haute=v=>v<24?D.pouces(v):D.pieds(v),libre=larg-82,tout=m=>m.portee+m.debord[0]+m.debord[1],base=Math.min(...T.modeles.map(m=>libre/tout(m)));
   T.modeles.forEach((m,i)=>{const col=i%2;if(!col&&i&&(y+=haut)>758-haut)y=entete(d,p,nom+' (suite)',T.sous);
     const x=M+col*(larg+22),w=Pdf.largeur(m.repere,10.5,true)+10,fm=Fe.maitresse(m);p.trait(x,y+4,x+larg,y+4,{e:.5,c:'#b4cbe2'}).rect(x,y+10,w,15,{f:fm?ORANGE:MARINE,c:null}).texte(x+w/2,y+21.2,m.repere,{t:10.5,g:true,a:'c',c:'#ffffff'}).texte(x+w+7,y+21,Fe.SORTES[m.sorte].nom,{t:11,g:true}).texte(x+larg,y+21,`× ${m.n}`,{t:13,g:true,a:'d'});
     const q=Fe.profil(m),lo=Math.min(0,...q.dessus.map(o=>o[1])),z=Math.min(base*2.6,libre/tout(m),52/(m.haut-lo)),long=m.portee*z,gx=x+(larg-72-tout(m)*z)/2+m.debord[0]*z,sol=y+34+52-(52-(m.haut-lo)*z)*.5+lo*z,G=([a,b])=>[gx+a*z,sol-b*z];
     // Membrures de 2 × 4 : le dessus, puis l'entrait.
     const e=3.5*z,D1=q.dessus.map(G),bas=q.dessus.map(([a,b])=>G([a,b-q.epais]));
     p.poly([[...D1,...bas.reverse()]],{f:'#f3e2c2',c:'#5d4320',e:.5}).poly([q.entrait.map(G)],{f:'#f3e2c2',c:'#5d4320',e:.5});
-    // Un plafond en pente : ce dont son milieu dépasse les appuis, seule hauteur que le fabricant ne déduit pas de la pente du toit.
-    if(m.plafond){const xm=gx+long/2,zm=sol-m.plafond.monte*z;p.trait(gx,sol,gx+long,sol,{e:.35,c:BLEU,d:[2.5,2]}).trait(xm,sol,xm,zm,{e:.6,c:BLEU}).trait(xm-2.5,sol,xm+2.5,sol,{e:.7,c:BLEU}).trait(xm-2.5,zm,xm+2.5,zm,{e:.7,c:BLEU}).texte(xm+5,(sol+zm)/2+3,D.pieds(Math.round(m.plafond.monte*16)/16),{t:8.5,g:true,c:BLEU})}
+    // Un plafond en pente : ce dont son milieu dépasse les appuis. Sa cote s'écrit dessous, en bleu elle aussi : dans le dessin, elle couvrirait l'entrait.
+    if(m.plafond){const xm=gx+long/2,zm=sol-m.plafond.monte*z;p.trait(gx,sol,gx+long,sol,{e:.35,c:BLEU,d:[2.5,2]}).trait(xm,sol,xm,zm,{e:.6,c:BLEU}).trait(xm-2.5,sol,xm+2.5,sol,{e:.7,c:BLEU}).trait(xm-2.5,zm,xm+2.5,zm,{e:.7,c:BLEU})}
     if(q.droite){const xd=D1[D1.length-1][0];p.rect(xd-e*.45,sol-m.talon[1]*z,e*.45,m.talon[1]*z-e*.9,{f:'#f3e2c2',c:'#5d4320',e:.5})}
     const yc=sol+9;p.trait(gx,yc,gx+long,yc,{e:.5,c:GRIS}).trait(gx,yc-3,gx,yc+3,{e:.7,c:GRIS}).trait(gx+long,yc-3,gx+long,yc+3,{e:.7,c:GRIS}).texte(gx+long/2,yc+10.5,D.pieds(m.portee),{t:9.5,g:true,a:'c'});
     const xh=gx+Math.max(long+m.debord[1]*z,0)+9;p.trait(xh,sol,xh,sol-m.haut*z,{e:.5,c:GRIS}).trait(xh-3,sol,xh+3,sol,{e:.7,c:GRIS}).trait(xh-3,sol-m.haut*z,xh+3,sol-m.haut*z,{e:.7,c:GRIS}).texte(xh+5,sol-m.haut*z/2+3,haute(m.haut),{t:8.5});
-    p.texte(x,y+haut-14,tenir([`Pente ${Fe.pente(m)}`,m.plat>1?`plat de ${D.pieds(m.plat)}`:'',m.debord.some(v=>v>.5)?`${m.debord.every(v=>v>.5)?'débords':'débord'} de ${D.pouces(Math.max(...m.debord))}`:'sans débord',m.portee-m.cime>1&&m.sorte===Fe.EMPANNON?`membrure du haut de ${D.pieds(m.cime)}`:''].filter(Boolean).join(', '),larg,8.5),{t:8.5,c:GRIS});
-    if(m.plafond){const t=Fe.ditPlafond(m.plafond);p.texte(x,y+haut-3.5,tenir(t[0].toUpperCase()+t.slice(1),larg,8.5),{t:8.5,c:BLEU})}
-    if(m.plis>1)p.texte(x,y+haut-3.5,`${m.plis} plis, à confirmer par le fabricant`,{t:8.5,c:ROUGE})});
+    p.texte(x,y+114,tenir([`Pente ${Fe.pente(m)}`,m.plat>1?`plat de ${D.pieds(m.plat)}`:'',m.debord.some(v=>v>.5)?`${m.debord.every(v=>v>.5)?'débords':'débord'} de ${D.pouces(Math.max(...m.debord))}`:'sans débord',m.portee-m.cime>1&&m.sorte===Fe.EMPANNON?`membrure du haut de ${D.pieds(m.cime)}`:''].filter(Boolean).join(', '),larg,8.5),{t:8.5,c:GRIS});
+    dites(m).forEach((t,i)=>p.texte(x,y+124.5+i*10.5,t,{t:8.5,c:BLEU}));
+    if(m.plis>1)p.texte(x,y+124.5,`${m.plis} plis, à confirmer par le fabricant`,{t:8.5,c:ROUGE})});
   y+=haut+14;if(y>740)y=entete(d,p,nom+' (suite)',T.sous)+4;p.texte(M,y,'Profils à titre d’information : hauteur au talon, membrures, connecteurs et plis viennent des dessins du fabricant.',{t:9,g:true,c:ROUGE})}
 
 // L'escalier : son profil développé, volée après volée, puis ses nombres et le traçage des limons.

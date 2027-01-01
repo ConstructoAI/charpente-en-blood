@@ -54,6 +54,8 @@ function refus(R,q,S){
 // Ce que donne le plafond, en une ligne : sa pente, sa hauteur au milieu, ses fermes et son étendue.
 const bout=R=>Math.abs(R.ux)>.7?'ouest':'sud';
 const tout=R=>R.cloisons===0;
+// Une mesure ne se coupe pas au bout d'une ligne.
+const lier=t=>t.replace(/(\d) (?=pi|po|\d+\/)|(pi) (?=\d)/g,'$1$2\u00a0');
 const etendue=R=>tout(R)?'sur toute l’aile':R.de<.05?`jusqu’à ${long(R.a)} du bout ${bout(R)}`:`de ${long(R.de)} à ${long(R.a)} du bout ${bout(R)}`;
 const titre=R=>`Plafond ${FORMES[R.forme]} à ${ditPente(R.pente)} sous un toit à ${ditPente(R.toit)}`;
 const hauteurs=R=>`au milieu, ${long(R.milieu-R.sol)} du plancher au dessous des fermes ; aux murs, ${long(R.plat-R.sol)}`;
@@ -64,6 +66,6 @@ const separation=R=>R.cloisons?`Là où il redevient plat, ${R.cloisons>1?'deux 
 // L'aire d'aplomb à isoler et à finir au-dessus des plafonds plats et des murs de pignon, en pieds carrés.
 const aplomb=R=>R.bout*(R.cloisons+R.charnieres);
 
-const api={CISEAUX,CATHEDRALE,PLATEAU,NUMERO,NB,FORMES,BORNES,OFFICE,lire,pente,mesure,options,resultat,ditPente,refus,titre,hauteurs,decrire,separation,aire,aplomb,etendue,bout,long};
+const api={CISEAUX,CATHEDRALE,PLATEAU,NUMERO,NB,FORMES,BORNES,OFFICE,lire,pente,mesure,options,resultat,ditPente,refus,titre,hauteurs,decrire,separation,aire,aplomb,etendue,bout,long,lier};
 if(typeof module!=='undefined')module.exports=api;else racine.Plafond=api;
 })(typeof window!=='undefined'?window:globalThis);

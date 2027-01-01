@@ -7,8 +7,8 @@ const outils=p=>{const t=async s=>net(await p.textContent(s)),presse=s=>p.locato
  plan=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("charpente-2"))),garde=()=>p.evaluate(()=>{const o=JSON.parse(localStorage.getItem("charpente-projets"));return o.P[o.courant].plan}),
  lignes=async s=>(await p.locator(s).evaluateAll(l=>l.map(r=>[...r.cells].map(c=>c.textContent).join(" | ")))).map(net),
  glisser=async(id,v)=>{await p.locator("#"+id).evaluate((e,v)=>{e.value=v;e.dispatchEvent(new Event("input",{bubbles:true}))},String(v));await p.waitForTimeout(300)},
- // Une distance au clavier de la page, en pieds puis en pouces.
- saisir=async(s,pi,po)=>{await toucher(s);for(const d of pi)await p.locator("#k-touches button",{hasText:new RegExp("^"+d+"$")}).tap();if(po){await p.tap("[data-k=pipo]");for(const d of po)await p.locator("#k-touches button",{hasText:new RegExp("^"+d+"$")}).tap()}await p.tap("#k-touches .suite");await p.waitForTimeout(350)},
+ // Une distance au clavier de la page, en pieds puis en pouces. Sans pieds, le champ s'ouvre déjà en pouces.
+ saisir=async(s,pi,po)=>{await toucher(s);for(const d of pi)await p.locator("#k-touches button",{hasText:new RegExp("^"+d+"$")}).tap();if(po){if(pi)await p.tap("[data-k=pipo]");for(const d of po)await p.locator("#k-touches button",{hasText:new RegExp("^"+d+"$")}).tap()}await p.tap("#k-touches .suite");await p.waitForTimeout(350)},
  fichier=async(s,ext)=>{const n=await p.evaluate(()=>window.__fichiers.length);await p.evaluate(s=>document.querySelector(s).click(),s);await p.waitForFunction(([n,e])=>window.__fichiers.length>n&&window.__fichiers.at(-1).filename.endsWith(e),[n,ext],{timeout:60000});return Buffer.from(await p.evaluate(()=>window.__fichiers.at(-1).b),"base64")};
  return{t,presse,toucher,avis,plan,garde,lignes,glisser,saisir,fichier}};
 const motsPdf=o=>net([...o.toString("latin1").matchAll(/<([0-9a-f]+)> Tj/g)].map(m=>Buffer.from(m[1],"hex").toString("latin1")).join("\n")).replace(/\x92/g,"’");
@@ -30,7 +30,7 @@ dit("la charnière des pignons est dite : "+await t("#n-charniere"),/^Les pignon
 // Le plan des fermes et la commande.
 await p.evaluate(()=>scrollTo(0,0));await p.tap('#outils [data-vue="toit"]');await p.waitForTimeout(300);
 dit("le plan des fermes : "+await t("#stat"),/21 fermes, dont 19 en ciseaux et 2 de pignon/.test(await t("#stat")),await t("#stat"));await p.screenshot({path:"ciseaux-plan.png"});
-const fermes=async()=>(await lignes("#q-achat tr")).filter(l=>/^Ferme/.test(l)),F=await fermes();dit("la commande : "+F.join(" // "),F.length===2&&/^Ferme en ciseaux F1, portée de 28 pi ?pente 6\/12, plafond à 3\/12, milieu à 3 pi 4 5\/8 po au-dessus des appuis, corniche de 16 po \| 19/.test(F[0])&&/^Ferme de pignon F2G/.test(F[1]));
+const fermes=async()=>(await lignes("#q-achat tr")).filter(l=>/^Ferme/.test(l)),F=await fermes();dit("la commande : "+F.join(" // "),F.length===2&&/^Ferme en ciseaux F1, portée de 28 pi ?pente 6\/12, plafond à 3\/12, milieu à 3 pi 4 5\/8 po au-dessus des appuis, corniche de 16 po, à confirmer par son fabricant \| 19/.test(F[0])&&/^Ferme de pignon F2G/.test(F[1]));
 // 469 × 325 po entre les murs ; deux pentes de 162 1/2 po en plan, à 3/12. Puis deux bouts de pignon de 45,8 pi².
 const plat_=469*325/144,pente_=plat_*Math.hypot(1,.25),bout_=.5*325*40.625/144,quantite=async n=>{const l=(await lignes("#q-achat tr")).find(l=>l.startsWith(n));return l?+/\| ([\d ]+(?:,\d+)?) pi²/.exec(l)?.[1].replace(/ /g,"").replace(",","."):null},avant=n=>{const l=commande0.split("\n").find(l=>l.startsWith(n));return+/\| ([\d ]+(?:,\d+)?) pi²/.exec(l)[1].replace(/ /g,"").replace(",",".")};
 for(const[n,v]of[["Gypse du plafond",pente_],["Isolant du plafond",pente_],["Gypse des murs du contour",avant("Gypse des murs du contour")+2*bout_],["Isolant des murs",avant("Isolant des murs")+2*bout_]]){const q=await quantite(n);dit(`${n} : ${q} pi², ${v.toFixed(1)} à la main`,Math.abs(q-v)<1.1)}
@@ -62,10 +62,11 @@ await toucher('#b-toit [data-x="2"]');await avis();await glisser("S",6);await gl
 // ── Le plan rouvert, puis envoyé ──
 await p.reload();await p.waitForSelector("#plan .mur");await p.waitForTimeout(700);dit("rouvert, le plafond est le même",await presse("#b-plafond")==="Ciseaux"&&await presse("#b-etendue")==="Une partie"&&/^10 fermes de 6 pi 3\/4 po/.test(await t("#n-plafond")),await t("#n-plafond"));
 const lien=await p.evaluate(()=>{const o=JSON.parse(localStorage.getItem("charpente-projets"));return Partage.lien({nom:"Maison en ciseaux",plan:o.P[o.courant].plan})});
-{const B=await ouvrir({port:8461,h:844,url:"/"+new URL(lien).hash}),q=outils(B.p);B.p.on("pageerror",e=>dit("aucune erreur : "+e.message,false));await B.p.waitForTimeout(600);dit("reçu par un lien, il est pareil",await q.presse("#b-plafond")==="Ciseaux"&&await q.t("#n-plafond")===await t("#n-plafond"),await q.t("#n-plafond"));
+// Un autre appareil : même navigateur, rien en mémoire.
+{const c=await A.b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true,locale:"fr-CA",timezoneId:"America/Toronto"}),B={p:await c.newPage()},q=outils(B.p);B.p.on("pageerror",e=>dit("aucune erreur : "+e.message,false));await B.p.goto(lien);await B.p.waitForSelector("#plan .mur");await B.p.waitForTimeout(700);dit("reçu par un lien, il est pareil",await q.presse("#b-plafond")==="Ciseaux"&&await q.t("#n-plafond")===await t("#n-plafond"),await q.t("#n-plafond"));
  // Un lien abîmé n'entre pas tel quel.
  const mauvais=await B.p.evaluate(()=>Promise.all([{f:9},{f:1,p:"x",de:-5,a:1e9},{f:3,p:99,cote:1,montee:"<b>"}].map(async plafond=>Partage.lien({nom:"x",plan:{forme:{d:[0,1,2,3],l0:[480,336,480,336],v:[480,336,null,null]},plafond}}))));const lus=[];
- for(const u of mauvais){await B.p.goto(u);await B.p.reload();await B.p.waitForTimeout(900);lus.push(JSON.stringify((await q.plan()).plafond??null))}dit("un lien abîmé est assaini : "+lus.join(" ; "),lus.join()==='null,{"f":1},{"f":3}');await B.fin()}
+ for(const u of mauvais){await B.p.goto(u);await B.p.reload();await B.p.waitForTimeout(900);lus.push(JSON.stringify((await q.plan()).plafond??null))}dit("un lien abîmé est assaini : "+lus.join(" ; "),lus.join()==='null,{"f":1},{"f":3}');await c.close()}
 
 // ── Les documents ──
 await p.evaluate(()=>{const i=document.querySelector("#i-images");i.checked=false;i.dispatchEvent(new Event("change",{bubbles:true}))});
@@ -89,15 +90,17 @@ await toucher('#b-etendue [data-x="0"]');await toucher('#b-plafond [data-x="2"]'
 dit("sa ferme a son nom",(await fermes()).some(l=>/^Ferme cathédrale F1, .*plafond à 3\/12 à partir de 3 pi 5 1\/2 po du nu extérieur/.test(l)),(await fermes())[0]);
 await toucher('#b-plafond [data-x="3"]');await glisser("pp",6);dit("plateau de 12 po : "+await t("#n-plafond"),/^19 fermes sur toute l’aile : au milieu, 9 pi 1 1\/8 po/.test(await t("#n-plafond"))&&await p.getAttribute("#pp","max")==="12");await saisir("#b-montee","","18");dit("monté à 18 po : "+await t("#n-plafond"),/au milieu, 9 pi 7 1\/8 po/.test(await t("#n-plafond")),await t("#b-montee"));
 dit("sa ferme a son nom",(await fermes()).some(l=>/^Ferme à plateau F1, /.test(l)));const pdf2=await fichier("#f-pdf",".pdf");fs.writeFileSync("plateau.pdf",pdf2);dit("sa fiche aussi",/Plafond à plateau à 6\/12 sous un toit à 6\/12/.test(motsPdf(pdf2)),motsPdf(pdf2).match(/Plafond à plateau.{0,120}/)?.[0]);
-await A.fin();
+dit("le modèle dit tout, sur deux lignes",/Plafond à 6\/12 à partir de 3 pi 5 1\/2 po du nu extérieur, milieu à 1 pi 6 po au-dessus des appuis/.test(motsPdf(pdf2)),motsPdf(pdf2).match(/Plafond à 6\/12 à partir.{0,120}/)?.[0]);
+// La pente d'un plateau serait trop raide pour des ciseaux.
+await toucher('#b-plafond [data-x="1"]');const a3=await avis();dit("des ciseaux après un plateau : "+a3,/^La pente du plafond passe de 6\/12 à 3\/12 : sous cette forme, elle reste plus faible que celle du toit\.$/.test(a3)&&!("p"in(await garde()).plafond)&&/^19 fermes sur toute l’aile : au milieu, 11 pi 5 3\/4 po/.test(await t("#n-plafond")),await t("#n-plafond"));
 
 // ── Les largeurs de téléphone ──
-let port=8462;for(const[w,theme]of[[320,"light"],[320,"dark"],[390,"dark"],[412,"light"]]){const B=await ouvrir({w,h:800,theme,port:port++}),q=outils(B.p);B.p.on("pageerror",e=>dit("aucune erreur : "+e.message,false));
- await B.p.tap('[data-n="Rectangle"]');if(await B.p.isVisible("#clavier"))await B.p.tap("#k-fermer");
- for(const f of[1,2,3]){await q.toucher(`#b-plafond [data-x="${f}"]`);if(f===1)await q.toucher('#b-etendue [data-x="1"]');
-  const e=await B.p.evaluate(()=>{const o=[];for(const b of document.querySelectorAll("#l-plafond button,#d-plafond button,#d-plafond output,#d-plafond .note,#d-plafond small")){if(!b.offsetWidth)continue;const g=document.createRange();g.selectNodeContents(b);const r=g.getBoundingClientRect(),k=b.getBoundingClientRect();if(b.scrollWidth>b.clientWidth+1||r.left<k.left-.5||r.right>k.right+.5)o.push(b.textContent)}
+for(const w of[320,360,390,412])for(const theme of["light","dark"]){await p.setViewportSize({width:w,height:800});await p.emulateMedia({colorScheme:theme});await p.waitForTimeout(250);
+ for(const f of[1,2,3]){await toucher(`#b-plafond [data-x="${f}"]`);await toucher('#b-etendue [data-x="1"]');
+  const e=await p.evaluate(()=>{const o=[];for(const b of document.querySelectorAll("#l-plafond button,#d-plafond button,#d-plafond output,#d-plafond .note,#d-plafond small")){if(!b.offsetWidth)continue;const g=document.createRange();g.selectNodeContents(b);const r=g.getBoundingClientRect(),k=b.getBoundingClientRect();if(b.scrollWidth>b.clientWidth+1||r.left<k.left-.5||r.right>k.right+.5)o.push(b.textContent)}
    // Les choix finissent à la même droite que ceux des autres rangées.
    const d=e=>Math.round(e.getBoundingClientRect().right),D=[...document.querySelectorAll("#b-toit,#b-plafond,#b-etendue")].filter(e=>e.offsetWidth).map(d);return{o,large:document.documentElement.scrollWidth-innerWidth,D}});
   dit(`${w} points, ${theme==="dark"?"sombre":"clair"}, ${["","ciseaux","cathédrale","plateau"][f]} : rien ne déborde`,!e.o.length&&e.large<=0&&new Set(e.D).size===1,JSON.stringify(e))}
- await q.toucher('#b-plafond [data-x="1"]');await B.p.locator("#l-plafond").evaluate(e=>scrollBy(0,e.getBoundingClientRect().top-300));await B.p.waitForTimeout(200);await B.p.screenshot({path:`ciseaux-${w}-${theme}.png`});await B.fin()}
+ await toucher('#b-plafond [data-x="1"]');await p.locator("#l-plafond").evaluate(e=>scrollBy(0,e.getBoundingClientRect().top-300));await p.waitForTimeout(200);await p.screenshot({path:`ciseaux-${w}-${theme}.png`})}
+await A.fin();
 console.log(`${bon} justes, ${mal} faux`);process.exit(mal?1:0);
