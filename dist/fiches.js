@@ -265,31 +265,40 @@ function plancher(d,p,N){
     cadre=(a,b,e=0)=>[Math.min(a[0],b[0])-e,Math.min(a[1],b[1])-e,Math.max(a[0],b[0])+e,Math.max(a[1],b[1])+e],rect=(B,s)=>p.rect(B[0],B[1],B[2]-B[0],B[3]-B[1],s),cases=f.bandes.map(({cadre:[a,b,c,e]})=>cadre(P([a,b]),P([c,e]))),durs=f.appuis.filter(a=>a.sorte!=='prevoir');
   for(const B of cases)rect(B,{f:'#e3effb',c:null});for(const e of g.escaliers)if(e.vide)dessus(p,e,X,Y);
   for(const a of durs)if(a.sorte==='poutre')poutreVue(p,Pl.coins(a),a.colonnes,P);else p.poly([Pl.coins(a).map(P)],{f:'#c9d6e6',c:MARINE,e:.6,...(a.e?{}:{d:[5,3]})});
-  for(const r of f.rangs){const[q,a,b]=r,u=V(a,q),v=V(b,q);p.trait(...u,...v,{c:f.doubles.has(r)?ORANGE:BLEU,e:.8})}
+  // Deux poutrelles bout à bout sur un appui : un jour entre elles, pour qu'on n'y lise pas une seule pièce.
+  const jour=(q,s,i)=>f.rangs.some(r=>Math.abs(r[0]-q)<1&&Math.abs(r[i]-s)<.5)?1.5/g.z:0;
+  for(const r of f.rangs){const[q,a,b]=r,u=V(a+jour(q,a,2),q),v=V(b-jour(q,b,1),q);p.trait(...u,...v,{c:f.doubles.has(r)?ORANGE:BLEU,e:.8})}
   for(const B of cases)rect(B,{c:GRIS,e:.7,d:[1.2,2.4]});for(const b of f.bandes)p.trait(...V(b.s,b.q0),...V(b.s,b.q1),{c:GRIS,e:.45,d:[8,2,1.5,2]});
   for(const c of f.chevetres)p.rect(X(c.x0),Y(c.y1),X(c.x1)-X(c.x0),Math.max(Y(c.y0)-Y(c.y1),.6),{f:ORANGE,c:null});
   for(const a of f.appuis)if(a.sorte==='prevoir')p.trait(...P(a.a),...P(a.b),{c:ROUGE,e:2,d:[6,4]});
   p.poly([g.pts.map(P),D.decaler(g.pts,1.2/g.z).map(P).reverse()],{f:MARINE,c:null});
-  if(f.dalle){for(const[a,b]of f.dalle.bord)p.trait(X(a[0]),Y(a[1]),X(b[0]),Y(b[1]),{c:MARINE,e:1.2,d:[6,3]});if(f.dalle.au)p.texte(X(f.dalle.au[0]),Y(f.dalle.au[1])+3,'Dalle sur le sol',{t:10,a:'c',c:GRIS})}
+  if(f.dalle)for(const[a,b]of f.dalle.bord)p.trait(X(a[0]),Y(a[1]),X(b[0]),Y(b[1]),{c:MARINE,e:1.2,d:[6,3]});
   lettres(p,g,y);
-  // Chaque cote et chaque nom se place là où il couvre le moins : d'abord les portées, entre deux poutrelles, puis l'axe des ouvertures et les appuis.
-  const pris=[...g.places.flatMap(m=>{const x=M+m.gx,v=y+m.gy,w=m.texte?Pdf.largeur(m.texte,10.5,true):0,tx=M+m.tx-(m.col?w/2:0);return[[x-g.R,v-g.R,x+g.R,v+g.R],...(w?[[tx,y+m.ty-10,tx+w,y+m.ty+3]]:[])]}),...g.escaliers.filter(e=>e.vide).flatMap(e=>e.trous.map(t=>cadre(P([t.x0,t.y0]),P([t.x1,t.y1]))))],gene=B=>pris.reduce((s,q)=>s+commun(q,B),0),
-    // Une cote de `a` à `b`, son texte le long des poutrelles, ou en travers quand la place manque. Il se pousse de côté plutôt que de couvrir une bande.
-    tirer=(a,b,mots,t)=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1]),fil=cadre(a,b,1.5),n=gene(fil)*.4;for(const[s,sens]of[...mots.map(s=>[s,plat]),[mots.at(-1),!plat]]){const w=Pdf.largeur(s,t,true)+5,long=sens===plat?w/2:t*.62,L=[.5,.42,.58,.34,.66,.26,.74,.18,.82].filter(r=>Math.min(r,1-r)*l>long+2).map(r=>{const x=a[0]+(b[0]-a[0])*r,v=a[1]+(b[1]-a[1])*r,B=sens?[x-w/2,v-t*.62,x+w/2,v+t*.62]:[x-t*.62,v-w/2,x+t*.62,v+w/2];return{x,y:v,B,n:n+Math.abs(r-.5)*20+gene(B)+cases.reduce((s,q)=>s+commun(q,B),0)*.3}});if(L.length){const c=L.reduce((p,q)=>q.n<p.n?q:p);return{a,b,s,t,fil,plat:sens,...c}}}return{a,b,fil,n}},
-    poser=L=>{const c=L.reduce((p,q)=>q.n<p.n?q:p);for(const k of c.K)pris.push(k.fil,...(k.B?[k.B]:[]));return c.K},vues=[];
-  for(const{places,P:T}of f.travees)vues.push(...poser(places.map(({q,S,n})=>{const K=T.filter(o=>S[o.j+1]-S[o.j]>15).map(o=>tirer(V(S[o.j],q),V(S[o.j+1],q),[coter(o.v)+(o.varie?' au plus':'')],9));return{K,n:n*.06+K.reduce((s,k)=>s+k.n,0)}})));
-  for(const c of f.cotes)vues.push(...poser(c.places.map((q,i)=>{const k=tirer(V(c.de,q),V(c.s,q),['axe à '+coter(Math.abs(c.s-c.de)),coter(Math.abs(c.s-c.de))],8);return{K:[k],n:k.n+Math.abs(i+.5-c.places.length*.25)*.8}})));
-  // Le nom d'un appui, le long de lui, avec le numéro qu'il porte sur le plan de son niveau.
-  const noms=f.appuis.map(a=>{const u=P(a.a),v=P(a.b),l=Math.hypot(v[0]-u[0],v[1]-u[1]),e=[(v[0]-u[0])/l,(v[1]-u[1])/l],debout=Math.abs(e[1])>.7,no=a.no,t=Pl.nommer(a).replace(no?` ${no}`:'',''),w=Pdf.largeur(t,8.5,true)+(no?17:4),L=[.5,.4,.6,.3,.7,.2,.8,.12,.88].filter(r=>Math.min(r,1-r)*l>w/2-1).map(r=>{const x=u[0]+e[0]*l*r,z=u[1]+e[1]*l*r,B=debout?[x-6.5,z-w/2,x+6.5,z+w/2]:[x-w/2,z-6.5,x+w/2,z+6.5];return{x,z,B,n:Math.abs(r-.5)*25+gene(B)*3+cases.reduce((s,q)=>s+commun(q,B),0)}});
-    const c=L.length?L.reduce((p,q)=>q.n<p.n?q:p):null;if(c)pris.push(c.B);return c&&{...c,t,no,w,debout,rouge:a.sorte==='prevoir'}}).filter(Boolean);
-  for(const k of vues){const l=Math.hypot(k.b[0]-k.a[0],k.b[1]-k.a[1]);if(l<1)continue;p.trait(...k.a,...k.b,{e:.6,c:MARINE});for(const q of[k.a,k.b])p.trait(q[0]-2.6,q[1]+2.6,q[0]+2.6,q[1]-2.6,{e:1.1,c:MARINE});if(k.s){rect(k.B,{f:'#ffffff',c:null});p.texte(k.plat?k.x:k.x+k.t*.35,k.plat?k.y+k.t*.35:k.y,k.s,{t:k.t,g:true,a:'c',v:!k.plat,c:MARINE})}}
-  for(const o of noms){rect(o.B,{f:'#ffffff',c:null});const s={t:8.5,g:true,a:'c',v:o.debout,c:o.rouge?ROUGE:MARINE},k=o.no?7.5:0,[x,v]=o.debout?[o.x+3,o.z-k]:[o.x+k,o.z+3];p.texte(x,v,o.t,s);if(o.no){const[i,j]=o.debout?[o.x,o.B[3]-6.5]:[o.B[0]+6.5,o.z];carre(p,i,j,6.5,{f:BLEU,c:null}).texte(i,j+2.9,String(o.no),{t:8,g:true,a:'c',c:'#ffffff'})}}
-  const dit=f.large&&Pl.mot(cases,[`Conduits, ${f.large} po`,'Conduits'].map(t=>[t,Pdf.largeur(t,8.5,true)+4,11]),pris);if(dit){rect(dit.B,{f:'#e3effb',c:null});p.texte(dit.v?dit.x+3:dit.x,dit.v?dit.y:dit.y+3,dit.t,{t:8.5,g:true,a:'c',v:dit.v,c:GRIS})}
+  // Chaque cote et chaque nom se place là où il couvre le moins : d'abord les portées, entre deux poutrelles, puis l'axe des ouvertures et les
+  // appuis. Rien ne couvre ce qui est déjà écrit (`ecrits`) ; une ligne (`fils`) peut s'interrompre pour un mot.
+  const ecrits=[...g.places.flatMap(m=>{const x=M+m.gx,v=y+m.gy,w=m.texte?Pdf.largeur(m.texte,10.5,true):0,tx=M+m.tx-(m.col?w/2:0);return[[x-g.R,v-g.R,x+g.R,v+g.R],...(w?[[tx,y+m.ty-10,tx+w,y+m.ty+3]]:[])]}),...g.escaliers.filter(e=>e.vide).flatMap(e=>e.trous.map(t=>cadre(P([t.x0,t.y0]),P([t.x1,t.y1]))))],fils=[],
+    somme=(L,B)=>L.reduce((s,q)=>s+commun(q,B),0),gene=B=>somme(ecrits,B)+somme(fils,B),libre=B=>somme(ecrits,B)<.02*(B[2]-B[0])*(B[3]-B[1]);
+  const sol=f.dalle?.coeur&&['Dalle sur le sol','Dalle'].find(t=>Pdf.largeur(t,10)<f.dalle.coeur.d*g.z*2+8);if(sol){const[x,v]=P(f.dalle.coeur.p),w=Pdf.largeur(sol,10)/2;p.texte(x,v+3,sol,{t:10,a:'c',c:GRIS});ecrits.push([x-w,v-6,x+w,v+6])}
+  // Une cote de `a` à `b`, son texte le long des poutrelles, ou en travers quand la place manque. Il se pousse de côté plutôt que de couvrir une bande.
+  const tirer=(a,b,mots,t)=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1]),fil=cadre(a,b,1.5),n=gene(fil)*.4;for(const[s,sens]of[...mots.map(s=>[s,plat]),[mots.at(-1),!plat]]){const w=Pdf.largeur(s,t,true)+5,long=sens===plat?w/2:t*.62,L=[.5,.42,.58,.34,.66,.26,.74,.18,.82].filter(r=>Math.min(r,1-r)*l>long+2).map(r=>{const x=a[0]+(b[0]-a[0])*r,v=a[1]+(b[1]-a[1])*r,B=sens?[x-w/2,v-t*.62,x+w/2,v+t*.62]:[x-t*.62,v-w/2,x+t*.62,v+w/2];return{x,y:v,B,n:n+Math.abs(r-.5)*20+gene(B)+(libre(B)?0:400)+somme(cases,B)*.3}});if(L.length){const c=L.reduce((p,q)=>q.n<p.n?q:p);return{a,b,s,t,fil,plat:sens,...c}}}return{a,b,fil,n:n+400}},
+    vues=[],poser=L=>{const c=L.reduce((p,q)=>q.n<p.n?q:p).K,B=c.map(k=>k.B&&libre(k.B)?k.B:null);c.forEach((k,i)=>{if(!B[i])k.s='';else ecrits.push(B[i]);fils.push(k.fil);vues.push(k)})};
+  for(const{places,P:T}of f.travees)poser(places.map(({q,S,n})=>{const K=T.filter(o=>S[o.j+1]-S[o.j]>15).map(o=>tirer(V(S[o.j],q),V(S[o.j+1],q),[coter(o.v)+(o.varie?' au plus':'')],9));return{K,n:n*.06+K.reduce((s,k)=>s+k.n,0)}}));
+  for(const c of f.cotes)poser(c.places.map((q,i)=>{const k=tirer(V(c.de,q),V(c.s,q),['axe à '+coter(Math.abs(c.s-c.de)),coter(Math.abs(c.s-c.de))],8);return{K:[k],n:k.n+Math.abs(i+.5-c.places.length*.25)*.8}}));
+  // Le nom d'un appui, le long de lui, avec le numéro qu'il porte sur le plan de son niveau ; le numéro seul si le nom ne tient pas. Un appui sans
+  // numéro peut se passer de nom : la couleur et la note le disent.
+  const noms=f.appuis.flatMap(a=>{const u=P(a.a),v=P(a.b),l=Math.hypot(v[0]-u[0],v[1]-u[1]),e=[(v[0]-u[0])/l,(v[1]-u[1])/l],debout=Math.abs(e[1])>.7,no=a.no,nom=Pl.nommer(a).replace(no?` ${no}`:'','');
+    for(const t of no?[nom,'']:[nom]){const w=t?Pdf.largeur(t,8.5,true)+(no?17:4):13,L=[.5,.4,.6,.3,.7,.2,.8,.12,.88].filter(r=>Math.min(r,1-r)*l>w/2-1).map(r=>{const x=u[0]+e[0]*l*r,z=u[1]+e[1]*l*r,B=debout?[x-6.5,z-w/2,x+6.5,z+w/2]:[x-w/2,z-6.5,x+w/2,z+6.5];return{x,z,B,n:Math.abs(r-.5)*25+gene(B)*3+(libre(B)?0:400)+somme(cases,B)}}),c=L.length?L.reduce((p,q)=>q.n<p.n?q:p):null;
+      if(c&&(libre(c.B)||!t)){ecrits.push(c.B);return[{...c,t,no,debout,rouge:a.sorte==='prevoir'}]}}return[]});
+  const vraies=vues.filter(k=>Math.hypot(k.b[0]-k.a[0],k.b[1]-k.a[1])>1);for(const k of vraies){p.trait(...k.a,...k.b,{e:.6,c:MARINE});for(const q of[k.a,k.b])p.trait(q[0]-2.6,q[1]+2.6,q[0]+2.6,q[1]-2.6,{e:1.1,c:MARINE})}
+  for(const k of vraies)if(k.s){rect(k.B,{f:'#ffffff',c:null});p.texte(k.plat?k.x:k.x+k.t*.35,k.plat?k.y+k.t*.35:k.y,k.s,{t:k.t,g:true,a:'c',v:!k.plat,c:MARINE})}
+  for(const o of noms){rect(o.B,{f:'#ffffff',c:null});const s={t:8.5,g:true,a:'c',v:o.debout,c:o.rouge?ROUGE:MARINE},k=o.no?7.5:0,[x,v]=o.debout?[o.x+3,o.z-k]:[o.x+k,o.z+3];if(o.t)p.texte(x,v,o.t,s);if(o.no){const[i,j]=o.debout?[o.x,o.B[3]-6.5]:[o.B[0]+6.5,o.z];carre(p,i,j,6.5,{f:BLEU,c:null}).texte(i,j+2.9,String(o.no),{t:8,g:true,a:'c',c:'#ffffff'})}}
+  const dit=f.large&&Pl.mot(cases,[`Conduits, ${f.large} po`,'Conduits'].map(t=>[t,Pdf.largeur(t,8.5,true)+4,11]),[...ecrits,...fils]);if(dit){rect(dit.B,{f:'#e3effb',c:null});p.texte(dit.v?dit.x+3:dit.x,dit.v?dit.y:dit.y+3,dit.t,{t:8.5,g:true,a:'c',v:dit.v,c:GRIS})}
   y+=fin+24;const dire=(t,s={})=>{for(const l of couper(t,W,s.t||8.5,!!s.g)){p.texte(M,y,l,{t:8.5,c:GRIS,...s});y+=11}};
   if(f.conduit)dire(f.conduit,{t:9.5,c:'#000000'});
   dire('Tout se mesure de la face extérieure des murs : premier rang à un entraxe, portées jusqu’à l’axe de chaque appui.');if(f.portent)dire(f.portent);
   if(f.appuis.some(a=>a.sorte==='prevoir'))dire(`En rouge, les appuis à prévoir : poutre ou mur porteur${f.colonnes?', colonnes d’acier aux 8 pi au plus et leurs semelles':''}, à confirmer.`);
   if(f.chevetres.length)dire(`En orange, la cage d’escalier : ${f.doubles.size?`${f.doubles.size} poutrelles jumelées et `:''}des chevêtres doubles. Étriers et calcul à confirmer avec le fabricant.`);
+  const nues=vraies.filter(k=>!k.s).length;if(nues)dire(`Faute de place, ${nues>1?`${nues} cotes restent`:'une cote reste'} sans mesure ici : le plan en DXF est à l’échelle.`);
   if(f.dalle)dire(`En tirets, le mur du sous-sol. Au-delà, ${f.dalle.aire} pi² de dalle sur le sol, sur un remblai compacté.`);y+=9;
   const n=new Map();for(const[,a,b]of f.rangs){const c=Math.round((b-a)*16)/16;n.set(c,(n.get(c)||0)+1)}const l=[...n].sort((a,b)=>b[0]-a[0]),cols=l.length>12?4:3,lig=Math.ceil(l.length/cols),pas=Math.min(17,(744-y)/Math.max(1,lig));
   l.forEach(([c,k],i)=>{const x=M+Math.floor(i/lig)*W/cols,yy=y+(i%lig)*pas;p.texte(x+22,yy,String(k),{t:11,g:true,a:'d'}).texte(x+28,yy,'× '+D.pieds(c),{t:11})});y+=lig*pas;
