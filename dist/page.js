@@ -2607,7 +2607,9 @@ function vignette(p){try{const q=moderne(p),r=D.resoudre(q.forme),[mx,my]=D.cadr
   sur=(a,u,s)=>[a[0]+u[0]*s,a[1]+u[1]*s],Z=D.poserCloisons(r,N.cloisons||[],q.bat?.murs===3.5?3.5:5.5).map((z,i)=>({...z,c:N.cloisons[i]})).filter(z=>z.ok),
   murs=Z.map(z=>{let s=0,d='';for(const p of[...(z.c.portes||[])].sort((a,b)=>a.a-b.a)){d+=l(sur([z.x0,z.y0],z.u,s),sur([z.x0,z.y0],z.u,p.a));s=p.a+p.l}return d+l(sur([z.x0,z.y0],z.u,s),[z.x1,z.y1])}).join(''),
   baies=(N.baies||[]).filter(b=>b.m<n).map(b=>{const i=b.m,a=r.pts[i],c=r.pts[(i+1)%n],L=Math.hypot(c[0]-a[0],c[1]-a[1])||1,g=r.direct?1:-1,o=g>0?a:c,u=[(c[0]-a[0])/L*g,(c[1]-a[1])/L*g];return l(sur(o,u,b.a),sur(o,u,b.a+b.l))}).join(''),
-  E=N.esc||q.niveaux[3]?.esc,esc=E&&!E.forme&&(q.bat?.n>1||q.bat?.ss)?Array.from({length:12},(_,i)=>{const v=(i-5.5)*11,c=[E.p[0]*mx,E.p[1]*my];return E.sens%2?l([c[0]-18,c[1]+v],[c[0]+18,c[1]+v]):l([c[0]+v,c[1]-18],[c[0]+v,c[1]+18])}).join(''):'';
+  E=N.esc||q.niveaux[3]?.esc,monte=E&&(q.bat?.n>1||q.bat?.ss),marche=(v,a,b)=>{const c=[E.p[0]*mx,E.p[1]*my];return E.sens%2?l([c[0]+a,c[1]+v],[c[0]+b,c[1]+v]):l([c[0]+v,c[1]+a],[c[0]+v,c[1]+b])},
+  // En U : deux volées côte à côte, et la place du palier au bout.
+  esc=!monte||E.forme===1?'':E.forme?Array.from({length:7},(_,i)=>(E.sens>1?-1:1)*(i*11-50)).map(v=>marche(v,-38,-3)+marche(v,3,38)).join(''):Array.from({length:12},(_,i)=>marche((i-5.5)*11,-18,18)).join('');
  return`<svg viewBox="-2 -2 ${(mx*k+4).toFixed(1)} ${(my*k+4).toFixed(1)}" aria-hidden="true"><path d="${r.pts.map((p,i)=>(i?'L':'M')+X(p[0])+' '+Y(p[1])).join('')}Z"/><path class="m" d="${murs}"/><path class="e" d="${esc}"/><path class="b" d="${baies}"/></svg>`}catch{return'<svg viewBox="0 0 40 40"></svg>'}}
 function plans(){
  const L=Projets.liste(),c=Projets.courant?.id,ul=$('pr-liste');ul.replaceChildren(...L.map(p=>{const li=document.createElement('li');li.dataset.id=p.id;if(p.id===c)li.setAttribute('aria-current','true');
