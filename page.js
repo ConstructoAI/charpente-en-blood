@@ -1347,10 +1347,12 @@ const transport=K=>usine()?horsCamion(toutesSections(K).filter(o=>o.d.length).ma
 function ditUsine(){
  const b=etat.bat;$('m-usine').hidden=$('n-usine').hidden=!b.usine;if(!b.usine)return;for(const c of['long','haut'])$('b-'+c).lastElementChild.textContent=D.pieds(b[c]);
  const L=etat.forme&&bati?toutesSections():[],lourde=L.reduce((m,o)=>o.s.poids>(m?.s.poids||0)?o:m,null);
- $('n-usine').textContent=insecable(lourde?`${L.length} section${L.length>1?'s':''} de mur ; la plus lourde, ${lourde.s.nom}${plusieurs()?` (${COURT[lourde.k]})`:''}, pèse environ ${nf(lourde.s.poids)} lb. Les joints se règlent dans la fiche de chaque mur.`:'Les murs plus longs se coupent en sections, hors des ouvertures.')}
+ $('n-usine').textContent=insecable(lourde?`${L.length} section${L.length>1?'s':''} de mur à transporter ; la plus lourde, ${lourde.s.nom}${plusieurs()?` (${COURT[lourde.k]})`:''}, pèse environ ${nf(lourde.s.poids)} lb. Les joints se règlent dans la fiche de chaque mur.`:'Les murs plus longs se coupent en sections, hors des ouvertures.')}
 function ficheSections(M,k){
  const S=sectionsDe(M,k)?.sections,vu=!!S?.length;$('m-sections').hidden=!vu;if(!vu)return;const J=jointsDe(M,k),f=S.map(s=>Sections.defauts(s,etat.bat)),dits=jointsDits(M,k),perdus=(dits||[]).filter(s=>!J.some(j=>Math.abs(j-s)<.1)),td=(trop,v)=>`<td${trop?' class="trop"':''}>${v}</td>`;
- $('se-liste').innerHTML=S.map((s,i)=>`<tr><th scope="row">${s.nom}</th>${td(f[i].includes('long'),rond16(s.long))}${td(f[i].includes('haut'),rond16(s.haut))}<td>${nf(s.poids)} lb</td></tr>`).join('');
+ // La hauteur se dit une fois, dans le titre, quand toutes les sections ont la même.
+ const H=[...new Set(S.map(s=>rond16(s.haut)))],une=H.length<2;$('se-titre').textContent='Sections'+(une?`, ${H[0]} de haut`:'');$('se-hauteur').hidden=une;
+ $('se-liste').innerHTML=S.map((s,i)=>`<tr><th scope="row">${s.nom}</th>${td(f[i].includes('long'),rond16(s.long))}${une?'':td(f[i].includes('haut'),rond16(s.haut))}<td>${nf(s.poids)} lb</td></tr>`).join('');
  $('se-joints').innerHTML=J.map((s,j)=>S[j+1]?`<div class="baie"><b>Joint ${S[j].nom} et ${S[j+1].nom}</b><button data-x="${j}" aria-label="Retirer ce joint">×</button><div><button data-j="${j}"><small>du ${M.z?'bout '+boutGauche(M.z):'coin gauche'}</small>${rond16(s)}</button></div></div>`:'').join('');
  $('se-auto').hidden=!dits;$('se-alerte').textContent=insecable([horsCamion(S.map((s,i)=>({nom:s.nom,d:f[i]}))),perdus.length?`Pas de joint à ${liste(perdus.map(rond16))} : ${perdus.length>1?'ils tombent':'il tombe'} dans une ouverture, ou trop près d’un coin.`:''].filter(Boolean).join(' '));
  $('se-note').textContent=insecable('Poids approximatif, panneaux compris. Le rang du haut de la sablière se pose au chantier, par-dessus les joints.')}
