@@ -48,8 +48,8 @@ export function lire(N,noms=[]){
  N.nus.forEach((v,i)=>{if(!v)return;const a=P[i],b=P[(i+1)%n],w=axe(i);for(let s=6;s<Math.hypot(b[0]-a[0],b[1]-a[1])-6;s+=6){const r=piece(...au(w,s,3));if(r)r.existant=1}});
  // De chaque endroit, la distance au plus proche obstacle : une personne qui fait ce rayon y passe.
  const d2=new Float64Array(W*H);for(let i=0;i<W*H;i++)d2[i]=g[i]<1||bloc[i]?0:1e12;for(let p=0;p<W;p++){const d=loin(Float64Array.from({length:H},(_,q)=>d2[p+q*W]),H);for(let q=0;q<H;q++)d2[p+q*W]=d[q]}for(let q=0;q<H;q++)d2.set(loin(d2.slice(q*W,q*W+W),W),q*W);
- // Ce qu'on relie, dans une pièce, sans passer à moins de `w` pouces : chaque groupe d'accès est à part des autres.
- for(const r of A){r.acces.push(...r.portes.filter(q=>q.t!=="guichet"&&q.t!=="garage"&&!(q.autre?.portes&&placard(q.autre))));
+ // Ce qu'on relie, dans une pièce, sans passer à moins de `w` pouces : chaque groupe d'accès est à part des autres. On n'entre par une porte de garage que si c'est la seule.
+ for(const r of A){r.acces.push(...r.portes.filter(q=>q.t!=="guichet"&&(q.t!=="garage"||r.portes.length===1)&&!(q.autre?.portes&&placard(q.autre))));
   r.groupes=w=>{const ray=w/2,vu=new Int32Array(W*H),ok=i=>g[i]===r.id&&Math.sqrt(d2[i])-.5>=ray-.05,G=[];let k=0;for(let q=r.b[1];q<=r.b[3];q++)for(let p=r.b[0];p<=r.b[2];p++){const s=p+q*W;if(vu[s]||!ok(s))continue;const pile=[s];vu[s]=++k;while(pile.length){const i=pile.pop();for(const j of[i-1,i+1,i-W,i+W])if(!vu[j]&&ok(j)){vu[j]=k;pile.push(j)}}}
    for(const c of r.acces){const[x,y]=c.face,u=c.vers,m=ray+6;for(let b=y-m;b<=y+m;b++)for(let a=x-m;a<=x+m;a++){const i=C(a,b);if(vu[i]&&Math.hypot(a-x,b-y)<=m&&(a-x)*u[0]+(b-y)*u[1]>ray*.55)(G[vu[i]]??=new Set()).add(c)}}return G.filter(Boolean)}}
  return{k:N.k,A,fautes,aire:N.aire}}
