@@ -1609,7 +1609,7 @@ function reglerDebord(presse){
  const d=debord(),autre=![0,RECUL].includes(d),la=coule();$('l-debord').hidden=$('n-debord').hidden=!la;$('m-debord').hidden=!la||!autre;$('l-face').hidden=!la||!d;if(!la)return;
  presse('b-debord',autre?-1:d);presse('b-face',etat.bat.cotes?1:0);$('b-debord-po').lastElementChild.textContent=D.pouces(d);
  const r=etat.forme&&bati?.emprise?.r,i=r?r.cote.findIndex(l=>!existe(0,l)):-1,ou=etat.bat.ss?etat.forme&&bati&&partiel()?'Le béton, sous-sol et dalle, dépasse':'Le béton du sous-sol dépasse':'La dalle dépasse';
- $('n-debord').textContent=insecable(d?`${ou} les poteaux de ${D.pouces(d)} sur tout le tour${etat.forme&&resolu?.L.some((_,i)=>existe(0,i))?', sauf contre le bâtiment existant':''} : le panneau isolant arrive à fleur.${i<0?'':` Mur ${D.lettre(r.cote[i])} : ${[resolu.L[r.cote[i]],r.L[i]].map(v=>D.pieds(v).replace(/ /g,'\u00a0')).join(' de charpente, ')} de béton.`}${resteAppui()}`:'Les poteaux sont à la face du béton.')}
+ $('n-debord').textContent=insecable(mesure_(d?`${ou} les poteaux de ${D.pouces(d)} sur tout le tour${etat.forme&&resolu?.L.some((_,i)=>existe(0,i))?', sauf contre le bâtiment existant':''} : le panneau isolant arrive à fleur.${i<0?'':` Mur ${D.lettre(r.cote[i])} : ${[resolu.L[r.cote[i]],r.L[i]].map(v=>D.pieds(v).replace(/ /g,'\u00a0')).join(' de charpente, ')} de béton.`}${resteAppui()}`:'Les poteaux sont à la face du béton.'))}
 function reglerSemelle(){const b=etat.bat;if(!b.ss)return;for(const c of['sl','se']){const s=$('b-'+c).lastElementChild;s.textContent=b[c]?D.pouces(b[c]):'à choisir'}
  const s=bati?semelleChoisie():null,c=bati?semelleCode():null;$('n-semelle').classList.toggle('faux',!!s?.petite);$('n-semelle').textContent=insecable(`Hauteur coulée sur la semelle ; la dalle de 4 po en cache le pied. ${s?s.petite?`Cette semelle est trop petite : ${ditFilante().split('petite, ')[1]}, sur un sol ordinaire.`:'Armature et drainage restent à confirmer.':`Pour un sol ordinaire, le Code demande ${c?`au moins ${c.l} × ${c.ep} po`:'un calcul'}. Armature et drainage restent à confirmer.`}`)}
 $('m-usine').onclick=e=>{const b=e.target.closest('button');if(b)clavier({camion:b.id.slice(2)})};
@@ -2571,7 +2571,7 @@ function feuilleSections(d,haut,T){const A=[...haut('Sections de murs'),[T('Poid
  return{nom:'Sections',largeurs:[18,12,18,18,12,12,34],fige,lignes:A}}
 // La feuille « Panneaux » : chaque morceau et sa taille, puis les feuilles à débiter. Rien quand le plan ne suit pas la commande.
 function feuillePanneaux(X,haut,T){
- const nom=partie().nom,G=[['Murs',X.murs,'Du bord gauche','du bas'],['Plancher',X.plancher,'Du bout gauche','du bord du bas'],['Toit',X.toit]].filter(g=>g[1]);if(!X.sur||!G.length)return[];
+ const nom=partie().nom,G=[['Murs',X.murs,'Du bord gauche','du bas'],['Plancher',X.plancher,'Du bout gauche','du bord du bas'],['Toit',X.toit,'Du bout gauche','du bord du bas']].filter(g=>g[1]);if(!X.sur||!G.length)return[];
  const po=v=>D.pouces(Math.round(v*16)/16),seize=v=>Math.round(v*16)/16,A=[...haut('Panneaux'+(nom?', '+nom:'')),[T('Feuilles de 4 × 8, vues de leur face du dehors. Marques et places : voir le plan de coupe en PDF. Trait de scie de 1/8 po.',10)],[]],tete=l=>A.push(l.map(c=>T(...c))),
   fige=tete([['Partie',2],['Marque',2],['Quantité',11],['Long, po',11],['Large, po',11],['À savoir',2],['Où',2]]);
  for(const[n,g,a,b]of G){const e=g.R.filter(q=>q.P.length===1&&Panneaux.entiere(q.P[0].m)&&!q.P[0].m.no).length;if(e)A.push([n,'Feuille entière',T(e,8),96,48,'','']);
@@ -2841,7 +2841,8 @@ function plans(){
 // Envoyer un plan : la feuille d'envoi du téléphone, sinon le lien est copié, sinon il s'affiche pour être copié à la main.
 const etatPlans=(t,lien)=>{const e=$('pr-etat');e.textContent=insecable(t);if(lien){const i=document.createElement('input');i.readOnly=true;i.value=lien;i.setAttribute('aria-label','Lien du plan');e.append(i);i.focus();i.select()}};
 async function envoyer(id){const p=Projets.liste().find(p=>p.id===id);if(!p?.plan?.forme){etatPlans('Ce plan est encore vide : dessinez d’abord un contour.');return}
- const d=JSON.parse(DEFAUT),u=await Partage.lien({nom:p.nom,de:p.src||p.id,maj:p.src&&p.maj===p.sr?p.sq:p.maj,plan:Object.fromEntries(Object.entries(p.plan).filter(([c,v])=>JSON.stringify(v)!==JSON.stringify(d[c])))});
+ // Le bâtiment part toujours : sans lui, le plan passerait pour un vieux plan, d'avant le recul de la charpente.
+ const d=JSON.parse(DEFAUT),u=await Partage.lien({nom:p.nom,de:p.src||p.id,maj:p.src&&p.maj===p.sr?p.sq:p.maj,plan:Object.fromEntries(Object.entries(p.plan).filter(([c,v])=>c==='bat'||JSON.stringify(v)!==JSON.stringify(d[c])))});
  if(doigts_&&navigator.share)try{await navigator.share({title:p.nom,text:`Plan de charpente « ${p.nom} »`,url:u});return}catch(e){if(e?.name==='AbortError')return}
  try{await navigator.clipboard.writeText(u);etatPlans('Le lien est copié : collez-le dans un courriel ou un message. Le plan voyage dans le lien lui-même.')}catch{etatPlans('Copiez ce lien pour envoyer le plan :',u)}}
 async function recevoirPlan(){const r=seule&&Partage.recu();if(!r)return;history.replaceState(null,'',location.pathname+location.search);
