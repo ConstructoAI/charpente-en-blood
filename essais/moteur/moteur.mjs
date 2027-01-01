@@ -5,7 +5,7 @@ export const image=n=>{const d=path.join(RACINE,"essais","images");fs.mkdirSync(
 export const GENRES=["Dalle","Lisse","Poteau","Huisserie","PetitPoteau","Linteau","Appui","Sabliere","Ferme","PanneauToit","PanneauMur","Pied","Chevron","Aretier","Noue","Faitiere","Blocage","Poutrelle","SousPlancher","Rive","Assise","Poutre","Fondation","Limon","Marche","Contremarche","Palier","CadrePalier","Chevetre","Colonne","Traverse","Bordure"];
 export function charger(chemin,CP=40000){
  const x=new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(chemin)),{}).exports;if(x.__wasm_call_ctors)x.__wasm_call_ctors();
- const al=t=>{const p=x.blood_alloc(t,16)>>>0;if(!p)throw new Error("mémoire");return p},F=(p,n)=>new Float32Array(x.memory.buffer,p,n),U=(p,n)=>new Uint32Array(x.memory.buffer,p,n);
+ const al=t=>{const p=x.blood_alloc(t,16)>>>0;if(!p)throw new Error("mémoire");new Uint8Array(x.memory.buffer,p,t).fill(0);return p},F=(p,n)=>new Float32Array(x.memory.buffer,p,n),U=(p,n)=>new Uint32Array(x.memory.buffer,p,n);
  const t0=al(64);x.c_tailles(t0,5);const T=[...U(t0,5)],pp=al(T[0]*CP);
  // Un tampon par argument : des nombres entrent, le module les lit.
  const tampons=[];const mettre=(k,a,entier)=>{const n=Math.max(a.length,1);let b=tampons[k];if(!b||b.n<n){b={n:Math.max(n,256),p:al(Math.max(n,256)*4)};tampons[k]=b}(entier?U:F)(b.p,a.length).set(a);return[b.p,a.length]};

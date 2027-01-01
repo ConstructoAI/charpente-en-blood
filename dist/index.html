@@ -329,7 +329,8 @@ function ouvrier(port){
   let CP=0,CN=0,x,T,k,n,pp,pr,pn,pv,pi0,pt,np=0,nr=0,cle=-1,cleA='',tache=0,ps=0,cs=0,pi=0,ci=0;
   const canal=new MessageChannel();let reprise;canal.port1.onmessage=()=>reprise();
   const souffle=()=>new Promise(r=>{reprise=r;canal.port2.postMessage(0)});
-  const al=t=>{const p=x.blood_alloc(t,16)>>>0;if(!p)throw new Error('mémoire');return p};
+  // Remis à zéro : le module refuse ce qu'un tampon libéré laisserait dans un tableau.
+  const al=t=>{const p=x.blood_alloc(t,16)>>>0;if(!p)throw new Error('mémoire');new Uint8Array(x.memory.buffer,p,t).fill(0);return p};
   function regler(m){
     if(m.cle!==cle){
       // Les tampons grandissent avec la maison : un nœud pour deux pièces suffit toujours.

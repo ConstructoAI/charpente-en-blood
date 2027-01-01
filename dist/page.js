@@ -68,6 +68,8 @@ for(const h of['n-plan','n-vue'])$(h).onclick=e=>{const b=e.target.closest('butt
 // ── Module Blood de la page ──
 let x,mem,pieces=0,CP=6000,ciel=[10,200,7,17,0],bati=null,cleBati=0,resolu=null;
 const TOUT=0xffffffff,F=(p,n)=>new Float32Array(x.memory.buffer,p,n),U=(p,n)=>new Uint32Array(x.memory.buffer,p,n);
+// Réserve `n` octets, remis à zéro : le module vérifie les tableaux qu'il reçoit et refuse ce qu'un tampon libéré y aurait laissé.
+function reserver(n){const p=x.blood_alloc(n,16)>>>0;if(!p)throw new Error('mémoire');new Uint8Array(x.memory.buffer,p,n).fill(0);return p}
 // Largeurs brutes proposées : porte de 36 po, porte-patio de 6 pi, porte de garage de 9 pi, fenêtre de 48 po, porte intérieure de 30 po.
 const TYPES={porte:[38.5,0],patio:[72.5,0],garage:[111,0],fenetre:[48,36],interieure:[32.5,0]},nomBaie=b=>b.c!=null?'Porte intérieure':b.bas>0?'Fenêtre':b.t==='garage'?'Porte de garage':b.l>60?'Porte-patio':'Porte';
 // Une ouverture qui déborde, en touche une autre ou n'a pas de hauteur est signalée, et le module l'ignore.
@@ -149,7 +151,7 @@ function calculer(){
   const bt=Float32Array.from(K.flatMap(k=>niv[k].bt)),ct=Float32Array.from(K.flatMap(k=>niv[k].ct)),et=Float32Array.from(K.flatMap(k=>niv[k].esc?nombresEsc(k,niv[k].esc.src,niv[k].esc.x,niv[k].esc.y):[]));
   F(mem.b,bt.length).set(bt);F(mem.k,ct.length).set(ct);F(mem.s,et.length).set(et);
   const batir=()=>x.c_batir(...S,...G,mem.b,bt.length,mem.k,ct.length,mem.s,et.length,...O,mem.p,CP,mem.i,90);
-  let np=batir();if(np>CP){x.blood_free(mem.p,mem.tp*CP);CP=np+2000;mem.p=x.blood_alloc(mem.tp*CP,16)>>>0;np=batir()}
+  let np=batir();if(np>CP){x.blood_free(mem.p,mem.tp*CP);CP=np+2000;mem.p=reserver(mem.tp*CP);np=batir()}
   pieces=np;const infos=F(mem.i,90).slice();
   const nt=x.c_toiture(...S,...G,...O,mem.a,300,mem.t,5),toit=[...F(mem.t,5)],lignes=[];
   for(let i=0;i<nt;i++){const v=F(mem.a+i*mem.ta,6),s=U(mem.a+i*mem.ta+24,1)[0];lignes.push([v[0],v[1],v[3],v[4],s])}
@@ -932,7 +934,7 @@ assainir()}
  try{
   const module=await WebAssembly.compile(await(await fetch('charpente.wasm')).arrayBuffer());
   x=new WebAssembly.Instance(module,{}).exports;if(x.__wasm_call_ctors)x.__wasm_call_ctors();
-  const al=n=>x.blood_alloc(n,16)>>>0,t=al(64);x.c_tailles(t,5);const T=[...U(t,5)];
+  const al=reserver,t=al(64);x.c_tailles(t,5);const T=[...U(t,5)];
   mem={tp:T[0],ta:T[4],c:al(2048),g:al(1024),t:al(8192),b:al(65536),k:al(16384),s:al(1024),o:al(128),q:al(440000),i:al(512),e:al(168000),a:al(T[4]*300),p:al(T[0]*CP)};
   if(neuf){x.c_soleil(etat.j,12,mem.t,5);etat.h=Math.round((F(mem.t,5)[3]-1.55)*20)/20}
   montrer();calculer();eclairer();entete_();oublier();const o=etat.o;etat.o='';onglet(o||'plan');titre();await recevoirPlan();horsReseau();
