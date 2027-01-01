@@ -48,8 +48,8 @@ const possible=(s,{g,d,L,ouvertures=[],porteur=true,poches=[]})=>!poches.some(([
 // Où un joint se cale quand on le tire : les poteaux courants, le bord des ouvertures et des poutres. Les autres joints gardent leurs 2 pi.
 function places(mur,entraxe,autres=[]){const l=[];for(let s=entraxe;s<mur.d;s+=entraxe)l.push(s);for(const o of mur.ouvertures||[]){const j=jambage(o.l,mur.porteur??true)+EP;l.push(o.a-j,o.a+o.l+j)}for(const[a,b]of mur.poches||[])l.push(a,b);return[...new Set(l)].filter(s=>possible(s,mur)&&autres.every(a=>Math.abs(a-s)>=24-.01)).sort((a,b)=>a-b)}
 const proche=(l,s)=>l.length?l.reduce((m,v)=>Math.abs(v-s)<Math.abs(m-s)?v:m):null;
-// Ce qui ne va pas dans une section : trop longue, trop haute pour le camion.
-const defauts=(s,{long=LONG,haut=HAUT}={})=>[...(s.long>long+.05?['long']:[]),...(s.haut>haut+.05?['haut']:[])];
+// Ce qui ne va pas dans une section : trop longue, trop haute pour le camion, ou trop haute une fois comptés les panneaux qui dépassent le bois.
+const defauts=(s,{long=LONG,haut=HAUT}={})=>[...(s.long>long+.05?['long']:[]),...(s.haut>haut+.05?['haut']:s.haut+(s.deborde?.[2]||0)+(s.deborde?.[3]||0)>haut+.05?['panneaux']:[])];
 
 const api={LONG,HAUT,BORNES,dessus,nommer,poidsDe,arrondi,decouper,jambage,poches,possible,places,proche,defauts};
 if(typeof module!=='undefined')module.exports=api;else racine.Sections=api;
