@@ -8,7 +8,7 @@ const boite = vm.createContext({ console, Intl }); boite.self = boite; for (cons
 const C = boite.Comparer, N = boite.Normes;
 
 // ── 1. Le Code, niveau par niveau, d'après le tableau 9.23.10.1. ──
-const niveau = (du, e, etages, porteurs = []) => ({ du, poteaux: e && { g: e, etages, max: N.poteaux({ e, etages }) }, porteurs: porteurs.map(([nos, e, etages]) => ({ nos, e, etages, max: N.poteaux({ e, etages, dedans: true }) })) });
+const niveau = (du, e, etages, porteurs = []) => ({ du, poteaux: e && { g: e, etages, max: N.poteaux({ e, etages }) }, porteurs: porteurs.map(([nos, e, etages, toit = false]) => ({ nos, e, etages, toit, max: N.poteaux({ e, etages, dedans: true, toit }) })) });
 const dit = (L, E, h) => { const v = C.juger(L, E, h); return v.etat + " " + v.raisons.join(" / ") };
 const trois = [niveau(" du rez-de-chaussée", 6, 2), niveau(" du 2e étage", 6, 1), niveau(" du 3e étage", 6, 0)];
 verifier("trois étages en 2 × 6 : seul le rez-de-chaussée refuse les 24 po", dit(trois, 24) === "non Murs du contour du rez-de-chaussée : sous deux étages, les poteaux de 2 × 6 vont aux 16 po au plus.", dit(trois, 24));
@@ -18,6 +18,7 @@ verifier("deux étages en 2 × 4 : 16 po sous un étage", dit([niveau(" du rez-d
 verifier("trois étages en 2 × 4 : même les 16 po sont refusés", dit([niveau(" du rez-de-chaussée", 4, 2)], 16) === "non Murs du contour du rez-de-chaussée : sous deux étages, les poteaux de 2 × 4 vont aux 12 po au plus.");
 verifier("un mur porteur du sous-sol suffit à refuser", dit([niveau(" du sous-sol", 0, 0, [[["1", "2"], 4, 2]]), ...trois.slice(1)], 24) === "non Murs porteurs 1 et 2 du sous-sol : sous deux planchers, les poteaux de 2 × 4 vont aux 16 po au plus.", dit([niveau(" du sous-sol", 0, 0, [[["1", "2"], 4, 2]])], 24));
 verifier("une grosseur qui ne suffit pas", /2 × 4 ne suffisent pas, à aucun entraxe/.test(dit([niveau("", 0, 0, [[["1"], 4, 3]])], 12)));
+verifier("un mur porteur qui reçoit aussi le toit : « Toit plus 1 étage », 400 mm ; plus 2 étages, 300 mm en 2 × 4 et 400 mm en 2 × 6", dit([niveau(" du sous-sol", 0, 0, [[["1"], 4, 1, true]])], 24) === "non Mur porteur 1 du sous-sol : sous un plancher et le toit, les poteaux de 2 × 4 vont aux 16 po au plus." && dit([niveau("", 0, 0, [[["1"], 4, 0, true]])], 24) === "oui " && N.poteaux({ e: 4, etages: 2, dedans: true, toit: true }) === 12 && N.poteaux({ e: 6, etages: 2, dedans: true, toit: true }) === 16 && N.poteaux({ e: 4, etages: 1, dedans: true }) === 24, dit([niveau(" du sous-sol", 0, 0, [[["1"], 4, 1, true]])], 24));
 verifier("trop haut pour le tableau : à faire calculer, jamais permis", dit([niveau("", 6, 0)], 24, ["Murs du contour : trop hauts."]) === "calcul Murs du contour : trop hauts." && /^non Murs du contour du rez/.test(dit(trois, 24, ["trop hauts"])));
 verifier("isolant continu : RSI 0,53 aux 600 mm ou plus, 0,70 en deçà", C.isolant(24) === .53 && C.isolant(16) === .7 && C.isolant(12) === .7 && C.isolant(23.6) === .7);
 verifier("les colonnes", C.entraxes(16).join() === "16,24" && C.entraxes(24).join() === "16,24" && C.entraxes(12).join() === "12,16,24");
@@ -73,7 +74,9 @@ const deux = noms.findIndex((_, i) => i === 2), un = 0;
 { const { T } = await comparerPlan("plan aux 12 po", un, "q.E=12"); verifier("plan aux 12 po : trois colonnes, deux offres", T.K.join() === "12,16,24" && T.garder.join() === "16,24" && T.plan === 12, T) }
 await comparerPlan("murs montés en usine", deux, "q.bat.usine=1;q.bat.long=240;q.bat.haut=192");
 await comparerPlan("perte de 5 % et partie affichée", deux, "q.perte={bois:5,panneaux:0,enveloppe:10};q.partie='0'");
-{ const M = await p.evaluate(() => Maisons.LISTE.flatMap((m, i) => Maisons.plan(m).niveaux.some(n => (n.hauts || n.saisis || []).some?.(Boolean)) ? [i] : [])); if (M.length) await comparerPlan("murs à hauteur propre", M[0]) }
+// Le chalet à un versant : son mur du milieu porte les chevrons. Posé sur un mur de sous-sol, il lui amène le toit, et non un plancher seulement.
+{ const { T } = await comparerPlan("mur de sous-sol sous les chevrons", 4, "q.bat.ss=1;q.niveaux[3].cloisons=[{f:[0,.5,1,.5],g:0,c:[1,1],e:3.5,p:1,portes:[]}]"); verifier("il reçoit le toit en plus du plancher : 24 po refusés", /Mur porteur 1 du sous-sol : sous un plancher et le toit, les poteaux de 2 × 4 vont aux 16 po au plus\./.test(net(T.texte)) && !T.garder.includes(24), net(T.texte).slice(0, 400)) }
+{ const { T } = await comparerPlan("le même, écarté du mur du dessus", 4, "q.bat.ss=1;q.niveaux[3].cloisons=[{f:[0,.3,1,.3],g:0,c:[1,1],e:3.5,p:1,portes:[]}]"); verifier("à côté de lui, le plancher seulement", T.r["Selon le Code"][1] === "permis", net(T.texte).slice(0, 400)) }
 
 // ── 4. « Garder », puis « Annuler » ──
 const lirePlan = () => p.evaluate(() => { const q = JSON.parse(localStorage.getItem("charpente-2")); return JSON.stringify(q.etat || q) });

@@ -1300,10 +1300,15 @@ function surOuverture(k){const r=new Map(),N=bati.niv[k];if(k===SS)return r;
  for(const f of bati.dispo){if(!Fermes.maitresse(f)||bati.toits[f.toit].niveau!==k)continue;[f.a,f.b].forEach((p,e)=>{if(f.appui[e]!==-1)return;
   for(const b of N.baies){if(b.hors)continue;const[ux,uy,x0,y0]=axe(b.i,N),w=[p[0]-x0,p[1]-y0],s=w[0]*ux+w[1]*uy;if(Math.abs(w[0]*uy-w[1]*ux)<8&&s>b.a-6&&s<b.a+b.l+6){const c=D.lettre(N.c.noms[b.i])+'|'+(b.bas>0?'d’une fenêtre':'d’une porte');r.set(c,[...r.get(c)||[],f.repere]);break}}})}
  return r}
+// Les murs et les poutres du dedans qui montent jusque sous les chevrons d'un toit d'un seul versant ; `a` : son côté haut.
+function appuisSeule(T,a){const N=bati.niv[T.niveau],le=(x,y)=>(x-a.p[0])*a.u[0]+(y-a.p[1])*a.u[1];
+ return N.Z.filter(z=>{if(!z.ok||!z.porteur&&!z.poutre||Math.abs(z.u[0]*a.n[0]+z.u[1]*a.n[1])>.02||!N.saisis[z.i]||Hauteurs.ecart(N.saisis[z.i],N.sousToit[z.i]||N.saisis[z.i],z.L)[0]>.5)return false;const s=[le(z.x0,z.y0),le(z.x1,z.y1)].sort((p,q)=>p-q);return s[0]<24&&s[1]>a.l-24})}
+// Un mur porteur du niveau `k` reçoit-il le toit ? Celui où s'appuient ces chevrons, et ceux qui le suivent jusqu'au sol, l'un sous l'autre.
+const recoitToit=(z,k)=>bati.toits.some(T=>T.niveau===k&&T.sortes.includes(3)&&hautsDuToit(T).some(a=>appuisSeule(T,a).includes(z)))||(bati.niv[dessus(k)]?.Z||[]).some(w=>w.ok&&w.porteur&&Math.abs(w.u[0]*z.u[1]-w.u[1]*z.u[0])<.01&&Math.abs((z.x0-w.x0)*w.m[0]+(z.y0-w.y0)*w.m[1])<6&&recoitToit(w,dessus(k)));
 // La plus grande portée libre des chevrons d'un toit d'un seul versant, à l'horizontale : d'un mur à l'autre, ou jusqu'à un appui qui monte sous eux.
-function porteeSeule(T){const N=bati.niv[T.niveau],ep=epDe(T.niveau);let libre=0,appuis=0;
- for(const a of hautsDuToit(T)){const prof=(x,y)=>(x-a.p[0])*a.n[0]+(y-a.p[1])*a.n[1],le=(x,y)=>(x-a.p[0])*a.u[0]+(y-a.p[1])*a.u[1],
-   A=N.Z.filter(z=>{if(!z.ok||!z.porteur&&!z.poutre||Math.abs(z.u[0]*a.n[0]+z.u[1]*a.n[1])>.02||!N.saisis[z.i]||Hauteurs.ecart(N.saisis[z.i],N.sousToit[z.i]||N.saisis[z.i],z.L)[0]>.5)return false;const s=[le(z.x0,z.y0),le(z.x1,z.y1)].sort((p,q)=>p-q);return s[0]<24&&s[1]>a.l-24}).map(z=>prof(z.x0,z.y0)).filter(v=>v>12&&v<a.h-12).sort((p,q)=>p-q),
+function porteeSeule(T){const ep=epDe(T.niveau);let libre=0,appuis=0;
+ for(const a of hautsDuToit(T)){const prof=(x,y)=>(x-a.p[0])*a.n[0]+(y-a.p[1])*a.n[1],
+   A=appuisSeule(T,a).map(z=>prof(z.x0,z.y0)).filter(v=>v>12&&v<a.h-12).sort((p,q)=>p-q),
    B=[ep,...A.flatMap(v=>[v-2.75,v+2.75]),a.h-ep];appuis+=A.length;for(let j=0;j<B.length;j+=2)libre=Math.max(libre,B[j+1]-B[j])}
  return{libre,appuis}}
 // Ce que le Code en dit : la charge de neige, la portée permise à un 2 × 10 aux 24 po, et si le toit leur en demande trop.
@@ -1312,14 +1317,14 @@ function jugerSeule(T){const q=porteeSeule(T),S=Normes.neige(etat.ville),m=Norme
 const nomVille=()=>{const v=Normes.VILLES.get(etat.ville);return v?v.nom||'la municipalité saisie':''};
 function constats(K=partie().K){
  const r=[],dire=(g,t,a)=>r.push({g,t,a}),E=etat.E,ville=nomVille();if(!bati||!etat.forme)return r;
- const sous=n=>['un plafond','un plancher','deux planchers','trois planchers'][n],numeros=l=>`Mur${l.length>1?'s':''} porteur${l.length>1?'s':''} ${liste(l.map(z=>String(z.k+1)))}`;
+ const sous=(n,t)=>(t&&!n?'':['un plafond','un plancher','deux planchers','trois planchers'][n])+(t?(n?' et ':'')+'le toit':''),numeros=l=>`Mur${l.length>1?'s':''} porteur${l.length>1?'s':''} ${liste(l.map(z=>String(z.k+1)))}`;
  for(const k of K){const N=bati.niv[k],du=plusieurs()?` du ${NIVEAU[k]}`:'',P=polyDe(k),Z=N.Z.filter(z=>z.ok&&z.porteur);
   if(k!==SS){const n=Math.max(0,...P.map((p,i)=>{if(N.existants[N.c.noms[i]])return 0;const q=P[(i+1)%P.length],l=Math.hypot(q[0]-p[0],q[1]-p[1])||1,u=[(q[0]-p[0])/l,(q[1]-p[1])/l];return etagesSur(k,[(p[0]+q[0])/2-u[1]*12,(p[1]+q[1])/2+u[0]*12])})),g=gros(),m=Normes.poteaux({e:g,etages:n}),h=Normes.hautPoteaux({e:g,etages:n});
    if(poteauDe(k)>h+.01)dire(1,`Murs du contour${du} : des poteaux de ${D.pieds(Math.round(poteauDe(k)*8)/8)}. Le Code s’arrête à ${D.pieds(Math.floor(h))} sans appui : leur section et leur entraxe sont à faire calculer.`,'tableau 9.23.10.1.');
    if(E>m)dire(2,`Murs du contour${du} : sous ${['','un étage','deux étages','trois étages'][n]}, les poteaux de 2 × ${g} vont aux ${m} po au plus. Le plan les met aux ${E} po.${g===4?` Rapprochez-les${E>Normes.poteaux({e:6,etages:n})?'':', ou passez en 2 × 6'}.`:''}`,'tableau 9.23.10.1.')}
-  const serre=new Map();for(const z of Z){const e=z.e===3.5?4:6,n=etagesSur(k,[(z.x0+z.x1)/2,(z.y0+z.y1)/2]),m=Normes.poteaux({e,etages:n,dedans:true});if(!m||E>m){const c=[e,n,m].join();serre.set(c,[...serre.get(c)||[],z])}}
+  const serre=new Map();for(const z of Z){const e=z.e===3.5?4:6,n=etagesSur(k,[(z.x0+z.x1)/2,(z.y0+z.y1)/2]),t=recoitToit(z,k),m=Normes.poteaux({e,etages:n,dedans:true,toit:t});if(!m||E>m){const c=[e,n,m,+t].join();serre.set(c,[...serre.get(c)||[],z])}}
   for(const e of[4,6]){const l=Z.filter(z=>(z.e===3.5?4:6)===e),h=Normes.hautPoteaux({e,dedans:true});if(l.length&&poteauDe(k)>h+.01)dire(1,`${numeros(l)}${du} : des poteaux de 2 × ${e} de ${D.pieds(Math.round(poteauDe(k)*8)/8)}. Le Code s’arrête à ${D.pieds(Math.floor(h))} : à faire calculer.`,'tableau 9.23.10.1.')}
-  for(const[c,l]of serre){const[e,n,m]=c.split(',').map(Number);dire(2,`${numeros(l)}${du} : sous ${sous(n)}, ${m?`les poteaux de 2 × ${e} vont aux ${m} po au plus. Le plan les met aux ${E} po.`:`des poteaux de 2 × ${e} ne suffisent pas : il faut du 2 × 6 aux 12 po.`}`,'tableau 9.23.10.1.')}
+  for(const[c,l]of serre){const[e,n,m,t]=c.split(',').map(Number);dire(2,`${numeros(l)}${du} : sous ${sous(n,t)}, ${m?`les poteaux de 2 × ${e} vont aux ${m} po au plus. Le plan les met aux ${E} po.`:`des poteaux de 2 × ${e} ne suffisent pas : il faut du 2 × 6 aux 12 po.`}`,'tableau 9.23.10.1.')}
   // Au-delà de 8 pi, le linteau est composite ; en deçà, c'est le tableau qui s'arrête avant l'ouverture. Dans les deux cas, chaque mur est nommé.
   const L=[...linteauxDe(k,false),...linteauxDe(k,true)],grands=L.filter(o=>o.b.l>96.01),longs=L.filter(o=>o.b.l<=96.01),mur=({b})=>`${b.c==null?'mur':'mur porteur'} ${b.c==null?D.lettre(N.c.noms[b.i]):b.c+1}`,
    fois=(l,t)=>{const m=new Map();for(const o of l)m.set(t(o),(m.get(t(o))||0)+1);return[...m].map(([t,n])=>t+(n>1?`, ${n} fois`:''))};
@@ -1405,7 +1410,7 @@ function dossier({K,toit,tout,ter}=TOUTE()){
    n=ss?0:Math.max(0,...P.map((p,i)=>{if(N.existants[N.c.noms[i]])return 0;const q=P[(i+1)%P.length],l=Math.hypot(q[0]-p[0],q[1]-p[1])||1;return etagesSur(k,[(p[0]+q[0])/2-(q[1]-p[1])/l*12,(p[1]+q[1])/2+(q[0]-p[0])/l*12])})),
    L=[...(ss?[]:N.baies.filter(o=>!o.hors).map(o=>de(null,o))),...N.portes.filter(o=>!o.hors&&N.Z[o.c].porteur).map(o=>de(N.Z[o.c],o))].map(o=>({...o,max:Math.min(96.01,o.max)})),bons=L.filter(o=>o.b.l<=o.max+.01).sort((p,q)=>p.max-p.b.l-q.max+q.b.l),
    appui=ss&&bati.semelles.some(s=>s.k===SS&&s.C.some(c=>c.origine===Charges.OFFICE)),poutres=N.Z.filter(z=>z.ok&&z.poutre).map(z=>z.pt.h),groupes=new Map();
-  for(const z of Z){const e=z.e===3.5?4:6,m=etages(k,z),c=e+'|'+m;groupes.set(c,[...groupes.get(c)||[],String(z.k+1)])}
+  for(const z of Z){const e=z.e===3.5?4:6,m=etages(k,z),c=[e,m,+recoitToit(z,k)].join('|');groupes.set(c,[...groupes.get(c)||[],String(z.k+1)])}
   return{k,ss,nom:NIVEAU[k],du:plusieurs()?` du ${NIVEAU[k]}`:'',haut:hauteurDedans(k),cote:bati.infos[6+6*k]-sol,existant:N.existants.some(Boolean),
    sousPoutre:ss&&(appui||poutres.length)?hauteurDedans(k)-Math.max(...poutres,appui?9.25:0):null,
    pieces:N.P.pieces.filter(p=>!p.gaine).map(p=>{const q=Pieces.rectangle(p);return{nom:p.nom||'',chambre:chambre_(p),garage:!!p.garage,froid:!!p.froid,aire:p.aire,etroit:Math.min(q.w,q.h),baies:ouvertures(N,Pieces.dehors(p,N))}}),
@@ -1413,7 +1418,7 @@ function dossier({K,toit,tout,ter}=TOUTE()){
    portes:N.portes.filter(o=>!o.hors&&o.n&&!sansPorte(o)).map(o=>{const c=Pieces.deChaque(N.P,o),u=c.map(p=>p&&!p.gaine?Conformite.usage(p.nom):null),placard=c.some(p=>!p||p.gaine||/garde-robe|placard|rangement|penderie|lingerie/i.test(p.nom));const bain=!placard&&u.some(q=>q?.bain),q=c[1-c.findIndex((p,i)=>bain?u[i]?.bain:p&&chambre_(p))],v=q&&Conformite.usage(q.nom),r=v?.corridor&&Pieces.rectangle(q);
     return{n:o.n,chambre:!placard&&c.some(p=>p&&chambre_(p))&&!u.some(q=>q?.bain)&&!c.every(p=>p&&chambre_(p)),bain,sur:v?{cle:k+'/'+N.P.pieces.indexOf(q),nom:q.nom,du:plusieurs()?` du ${NIVEAU[k]}`:'',large:r?Math.min(r.w,r.h)-1:v.bain||chambre_(q)?0:null}:null}}),
    poteaux:ss||!P.some((_,i)=>!N.existants[N.c.noms[i]])?null:{g,n:metre(contourDe(k))(2)[0],etages:n,max:Normes.poteaux({e:g,etages:n}),h,hMax:Normes.hautPoteaux({e:g,etages:n})},
-   porteurs:[...groupes].map(([c,nos])=>{const[e,m]=c.split('|').map(Number);return{nos,e,etages:m,max:Normes.poteaux({e,etages:m,dedans:true}),h,hMax:Normes.hautPoteaux({e,dedans:true})}}),
+   porteurs:[...groupes].map(([c,nos])=>{const[e,m,t]=c.split('|').map(Number);return{nos,e,etages:m,toit:!!t,max:Normes.poteaux({e,etages:m,dedans:true,toit:!!t}),h,hMax:Normes.hautPoteaux({e,dedans:true})}}),
    linteaux:{n:L.length,bons:bons.length,pire:bons[0]&&{l:bons[0].b.l,max:bons[0].max,mur:bons[0].z?`mur porteur ${bons[0].z.k+1}`:`mur ${pos(N,bons[0].b.i)}`}},
    plancher:sorteDe(k)?{n:N.poutrelles.length,doubles:jumelees(k).size,portee:porteeMax(k),chevetre:Math.max(0,...N.chevetres.map(c=>Math.max(c.x1-c.x0,c.y1-c.y0))),appui:appuisCourts(k).length?null:epDe(k)-1.1875}:null,portesPar:sorteDe(k)?Z.map(z=>({no:String(z.k+1),soutenu:!!soutenu(z,k)})):[],
    esc:E&&{large:E.large,r:E.r,giron:E.giron,n:E.n,volees:E.volees.map(v=>v.n),vers:NIVEAU[dessus(k)],palier:E.palier&&[E.palier.x1-E.palier.x0+(E.volees[0].u[0]?.75:0),E.palier.y1-E.palier.y0+(E.volees[0].u[1]?.75:0)]},

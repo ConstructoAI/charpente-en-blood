@@ -13,7 +13,7 @@ const entraxes=E=>E<16?[E,16,24]:[16,24];
 function juger(niveaux,E,hauts=[]){
  const refus=niveaux.flatMap(n=>[
   ...(n.poteaux&&E>n.poteaux.max?[{qui:`Murs du contour${n.du}`,sous:['','un étage','deux étages','trois étages'][Math.min(3,n.poteaux.etages)],e:n.poteaux.g,max:n.poteaux.max}]:[]),
-  ...n.porteurs.filter(o=>E>o.max).map(o=>({qui:`Mur${o.nos.length>1?'s':''} porteur${o.nos.length>1?'s':''} ${liste(o.nos)}${n.du}`,sous:['un plafond','un plancher','deux planchers','trois planchers'][Math.min(3,o.etages)],e:o.e,max:o.max}))])
+  ...n.porteurs.filter(o=>E>o.max).map(o=>({qui:`Mur${o.nos.length>1?'s':''} porteur${o.nos.length>1?'s':''} ${liste(o.nos)}${n.du}`,sous:[o.toit&&!o.etages?'':['un plafond','un plancher','deux planchers','trois planchers'][Math.min(3,o.etages)],o.toit?'le toit':''].filter(Boolean).join(' et '),e:o.e,max:o.max}))])
   .map(r=>`${r.qui} : ${r.sous?`sous ${r.sous}, `:''}${r.max?`les poteaux de 2 × ${r.e} vont aux ${r.max} po au plus.`:`des poteaux de 2 × ${r.e} ne suffisent pas, à aucun entraxe.`}`);
  return{etat:refus.length?'non':hauts.length?'calcul':'oui',raisons:refus.length?refus:hauts}}
 
