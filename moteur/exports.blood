@@ -58,7 +58,7 @@ fn depart_de(niv: Vec<Niveau>, source: u32) -> u64 {
 pub fn c_proposer_baies(contour: [f32], pignons: [u32], options: [f32], niveau: u32, mut sortie: [f32]) -> u32 {
     let r = lire_reglages(options)
     let c = cotes(contour, pignons)
-    let b = if niveau == SOUS_SOL { proposer_fenetres_ss(c, r.haut_beton(), r.ep_beton) } else { proposer_baies(c, niveau > 0) }
+    let b = if niveau == SOUS_SOL { proposer_fenetres_ss(c, r.haut_beton(), r.ep_beton) } else { proposer_dans(c, niveau > 0, r.plan.ep) }
     let n = std.num.min(b.len(), sortie.len() / 4)
     for i in 0..n {
         sortie[i * 4] = (b[i].mur % PAR_NIVEAU).to_f32()
@@ -128,14 +128,15 @@ fn lire_escaliers(l: [f32]) -> Vec<Escalier> {
 /// débords aux égouts et aux pignons ; plancher des étages, nombre de niveaux, sens des poutrelles de chacun ;
 /// sous-sol, hauteur et épaisseur du béton, partie hors du sol ; longueur des poteaux du deuxième, puis du troisième niveau ;
 /// enfin, si le tableau compte 28 nombres : côtés du contour propre à chaque niveau, pente des toits bas, côtés du contour du toit principal,
-/// recul des fermes maîtresses de croupe. Au-delà, des enregistrements de cinq nombres : voir `regler_poutres`.
+/// recul des fermes maîtresses de croupe, épaisseur des murs du contour (3,5 : des 2 × 4 ; tout autre nombre : des 2 × 6). Au-delà, des
+/// enregistrements de cinq nombres : voir `regler_poutres` et `lire_conduit`.
 fn lire_reglages(o: [f32]) -> Reglages {
     let plus = o.len() >= 28
     Reglages {
         nombres: if plus { [o[20].to_u32(), o[21].to_u32(), o[22].to_u32(), o[23].to_u32()] } else { [0, 0, 0, 0] },
         pente_basse: if plus { o[24] } else { 0.0 }, nombre_toit: if plus { o[25].to_u32() } else { 0 }, recul: if plus { o[26] } else { 0.0 },
-        plan: Plan { poteau: o[0], entraxe: o[1], pente: o[2], egout: o[7], rive: o[8] },
-        f: Plancher { sorte: o[3].to_u32(), prof: o[4], entraxe: o[5], sens: o[11].to_u32(), portee: o[6] },
+        plan: Plan { poteau: o[0], entraxe: o[1], pente: o[2], egout: o[7], rive: o[8], ep: if plus && o[27] == L4 { L4 } else { L6 } },
+        f: Plancher { sorte: o[3].to_u32(), prof: o[4], entraxe: o[5], sens: o[11].to_u32(), portee: o[6], conduit: lire_conduit(o) },
         etages: o[9].to_u32(), niveaux: o[10].to_u32(), sens: [o[11].to_u32(), o[12].to_u32(), o[13].to_u32()],
         sous_sol: o[14] > 0.5, beton: o[15], ep_beton: o[16], hors_sol: o[17], poteaux: [o[0], o[18], o[19]],
     }
@@ -151,7 +152,7 @@ pub fn c_charges(contour: [f32], pignons: [u32], baies: [f32], cloisons: [f32], 
     let niv = lire_niveaux(contour, pignons, r)
     let l = lire_cloisons(cloisons)
     regler_poutres(mut l, options, [niv[0].c.len().to_u32(), niv[1].c.len().to_u32(), niv[2].c.len().to_u32(), niv[3].c.len().to_u32()])
-    let m = batir(contour, pignons, lire_baies(baies), l, lire_escaliers(escaliers), r, lire_saisies(options))
+    let m = batir_en_sections(contour, pignons, lire_baies(baies), l, lire_escaliers(escaliers), r, lire_saisies(options), lire_coupes(options))
     let n: u64 = 0
     for q in m.charges {
         if (n + 1) * 10 <= sortie.len() {
@@ -163,8 +164,10 @@ pub fn c_charges(contour: [f32], pignons: [u32], baies: [f32], cloisons: [f32], 
     n.to_u32()
 }
 
-/// Bâtit la maison. `infos` reçoit : largeur, profondeur, faîte, terrain, sous-sol, plus grand débord du toit ; puis, pour chacun
-/// des quatre niveaux, son plancher, sa lampe (x, y), son cœur (x, y, dégagement) ; puis le début et la fin de chaque étape.
+/// Bâtit la maison, puis ses terrasses. `infos` reçoit : largeur, profondeur, faîte, terrain, sous-sol, plus grand débord du toit ; puis, pour
+/// chacun des quatre niveaux, son plancher, sa lampe (x, y), son cœur (x, y, dégagement) ; puis le début et la fin de chaque étape. S'il a
+/// 97 places, viennent ensuite les terrasses, des zéros s'il n'y en a pas : début et fin de leur pose, leur boîte (x0, y0, x1, y1), leur dessus.
+/// S'il en a davantage : le nombre de joints des murs préfabriqués, puis le mur et la place de chacun.
 @export("c_batir")
 pub fn c_batir(
     contour: [f32], pignons: [u32], baies: [f32], cloisons: [f32], escaliers: [f32], options: [f32], mut pieces: [Piece], mut infos: [f32],
@@ -174,7 +177,7 @@ pub fn c_batir(
     let l = lire_cloisons(cloisons)
     regler_poutres(mut l, options, [niv[0].c.len().to_u32(), niv[1].c.len().to_u32(), niv[2].c.len().to_u32(), niv[3].c.len().to_u32()])
     let e = lire_escaliers(escaliers)
-    let m = batir(contour, pignons, lire_baies(baies), l, e, r, lire_saisies(options))
+    let m = batir_en_sections(contour, pignons, lire_baies(baies), l, e, r, lire_saisies(options), lire_coupes(options))
     let n = std.num.min(m.pieces.len(), pieces.len())
     let haut: f32 = 0.0
     for i in 0..n {
@@ -201,7 +204,63 @@ pub fn c_batir(
         infos[30 + i * 2] = m.quand[i].0
         infos[31 + i * 2] = m.quand[i].1
     }
-    m.pieces.len().to_u32()
+    let terrasses = tracer_terrasses(niv, r, options)
+    let dehors: Vec<Piece> = []
+    lever_terrasses(mut dehors, terrasses)
+    for i in 0..dehors.len() { if m.pieces.len() + i < pieces.len() { pieces[m.pieces.len() + i] = dehors[i] } }
+    if infos.len() >= 97 { for i in 90..97u64 { infos[i] = 0.0 } }
+    if boite_des_terrasses(terrasses) is .Some(b) {
+        if infos.len() >= 97 {
+            for i in 0..2u64 { infos[90 + i] = TEMPS_TERRASSE[i] }
+            for i in 0..5u64 { infos[92 + i] = b[i] }
+        } else { infos[5] = std.f32.max(infos[5], std.f32.max(std.f32.max(-b[0], -b[1]), std.f32.max(b[2] - x, b[3] - y))) }
+    }
+    if infos.len() > 97 {
+        infos[97] = m.joints.len().to_f32()
+        for i in 0..m.joints.len() {
+            if 100 + i * 2 > infos.len() { break }
+            infos[98 + i * 2] = m.joints[i].mur.to_f32()
+            infos[99 + i * 2] = m.joints[i].s
+        }
+    }
+    (m.pieces.len() + dehors.len()).to_u32()
+}
+
+/// Les terrasses que `c_batir` bâtit pour les mêmes tableaux, et ce qui les gêne : voir MOTEUR.md. `baies`, comme pour `c_batir`, peut manquer : rien
+/// n'est alors dit des portes ni des fenêtres. Rend combien de nombres il faut, même si la place manque.
+@export("c_terrasses")
+pub fn c_terrasses(contour: [f32], pignons: [u32], options: [f32], mut sortie: [f32], baies: [f32]) -> u32 {
+    let r = lire_reglages(options)
+    let niv = lire_niveaux(contour, pignons, r)
+    let l = tracer_terrasses(niv, r, options)
+    if l.len() == 0 { return 0 }
+    signaler(mut l, niv, r, couverts(niv, r), lire_baies(baies))
+    let n: u64 = 0
+    for t in l {
+        for x in t.nombres(niv, r) {
+            if n < sortie.len() { sortie[n] = x }
+            n += 1
+        }
+    }
+    n.to_u32()
+}
+
+/// Le bois et les appuis des terrasses, pour les numéros de `de` à `a` exclu. Cinq nombres par groupe de pièces pareilles : genre, épaisseur et largeur
+/// nominales, longueur de coupe, nombre. Rend le nombre de groupes, même si la place manque.
+@export("c_bois")
+pub fn c_bois(pieces: [Piece], de: u32, a: u32, mut sortie: [f32]) -> u32 {
+    let l = bois_de_terrasse(pieces, de, a)
+    for i in 0..std.num.min(l.len(), sortie.len() / 5) { for j in 0..5u64 { sortie[i * 5 + j] = l[i][j] } }
+    l.len().to_u32()
+}
+
+/// Ce bois dans les longueurs du commerce. Dix nombres par section : épaisseur et largeur nominales, pieds linéaires, PMP, pièces de 8, 10, 12, 14 et
+/// 16 pi, puis pièces plus longues. Rend le nombre de sections, même si la place manque.
+@export("c_achat_bois")
+pub fn c_achat_bois(pieces: [Piece], de: u32, a: u32, mut sortie: [f32]) -> u32 {
+    let l = achat_de_terrasse(pieces, de, a)
+    for i in 0..std.num.min(l.len(), sortie.len() / 10) { for j in 0..10u64 { sortie[i * 10 + j] = l[i][j] } }
+    l.len().to_u32()
 }
 
 @export("c_assembler")
@@ -219,7 +278,8 @@ pub fn c_finir(
     cloisons: [f32], escaliers: [f32],
 ) -> u32 {
     let r = lire_reglages(options)
-    let l = finir(pieces, lire_niveaux(contour, pignons, r), lire_baies(baies), sortes, r, lire_choix(choix), lire_cloisons(cloisons), lire_escaliers(escaliers))
+    let niv = lire_niveaux(contour, pignons, r)
+    let l = finir(pieces, niv, lire_baies(baies), sortes, r, lire_choix(choix), lire_cloisons(cloisons), lire_escaliers(escaliers), tracer_terrasses(niv, r, options))
     for i in 0..std.num.min(l.len(), sortie.len()) { sortie[i] = l[i] }
     l.len().to_u32()
 }
@@ -283,7 +343,8 @@ pub fn c_achat(pieces: [Piece], nominal: u32, partie: u32, de: u32, a: u32, mut 
 }
 
 /// Le plancher d'un niveau : les poutrelles, une par portée, puis les appuis à prévoir, trois nombres chacun (en travers, départ,
-/// arrivée) ; enfin les chevêtres, quatre nombres chacun (rectangle vu de dessus).
+/// arrivée) ; enfin les chevêtres, quatre nombres chacun (rectangle vu de dessus). Si `nombres` a quatre places : ensuite, pour chaque poutrelle,
+/// le milieu de son ouverture pour les conduits, mesuré comme son départ, ou -1.
 @export("c_poutrelles")
 pub fn c_poutrelles(contour: [f32], cloisons: [f32], escaliers: [f32], options: [f32], niveau: u32, mut sortie: [f32], mut nombres: [u32]) {
     let rien: Vec<u32> = []
@@ -291,7 +352,7 @@ pub fn c_poutrelles(contour: [f32], cloisons: [f32], escaliers: [f32], options: 
     let appuis = qui_portent(lire_cloisons(cloisons), lire_saisies(options), r, cotes_des_niveaux(r, contour.len() / 2))
     let (c, f) = (cotes(contour, rien), r.plancher(niveau))
     let s = solivage(c, f, tremies(r, lire_escaliers(escaliers), niveau), porteurs_sous(r, appuis, niveau))
-    let a_prevoir = s.a_prevoir(f, interieur_de(c, if niveau == 0 && r.sous_sol { r.ep_beton } else { L6 }))
+    let a_prevoir = s.a_prevoir(f, interieur_de(c, if niveau == 0 && r.sous_sol { r.ep_beton } else { r.plan.ep }))
     let k: u64 = 0
     for groupe in 0..2u32 {
         let n: u32 = 0
@@ -316,6 +377,15 @@ pub fn c_poutrelles(contour: [f32], cloisons: [f32], escaliers: [f32], options: 
         n += 1
     }
     nombres[2] = n
+    if nombres.len() < 4 { return }
+    n = 0
+    for q in s.conduits {
+        if k >= sortie.len() { break }
+        sortie[k] = if q is .Some(x) { x } else { -1.0 }
+        k += 1
+        n += 1
+    }
+    nombres[3] = n
 }
 
 /// L'escalier calculé : hauteur, contremarches, hauteur de chacune, giron, largeur, volées, hauteur du palier, limons par volée,
@@ -531,20 +601,21 @@ fn cadrer(
     // Recul juste suffisant pour que la maison tienne dans le cadre, quel que soit le tour.
     let cible = v3(longueur * 0.5, profondeur * 0.5, faite * 0.58)
     let dist: f32 = 0.0
+    // La boîte de la maison, et celle des terrasses s'il y en a.
+    let boites: Vec<[f32; 6]> = [[-infos[5], longueur + infos[5], -infos[5], profondeur + infos[5], infos[3] + EP_DALLE, faite * 0.9]]
+    if infos.len() >= 97 && infos[91] > 0.0 { boites.push([infos[92], infos[94], infos[93], infos[95], infos[3] + EP_DALLE, infos[96]]) }
     for k in 0..16u32 {
         let (sk, ck) = std.f32.sin_cos(k.to_f32() * std.f32.TAU / 16.0)
         let f = v3(-sk * cs, ck * cs, -ss)
         let r = f.croix(v3(0.0, 0.0, 1.0)).unitaire()
         let u = r.croix(f)
-        for c in 0..8u32 {
-            let coin = v3(
-                if c & 1 == 0 { -infos[5] } else { longueur + infos[5] },
-                if c & 2 == 0 { -infos[5] } else { profondeur + infos[5] },
-                if c & 4 == 0 { infos[3] + EP_DALLE } else { faite * 0.9 },
-            ).moins(cible)
-            let z = coin.scalaire(f)
-            dist = std.f32.max(dist, std.f32.abs(coin.scalaire(r)) / (0.95 * tx) - z)
-            dist = std.f32.max(dist, std.f32.abs(coin.scalaire(u)) / ((if cadrage == 2 { 0.82 } else { 0.80 }) * ty) - z)
+        for b in boites {
+            for c in 0..8u32 {
+                let coin = v3(if c & 1 == 0 { b[0] } else { b[1] }, if c & 2 == 0 { b[2] } else { b[3] }, if c & 4 == 0 { b[4] } else { b[5] }).moins(cible)
+                let z = coin.scalaire(f)
+                dist = std.f32.max(dist, std.f32.abs(coin.scalaire(r)) / (0.95 * tx) - z)
+                dist = std.f32.max(dist, std.f32.abs(coin.scalaire(u)) / ((if cadrage == 2 { 0.82 } else { 0.80 }) * ty) - z)
+            }
         }
     }
     v.oeil = cible.moins(vers.fois(dist))

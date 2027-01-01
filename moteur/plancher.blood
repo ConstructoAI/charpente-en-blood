@@ -30,6 +30,8 @@ pub struct Plancher {
     pub sens: u32
     /// Portée permise, en pouces.
     pub portee: f32
+    /// Largeur de l'ouverture des poutrelles ajourées pour les conduits ; 0 : aucune.
+    pub conduit: f32 = 0.0
 }
 
 /// Demi-largeur d'une poutrelle.
@@ -48,8 +50,8 @@ pub struct Carre { pub x0: f32, pub y0: f32, pub x1: f32, pub y1: f32 }
 @inline fn carre_tourne(sens: u32, s0: f32, s1: f32, p0: f32, p1: f32) -> Carre { if sens == 0 { Carre { x0: s0, y0: p0, x1: s1, y1: p1 } } else { Carre { x0: p0, y0: s0, x1: p1, y1: s1 } } }
 
 /// La charpente d'un plancher : poutrelles, appuis à prévoir, et ce qui ferme les bouts des trémies, un chevêtre ou, le long d'une ligne
-/// d'appui, une solive de rive.
-pub struct Solivage { pub poutrelles: Vec<Portee>, pub appuis: Vec<Portee>, pub chevetres: Vec<Carre>, pub rives: Vec<Carre> }
+/// d'appui, une solive de rive. `conduits` : pour chaque poutrelle, le milieu de son ouverture, mesuré comme son départ, ou rien.
+pub struct Solivage { pub poutrelles: Vec<Portee>, pub conduits: Vec<Option<f32>>, pub appuis: Vec<Portee>, pub chevetres: Vec<Carre>, pub rives: Vec<Carre> }
 
 /// Coordonnées (le long, en travers) d'un point selon le sens des poutrelles.
 @inline fn tourner(sens: u32, x: f32, y: f32) -> (f32, f32) { if sens == 0 { (x, y) } else { (y, x) } }
@@ -165,13 +167,13 @@ fn oter(l: Vec<(f32, f32)>, a: f32, b: f32) -> Vec<(f32, f32)> {
     out
 }
 
-/// Une poutre de 4 1/2 po tient sous le mur de l'étage, entre ces deux profondeurs.
-const POUTRE_DE: f32 = 0.5
-const POUTRE_A: f32 = 5.0
+/// Une poutre de 4 1/2 po se centre sous le mur de l'étage, épais de `ep` : entre ces deux profondeurs. Sous un mur en 2 × 4, elle en
+/// dépasse d'un demi-pouce de chaque côté.
+fn sous_le_mur(ep: f32) -> (f32, f32) { ((ep - LARGE_POUTRE) * 0.5, (ep + LARGE_POUTRE) * 0.5) }
 
 /// Les portions d'un mur de l'étage sans appui dessous : ni mur du contour à moins de 6 po, ni mur porteur intérieur. Ce qui sort du niveau
-/// du dessous est en porte-à-faux et ne reçoit pas de poutre.
-fn sans_appui(a: Cote, bas: Vec<Cote>, creux: Vec<Cote>, porteurs: Vec<Cloison>) -> Vec<(f32, f32)> {
+/// du dessous est en porte-à-faux et ne reçoit pas de poutre. `ep` : l'épaisseur des murs du contour.
+fn sans_appui(a: Cote, bas: Vec<Cote>, creux: Vec<Cote>, porteurs: Vec<Cloison>, ep: f32) -> Vec<(f32, f32)> {
     let l: Vec<(f32, f32)> = [(0.0, a.long)]
     for b in bas {
         if std.f32.abs(a.ux * b.uy - a.uy * b.ux) > 0.01 || a.ux * b.ux + a.uy * b.uy < 0.0 { continue }
@@ -181,9 +183,10 @@ fn sans_appui(a: Cote, bas: Vec<Cote>, creux: Vec<Cote>, porteurs: Vec<Cloison>)
     for w in porteurs {
         let (s0, t0) = a.mesurer(w.x0, w.y0)
         let (s1, t1) = a.mesurer(w.x1, w.y1)
-        if std.f32.abs(t1 - t0) < 0.02 * std.f32.abs(s1 - s0) && std.f32.abs((t0 + t1) * 0.5 - L6 * 0.5) <= BANDE { l = oter(l, std.f32.min(s0, s1), std.f32.max(s0, s1)) }
+        if std.f32.abs(t1 - t0) < 0.02 * std.f32.abs(s1 - s0) && std.f32.abs((t0 + t1) * 0.5 - ep * 0.5) <= BANDE { l = oter(l, std.f32.min(s0, s1), std.f32.max(s0, s1)) }
     }
-    for t in [POUTRE_DE, POUTRE_A] {
+    let (de, jusqu_a) = sous_le_mur(ep)
+    for t in [de, jusqu_a] {
         let (x, y) = a.point(0.0, t)
         l = communs(l, portions_dedans(creux, x, y, a.ux, a.uy, a.long))
     }
@@ -193,16 +196,19 @@ fn sans_appui(a: Cote, bas: Vec<Cote>, creux: Vec<Cote>, porteurs: Vec<Cloison>)
 }
 
 /// Porte les murs d'un étage en retrait : une poutre sous les poutrelles, à l'aplomb de chaque portion sans appui, et une colonne sous chaque
-/// coin qui ne tombe sur rien. `bas` : le contour du niveau du dessous ; `chute` : la hauteur d'un plancher à l'autre.
-pub fn porter(mut out: Vec<Piece>, c: Vec<Cote>, bas: Vec<Cote>, porteurs: Vec<Cloison>, f: Plancher, no: u32, chute: f32) {
+/// coin qui ne tombe sur rien. `bas` : le contour du niveau du dessous ; `chute` : la hauteur d'un plancher à l'autre ; `ep` : l'épaisseur
+/// des murs du contour. Là où ces poutres dépassent du mur vers l'intérieur, rend la profondeur où les autres poutres du plancher s'arrêtent,
+/// côté par côté ; sinon, une liste vide : elles s'arrêtent au mur.
+pub fn porter(mut out: Vec<Piece>, c: Vec<Cote>, bas: Vec<Cote>, porteurs: Vec<Cloison>, f: Plancher, no: u32, chute: f32, ep: f32) -> Vec<f32> {
     let zb = -EP_PLANCHER - f.prof
     let etape = no * PAR_ETAGE
-    let creux = interieur_de(bas, L6)
+    let creux = interieur_de(bas, ep)
+    let (de, jusqu_a) = sous_le_mur(ep)
     let n = c.len()
     let libres: Vec<Vec<(f32, f32)>> = []
     for a in c {
         let rien: Vec<(f32, f32)> = []
-        libres.push(if a.butee == .Existant { rien } else { sans_appui(a, bas, creux, porteurs) })
+        libres.push(if a.butee == .Existant { rien } else { sans_appui(a, bas, creux, porteurs, ep) })
     }
     let rang: u32 = 0
     for i in 0..n {
@@ -214,9 +220,12 @@ pub fn porter(mut out: Vec<Piece>, c: Vec<Cote>, bas: Vec<Cote>, porteurs: Vec<C
             let sinus = c[h].ux * a.uy - c[h].uy * a.ux
             if g < 0.01 && sinus > 0.1 {
                 let cosinus = c[h].ux * a.ux + c[h].uy * a.uy
-                g = (POUTRE_A + 0.06 - (if cosinus > 0.0 { POUTRE_DE } else { POUTRE_A }) * cosinus) / sinus
+                g = (jusqu_a + 0.06 - (if cosinus > 0.0 { de } else { jusqu_a }) * cosinus) / sinus
                 // Un mur porteur occupe toute l'épaisseur du coin.
-                if !atteint_le_bout(libres[h], c[h].long) { g += L6 - POUTRE_A }
+                if !atteint_le_bout(libres[h], c[h].long) { g += ep - jusqu_a }
+            } else if g < 0.01 && sinus < -0.1 && de < 0.0 && atteint_le_bout(libres[h], c[h].long) {
+                // À un angle rentrant, deux poutres plus larges que leur mur se toucheraient par le dehors.
+                g = (0.06 - de * (1.0 - c[h].ux * a.ux - c[h].uy * a.uy)) / -sinus
             }
             if d > a.long - 0.01 {
                 let apres = c[j]
@@ -224,14 +233,14 @@ pub fn porter(mut out: Vec<Piece>, c: Vec<Cote>, bas: Vec<Cote>, porteurs: Vec<C
                 let c2 = a.ux * apres.ux + a.uy * apres.uy
                 let coin = libres[j].len() > 0 && libres[j][0].0 < 0.01
                 if s2 > 0.1 {
-                    d = a.long - (POUTRE_DE - (if c2 > 0.0 { POUTRE_DE } else { POUTRE_A }) * c2) / s2
-                    if !coin { d = std.f32.min(d, a.long - (L6 + 0.06 - (if c2 > 0.0 { POUTRE_DE } else { POUTRE_A }) * c2) / s2) }
+                    d = a.long - (de - (if c2 > 0.0 { de } else { jusqu_a }) * c2) / s2
+                    if !coin { d = std.f32.min(d, a.long - (ep + 0.06 - (if c2 > 0.0 { de } else { jusqu_a }) * c2) / s2) }
                 } else if s2 < -0.1 && coin && a_angle_droit(a, apres) {
-                    let (x, y) = a.point(a.long + POUTRE_A, (POUTRE_DE + POUTRE_A) * 0.5)
-                    if dedans(creux, x, y) { d = a.long + POUTRE_A }
+                    let (x, y) = a.point(a.long + jusqu_a, (de + jusqu_a) * 0.5)
+                    if dedans(creux, x, y) { d = a.long + jusqu_a }
                 }
                 if coin {
-                    let (x, y) = a.point(d - (POUTRE_A - POUTRE_DE) * 0.5, (POUTRE_DE + POUTRE_A) * 0.5)
+                    let (x, y) = a.point(d - (jusqu_a - de) * 0.5, (de + jusqu_a) * 0.5)
                     let q = colonne(x, y, -chute, zb - L10, etape, rang)
                     q.mur = PLANCHERS + no
                     out.push(q)
@@ -239,7 +248,7 @@ pub fn porter(mut out: Vec<Piece>, c: Vec<Cote>, bas: Vec<Cote>, porteurs: Vec<C
             }
             if d - g < 6.0 { continue }
             let p = Plan2 { o: v3(a.x, a.y, 0.0), u: v3(a.ux, a.uy, 0.0), e: v3(-a.uy, a.ux, 0.0) }
-            let q = planche(p, [g, d, d, g], [zb - L10, zb - L10, zb, zb], POUTRE_DE, POUTRE_A, .Poutre, 0, etape, rang)
+            let q = planche(p, [g, d, d, g], [zb - L10, zb - L10, zb, zb], de, jusqu_a, .Poutre, 0, etape, rang)
             q.longueur = d - g
             q.fil = v3(a.ux, a.uy, 0.0)
             q.mur = PLANCHERS + no
@@ -247,6 +256,9 @@ pub fn porter(mut out: Vec<Piece>, c: Vec<Cote>, bas: Vec<Cote>, porteurs: Vec<C
             rang += 1
         }
     }
+    let faces: Vec<f32> = []
+    if jusqu_a > ep { for i in 0..n { faces.push(if c[i].butee == .Existant { 0.0 } else if libres[i].len() > 0 { jusqu_a + 0.06 } else { ep }) } }
+    faces
 }
 
 /// Vrai si la dernière portion d'une liste va jusqu'à `long`.
@@ -594,7 +606,9 @@ pub fn solivage(c: Vec<Cote>, f: Plancher, trous: Vec<Carre>, porteurs: Vec<Cloi
     }
     for d in doubles { out.push(d) }
     if doubles.len() > 0 { out.sort_by { a, b => if a.p < b.p { Ordering.Less } else if a.p > b.p { Ordering.Greater } else if a.a < b.a { Ordering.Less } else if a.a > b.a { Ordering.Greater } else { Ordering.Equal } } }
-    Solivage { poutrelles: out, appuis, chevetres: fermer(c, f, trous, bords, false), rives: fermer(c, f, trous, bords, true) }
+    let chevetres = fermer(c, f, trous, bords, false)
+    let conduits = aligner_conduits(f, out, appuis, porteurs, chevetres)
+    Solivage { poutrelles: out, conduits, appuis, chevetres, rives: fermer(c, f, trous, bords, true) }
 }
 
 /// Les appuis que le plancher demande vraiment. Une poutrelle couchée au-dessus d'un mur y porte d'un bout à l'autre : elle n'en demande un
@@ -654,8 +668,8 @@ fn repere_de(f: Plancher, r: Portee) -> Plan2 {
     if f.sens == 0 { Plan2 { o: v3(0.0, r.p, 0.0), u: v3(1.0, 0.0, 0.0), e: v3(0.0, 1.0, 0.0) } } else { Plan2 { o: v3(r.p, 0.0, 0.0), u: v3(0.0, 1.0, 0.0), e: v3(1.0, 0.0, 0.0) } }
 }
 
-/// Dresse une poutrelle. La première membrure porte sa longueur : elle seule est comptée.
-fn poser_poutrelle(mut out: Vec<Piece>, f: Plancher, r: Portee, etape: u32, rang: u32) {
+/// Dresse une poutrelle. La première membrure porte sa longueur : elle seule est comptée. `conduit` : le milieu de son ouverture, s'il y en a une.
+fn poser_poutrelle(mut out: Vec<Piece>, f: Plancher, r: Portee, conduit: Option<f32>, etape: u32, rang: u32) {
     let p = repere_de(f, r)
     let zh = -EP_PLANCHER
     let zb = zh - f.prof
@@ -670,31 +684,46 @@ fn poser_poutrelle(mut out: Vec<Piece>, f: Plancher, r: Portee, etape: u32, rang
         out.push(planche(p, [a, b, b, a], [zb + EP, zb + EP, zh - EP, zh - EP], -0.1875, 0.1875, .Poutrelle, 0, etape, rang))
         return
     }
-    // Deux montants d'extrémité, puis des diagonales qui se rejoignent sur les membrures.
-    let zi = zb + EP
-    let zs = zh - EP
-    let h = zs - zi
-    out.push(planche(p, [a, a + EP, a + EP, a], [zi, zi, zs, zs], -demi, demi, .Poutrelle, 0, etape, rang))
-    out.push(planche(p, [b - EP, b, b, b - EP], [zi, zi, zs, zs], -demi, demi, .Poutrelle, 0, etape, rang))
-    let l = b - a - 2.0 * EP
+    // Un montant à chaque bout, et de chaque côté de l'ouverture ; puis les diagonales.
+    let montants: Vec<(f32, f32)> = [(a, a + EP), (b - EP, b)]
+    let bord = f.conduit * 0.5 + EP
+    if conduit is .Some(x) {
+        montants.push((x - bord, x - bord + EP))
+        montants.push((x + bord - EP, x + bord))
+    }
+    for (g, d) in montants { out.push(planche(p, [g, d, d, g], [zb + EP, zb + EP, zh - EP, zh - EP], -demi, demi, .Poutrelle, 0, etape, rang)) }
+    if conduit is .Some(x) {
+        // De part et d'autre, elles partent du bout : un côté est le miroir de l'autre.
+        poser_diagonales(mut out, f, p, a + EP, 1.0, x - bord - a - EP, etape, rang)
+        poser_diagonales(mut out, f, p, b - EP, -1.0, b - EP - x - bord, etape, rang)
+    } else { poser_diagonales(mut out, f, p, a + EP, 1.0, b - a - 2.0 * EP, etape, rang) }
+}
+
+/// Des diagonales qui se rejoignent sur les membrures, sur `l` pouces à partir de `x`, la première montant du bas. `s` : 1 vers l'arrivée de la
+/// poutrelle, -1 vers son départ.
+fn poser_diagonales(mut out: Vec<Piece>, f: Plancher, p: Plan2, x: f32, s: f32, l: f32, etape: u32, rang: u32) {
     if l < 2.0 { return }
+    let zi = -EP_PLANCHER - f.prof + EP
+    let zs = -EP_PLANCHER - EP
+    let h = zs - zi
     let n = std.f32.max(std.f32.round(l / (h * 1.45)), 1.0)
     let pas = l / n
     // Largeur d'une âme de 1 1/2 po, mesurée à l'horizontale.
     let w = std.f32.min(EP * std.f32.sqrt(h * h + pas * pas) / h, pas * 0.45)
     for k in 0..n.to_u64() {
-        let x0 = a + EP + pas * k.to_f32()
-        let x1 = x0 + pas
-        let monte = k % 2 == 0
-        let (z0, z1) = if monte { (zi, zs) } else { (zs, zi) }
-        let q = if monte { planche(p, [x0, x0 + w, x1, x1 - w], [z0, z0, z1, z1], -demi, demi, .Poutrelle, 0, etape, rang) } else { planche(p, [x0, x1 - w, x1, x0 + w], [z0, z1, z1, z0], -demi, demi, .Poutrelle, 0, etape, rang) }
-        out.push(q)
+        let x0 = x + s * (pas * k.to_f32())
+        let x1 = x0 + s * pas
+        // Ses deux bouts, de gauche à droite : sur la membrure d'où elle part, puis sur l'autre.
+        let (g0, d0) = if s > 0.0 { (x0, x0 + w) } else { (x0 - w, x0) }
+        let (g1, d1) = if s > 0.0 { (x1 - w, x1) } else { (x1, x1 + w) }
+        out.push(if k % 2 == 0 { planche(p, [g0, d0, d1, g1], [zi, zi, zs, zs], -f.demi(), f.demi(), .Poutrelle, 0, etape, rang) } else { planche(p, [g0, g1, d1, d0], [zs, zi, zi, zs], -f.demi(), f.demi(), .Poutrelle, 0, etape, rang) })
     }
 }
 
 /// Ce qui porte un plancher : l'épaisseur des murs du contour, dessous, puis, s'il y a un sous-sol, la cote de sa dalle.
-/// `creux` : l'intérieur du niveau du dessous, s'il n'a pas le même contour.
-pub struct Portage { pub assise: bool, pub mur: f32, pub dalle: f32, pub creux: Vec<Cote> }
+/// `creux` : l'intérieur du niveau du dessous, s'il n'a pas le même contour. `lisse` : la largeur de la lisse d'assise, celle des murs posés
+/// sur ce plancher ; un 2 × 4 est le moins que le Code admette (CNB 2020, 9.23.7.1.). `faces` : ce que rend `porter` pour un étage en retrait.
+pub struct Portage { pub assise: bool, pub mur: f32, pub dalle: f32, pub creux: Vec<Cote>, pub lisse: f32 = L6, pub faces: Vec<f32> = [] }
 
 /// Pose le plancher du niveau `no`, son dessus à zéro. Rend le nombre de rangs de chacune de ses deux étapes.
 pub fn poser_plancher(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, no: u32, dessous: Portage, trous: Vec<Carre>, porteurs: Vec<Cloison>) -> (u32, u32) {
@@ -707,7 +736,7 @@ pub fn poser_plancher(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, no: u32, d
     if dessous.assise {
         for i in 0..n {
             if c[i].butee == .Existant { continue }
-            let m = mur(c, i)
+            let m = mur_bati(c, i, dessous.lisse)
             let (a, ka, b, kb) = m.bouts(false)
             let debut = out.len()
             poser_longue(mut out, m, a, ka, b, kb, zb - EP, .Assise, etape, 16.0, LONGUEUR_MAX)
@@ -716,7 +745,7 @@ pub fn poser_plancher(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, no: u32, d
         }
     }
     let s = solivage(c, f, trous, porteurs)
-    let interieur = interieur_de(c, dessous.mur)
+    let interieur = if dessous.faces.len() == n { retrecir(c, dessous.faces) } else { interieur_de(c, dessous.mur) }
     // Un appui par alignement : il court d'un demi-entraxe avant le premier rang à un demi-entraxe après le dernier.
     let niches: Vec<(V3, V3)> = []
     let fait: Vec<bool> = []
@@ -830,8 +859,8 @@ pub fn poser_plancher(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, no: u32, d
         out.push(q)
         rang += 1
     }
-    for r in s.poutrelles {
-        poser_poutrelle(mut out, f, r, etape, rang)
+    for i in 0..s.poutrelles.len() {
+        poser_poutrelle(mut out, f, s.poutrelles[i], s.conduits[i], etape, rang)
         rang += 1
     }
     for t in s.chevetres {

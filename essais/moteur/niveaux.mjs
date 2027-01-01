@@ -3,7 +3,7 @@
 // Pour chacune : aucune pièce n'en traverse une autre, hors des entailles admises ; chaque étage repose sur quelque chose ; chaque toit
 // bas couvre sa région une seule fois ; les surfaces de c_enveloppe sont celles des contours et la somme des pièces ; hors d'un sous-sol
 // partiel, le rez-de-chaussée est sur dalle.
-import {M,OPT,maison,conflits,baiesDe,reunir,dans} from "./etages.mjs";import {pathToFileURL} from "node:url";const{x,mettre,F,U,al}=M;
+import {M,OPT,MUR,maison,conflits,baiesDe,reunir,dans} from "./etages.mjs";import {pathToFileURL} from "node:url";const{x,mettre,F,U,al}=M;
 export const rect=(x0,y0,x1,y1)=>[x0,y0,x1,y0,x1,y1,x0,y1];
 const hasard=graine=>{let g=BigInt(graine);const H=n=>{g=(g*6364136223846793005n+1442695040888963407n)&0xffffffffffffffffn;return Number((g>>33n)%BigInt(n))};for(let i=0;i<4;i++)H(7);return H};
 // Les coins sans ceux qui n'en sont pas : points confondus, côtés alignés.
@@ -115,7 +115,7 @@ if(import.meta.url===pathToFileURL(process.argv[1]??"").href){
   for(const f of FE){const t=T[f[2]];if(Math.abs(Math.hypot(f[5]-f[3],f[6]-f[4])-f[0])>.05||auBord(t.contour,f[3],f[4])>1||auBord(t.contour,f[5],f[6])>1){dire("ferme hors de son toit",f.map(v=>+v.toFixed(2)).join());break}}
   // Sous chaque mur d'étage : un mur, une poutre ou un bâtiment existant, sauf au-delà du niveau du dessous.
   for(let v=1;v<nv;v++){const dessus=cotes(v)-prof,A=m.P.filter(q=>q.haut[2]>dessus-.2&&q.haut[2]<dessus+.2&&(q.genre==="Sabliere"&&q.mur>>8===v-1||q.genre==="Poutre"&&q.mur===0xffff0000+v));let vides=0,vus=0,ou;
-   cotesDe(c.niveaux[v]).forEach((q,i)=>{if(existe(v,i))return;for(let s=9;s<q.l-9;s+=12){const X=q.x+q.u[0]*s-q.u[1]*2.75,Y=q.y+q.u[1]*s+q.u[0]*2.75;if(!dedans(c.niveaux[v-1],X,Y))continue;if(cotesDe(c.niveaux[v-1]).some((t,j)=>existe(v-1,j)&&auBord([t.x,t.y,t.x+t.u[0]*t.l,t.y+t.u[1]*t.l],X,Y)<9))continue;vus++;
+   cotesDe(c.niveaux[v]).forEach((q,i)=>{if(existe(v,i))return;for(let s=9;s<q.l-9;s+=12){const X=q.x+q.u[0]*s-q.u[1]*MUR/2,Y=q.y+q.u[1]*s+q.u[0]*MUR/2;if(!dedans(c.niveaux[v-1],X,Y))continue;if(cotesDe(c.niveaux[v-1]).some((t,j)=>existe(v-1,j)&&auBord([t.x,t.y,t.x+t.u[0]*t.l,t.y+t.u[1]*t.l],X,Y)<9))continue;vus++;
      if(!A.some(t=>X>t.bas[0]-6&&X<t.haut[0]+6&&Y>t.bas[1]-6&&Y<t.haut[1]+6)){vides++;ou=[X,Y]}}});if(vides){dire("mur de l'étage",v,"sans appui :",vides,"points sur",vus,ou.map(t=>t.toFixed(1)).join());break}}
  }
  console.log("maisons",cas,"pièces",pieces,"toits",toits,"sous-sols partiels",partiels,"ratées",rates,"toits bas plus hauts que le mur de l'étage",hauts,"plus grand écart des panneaux",(ecarts.panneaux*100).toFixed(1)+" %");if(process.env.DETAIL)console.log(par);

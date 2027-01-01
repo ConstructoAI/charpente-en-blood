@@ -1,0 +1,145 @@
+/// Les murs préfabriqués : là où chacun se coupe en sections, assez courtes pour le camion. Le moteur choisit les joints, ou prend ceux que la
+/// page lui donne ; il y coupe la lisse, le rang du bas de la sablière et les panneaux, et met un poteau au bout de chaque section.
+namespace charpente
+
+/// Autant de joints qu'un mur peut en avoir.
+pub const JOINTS_MAX: u64 = 24
+/// Un joint reste à 2 pi au moins d'un coin, et d'un autre joint.
+pub const LOIN_DU_COIN: f32 = 24.0
+/// Ce qui annonce, dans les options, les joints saisis d'un mur : ce nombre, plus le numéro du mur.
+const NUMERO_JOINTS: f32 = 196608.0
+/// Ce qui y annonce la longueur à ne pas dépasser : sans cet enregistrement, aucun mur ne se coupe de lui-même.
+const NUMERO_SECTIONS: f32 = 197632.0
+/// Rang du premier enregistrement à la suite des options ; cinq nombres chacun.
+const RANG_COUPES: u64 = 28
+
+/// Les joints d'un mur, de gauche à droite, le long de sa face.
+@derive(Copy)
+pub struct Joints { pub n: u32 = 0, pub s: [f32; 24] = [0.0; 24] }
+
+/// Le premier joint après `s`, s'il vient avant `fin` ; sinon `fin`.
+pub fn Joints.premier(j: Joints, s: f32, fin: f32) -> f32 {
+    for i in 0..j.n.to_u64() { if j.s[i] > s + 0.01 && j.s[i] < fin - 0.01 { return j.s[i] } }
+    fin
+}
+
+/// Vrai si un joint tombe à `s`.
+pub fn Joints.est_un(j: Joints, s: f32) -> bool {
+    for i in 0..j.n.to_u64() { if std.f32.abs(j.s[i] - s) < 0.01 { return true } }
+    false
+}
+
+/// Un joint : le numéro du mur et sa place. À zéro, il dit seulement que les joints de ce mur sont saisis, même s'il n'en reste aucun.
+@derive(Copy)
+pub struct Joint { pub mur: u32, pub s: f32 }
+
+/// Ce que la page demande : la longueur d'une section au plus (0 : des murs d'un seul tenant, sauf aux joints saisis), et les joints saisis.
+pub struct Coupes { pub long: f32, pub saisis: Vec<Joint> }
+
+pub fn sans_coupe() -> Coupes {
+    let rien: Vec<Joint> = []
+    Coupes { long: 0.0, saisis: rien }
+}
+
+/// La demande de la page, à la suite des options : quatre joints par enregistrement, zéro quand il n'y en a plus.
+pub fn lire_coupes(o: [f32]) -> Coupes {
+    let c = sans_coupe()
+    let i = RANG_COUPES
+    while i + 5 <= o.len() {
+        if o[i] == NUMERO_SECTIONS && o[i + 1] >= 48.0 && o[i + 1] <= 1200.0 { c.long = o[i + 1] }
+        let no = o[i] - NUMERO_JOINTS
+        if no >= 0.0 && no < PAR_NIVEAU.to_f32() * NIVEAUX.to_f32() {
+            for j in 1..5u64 { c.saisis.push(Joint { mur: no.to_u32(), s: if o[i + j] > 0.0 && o[i + j] < 1.0e6 { o[i + j] } else { 0.0 } }) }
+        }
+        i += 5
+    }
+    c
+}
+
+/// Ce qu'un joint évite s'il le peut, le long d'un mur : une charge concentrée, la poche d'une poutre, l'arrivée d'une cloison.
+@derive(Copy)
+pub struct Entrave { pub a: f32, pub b: f32, pub cout: f32 }
+
+/// Le même mur, coupé en sections : aux joints saisis pour lui, sinon à ceux que le moteur choisit. Un joint saisi qui tomberait dans une
+/// ouverture ou ses poteaux, trop près d'un coin ou d'un autre joint, n'est pas fait.
+pub fn Mur.en_sections(m: Mur, c: Coupes, trous: Vec<Baie>, genes: Vec<Entrave>, entraxe: f32) -> Mur {
+    let bons: Vec<f32> = []
+    let saisi = false
+    for q in c.saisis {
+        if q.mur != m.no { continue }
+        saisi = true
+        if m.joint_possible(q.s, trous) { bons.push(q.s) }
+    }
+    let (g, d) = m.bords()
+    if !saisi && c.long > 0.0 && d - g > c.long + 0.01 { bons = m.choisir_joints(c.long, entraxe, trous, genes) }
+    bons.sort_by { a, b => if a < b { Ordering.Less } else if a > b { Ordering.Greater } else { Ordering.Equal } }
+    let j = Joints {}
+    for s in bons {
+        let n = j.n.to_u64()
+        if n == JOINTS_MAX || n > 0 && s < j.s[n - 1] + LOIN_DU_COIN - 0.01 { continue }
+        j.s[n] = s
+        j.n += 1
+    }
+    Mur { joints: j, ..m }
+}
+
+/// D'un bout à l'autre de sa charpente. À un coin en biais, l'onglet des pièces couchées va plus loin que le dernier poteau.
+fn Mur.bords(m: Mur) -> (f32, f32) {
+    let g = if m.fin0 == .Onglet { std.f32.min(m.c.biais0 * m.prof, 0.0) } else { m.s0 }
+    let d = if m.fin1 == .Onglet { m.c.long + std.f32.max(-m.c.biais1 * m.prof, 0.0) } else { m.s1 }
+    (g, d)
+}
+
+/// Vrai si un joint peut se faire à `s` : ses deux poteaux ne touchent ni un coin ni les poteaux d'une ouverture.
+fn Mur.joint_possible(m: Mur, s: f32, trous: Vec<Baie>) -> bool {
+    if s < std.f32.max(m.s0, 0.0) + LOIN_DU_COIN - 0.01 || s > std.f32.min(m.s1, m.c.long) - LOIN_DU_COIN + 0.01 { return false }
+    for t in trous { if s + EP > t.a - m.jambage(t) + 0.01 && s - EP < t.b + m.jambage(t) - 0.01 { return false } }
+    true
+}
+
+/// Un endroit où couper, et ce qu'il en coûte.
+@derive(Copy)
+struct Endroit { s: f32, cout: f32 }
+
+/// Les joints d'un mur trop long : d'abord le moins de sections, aucune de plus de `long` ; puis des joints là où finit une feuille de 4 pi,
+/// sinon sur un poteau courant, et en dernier recours contre une ouverture ; à l'écart de ce qui gêne ; enfin, des sections de longueurs
+/// voisines. Entre deux ouvertures trop éloignées, une section dépasse, et la page le dit.
+fn Mur.choisir_joints(m: Mur, long: f32, entraxe: f32, trous: Vec<Baie>, genes: Vec<Entrave>) -> Vec<f32> {
+    let (debut, bout) = m.bords()
+    let l: Vec<Endroit> = [Endroit { s: debut, cout: 0.0 }]
+    let c = entraxe
+    while c < m.s1 {
+        if m.joint_possible(c, trous) { l.push(Endroit { s: c, cout: if std.f32.abs(c / 48.0 - std.f32.round(c / 48.0)) < 0.001 { 0.0 } else { 20.0 } }) }
+        c += entraxe
+    }
+    for t in trous { for s in [t.a - m.jambage(t) - EP, t.b + m.jambage(t) + EP] { if m.joint_possible(s, trous) { l.push(Endroit { s, cout: 200.0 }) } } }
+    l.sort_by { a, b => if a.s < b.s { Ordering.Less } else if a.s > b.s { Ordering.Greater } else { Ordering.Equal } }
+    for q in mut l { if q.s > debut { for g in genes { if q.s + EP > g.a && q.s - EP < g.b { q.cout += g.cout } } } }
+    l.push(Endroit { s: bout, cout: 0.0 })
+    // Le meilleur chemin du début du mur à chaque endroit : ce qu'il coûte, et d'où il vient.
+    let n = l.len()
+    let cout: Vec<f32> = [0.0]
+    let de: Vec<u64> = [0]
+    for i in 1..n {
+        let (mieux, par) = (1.0e30f32, 0u64)
+        for j in 0..i {
+            let d = l[i].s - l[j].s
+            if d < LOIN_DU_COIN - 0.01 { continue }
+            let plein = d / long
+            let v = cout[j] + l[i].cout + 4000.0 + plein * plein + (if d > long + 0.01 { 100000.0 + (d - long) * 10.0 } else { 0.0 })
+            if v < mieux - 0.0001 {
+                mieux = v
+                par = j
+            }
+        }
+        cout.push(mieux)
+        de.push(par)
+    }
+    let out: Vec<f32> = []
+    let i = de[n - 1]
+    while i > 0 {
+        out.push(l[i].s)
+        i = de[i]
+    }
+    out
+}

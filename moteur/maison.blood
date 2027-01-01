@@ -60,7 +60,7 @@ pub fn Reglages.montee(r: Reglages, k: u32) -> f32 { if k == SOUS_SOL { -r.cote(
 pub fn Reglages.plan_de(r: Reglages, k: u32) -> Plan { Plan { poteau: if k == SOUS_SOL { r.haut_beton() - 2.0 * EP } else { r.poteaux[k.to_u64()] }, ..r.plan } }
 
 /// Épaisseur des murs du contour d'un niveau.
-pub fn Reglages.ep_mur(r: Reglages, k: u32) -> f32 { if k == SOUS_SOL { r.ep_beton } else { L6 } }
+pub fn Reglages.ep_mur(r: Reglages, k: u32) -> f32 { if k == SOUS_SOL { r.ep_beton } else { r.plan.ep } }
 
 /// Niveau du terrain.
 pub fn Reglages.sol(r: Reglages) -> f32 { if r.plancher(0).sorte == 0 { -EP_DALLE } else { -(EP_PLANCHER + r.f.prof + EP + (if r.sous_sol { r.hors_sol } else { HORS_SOL })) } }
@@ -141,7 +141,13 @@ fn calendrier(r: Reglages, nombre: [u32; 30]) -> [(f32, f32); 30] {
     t
 }
 
-pub struct Maison { pub pieces: Vec<Piece>, pub quand: [(f32, f32); 30], pub charges: Vec<Charge> }
+pub struct Maison {
+    pub pieces: Vec<Piece>
+    pub quand: [(f32, f32); 30]
+    pub charges: Vec<Charge>
+    /// Là où les murs préfabriqués se coupent en sections.
+    pub joints: Vec<Joint>
+}
 
 /// Ce que deux côtés de même direction ont en commun, s'ils sont sur la même ligne : une étendue le long du premier.
 pub fn meme_ligne(a: Cote, b: Cote) -> Option<(f32, f32)> {
@@ -251,7 +257,7 @@ fn garnir_rampants(mut out: Vec<Piece>, o: Couvert, c: Vec<Cote>, p: Plan, no0: 
     let n = o.brut.len()
     let fermes = o.fermes()
     let (murs, rien): (Vec<Mur>, Vec<Cote>) = ([], [])
-    for i in 0..c.len() { murs.push(Mur { no: no0 + i.to_u32(), ..mur_bati(c, i, L6) }) }
+    for i in 0..c.len() { murs.push(Mur { no: no0 + i.to_u32(), ..mur_bati(c, i, p.ep) }) }
     regler_hauteurs(mut murs, hauteurs, t.zt, rien)
     for k in 0..n {
         let q = o.brut[k]
@@ -282,13 +288,13 @@ fn garnir_rampants(mut out: Vec<Piece>, o: Couvert, c: Vec<Cote>, p: Plan, no0: 
                 for j in 0..2u64 {
                     let z = t.base + t.s * (r.t0 + pente * (s + (j.to_f32() * 2.0 - 1.0) * EP * 0.5 - s0))
                     // Le chevron borde le mur ; ou bien il y monte, et c'est une lambourde qui le reçoit.
-                    hauts[j] = std.f32.min(hauts[j], if o.seul { t.dessous_du_versant(z, en_face) } else if en_face < 0.02 { z - L8 * t.biais } else { z - 0.06 - std.f32.max(EP * t.s + L10 * std.f32.sqrt(1.0 + pente * pente * t.s * t.s), L6 * en_face * t.s + L8 * t.biais) })
+                    hauts[j] = std.f32.min(hauts[j], if o.seul { t.dessous_du_versant(z, en_face) } else if en_face < 0.02 { z - L8 * t.biais } else { z - 0.06 - std.f32.max(EP * t.s + L10 * std.f32.sqrt(1.0 + pente * pente * t.s * t.s), p.ep * en_face * t.s + L8 * t.biais) })
                 }
             }
             let pieds = m.pied_sur(s + depart, t.zt)
             let pied = std.f32.min(pieds[0], pieds[1])
             if hauts[0] > 1.0e8 || std.f32.min(hauts[0] - pieds[0], hauts[1] - pieds[1]) < 6.0 { continue }
-            let r = planche(m.repere(), [s + depart - EP * 0.5, s + depart + EP * 0.5, s + depart + EP * 0.5, s + depart - EP * 0.5], [pieds[0], pieds[1], hauts[1], hauts[0]], 0.0, L6, .PetitPoteau, 6, ETAPE_TOIT, rang)
+            let r = planche(m.repere(), [s + depart - EP * 0.5, s + depart + EP * 0.5, s + depart + EP * 0.5, s + depart - EP * 0.5], [pieds[0], pieds[1], hauts[1], hauts[0]], 0.0, m.prof, .PetitPoteau, m.nominal, ETAPE_TOIT, rang)
             let haut = std.f32.max(hauts[0], hauts[1])
             r.fil = v3(0.0, 0.0, 1.0)
             r.longueur = haut - pied
@@ -300,7 +306,7 @@ fn garnir_rampants(mut out: Vec<Piece>, o: Couvert, c: Vec<Cote>, p: Plan, no0: 
     rang
 }
 
-/// Un bâtiment existant : un mur plein, au dehors du contour, de `z0` à `z1`. Rien n'en est compté.
+/// Un bâtiment existant : un mur plein de 5 1/2 po, au dehors du contour, de `z0` à `z1`. Rien n'en est compté.
 fn adosser(mut out: Vec<Piece>, c: Vec<Cote>, i: u64, z0: f32, z1: f32) {
     let m = mur_epais(c, i, L6)
     // À l'angle rentrant de deux murs existants, le second commence où finit le premier ; contre un mur neuf, il laisse passer son panneau.
@@ -356,6 +362,14 @@ pub fn construire(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cl
 
 /// Bâtit la maison ; `saisies` : les hauteurs données aux murs qui ont la leur.
 pub fn batir(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cloison], escaliers: [Escalier], r: Reglages, saisies: Vec<Saisie>) -> Maison {
+    batir_en_sections(contour, pignons, baies, interieurs, escaliers, r, saisies, sans_coupe())
+}
+
+/// La même chose, les murs coupés en sections comme `coupes` le demande.
+pub fn batir_en_sections(
+    contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cloison], escaliers: [Escalier], r: Reglages, saisies: Vec<Saisie>, coupes: Coupes,
+) -> Maison {
+    let joints: Vec<Joint> = []
     let out = Vec.with_capacity<Piece>(2048)
     let niv = lire_niveaux(contour, pignons, r)
     let toits = couverts_de(niv, r, saisies)
@@ -389,8 +403,9 @@ pub fn batir(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cloison
         let rien: Vec<Cote> = []
         let pose = disposer_poutres(mut out, p, murs, l, baies, if k < dernier { niv[(k + 1).to_u64()].c.clone() } else { rien }, k == SOUS_SOL)
         let recul: Vec<Piece> = []
-        if k < dernier && niv[(k + 1).to_u64()].source != niv[k.to_u64()].source { porter(mut recul, niv[(k + 1).to_u64()].c, c, porteurs_sous(r, appuis, k + 1), r.plancher(k + 1), k + 1, r.montee(k)) }
-        etages.push(Etage { k, p, n: c.len(), murs, l, pose, recul })
+        let faces: Vec<f32> = []
+        if k < dernier && niv[(k + 1).to_u64()].source != niv[k.to_u64()].source { faces = porter(mut recul, niv[(k + 1).to_u64()].c, c, porteurs_sous(r, appuis, k + 1), r.plancher(k + 1), k + 1, r.montee(k), r.plan.ep) }
+        etages.push(Etage { k, p, n: c.len(), murs, l, pose, recul, faces })
     }
     let charges = descendre(r, niv, etages, toits, baies)
     for rang in 0..etages.len() {
@@ -408,10 +423,11 @@ pub fn batir(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cloison
                 couler_dalle(mut out, c, EP_DALLE, k)
             } else {
                 if k == 0 && !r.sous_sol { fonder(mut out, c, r.sol(), -EP_PLANCHER - f.prof - EP) }
-                let dessous = Portage { assise: k == 0, mur: if k == 0 && r.sous_sol { r.ep_beton } else { L6 }, dalle: if k == 0 && r.sous_sol { r.cote(SOUS_SOL) } else { 0.0 }, creux: [] }
+                let dessous = Portage { assise: k == 0, mur: if k == 0 && r.sous_sol { r.ep_beton } else { r.plan.ep }, dalle: if k == 0 && r.sous_sol { r.cote(SOUS_SOL) } else { 0.0 }, creux: [], lisse: r.plan.ep }
                 let porteurs = porteurs_sous(r, appuis, k)
                 if k > 0 && niv[k.to_u64()].source != niv[(k - 1).to_u64()].source {
-                    dessous.creux = interieur_de(niv[(k - 1).to_u64()].c, L6)
+                    dessous.creux = interieur_de(niv[(k - 1).to_u64()].c, r.plan.ep)
+                    dessous.faces = etages[rang - 1].faces.clone()
                     for q in etages[rang - 1].recul { out.push(q) }
                 }
                 // Un sous-sol plus petit que le rez-de-chaussée ne porte que son plancher ; le reste est sur dalle.
@@ -425,7 +441,7 @@ pub fn batir(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cloison
                 // Les poutres dessinées au niveau du dessous remplacent celles d'office ; puis les blocs, sous les charges.
                 if rang > 0 { ceder_la_place(mut out, debut, etages[rang - 1].pose.poutres) }
                 let avant = out.len()
-                transferer(mut out, debut, bord, f, trous, mut charges, k)
+                transferer(mut out, debut, bord, f, trous, mut charges, k, r.plan.ep)
                 for i in avant..out.len() {
                     out[i].rang = nombre[e0.to_u64()]
                     nombre[e0.to_u64()] += 1
@@ -444,8 +460,11 @@ pub fn batir(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cloison
         // Les murs : le contour, puis l'intérieur.
         let j = jonctions(etage.murs, sans_poutres(etage.l))
         let aux_murs = out.len()
+        let coupes_: Vec<Mur> = []
+        for m in etage.murs { coupes_.push(m.en_sections(coupes, baies_du_mur(baies, m), ce_qui_gene(m, j, charges, etage.pose.entailles), p.entraxe)) }
         for i in 0..etage.murs.len() {
-            let m = etage.murs[i]
+            let m = coupes_[i]
+            if (i >= n || k != SOUS_SOL && m.c.butee != .Existant) && (i < n || etage.l[i - n].poutre is .None) { for h in 0..m.joints.n.to_u64() { joints.push(Joint { mur: m.no, s: m.joints.s[h] }) } }
             if i < n {
                 if k == SOUS_SOL || m.c.butee == .Existant { continue }
                 lever_sous_charges(mut out, p, m, baies_du_mur(baies, m), j, [e0 + 2, e0 + 3, e0 + 4], etage.pose.entailles, mut charges)
@@ -463,7 +482,7 @@ pub fn batir(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cloison
         out.push(Piece { mur: LAMPES + k, ..bloc(lx - 0.6, lx + 0.6, ly - 0.6, ly + 0.6, 0.0, HAUT_LAMPE - 3.2, .Pied, v3(0.0, 0.0, 1.0), e0) })
         if k != SOUS_SOL {
             for i in 0..n {
-                let m = etage.murs[i]
+                let m = coupes_[i]
                 if m.c.butee == .Existant { continue }
                 for z in m.portions(pans_de(m, k, niv, toits, r), k, toits) { panneaux = revetir_pan(mut out, p, m.dans_la_portion(z), baies_du_mur(baies, m), z, panneaux) }
                 for o in toits { if o.niveau == k { panneaux = coiffer(mut out, o, c, i, m, panneaux) } }
@@ -515,7 +534,17 @@ pub fn batir(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cloison
         q.pose = q.depart + vol
     }
     charges = ajouter_l_office(charges, out, r, etages, baies)
-    Maison { pieces: out, quand, charges }
+    Maison { pieces: out, quand, charges, joints }
+}
+
+/// Ce que les joints d'un mur évitent : les charges concentrées qui lui viennent d'en haut, les poches des poutres et les cloisons qui le
+/// rejoignent, dont les blocages vont d'un poteau à l'autre.
+fn ce_qui_gene(m: Mur, l: Vec<Jonction>, charges: Vec<Charge>, entailles: Vec<Entaille>) -> Vec<Entrave> {
+    let out: Vec<Entrave> = []
+    for q in charges { if q.par == m.no && q.b > q.a { out.push(Entrave { a: q.a - 1.5, b: q.b + 1.5, cout: 60.0 }) } }
+    for t in entailles { if t.mur == m.no { out.push(Entrave { a: t.a - 3.0, b: t.b + 3.0, cout: 100.0 }) } }
+    for q in l { if q.mur == m.no { out.push(Entrave { a: q.s - 4.0, b: q.s + 4.0, cout: 5.0 }) } }
+    out
 }
 
 /// La dalle d'un niveau, un morceau par trapèze. Là où la maison finit en pointe, deux coins n'en font qu'un.

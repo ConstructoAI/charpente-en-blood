@@ -41,14 +41,21 @@ function plan(graine) {
   const rec = k => t.oui(k === 3 ? .35 : .4) ? Array.from({ length: n }, () => t.oui(.3) ? (t.oui(.4) ? { s: t.n(0, n - 1) } : t.un([12, 24, 48, 96, 144])) : null) : null;
   const un = t.oui(.14), haut = t.n(0, n - 1);
   const pig = un && f.d ? f.d.map(d => d === f.d[haut] ? 3 : d % 2 === f.d[haut] % 2 ? 0 : 1) : Array.from({ length: n }, () => t.oui(.35) ? 1 : 0);
-  return {
+  const q = {
     forme: f, pig,
     niveaux: [0, 1, 2, 3].map(k => ({ baies: baies(), cloisons: murs(k), esc: (k < N - 1 || k === 3 && ss) && t.oui(.6) ? { p: [.3 + t.r() * .4, .3 + t.r() * .4], x: null, y: null, sens: t.n(0, 3), forme: t.n(0, 2), gauche: t.n(0, 1), large: 36, giron: 10.25, n: 0, avant: 0, jour: 0, auto: 0 } : null, sens: t.un([null, 0, 1]), H: t.un([8, 8, 9, 10]), rec: k ? rec(k) : null, exi: t.oui(.15) ? Array.from({ length: n }, () => t.oui(.25) ? 1 : null) : null, pig: null, hauts: null, sansEsc: 0 })),
     bat: { n: N, ss, et: t.n(1, 2), beton: t.un([90, 96, 108]), ep: t.un([8, 10]), hors: t.un([8, 12, 24]), chauffe: t.oui(.85) ? 1 : 0 },
-    sol: { t: t.n(0, 2), prof: t.un([9.5, 11.875, 14, 16]), ep: t.un([12, 16, 19.2, 24]), portee: t.un([14, 16, 18, 20, 24]) },
+    sol: { t: t.n(0, 2), prof: t.un([9.5, 11.875, 14, 16]), ep: t.un([12, 16, 19.2, 24]), portee: t.un([14, 16, 18, 20, 24]), conduit: [24, 16, 20, 0][graine % 4] },
     E: t.un([12, 16, 24]), S: t.n(3, 12), Sb: t.oui(.2) ? t.n(3, 12) : null, perte: { bois: 10, panneaux: 10, enveloppe: 10 }, corniche: { egout: t.un([0, 12, 16, 24]), rive: t.un([0, 8, 16, 24]) },
     infos: { client: "", adresse: "", no: "" }, reponses: { trappes: null, canexel: null }, ville: t.un(["", "Saint-Jérôme", "Québec", "Montréal", "Alma"]), croupe: t.un([0, 0, -1, 48, 72]), finition: [0, 0, 0, 1, 0, 0]
   };
+  // Une maison sur quatre a ses murs extérieurs en 2 × 4. Ce tirage vient en dernier : le reste de la maison ne change pas pour une même graine.
+  if (t.oui(.25)) q.bat.murs = 3.5;
+  // Des pièces nommées ou sans chauffage, tirées en dernier : les maisons des graines d’avant restent les mêmes.
+  for (const N of q.niveaux) if (t.oui(.45)) N.pieces = Array.from({ length: t.n(1, 5) }, () => ({ p: [t.r(), t.r()], nom: t.un(["", "Chambre", "Chambre 2", "Cuisine", "Salle de bain", "Garage", "Atelier", "Salon & <b>bar</b>", "Rangement des outils d’hiver"]), froid: t.oui(.35) ? 1 : 0 }));
+  // Une maison sur quatre a ses murs montés en usine, avec ou sans joints saisis ; tirés en dernier, eux aussi.
+  if (t.oui(.25)) { Object.assign(q.bat, { usine: 1, long: t.un([240, 240, 192, 144]), haut: t.un([192, 108]) }); for (const N of q.niveaux) { if (t.oui(.4)) N.joints = Array.from({ length: n }, () => t.oui(.4) ? Array.from({ length: t.n(0, 4) }, () => t.n(6, 500)) : null); for (const c of N.cloisons || []) if (t.oui(.2)) c.j = [t.n(10, 200)] } }
+  return q;
 }
 const SALE = /NaN|undefined|Infinity|\[object|\bnull\b/;
 const attendre = async (id, motif) => {

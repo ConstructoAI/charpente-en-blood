@@ -172,6 +172,8 @@ function resoudre(f){
     const k=e0[x]??e0[1-x]??1,tp=som(lp,f.l0),tm=som(lm,f.l0);
     // Facteur de chaque sens pour que l'axe ferme.
     let kp,km;if(!lm.length)kp=(fm-fp)/tp;else if(!lp.length)km=(fp-fm)/tm;else{const u=(fm-fp+k*(tm-tp))/(tp+tm);kp=k+u;km=k-u}
+    // `net` : des murs ont été tirés, leurs longueurs sont déjà nettes. Tant que rien ne change l'échelle, il n'y a rien à arrondir.
+    if(f.net&&[kp,km].every(q=>q==null||Math.abs(q-1)<2e-4)){for(const i of lp)L[i]=f.l0[i]*kp;for(const i of lm)L[i]=f.l0[i]*km;return}
     const trop=!lm.length?lp:!lp.length?lm:kp<=0?lp:lm;
     if((kp??1)*Math.min(...lp.map(i=>f.l0[i]),1e9)<6||(km??1)*Math.min(...lm.map(i=>f.l0[i]),1e9)<6){
       const grand=trop===lp?P:M,autre=trop===lp?M:P;erreurs.push({type:'place',libres:trop,fixes:grand.filter(i=>!libre(i)),contre:autre.filter(i=>!libre(i)),sf:som(grand.filter(i=>!libre(i)),L),sc:som(autre.filter(i=>!libre(i)),L)});
@@ -208,7 +210,7 @@ function resoudreBiais(f){
     let a=0,b=0,c=0;for(const i of l){const w=f.l0[i]*k;rx-=w*e[i][0];ry-=w*e[i][1];a+=w*e[i][0]**2;b+=w*e[i][0]*e[i][1];c+=w*e[i][1]**2}
     const d=a*c-b*b,s=a+c;let p,q;if(rang(l)===2&&d>1e-9*s*s){p=(c*rx-b*ry)/d;q=(a*ry-b*rx)/d}else{const u=l.length?e[l[0]]:[0,0],t=s?(rx*u[0]+ry*u[1])/s:0;p=t*u[0];q=t*u[1]}
     for(const i of l)L[i]=f.l0[i]*k*(1+p*e[i][0]+q*e[i][1])};
-  const poses=new Set(S);fermer(libres,i=>poses.has(i));let reste=[...libres];
+  const poses=new Set(S);fermer(libres,i=>poses.has(i));let reste=f.net&&libres.every(i=>Math.abs(L[i]-f.l0[i])<.05)?[]:[...libres];
   for(;;){const c=reste.filter(i=>rang(reste.filter(j=>j!==i))===rang(reste)).sort((a,b)=>L[b]-L[a]);if(!c.length)break;const i=c[0];L[i]=Math.max(12,Math.round(L[i]/12)*12);poses.add(i);reste=reste.filter(j=>j!==i);if(reste.length)fermer(reste,j=>poses.has(j))}
   let x=0,y=0;const pts=[];for(let i=0;i<n;i++){pts.push([x,y]);x+=L[i]*e[i][0];y+=L[i]*e[i][1]}
   // Un quart de pouce se perd dans l'arrondi des mesures en biais ; au-delà, l'écart est signalé.
@@ -385,14 +387,15 @@ function dansBoite(p,q,B){
 function visible(p,q,c){let a=0,b=1;for(const k of[0,1]){const d=q[k]-p[k],lo=c[k]-p[k],hi=c[k+2]-p[k];if(Math.abs(d)<1e-9){if(lo>0||hi<0)return null;continue}const u=Math.min(lo/d,hi/d),v=Math.max(lo/d,hi/d);a=Math.max(a,u);b=Math.min(b,v)}
   return b>a?[[p[0]+(q[0]-p[0])*a,p[1]+(q[1]-p[1])*a],[p[0]+(q[0]-p[0])*b,p[1]+(q[1]-p[1])*b]]:null}
 // `loupe` grossit le dessin autour du centre du cadre : chaque lettre se place alors sur la partie visible de son mur.
-// `avec` : d'autres points à garder dans le cadre, comme le contour du rez-de-chaussée sous celui d'un étage. `petit` : des lettres de petite taille.
-function mettre(r,textes,w,h,{mt=46,mb=46,marge=0,bas=0,obstacles=[],loupe=null,avec=[],petit=false}={}){
+// `avec` : d'autres points à garder dans le cadre, comme le contour du rez-de-chaussée sous celui d'un étage. `petit` : des lettres de petite taille ; `mur` : l'épaisseur des murs ; `mg` : la place à laisser à gauche.
+// `fixe` : une mise en place d'avant, à garder telle quelle pendant qu'on tire un mur.
+function mettre(r,textes,w,h,{mt=46,mb=46,mg=0,marge=0,bas=0,obstacles=[],loupe=null,avec=[],petit=false,fixe=null,mur=PROF}={}){
   const pts=r.pts,n=pts.length,T_=[...pts,...avec],xg=Math.min(...T_.map(p=>p[0])),yb=Math.min(...T_.map(p=>p[1])),xd=Math.max(...T_.map(p=>p[0])),yh=Math.max(...T_.map(p=>p[1])),mx=Math.max(xd-xg,1),my=Math.max(yh-yb,1),large=t=>t.length*7.7+4,borne=(v,a,b)=>Math.min(b,Math.max(a,v));
   const seg=i=>[pts[i],pts[(i+1)%n]],sens=r.direct?1:-1,dehors=i=>{const[p,q]=seg(i),l=Math.hypot(q[0]-p[0],q[1]-p[1])||1;return[(q[1]-p[1])/l*sens,-(q[0]-p[0])/l*sens]};
   // Marges : la place des étiquettes de chaque bord.
   const bord=(v,s)=>borne(Math.max(30,...textes.map((t,i)=>{const[p,q]=seg(i);return dehors(i)[0]*s>.3&&Math.abs((p[0]+q[0])/2-v)<mx*.12?large(t):0}))+14,44,124);
-  const ml=bord(xg,-1)+marge,mr=bord(xd,1)+marge,{k:gros=1,x:lx=0,y:ly=0}=loupe||{},z1=Math.min((w-ml-mr)/mx,(h-mt-mb)/my),z=z1*gros,ox=w/2+(ml+(w-ml-mr-mx*z1)/2-w/2)*gros+lx,oy=h/2+(mt+(h-mt-mb-my*z1)/2-h/2)*gros+ly,X=v=>ox+(v-xg)*z,Y=v=>oy+(yh-v)*z;
-  const ep=Math.max(5.5*z,5),R=petit||Math.min(mx,my)*z<125?11:15,E=pts.map(p=>[X(p[0]),Y(p[1])]),es=i=>[E[i],E[(i+1)%n]];
+  const ml=bord(xg,-1)+marge+mg,mr=bord(xd,1)+marge,{k:gros=1,x:lx=0,y:ly=0}=loupe||{},z1=Math.min((w-ml-mr)/mx,(h-mt-mb)/my),z=fixe?fixe.z:z1*gros,ox=w/2+(ml+(w-ml-mr-mx*z1)/2-w/2)*gros+lx,oy=h/2+(mt+(h-mt-mb-my*z1)/2-h/2)*gros+ly,X=fixe?fixe.X:v=>ox+(v-xg)*z,Y=fixe?fixe.Y:v=>oy+(yh-v)*z;
+  const ep=Math.max(mur*z,5),R=petit||Math.min(mx,my)*z<125?11:15,E=pts.map(p=>[X(p[0]),Y(p[1])]),es=i=>[E[i],E[(i+1)%n]];
   const commun=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0])+3)*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1])+3);
   const loin=[{c:0,B:[-999,-999,-998,-998],col:2,cx:-999,cy:-999}];
   const places=pts.map((_,i)=>{const vu=gros>1?visible(...es(i),[6,6,w-6,h-6]):es(i);if(!vu)return loin;const[p,q]=vu,d=dehors(i),o=[d[0],-d[1]],hz=Math.abs(o[1])>.5,tw=large(textes[i]),L=[];
