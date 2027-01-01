@@ -283,7 +283,7 @@ function dessiner(d,p,o){const{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,BLE
   X=[9,121,247,401,459].map(x=>x+M),w=[104,118,146,50,81];const de=C.partie?', '+C.partie:'';let nom='Conformité au Code'+de,y=entete(d,p,nom,C.bilan);
  const note=(t,s=9.5)=>{for(const l of couper(t,W,s)){if(y>742)y=entete(d,p,nom+' (suite)','');p.texte(M,y,l,{t:s,c:GRIS});y+=s*1.3}},
   tete=t=>{y+=17;p.texte(M,y,t,{t:13,g:true});y+=12;['Point','Plan','Exigence','Résultat','Article et fiche'].forEach((c,i)=>p.texte(X[i],y,c,{t:8,c:GRIS}));y+=4};
- note(LIMITES.join(' '));y+=3;note(C.neige);
+ note(LIMITES.join(' ')+' Les fiches techniques de GCR sont citées par leur numéro ; ni GCR ni la RBQ n’ont vérifié ce relevé ou ce plan.');y+=3;note(C.neige);
  for(const g of groupes(C.liste)){g.points.forEach((q,i)=>{const[dit,c,bord]=RENDU[q.etat],gras=q.etat==='faux',n=q.quoi?[couper(Maj(q.quoi),w[0],8.5,true),couper(Maj(q.plan),w[1],8.5),couper(Maj(q.exige),w[2],8.5)]:[couper(q.dit,X[3]-X[0]-8,8.5,gras)],
    a=[...couper(Maj(q.article),w[4],7.5),...(q.fiche?couper('GCR '+q.fiche,w[4],7.5):[])],h=Math.max(...n.map(l=>l.length*10),a.length*9)+6;
    if(!i){if(y+h+40>742)y=entete(d,p,nom+' (suite)','');tete(g.titre)}else if(y+h>744){p.trait(M,y,L_,y,{e:.4,c:FILET});y=entete(d,p,nom+' (suite)','');tete(g.titre+' (suite)')}
