@@ -68,3 +68,12 @@ for(const[w,h,theme]of[[320,568,"dark"],[360,740,"light"],[390,844,"light"],[412
  await p.evaluate(()=>document.querySelector("#ajouts").scrollIntoView({block:"center"}));const d=await y();await choisir("A");verifier("ordinateur : au milieu de la fiche, on y reste",Math.abs(await y()-d)<150&&!await vu(),[d,await y()]);await p.keyboard.press("Escape");
  await p.evaluate(()=>document.querySelector("#q-achat").scrollIntoView());await p.waitForTimeout(150);await choisir("F");verifier("ordinateur : des quantités, on y revient",await vu()&&/^Mur F/.test(await p.textContent("#m-titre")));
  await fin()}
+
+// ── « Tout retirer » : les ouvertures que la page a proposées s'en vont d'un coup, à tous les niveaux ; celles qu'on a posées restent, et « Annuler » ramène le reste. ──
+{const{p,cote,fin}=await ouvrir({w:390,h:844,port:port++});await maison(p,cote);const baies=()=>p.evaluate(()=>{const e=JSON.parse(localStorage["charpente-2"]);return[0,1].map(k=>e.niveaux[k].baies)}),dit=async()=>(await p.textContent("#m-proposees p")).replace(/[\u00a0\u202f]/g," ");
+ await p.tap('#b-n [data-x="2"]');await p.waitForTimeout(250);if(await p.isVisible("#avis"))await p.tap("#avis .fermer");await bouton(p,2).tap();await calme(p);await p.locator("#lettres button").nth(1).tap();await p.tap('#ajouts [data-t="fenetre"]');await p.waitForTimeout(250);
+ const avant=await baies(),mien=avant[0].filter(b=>!b.p),n=avant[0].length-mien.length;verifier("la fiche du mur dit combien la page en a proposé, et où",mien.length===1&&n>3&&new RegExp(`proposé \\d+ portes et fenêtres \\(rez-de-chaussée et 2e étage\\)`).test(await dit()),[mien,n,await dit()]);
+ await p.tap('#m-proposees [data-x="0"]');await p.waitForTimeout(250);let b=await baies();verifier("retirées d’un coup, sauf celle qu’on a posée",JSON.stringify(b)===JSON.stringify([mien,[]])&&!await p.isVisible("#m-proposees"),b);verifier("et l’avis le dit",/ouvertures proposées sont retirées/.test(await p.textContent("#avis span")));
+ await p.tap("#avis .bouton.plein");await p.waitForTimeout(250);verifier("« Annuler » les ramène toutes",JSON.stringify(await baies())===JSON.stringify(avant)&&await p.isVisible("#m-proposees"),await baies());
+ await p.tap('#m-proposees [data-x="1"]');await p.waitForTimeout(250);b=await baies();verifier("« Tout garder » les confirme sans les bouger",b.every(l=>l.length&&l.every(o=>!o.p))&&JSON.stringify(b[0].map(o=>[o.m,o.a,o.l]))===JSON.stringify(avant[0].map(o=>[o.m,o.a,o.l]))&&!await p.isVisible("#m-proposees"),b);
+ await fin()}
