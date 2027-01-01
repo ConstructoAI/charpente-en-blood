@@ -525,8 +525,9 @@ const trouee=(b,e,N=bati.ici)=>{const[ux,uy,x0,y0]=axe(b.i,N),t=b.c!=null?N.Z[b.
 const tendu=(x,y)=>Math.abs(x)>4*Math.abs(y)?'ns-resize':Math.abs(y)>4*Math.abs(x)?'ew-resize':'move';
 function coins(r){const n=r.pts.length,E=G.E,l=E.map((p,i)=>Math.hypot(E[(i+1)%n][0]-p[0],E[(i+1)%n][1]-p[1]));
  E.forEach((p,i)=>{const c=Math.min(21,.3*Math.min(l[i],l[(i+n-1)%n]));if(c<9)return;svg.append(el('circle',{class:'coin',cx:p[0],cy:p[1],r:etire?.d.coin===String(i)?7:4.6}),el('circle',{class:'zone',cx:p[0],cy:p[1],r:c,style:'cursor:move','data-coin':i,'data-mur':r.cote[i]}))})}
-function poignee(p,u,d,zone=22){const g=el('g',{class:'poignee',style:'cursor:'+tendu(u[1],u[0]),...d}),a=(s,t=0)=>(p[0]+u[0]*s-u[1]*t).toFixed(1)+' '+(p[1]+u[1]*s+u[0]*t).toFixed(1);
- g.append(el('circle',{class:'zone',cx:p[0],cy:p[1],r:zone}),el('circle',{class:'rond',cx:p[0],cy:p[1],r:11}),el('path',{d:`M${a(-7)}L${a(7)}`+[1,-1].map(s=>`M${a(3.4*s,3.4)}L${a(7*s)}L${a(3.4*s,-3.4)}`).join('')}));svg.append(g)}
+function poignee(p,u,d,zone=22){const g=el('g',{class:'poignee',style:'cursor:'+tendu(u[1],u[0])}),a=(s,t=0)=>(p[0]+u[0]*s-u[1]*t).toFixed(1)+' '+(p[1]+u[1]*s+u[0]*t).toFixed(1);
+ // Seul le rond invisible, posé par-dessus, se touche : la lettre du mur reste le seul groupe qui porte son numéro.
+ g.append(el('circle',{class:'rond',cx:p[0],cy:p[1],r:11}),el('path',{d:`M${a(-7)}L${a(7)}`+[1,-1].map(s=>`M${a(3.4*s,3.4)}L${a(7*s)}L${a(3.4*s,-3.4)}`).join('')}),el('circle',{class:'zone',cx:p[0],cy:p[1],r:zone,...d}));svg.append(g)}
 // Le mur du contour choisi se tire par le milieu, à l'écart de ses ouvertures. Un mur intérieur qu'on vient de toucher se déplace par le milieu et s'étire par
 // ses bouts ; celui qu'on vient de tracer n'a pas de poignée, pour qu'on puisse partir de lui.
 function poignees(m,pt){
