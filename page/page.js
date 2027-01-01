@@ -2547,7 +2547,7 @@ function feuilleSections(d,haut,T){const A=[...haut('Sections de murs'),[T('Poid
  return{nom:'Sections',largeurs:[18,12,18,18,12,12,34],fige,lignes:A}}
 // La feuille « Panneaux » : chaque morceau et sa taille, puis les feuilles à débiter. Rien quand le plan ne suit pas la commande.
 function feuillePanneaux(X,haut,T){
- const nom=partie().nom,G=[['Murs',X.murs,'Du bord gauche','du bas'],['Plancher',X.plancher,'Du bout gauche','du bord du bas'],['Toit',X.toit]].filter(g=>g[1]);if(!X.sur||!G.length)return[];
+ const nom=partie().nom,G=[['Murs',X.murs,'Du bord gauche','du bas'],['Plancher',X.plancher,'Du bout gauche','du bord du bas'],['Toit',X.toit,'Du bout gauche','du bord du bas']].filter(g=>g[1]);if(!X.sur||!G.length)return[];
  const po=v=>D.pouces(Math.round(v*16)/16),seize=v=>Math.round(v*16)/16,A=[...haut('Panneaux'+(nom?', '+nom:'')),[T('Feuilles de 4 × 8, vues de leur face du dehors. Marques et places : voir le plan de coupe en PDF. Trait de scie de 1/8 po.',10)],[]],tete=l=>A.push(l.map(c=>T(...c))),
   fige=tete([['Partie',2],['Marque',2],['Quantité',11],['Long, po',11],['Large, po',11],['À savoir',2],['Où',2]]);
  for(const[n,g,a,b]of G){const e=g.R.filter(q=>q.P.length===1&&Panneaux.entiere(q.P[0].m)&&!q.P[0].m.no).length;if(e)A.push([n,'Feuille entière',T(e,8),96,48,'','']);
