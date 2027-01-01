@@ -7,7 +7,9 @@
 On dessine le contour d'une maison au doigt ou à la souris, on entre les cotes en pieds, pouces et fractions, et la page donne la charpente :
 
 - murs, planchers de poutrelles, escaliers et toit, d'un à trois étages, avec ou sans sous-sol, à angle droit ou en biais ;
+- des étages de formes différentes : garage d'un seul niveau avec son toit bas, étage en retrait ou en porte-à-faux, agrandissement contre un bâtiment existant ;
 - fenêtres, portes et portes de garage, à la largeur et à la hauteur voulues ;
+- portes et ouvertures des murs intérieurs, posées du doigt sur le plan : battante, double, pliante, escamotable, coulissante, passage libre ou passe-plat, avec le côté, les pentures et les distances ;
 - fiche et liste de coupe de chaque mur ;
 - quantités et liste à commander, par partie ou par article, pour toute la maison ou niveau par niveau, avec ce que le plan ne compte pas ;
 - fiches de chantier en PDF, au nom de votre entreprise, et commande en Excel ;

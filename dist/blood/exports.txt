@@ -2,7 +2,7 @@
 namespace charpente
 
 @export("c_version")
-pub fn version() -> u32 { 5 }
+pub fn version() -> u32 { 6 }
 
 /// Taille en octets d'une pièce, d'un prisme, d'un nœud, d'une vue et d'une arête.
 @export("c_tailles")
@@ -14,19 +14,35 @@ pub fn tailles(mut t: [u32]) {
     t[4] = std.mem.size_of<Arete>().to_u32()
 }
 
-/// Propose les pignons d'un contour neuf.
+/// Les contours et leurs drapeaux, comme `c_batir` les reçoit : ceux des niveaux qui ont le leur, mis bout à bout, puis celui du toit principal.
+/// Remplit les drapeaux avec les pignons d'usage ; les murs existants gardent le leur.
 @export("c_proposer_pignons")
-pub fn c_proposer_pignons(contour: [f32], mut pignons: [u32]) { proposer_pignons(contour, mut pignons) }
+pub fn c_proposer_pignons(contour: [f32], mut pignons: [u32], options: [f32]) { proposer_partout(contour, mut pignons, lire_reglages(options)) }
 
-/// Dit, pour chaque côté, s'il peut être un pignon dans l'état actuel du contour.
+/// Dit, pour chaque côté, s'il peut être un pignon dans l'état actuel des contours. Même disposition.
 @export("c_pignons_possibles")
-pub fn c_pignons_possibles(contour: [f32], pignons: [u32], mut possibles: [u32]) {
-    let n = contour.len() / 2
-    for i in 0..n {
-        let essai: Vec<u32> = []
-        for k in 0..n { essai.push(if k == i { 1 } else if k == (i + 1) % n || k == (i + n - 1) % n { 0 } else { pignons[k] }) }
-        possibles[i] = if cotes(contour, essai)[i].pignon { 1 } else { 0 }
+pub fn c_pignons_possibles(contour: [f32], pignons: [u32], options: [f32], mut possibles: [u32]) {
+    let r = lire_reglages(options)
+    let niv = lire_niveaux(contour, pignons, r)
+    for i in 0..possibles.len() { possibles[i] = 0 }
+    for e in ebauches(niv, r) {
+        let depart = depart_de(niv, e.source)
+        let n = e.nu.len()
+        for i in 0..n {
+            if e.nu[i].butee != .Aucune { continue }
+            let essai = niv[e.source.to_u64()].drapeaux.clone()
+            for v in [(i + 1) % n, (i + n - 1) % n] { if e.nu[v].butee == .Aucune && e.nu[v].origine != e.nu[i].origine { essai[e.nu[v].origine.to_u64()] = 0 } }
+            essai[e.nu[i].origine.to_u64()] = 1
+            for q in couvrir_ebauche(e, essai).c { if q.origine == e.nu[i].origine && (q.pignon || q.butee == .Rampant) { possibles[depart + q.origine.to_u64()] = 1 } }
+        }
     }
+}
+
+/// Rang du premier côté d'un contour dans les tableaux de la page.
+fn depart_de(niv: Vec<Niveau>, source: u32) -> u64 {
+    let r: u64 = 0
+    for k in 0..source { if niv[k.to_u64()].source == k { r += niv[k.to_u64()].c.len() } }
+    r
 }
 
 /// Propose des ouvertures pour un niveau. Quatre nombres chacune : mur, début, fin, hauteur de l'appui.
@@ -45,13 +61,13 @@ pub fn c_proposer_baies(contour: [f32], pignons: [u32], options: [f32], niveau: 
     n.to_u32()
 }
 
-/// Pour chaque côté d'un niveau : étendue utile aux ouvertures, puis 1 s'il est un pignon.
+/// Pour chaque côté d'un niveau : étendue utile aux ouvertures, puis 1 s'il est un pignon. Un mur existant n'a pas d'étendue utile.
 @export("c_murs")
 pub fn c_murs(contour: [f32], pignons: [u32], options: [f32], niveau: u32, mut sortie: [f32]) {
     let c = cotes(contour, pignons)
     let e = lire_reglages(options).ep_mur(niveau)
     for i in 0..c.len() {
-        let (g, d) = mur_epais(c, i, e).utile()
+        let (g, d): (f32, f32) = if c[i].butee == .Existant { (0.0, 0.0) } else { mur_bati(c, i, e).utile() }
         sortie[i * 3] = g
         sortie[i * 3 + 1] = d
         sortie[i * 3 + 2] = if c[i].pignon { 1.0 } else { 0.0 }
@@ -101,9 +117,13 @@ fn lire_escaliers(l: [f32]) -> Vec<Escalier> {
 
 /// Options : longueur des poteaux du rez-de-chaussée, entraxe, pente ; plancher du rez-de-chaussée, profondeur, entraxe et portée des poutrelles ;
 /// débords aux égouts et aux pignons ; plancher des étages, nombre de niveaux, sens des poutrelles de chacun ;
-/// sous-sol, hauteur et épaisseur du béton, partie hors du sol ; longueur des poteaux du deuxième, puis du troisième niveau.
+/// sous-sol, hauteur et épaisseur du béton, partie hors du sol ; longueur des poteaux du deuxième, puis du troisième niveau ;
+/// enfin, si le tableau compte 28 nombres : côtés du contour propre à chaque niveau, pente des toits bas, côtés du contour du toit principal.
 fn lire_reglages(o: [f32]) -> Reglages {
+    let plus = o.len() >= 28
     Reglages {
+        nombres: if plus { [o[20].to_u32(), o[21].to_u32(), o[22].to_u32(), o[23].to_u32()] } else { [0, 0, 0, 0] },
+        pente_basse: if plus { o[24] } else { 0.0 }, nombre_toit: if plus { o[25].to_u32() } else { 0 },
         plan: Plan { poteau: o[0], entraxe: o[1], pente: o[2], egout: o[7], rive: o[8] },
         f: Plancher { sorte: o[3].to_u32(), prof: o[4], entraxe: o[5], sens: o[11].to_u32(), portee: o[6] },
         etages: o[9].to_u32(), niveaux: o[10].to_u32(), sens: [o[11].to_u32(), o[12].to_u32(), o[13].to_u32()],
@@ -127,12 +147,19 @@ pub fn c_batir(
         pieces[i] = m.pieces[i]
         haut = std.f32.max(haut, m.pieces[i].haut.z)
     }
-    let c = cotes(contour, pignons)
-    let (x, y) = etendue(c)
-    let v: [f32; 6] = [x, y, haut, r.sol(), if r.sous_sol { r.cote(SOUS_SOL) } else { 0.0 }, std.f32.max(std.f32.max(r.plan.egout, r.plan.rive), 8.0)]
+    let niv = lire_niveaux(contour, pignons, r)
+    let (x, y, creux) = (0.0f32, 0.0f32, 0.0f32)
+    for k in r.ordre() {
+        let (xk, yk) = etendue(niv[k.to_u64()].c)
+        let (xd, yd) = origine_de(niv[k.to_u64()].c)
+        x = std.f32.max(x, xk)
+        y = std.f32.max(y, yk)
+        creux = std.f32.min(creux, std.f32.min(xd, yd))
+    }
+    let v: [f32; 6] = [x, y, haut, r.sol(), if r.sous_sol { r.cote(SOUS_SOL) } else { 0.0 }, std.f32.max(std.f32.max(r.plan.egout, r.plan.rive), 8.0) - creux]
     for i in 0..6u64 { infos[i] = v[i] }
     for k in r.ordre() {
-        let (cx, cy, d) = coeur_de(r, c, l, e, k)
+        let (cx, cy, d) = coeur_de(r, niv[k.to_u64()].c, l, e, k)
         let (lx, ly) = lampe(cx, cy, d)
         let w: [f32; 6] = [r.cote(k), lx, ly, cx, cy, d]
         for i in 0..6u64 { infos[6 + k.to_u64() * 6 + i] = w[i] }
@@ -240,23 +267,58 @@ pub fn c_escalier(escalier: [f32], options: [f32], mut sortie: [f32]) {
     }
 }
 
-/// Surfaces d'enveloppe et de finition : voir `enveloppe`.
+/// Mesures des niveaux, puis des toits : voir `enveloppe`. Rend le nombre de toits.
 @export("c_enveloppe")
-pub fn c_enveloppe(contour: [f32], pignons: [u32], baies: [f32], options: [f32], mut sortie: [f32]) {
-    let e = enveloppe(contour, pignons, lire_baies(baies), lire_reglages(options))
-    for i in 0..15u64 { sortie[i] = e[i] }
+pub fn c_enveloppe(contour: [f32], pignons: [u32], baies: [f32], options: [f32], mut sortie: [f32]) -> u32 {
+    let r = lire_reglages(options)
+    let niv = lire_niveaux(contour, pignons, r)
+    let toits = couverts(niv, r)
+    let e = enveloppe(niv, toits, lire_baies(baies), r)
+    for i in 0..std.num.min(e.len(), sortie.len()) { sortie[i] = e[i] }
+    toits.len().to_u32()
 }
 
-/// Les fermes à commander. Deux nombres chacune : portée en pouces, 1 pour une ferme de pignon.
-@export("c_fermes")
-pub fn c_fermes(contour: [f32], pignons: [u32], mut sortie: [f32]) -> u32 {
-    let n: u64 = 0
-    let c = cotes(contour, pignons)
-    for f in trouver_fermes(c, toiture(c)) {
-        if (n + 1) * 2 > sortie.len() { break }
-        sortie[n * 2] = f.portee
-        sortie[n * 2 + 1] = if f.pignon { 1.0 } else { 0.0 }
+/// Les toits de la maison, les bas d'abord, le principal en dernier ; rend leur nombre. Pour chacun : niveau, nombre de côtés, deux zéros ;
+/// puis, par côté : x, y, numéro du côté dans le contour de son niveau (1000 + numéro du mur de l'étage s'il bute contre lui), et sa sorte :
+/// 0 versant, 1 pignon, 2 contre un mur.
+@export("c_toits")
+pub fn c_toits(contour: [f32], pignons: [u32], options: [f32], mut sortie: [f32]) -> u32 {
+    let r = lire_reglages(options)
+    let n: u32 = 0
+    let i: u64 = 0
+    for o in couverts(lire_niveaux(contour, pignons, r), r) {
+        let m: u64 = 0
+        for q in o.brut { if q.butee != .Decroche { m += 1 } }
+        if i + 4 + 4 * m > sortie.len() { break }
+        let v: [f32; 4] = [o.niveau.to_f32(), m.to_f32(), 0.0, 0.0]
+        for j in 0..4u64 { sortie[i + j] = v[j] }
+        i += 4
+        for q in o.brut {
+            if q.butee == .Decroche { continue }
+            let w: [f32; 4] = [q.x, q.y, q.origine.to_f32(), match q.butee { .Aucune => if q.pignon { 1.0 } else { 0.0 }, .Rampant => 1.0, _ => 2.0 }]
+            for j in 0..4u64 { sortie[i + j] = w[j] }
+            i += 4
+        }
         n += 1
+    }
+    n
+}
+
+/// Les fermes à commander. Sept nombres chacune : portée en pouces, 1 pour une ferme de pignon, numéro du toit, puis ses deux bouts
+/// (x0, y0, x1, y1), à la face extérieure de ses appuis.
+@export("c_fermes")
+pub fn c_fermes(contour: [f32], pignons: [u32], options: [f32], mut sortie: [f32]) -> u32 {
+    let r = lire_reglages(options)
+    let toits = couverts(lire_niveaux(contour, pignons, r), r)
+    let n: u64 = 0
+    for i in 0..toits.len() {
+        for f in trouver_fermes(toits[i].c, toits[i].h) {
+            if (n + 1) * 7 > sortie.len() { break }
+            let (a, b) = f.bouts(toits[i].c)
+            let v: [f32; 7] = [f.portee, if f.pignon { 1.0 } else { 0.0 }, i.to_f32(), a.0, a.1, b.0, b.1]
+            for j in 0..7u64 { sortie[n * 7 + j] = v[j] }
+            n += 1
+        }
     }
     n.to_u32()
 }
@@ -274,41 +336,18 @@ pub fn c_elevation(pieces: [Piece], mur: u32, mut sortie: [f32]) -> u32 {
     n.to_u32()
 }
 
-/// Les lignes du toit vues de dessus, et leurs longueurs réelles : faîte, arêtiers, noues, égouts, rives.
+/// Les lignes d'un toit vues de dessus, et leurs longueurs réelles en pieds : faîtes, arêtiers, noues, égouts, rives, solins.
 @export("c_toiture")
-pub fn c_toiture(contour: [f32], pignons: [u32], options: [f32], mut sortie: [Arete], mut longueurs: [f32]) -> u32 {
-    let p = lire_reglages(options).plan
-    let pente = p.pente
-    let c = cotes(contour, pignons)
-    let t: [f32; 5] = [0.0, 0.0, 0.0, 0.0, 0.0]
-    let r = aretes(c, toiture(c))
-    let biais = std.f32.sqrt(1.0 + pente * pente)
-    for a in r {
-        // Au coin d'un mur, la ligne continue jusqu'au bout de l'avant-toit.
-        let k = a.allonge()
-        let plus: f32 = if a.coin == 1 { p.egout * std.f32.sqrt(k * k + pente * pente) } else { 0.0 }
-        match a.sorte {
-            .Faite => { t[0] += a.reelle(pente) }
-            .Aretier => { t[1] += a.reelle(pente) + plus }
-            .Noue => { t[2] += a.reelle(pente) + plus }
-        }
-    }
-    let n = c.len()
-    for i in 0..n {
-        let q = c[i]
-        if q.pignon {
-            // Le faîte continue jusqu'à la rive.
-            t[0] += p.saillie()
-            t[4] += 2.0 * (q.long * 0.5 + p.egout) * biais
-            continue
-        }
-        // L'égout suit le bord de l'avant-toit : il s'allonge aux angles saillants et raccourcit aux rentrants.
-        let l = q.long
-        l += if c[(i + n - 1) % n].pignon { p.saillie() } else { p.egout * q.biais0 }
-        l += if c[(i + 1) % n].pignon { p.saillie() } else { p.egout * q.biais1 }
-        t[3] += std.f32.max(l, 0.0)
-    }
-    for i in 0..5u64 { longueurs[i] = t[i] / 12.0 }
+pub fn c_toiture(contour: [f32], pignons: [u32], options: [f32], toit: u32, mut sortie: [Arete], mut longueurs: [f32]) -> u32 {
+    let g = lire_reglages(options)
+    let niv = lire_niveaux(contour, pignons, g)
+    let toits = couverts(niv, g)
+    for i in 0..6u64 { longueurs[i] = 0.0 }
+    if toit.to_u64() >= toits.len() { return 0 }
+    let o = toits[toit.to_u64()]
+    let t = lignes_du_toit(o, mur_de_l_etage(o, niv, g))
+    for i in 0..6u64 { longueurs[i] = t[i] / 12.0 }
+    let r = aretes(o.c, o.h)
     let k = std.num.min(r.len(), sortie.len())
     for i in 0..k { sortie[i] = r[i] }
     k.to_u32()

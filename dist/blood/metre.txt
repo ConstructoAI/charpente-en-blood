@@ -19,6 +19,7 @@ pub struct Ligne {
 /// Quantités par genre de pièce, pour les numéros de `de` à `a` exclu : des murs, un plancher, un escalier ou le toit.
 pub fn metre(pieces: [Piece], de: u32, a: u32) -> [Ligne; 32] {
     let t: [Ligne; 32] = [Ligne {}; 32]
+    let ferme: u32 = 0xffff_ffff
     for q in pieces {
         if !q.des_murs(de, a) { continue }
         let g = q.genre.numero()
@@ -43,8 +44,11 @@ pub fn metre(pieces: [Piece], de: u32, a: u32) -> [Ligne; 32] {
             continue
         }
         if q.genre == .Ferme {
-            // Les membrures d'une ferme partagent leur rang, et les fermes sont posées les premières.
-            t[g].nombre = std.num.max(t[g].nombre, q.rang + 1)
+            // Les membrures d'une ferme se suivent et partagent leur rang.
+            if q.rang != ferme {
+                ferme = q.rang
+                t[g].nombre += 1
+            }
             continue
         }
         t[g].nombre += 1

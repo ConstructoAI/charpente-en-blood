@@ -1,0 +1,237 @@
+/// Vérifications sur des maisons dont l'étage ne couvre pas tout le niveau du dessous : côtés en retrait, aile basse, garage accolé.
+namespace charpente
+
+/// Un étage en retrait : chaque côté recule de 0 à 8 pi, pourvu que le contour garde sa forme.
+fn reculer_au_hasard(mut t: std.Tape, bas: Vec<f32>) -> Vec<f32> {
+    let c = cotes_nus(bas)
+    let n = c.len()
+    let d: Vec<f32> = []
+    for _q in c { d.push(if t.pick(3) == 0 { -12.0 * (1 + t.pick(8)).to_f32() } else { 0.0 }) }
+    for essai in 0..(n + 1) {
+        let p = decaler(c, d)
+        let bon = true
+        for i in 0..n {
+            let (a, b) = (p[i], p[(i + 1) % n])
+            if (b.0 - a.0) * c[i].ux + (b.1 - a.1) * c[i].uy < std.f32.min(c[i].long, 24.0) - 0.01 { bon = false }
+        }
+        if bon {
+            let r: Vec<f32> = []
+            for s in p {
+                r.push(s.0)
+                r.push(s.1)
+            }
+            return r
+        }
+        if essai < n { d[essai] = 0.0 }
+    }
+    bas.clone()
+}
+
+/// Le contour du rez-de-chaussée, puis celui d'un étage plus petit.
+fn deux_niveaux(mut t: std.Tape) -> (Vec<f32>, Vec<f32>) {
+    let a = 24.0 * (10 + t.pick(8)).to_f32()
+    let b = 24.0 * (10 + t.pick(6)).to_f32()
+    let p = 24.0 * (4 + t.pick(3)).to_f32() + 3.5 * t.pick(3).to_f32()
+    let q = 24.0 * (4 + t.pick(3)).to_f32()
+    let maison: Vec<f32> = [0.0, 0.0, a, 0.0, a, b, 0.0, b]
+    match t.pick(6) {
+        // Une aile entière sans étage.
+        0 => ([0.0, 0.0, a, 0.0, a, b - q, a - p, b - q, a - p, b, 0.0, b], [0.0, 0.0, a - p, 0.0, a - p, b, 0.0, b])
+        1 => ([0.0, 0.0, a, 0.0, a, b - q, a - p, b - q, a - p, b, 0.0, b], [0.0, 0.0, a, 0.0, a, b - q, 0.0, b - q])
+        // Un garage accolé : aligné sur la façade, puis plus loin.
+        2 => ([0.0, 0.0, a + p, 0.0, a + p, q, a, q, a, b, 0.0, b], maison)
+        3 => ([0.0, 0.0, a, 0.0, a, 48.0, a + p, 48.0, a + p, 48.0 + q, a, 48.0 + q, a, b, 0.0, b], maison)
+        _ => {
+            let bas = contour_au_hasard(mut t)
+            let haut = reculer_au_hasard(mut t, bas)
+            (bas, haut)
+        }
+    }
+}
+
+/// Une maison de deux niveaux, chacun avec son contour, et les pignons d'usage de tous ses toits.
+struct Etagee { bas: Vec<f32>, haut: Vec<f32>, contour: Vec<f32>, pignons: Vec<u32>, r: Reglages }
+
+fn etagee_au_hasard(mut t: std.Tape) -> Etagee {
+    let (bas, haut) = deux_niveaux(mut t)
+    let r = Reglages { niveaux: 2, nombres: [(bas.len() / 2).to_u32(), (haut.len() / 2).to_u32(), 0, 0], pente_basse: [0.0f32, 0.25f32, 0.4167f32][t.pick(3)], ..reglages_au_hasard(mut t) }
+    let contour = bas.clone()
+    for v in haut { contour.push(v) }
+    let pignons: Vec<u32> = []
+    for _i in 0..(contour.len() / 2) { pignons.push(0) }
+    proposer_partout(contour, mut pignons, r)
+    Etagee { bas, haut, contour, pignons, r }
+}
+
+fn montrer(mut t: std.Tape, m: Etagee) {
+    t.show("bas", m.bas)
+    t.show("haut", m.haut)
+    t.show("pignons", m.pignons)
+}
+
+test "les toits bas couvrent exactement ce que l'étage laisse à découvert" (seed: u64, mut t: std.Tape) {
+    let m = etagee_au_hasard(mut t)
+    montrer(mut t, m)
+    let somme: f32 = 0.0
+    for o in couverts(lire_niveaux(m.contour, m.pignons, m.r), m.r) {
+        if o.niveau != 0 { continue }
+        assert complet(o)
+        somme += aire_de(points_de(o.brut))
+    }
+    // Un mur de l'étage à moins de 6 po d'un mur du bas est réputé s'y trouver : la bande qui les sépare n'est pas couverte.
+    let c = cotes_nus(m.haut)
+    let d = rapprocher(c, cotes_nus(m.bas))
+    let permis: f32 = 1.0
+    for i in 0..c.len() { permis += std.f32.abs(d[i]) * (c[i].long + 12.0) }
+    let attendu = aire_contour(m.bas) - aire_contour(m.haut)
+    t.show("couvert", somme / 144.0)
+    t.show("attendu", attendu / 144.0)
+    assert std.f32.abs(somme - attendu) <= permis + 0.0005 * attendu
+}
+
+test "les panneaux d'un toit bas couvrent tout le versant, sans trou ni doublon" (seed: u64, mut t: std.Tape) {
+    let m = etagee_au_hasard(mut t)
+    montrer(mut t, m)
+    for o in couverts(lire_niveaux(m.contour, m.pignons, m.r), m.r) {
+        if o.niveau != 0 { continue }
+        let attendu = aire_de(points_de(o.c))
+        let n = o.c.len()
+        for i in 0..n {
+            let q = o.c[i]
+            if q.pignon { attendu += (q.long + 2.0 * o.t.egout) * o.t.rive }
+            if q.fixe() { continue }
+            let k0: f32 = if o.c[(i + n - 1) % n].pignon { 0.0 } else { q.biais0 }
+            let k1: f32 = if o.c[(i + 1) % n].pignon { 0.0 } else { q.biais1 }
+            for k in 0..200u32 { attendu += std.f32.max(q.long + (k0 + k1) * (k.to_f32() + 0.5) * o.t.egout / 200.0, 0.0) * o.t.egout / 200.0 }
+        }
+        let ps: Vec<Piece> = []
+        for i in 0..n { if !o.c[i].fixe() { let _ = couvrir(mut ps, o.t, o.c, o.h, i, 0) } }
+        let pose: f32 = 0.0
+        for q in ps { pose += q.surface / o.t.biais }
+        t.show("attendu", attendu / 144.0)
+        t.show("posé", pose / 144.0)
+        assert pose <= attendu * 1.002 + 1.0 && pose > attendu * 0.98 - 20.0
+    }
+}
+
+/// Une entaille admise entre la charpente d'un toit et le mur qui la porte.
+fn entaille(a: Genre, b: Genre) -> bool { a is .Chevron | .Aretier | .Noue && b is .Sabliere | .Poteau | .Linteau || a is .Aretier | .Noue && b == .PanneauMur }
+
+test "aucune pièce d'un toit bas ne traverse un mur, un plancher ou un panneau" (seed: u64, mut t: std.Tape) {
+    let m = etagee_au_hasard(mut t)
+    montrer(mut t, m)
+    let bas: Vec<Piece> = []
+    for o in couverts(lire_niveaux(m.contour, m.pignons, m.r), m.r) {
+        if o.niveau != 0 { continue }
+        let _ = poser_toit(mut bas, o.t, o.c, o.h, 0)
+        for i in 0..o.c.len() { if !o.c[i].fixe() { let _ = couvrir(mut bas, o.t, o.c, o.h, i, 0) } }
+    }
+    let baies: Vec<Baie> = []
+    let rien: Vec<Cloison> = []
+    let marches: Vec<Escalier> = []
+    let autres: Vec<Piece> = []
+    // Sous le bas du toit, rien ne peut le toucher.
+    let pied: f32 = 1.0e9
+    for q in bas { pied = std.f32.min(pied, q.bas.z) }
+    for q in construire(m.contour, m.pignons, baies, rien, marches, m.r).pieces { if q.haut.z > pied && (q.mur < PAR_NIVEAU * 2 || q.mur == PLANCHERS + 1) { autres.push(q) } }
+    for q in bas {
+        for o in autres {
+            if o.bas.x > q.haut.x || o.haut.x < q.bas.x || o.bas.y > q.haut.y || o.haut.y < q.bas.y || o.bas.z > q.haut.z || o.haut.z < q.bas.z { continue }
+            let x0 = std.f32.max(q.bas.x, o.bas.x)
+            let y0 = std.f32.max(q.bas.y, o.bas.y)
+            let z0 = std.f32.max(q.bas.z, o.bas.z)
+            let dx = std.f32.min(q.haut.x, o.haut.x) - x0
+            let dy = std.f32.min(q.haut.y, o.haut.y) - y0
+            let dz = std.f32.min(q.haut.z, o.haut.z) - z0
+            if dx < 0.05 || dy < 0.05 || dz < 0.05 { continue }
+            if o.mur < PAR_NIVEAU && entaille(q.genre, o.genre) { continue }
+            for k in 0..64u32 {
+                let p = v3(x0 + dx * ((k % 4).to_f32() + 0.5) / 4.0, y0 + dy * ((k / 4 % 4).to_f32() + 0.5) / 4.0, z0 + dz * ((k / 16).to_f32() + 0.5) / 4.0)
+                if !q.contient(p, 0.04) || !o.contient(p, 0.04) { continue }
+                t.show("pièce du toit", "${q.genre} ${q.bas.x}..${q.haut.x} ${q.bas.y}..${q.haut.y} ${q.bas.z}..${q.haut.z}")
+                t.show("autre pièce", "${o.genre} mur ${o.mur} ${o.bas.x}..${o.haut.x} ${o.bas.y}..${o.haut.y} ${o.bas.z}..${o.haut.z}")
+                assert false
+            }
+        }
+    }
+}
+
+test "chaque mur d'un étage en retrait repose sur un mur ou sur une poutre" (seed: u64, mut t: std.Tape) {
+    let m = etagee_au_hasard(mut t)
+    montrer(mut t, m)
+    let baies: Vec<Baie> = []
+    let rien: Vec<Cloison> = []
+    let marches: Vec<Escalier> = []
+    let appui = m.r.cote(1) - EP_PLANCHER - m.r.f.prof
+    let appuis: Vec<Piece> = []
+    for q in construire(m.contour, m.pignons, baies, rien, marches, m.r).pieces {
+        if std.f32.abs(q.haut.z - appui) > 0.05 { continue }
+        if q.genre == .Sabliere && q.mur < PAR_NIVEAU || q.genre == .Poutre && q.mur == PLANCHERS + 1 { appuis.push(q) }
+    }
+    for q in cotes_nus(m.haut) {
+        let s: f32 = 9.0
+        while s < q.long - 9.0 {
+            let (x, y) = q.point(s, L6 * 0.5)
+            let porte = false
+            for o in appuis { if x > o.bas.x - 6.0 && x < o.haut.x + 6.0 && y > o.bas.y - 6.0 && y < o.haut.y + 6.0 { porte = true } }
+            t.show("mur de l'étage", "côté ${q.origine}, à ${s} de son départ")
+            assert porte
+            s += 12.0
+        }
+    }
+}
+
+test "un étage en recul de 4 pi reçoit un appentis, et un bâtiment existant n'est pas compté" {
+    let contour: Vec<f32> = [0.0, 0.0, 384.0, 0.0, 384.0, 336.0, 0.0, 336.0, 0.0, 48.0, 384.0, 48.0, 384.0, 336.0, 0.0, 336.0]
+    let pignons: Vec<u32> = [0, 0, 0, 0, 0, 0, 0, 0]
+    let r = Reglages { poteaux: [92.625; 3], plan: Plan { poteau: 92.625, entraxe: 16.0, pente: 0.5 }, f: SUR_DALLE, niveaux: 2, nombres: [4, 4, 0, 0] }
+    proposer_partout(contour, mut pignons, r)
+    // L'appentis est en croupe à ses deux bouts ; le toit principal garde ses pignons.
+    assert pignons == [0, 0, 0, 0, 0, 1, 0, 1]
+    let toits = couverts(lire_niveaux(contour, pignons, r), r)
+    assert toits.len() == 2 && toits[0].niveau == 0 && toits[1].niveau == 1
+    let bords: [u32; 2] = [0, 0]
+    for q in toits[0].brut { if q.butee == .Etage { bords[1] += 1 } else { bords[0] += 1 } }
+    assert bords[0] == 3 && bords[1] == 1
+    // Un agrandissement de 16 x 20 pi contre un mur existant de 16 pi : il reste 56 pi de murs à bâtir.
+    let ajout: Vec<f32> = [0.0, 0.0, 192.0, 0.0, 192.0, 240.0, 0.0, 240.0]
+    let contre: Vec<u32> = [0, 0, MUR_EXISTANT, 0]
+    let s = Reglages { niveaux: 1, nombres: [0, 0, 0, 0], ..r }
+    proposer_partout(ajout, mut contre, s)
+    assert contre == [1, 0, MUR_EXISTANT, 0]
+    let vide: Vec<Baie> = []
+    let e = mesures_de(ajout, contre, vide, s)
+    assert std.f32.abs(e[0] - 72.0) < 0.01 && std.f32.abs(e[8] - 56.0) < 0.01
+    let rien: Vec<Cloison> = []
+    let marches: Vec<Escalier> = []
+    for q in construire(ajout, contre, vide, rien, marches, s).pieces { assert q.mur != 2 }
+}
+
+test "au-delà d'un sous-sol partiel, le rez-de-chaussée est sur une dalle ; au-dessus, il est sur poutrelles" (seed: u64, mut t: std.Tape) {
+    let (bas, ss) = deux_niveaux(mut t)
+    let r = Reglages { niveaux: 1, sous_sol: true, nombres: [(bas.len() / 2).to_u32(), 0, 0, (ss.len() / 2).to_u32()], ..reglages_au_hasard(mut t) }
+    let contour = bas.clone()
+    for v in ss { contour.push(v) }
+    let pignons: Vec<u32> = []
+    for _i in 0..(contour.len() / 2) { pignons.push(0) }
+    t.show("rez-de-chaussée", bas)
+    t.show("sous-sol", ss)
+    let baies: Vec<Baie> = []
+    let rien: Vec<Cloison> = []
+    let marches: Vec<Escalier> = []
+    let (dalle, plancher) = (0.0f32, 0.0f32)
+    for q in construire(contour, pignons, baies, rien, marches, r).pieces {
+        if q.mur != PLANCHERS { continue }
+        if q.genre == .Dalle { dalle += q.surface }
+        if q.genre == .SousPlancher { plancher += q.surface }
+    }
+    // À moins de 6 po d'un mur, le plancher va jusqu'à lui : il prend cette bande à la dalle.
+    let hors = aire_contour(bas) - aire_contour(ss)
+    let tour: f32 = 12.0
+    for q in cotes_nus(ss) { tour += q.long }
+    t.show("dalle", dalle / 144.0)
+    t.show("plancher", plancher / 144.0)
+    assert dalle <= hors * 1.0005 + 1.0 && dalle >= hors - 6.0 * tour
+    let reste = aire_contour(bas) - dalle
+    assert plancher <= reste * 1.001 + 1.0 && plancher > reste * 0.975
+}

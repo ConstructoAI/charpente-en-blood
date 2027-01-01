@@ -1,0 +1,675 @@
+/// Les toits de la maison : celui du dernier niveau et, là où un niveau dépasse celui du dessus, des toits bas posés contre le mur de l'étage.
+namespace charpente
+
+/// Entre le mur d'un niveau et celui du dessus, une bande plus étroite que cela ne reçoit pas de toit.
+pub const BANDE: f32 = 6.0
+/// Jeu entre un toit et le mur contre lequel il bute : il laisse passer le panneau de ce mur.
+pub const JEU_MUR: f32 = 0.5
+/// Numéro du premier mur de l'étage, dans l'origine d'un côté de toit.
+pub const DE_L_ETAGE: u32 = 1000
+/// Le bout d'un égout plus court que cela, dans le prolongement du mur de l'étage, n'est pas un égout : le mur y monte jusqu'au toit.
+const PETIT_EGOUT: f32 = 12.0
+/// Deux points plus proches que cela n'en font qu'un.
+const SOUDE: f64 = 0.03
+/// Largeur de la fente qui ouvre un toit faisant tout le tour de l'étage.
+const LARGE_FENTE: f64 = 0.06
+
+/// Un niveau : son contour, ce que la page demande pour chacun de ses côtés, et le niveau dont viennent l'un et l'autre.
+pub struct Niveau { pub c: Vec<Cote>, pub drapeaux: Vec<u32>, pub source: u32 }
+
+/// Rang du toit principal dans la liste des contours, après les quatre niveaux.
+pub const LE_TOIT: u64 = 4
+
+/// Les contours bout à bout dans l'ordre des niveaux 0, 1, 2, 3, puis celui du toit principal. Un niveau sans contour propre reprend celui
+/// du rez-de-chaussée, avec ses drapeaux ; un toit sans contour propre, celui du dernier niveau.
+pub fn lire_niveaux(contour: [f32], pignons: [u32], r: Reglages) -> Vec<Niveau> {
+    let total = contour.len() / 2
+    let nombres: [u64; 5] = [0, 0, 0, 0, 0]
+    let autres: u64 = 0
+    for k in 1..5u64 {
+        nombres[k] = (if k == LE_TOIT { r.nombre_toit } else { r.nombres[k] }).to_u64()
+        autres += nombres[k]
+    }
+    // Un compte impossible : tout le tableau est le contour du rez-de-chaussée.
+    if autres + 3 > total || (r.nombres[0] > 0 && r.nombres[0].to_u64() + autres > total) {
+        nombres = [total, 0, 0, 0, 0]
+    } else {
+        nombres[0] = if r.nombres[0] > 0 { r.nombres[0].to_u64() } else { total - autres }
+    }
+    let out: Vec<Niveau> = []
+    let debut: u64 = 0
+    for k in 0..5u64 {
+        if nombres[k] >= 3 {
+            let fin = debut + nombres[k]
+            let demandes: Vec<u32> = []
+            for i in debut..fin { demandes.push(if i < pignons.len() { pignons[i] } else { 0 }) }
+            out.push(Niveau { c: cotes(contour[(debut * 2)..(fin * 2)], demandes), drapeaux: demandes, source: k.to_u32() })
+            debut = fin
+        } else {
+            let modele = if k == LE_TOIT { (r.niveaux - 1).to_u64() } else { 0 }
+            let copie = Niveau { c: out[modele].c.clone(), drapeaux: out[modele].drapeaux.clone(), source: out[modele].source }
+            out.push(move copie)
+        }
+    }
+    out
+}
+
+// ── Différence de deux contours ─────────────────────────────────────────────────────────────
+
+/// Un morceau de côté, d'un nœud à un autre, avec son origine.
+@derive(Copy)
+struct Arc { a: u64, b: u64, de: u32 }
+
+/// Une région à couvrir : ses coins dans le sens antihoraire ; puis, pour le côté qui suit chacun, son origine, et s'il borde la fente.
+struct Region { coins: Vec<(f64, f64)>, de: Vec<u32>, fente: Vec<bool> }
+
+/// Le nœud situé en ce point, ajouté au besoin.
+fn noeud_en(mut l: Vec<(f64, f64)>, x: f64, y: f64) -> u64 {
+    for i in 0..l.len() { if std.f64.abs(l[i].0 - x) < SOUDE && std.f64.abs(l[i].1 - y) < SOUDE { return i } }
+    l.push((x, y))
+    l.len() - 1
+}
+
+fn point_dedans(p: Vec<(f64, f64)>, x: f64, y: f64) -> bool {
+    let r = false
+    let n = p.len()
+    for i in 0..n {
+        let (x1, y1) = p[i]
+        let (x2, y2) = p[(i + 1) % n]
+        if (y1 > y) == (y2 > y) { continue }
+        if x < x1 + (y - y1) / (y2 - y1) * (x2 - x1) { r = !r }
+    }
+    r
+}
+
+/// Où deux côtés se croisent, bouts compris.
+fn croiser(a: (f64, f64), b: (f64, f64), c: (f64, f64), d: (f64, f64)) -> Option<(f64, f64)> {
+    let (ux, uy) = (b.0 - a.0, b.1 - a.1)
+    let (vx, vy) = (d.0 - c.0, d.1 - c.1)
+    let lu = std.f64.sqrt(ux * ux + uy * uy)
+    let lv = std.f64.sqrt(vx * vx + vy * vy)
+    let det = ux * vy - uy * vx
+    if lu < SOUDE || lv < SOUDE || std.f64.abs(det) < 1.0e-4 * lu * lv { return .None }
+    let s = ((c.0 - a.0) * vy - (c.1 - a.1) * vx) / det
+    let t = ((c.0 - a.0) * uy - (c.1 - a.1) * ux) / det
+    if s * lu < -SOUDE || s * lu > lu + SOUDE || t * lv < -SOUDE || t * lv > lv + SOUDE { return .None }
+    .Some((a.0 + ux * s, a.1 + uy * s))
+}
+
+/// Coupe un côté à tous les nœuds qu'il porte.
+fn decouper(mut out: Vec<Arc>, l: Vec<(f64, f64)>, a: u64, b: u64, de: u32) {
+    if a == b { return }
+    let (dx, dy) = (l[b].0 - l[a].0, l[b].1 - l[a].1)
+    let long = std.f64.sqrt(dx * dx + dy * dy)
+    let sur: Vec<(f64, u64)> = [(0.0, a), (long, b)]
+    for i in 0..l.len() {
+        if i == a || i == b { continue }
+        let (ex, ey) = (l[i].0 - l[a].0, l[i].1 - l[a].1)
+        let s = (ex * dx + ey * dy) / long
+        if s > 0.0 && s < long && std.f64.abs(ex * dy - ey * dx) / long < SOUDE { sur.push((s, i)) }
+    }
+    sur.sort_by { p, q => if p.0 < q.0 { Ordering.Less } else if p.0 > q.0 { Ordering.Greater } else { Ordering.Equal } }
+    for k in 1..sur.len() { out.push(Arc { a: sur[k - 1].1, b: sur[k].1, de }) }
+}
+
+/// Vrai si ce morceau borde ce que `p` a de plus que `q`, en le laissant à sa gauche.
+fn borde(l: Vec<(f64, f64)>, a: Arc, p: Vec<(f64, f64)>, q: Vec<(f64, f64)>) -> bool {
+    let (x0, y0) = l[a.a]
+    let (x1, y1) = l[a.b]
+    let long = ecart(x0, y0, x1, y1)
+    if long < 1.0e-6 { return false }
+    let (nx, ny) = (-(y1 - y0) / long * 0.25, (x1 - x0) / long * 0.25)
+    let (x, y) = ((x0 + x1) * 0.5, (y0 + y1) * 0.5)
+    let gauche = point_dedans(p, x + nx, y + ny) && !point_dedans(q, x + nx, y + ny)
+    let droite = point_dedans(p, x - nx, y - ny) && !point_dedans(q, x - nx, y - ny)
+    gauche && !droite
+}
+
+/// Aire et pourtour d'une région ; l'aire d'un trou est négative.
+fn Region.mesures(r: Region) -> (f64, f64) {
+    let (aire2, tour) = (0.0f64, 0.0f64)
+    let n = r.coins.len()
+    for i in 0..n {
+        let (x, y) = r.coins[i]
+        let (x2, y2) = r.coins[(i + 1) % n]
+        aire2 += x * y2 - x2 * y
+        tour += ecart(x, y, x2, y2)
+    }
+    (aire2 * 0.5, tour)
+}
+
+/// Suit les morceaux bout à bout, au plus à gauche, et rend les contours fermés, sans les nœuds inutiles.
+fn enchainer(l: Vec<(f64, f64)>, arcs: Vec<Arc>) -> Vec<Region> {
+    let out: Vec<Region> = []
+    let pris: Vec<bool> = []
+    for _a in arcs { pris.push(false) }
+    for k in 0..arcs.len() {
+        if pris[k] { continue }
+        let suite: Vec<Arc> = []
+        let i = k
+        let ferme = false
+        while suite.len() <= arcs.len() {
+            pris[i] = true
+            suite.push(arcs[i])
+            let (ux, uy) = (l[arcs[i].b].0 - l[arcs[i].a].0, l[arcs[i].b].1 - l[arcs[i].a].1)
+            let meilleur: f64 = -10.0
+            let suivant = arcs.len()
+            for j in 0..arcs.len() {
+                if arcs[j].a != arcs[i].b || (pris[j] && j != k) { continue }
+                let (vx, vy) = (l[arcs[j].b].0 - l[arcs[j].a].0, l[arcs[j].b].1 - l[arcs[j].a].1)
+                let angle = std.f64.atan2(ux * vy - uy * vx, ux * vx + uy * vy)
+                // Revenir sur ses pas ne vient qu'en dernier.
+                if std.f64.abs(angle) > 3.1 { angle = -4.0 }
+                if angle > meilleur {
+                    meilleur = angle
+                    suivant = j
+                }
+            }
+            if suivant == arcs.len() { break }
+            if suivant == k {
+                ferme = true
+                break
+            }
+            i = suivant
+        }
+        if !ferme { continue }
+        let r = Region { coins: [], de: [], fente: [] }
+        let n = suite.len()
+        for j in 0..n {
+            let a = suite[j]
+            let avant = suite[(j + n - 1) % n]
+            let (x0, y0) = l[avant.a]
+            let (x1, y1) = l[a.a]
+            let (x2, y2) = l[a.b]
+            let sinus = ((x1 - x0) * (y2 - y1) - (y1 - y0) * (x2 - x1)) / (ecart(x0, y0, x1, y1) * ecart(x1, y1, x2, y2))
+            if avant.de == a.de && std.f64.abs(sinus) < 0.002 { continue }
+            r.coins.push((x1, y1))
+            r.de.push(a.de)
+            r.fente.push(false)
+        }
+        if r.coins.len() >= 3 { out.push(move r) }
+    }
+    out
+}
+
+/// Ouvre un anneau : une fente, d'équerre à l'égout, va jusqu'au côté de l'étage le plus proche. Il reste un seul contour.
+fn fendre(r: Region, trou: Region) -> Region {
+    let n = r.coins.len()
+    let m = trou.coins.len()
+    let (pi, pj, place, mieux) = (n, 0u64, 0.0f64, 1.0e9f64)
+    for passe in 0..2u32 {
+        if pi < n { break }
+        for i in 0..n {
+            let (ax, ay) = r.coins[i]
+            let (bx, by) = r.coins[(i + 1) % n]
+            let long = ecart(ax, ay, bx, by)
+            let (ux, uy) = ((bx - ax) / long, (by - ay) / long)
+            for j in 0..m {
+                let (cx, cy) = trou.coins[j]
+                let (dx, dy) = trou.coins[(j + 1) % m]
+                let (s0, t0) = ((cx - ax) * ux + (cy - ay) * uy, -(cx - ax) * uy + (cy - ay) * ux)
+                let (s1, t1) = ((dx - ax) * ux + (dy - ay) * uy, -(dx - ax) * uy + (dy - ay) * ux)
+                // Le côté du trou qui fait face à celui-ci court en sens inverse.
+                if s0 - s1 < 0.5 { continue }
+                let g = std.f64.max(s1, 0.0)
+                let d = std.f64.min(s0, long)
+                if d - g < (if passe == 0 { 24.0f64 } else { 0.5f64 }) { continue }
+                let s = (g + d) * 0.5
+                let t = t0 + (t1 - t0) * (s - s0) / (s1 - s0)
+                if t > 0.0 && t < mieux - 0.01 {
+                    mieux = t
+                    pi = i
+                    pj = j
+                    place = s
+                }
+            }
+        }
+    }
+    let out = Region { coins: [], de: [], fente: [] }
+    for i in 0..n {
+        out.ajouter(r.coins[i], r.de[i], r.fente[i])
+        if i != pi { continue }
+        let (ax, ay) = r.coins[i]
+        let (bx, by) = r.coins[(i + 1) % n]
+        let long = ecart(ax, ay, bx, by)
+        let (ux, uy) = ((bx - ax) / long, (by - ay) / long)
+        let (cx, cy) = trou.coins[pj]
+        let (dx, dy) = trou.coins[(pj + 1) % m]
+        let (s0, t0) = ((cx - ax) * ux + (cy - ay) * uy, -(cx - ax) * uy + (cy - ay) * ux)
+        let (s1, t1) = ((dx - ax) * ux + (dy - ay) * uy, -(dx - ax) * uy + (dy - ay) * ux)
+        let (g, d) = (place - LARGE_FENTE * 0.5, place + LARGE_FENTE * 0.5)
+        let tg = t0 + (t1 - t0) * (g - s0) / (s1 - s0)
+        let td = t0 + (t1 - t0) * (d - s0) / (s1 - s0)
+        // On monte le long de la fente, on fait le tour de l'étage, et l'on redescend de l'autre côté.
+        out.ajouter((ax + ux * g, ay + uy * g), trou.de[pj], true)
+        out.ajouter((ax + ux * g - uy * tg, ay + uy * g + ux * tg), trou.de[pj], false)
+        for k in 1..=m { out.ajouter(trou.coins[(pj + k) % m], trou.de[(pj + k) % m], false) }
+        out.ajouter((ax + ux * d - uy * td, ay + uy * d + ux * td), trou.de[pj], true)
+        out.ajouter((ax + ux * d, ay + uy * d), r.de[i], false)
+    }
+    out
+}
+
+fn Region.ajouter(mut r: Region, p: (f64, f64), de: u32, fente: bool) {
+    r.coins.push(p)
+    r.de.push(de)
+    r.fente.push(fente)
+}
+
+/// Ce que le contour `p` a de plus que `q` : une liste de régions simples, chaque côté gardant son origine. `q` est donné côté par côté.
+/// Un étage en retrait sur tout son tour laisse un anneau : une fente l'ouvre. Les bandes de moins de 6 po sont laissées de côté.
+fn depasser(p: Vec<Cote>, q: Vec<(f32, f32)>) -> Vec<Region> {
+    let l: Vec<(f64, f64)> = []
+    let pp: Vec<(f64, f64)> = []
+    for a in p { pp.push((a.x.to_f64(), a.y.to_f64())) }
+    let qq: Vec<(f64, f64)> = []
+    for a in q { qq.push((a.0.to_f64(), a.1.to_f64())) }
+    let (n, m) = (pp.len(), qq.len())
+    let ip: Vec<u64> = []
+    for a in pp { ip.push(noeud_en(mut l, a.0, a.1)) }
+    let iq: Vec<u64> = []
+    for a in qq { iq.push(noeud_en(mut l, a.0, a.1)) }
+    for i in 0..n { for j in 0..m { if croiser(pp[i], pp[(i + 1) % n], qq[j], qq[(j + 1) % m]) is .Some(s) { let _ = noeud_en(mut l, s.0, s.1) } } }
+    let du_bas: Vec<Arc> = []
+    for i in 0..n { decouper(mut du_bas, l, ip[i], ip[(i + 1) % n], i.to_u32()) }
+    // Les murs de l'étage, parcourus à l'envers : la région est dehors.
+    let du_haut: Vec<Arc> = []
+    for j in 0..m { decouper(mut du_haut, l, iq[(j + 1) % m], iq[j], DE_L_ETAGE + j.to_u32()) }
+    let arcs: Vec<Arc> = []
+    for a in du_bas { if borde(l, a, pp, qq) { arcs.push(a) } }
+    for a in du_haut {
+        let libre = borde(l, a, pp, qq)
+        for b in arcs { if b.a == a.a && b.b == a.b { libre = false } }
+        if libre { arcs.push(a) }
+    }
+    let pleines: Vec<Region> = []
+    let trous: Vec<Region> = []
+    let boucles = enchainer(l, arcs)
+    for r in move boucles {
+        let (aire2, tour) = r.mesures()
+        if aire2 < 0.0 {
+            trous.push(move r)
+            continue
+        }
+        // Le petit côté du rectangle de même aire et de même pourtour.
+        let demi = tour * 0.5
+        let large = (demi - std.f64.sqrt(std.f64.max(demi * demi - 4.0 * aire2, 0.0))) * 0.5
+        if large > BANDE.to_f64() - 0.01 { pleines.push(move r) }
+    }
+    let out: Vec<Region> = []
+    for r in move pleines {
+        let entiere = move r
+        for t in trous { if point_dedans(entiere.coins, t.coins[0].0, t.coins[0].1) { entiere = fendre(entiere, t) } }
+        out.push(move entiere)
+    }
+    out
+}
+
+/// De combien repousser chaque côté de `q` vers l'extérieur pour l'amener sur le mur de `p` dont il est à moins de 6 po ; zéro ailleurs.
+fn rapprocher(q: Vec<Cote>, p: Vec<Cote>) -> Vec<f32> {
+    let out: Vec<f32> = []
+    for a in q {
+        let d: f32 = 0.0
+        let pire = BANDE + 0.001
+        for b in p {
+            if a.ux * b.ux + a.uy * b.uy < 0.9999 { continue }
+            let (s, t) = a.mesurer(b.x, b.y)
+            let (s2, t2) = a.mesurer(b.x + b.ux * b.long, b.y + b.uy * b.long)
+            if std.f32.min(s2, a.long) - std.f32.max(s, 0.0) < 1.0 { continue }
+            let e = (t + t2) * 0.5
+            if std.f32.abs(e) < pire {
+                pire = std.f32.abs(e)
+                d = -e
+            }
+        }
+        out.push(d)
+    }
+    // Deux côtés dans le même alignement se déplacent ensemble.
+    let n = q.len()
+    for i in 0..n {
+        let j = (i + 1) % n
+        if !dans_le_fil(q[i], q[j]) { continue }
+        let d = if std.f32.abs(out[i]) < std.f32.abs(out[j]) { out[i] } else { out[j] }
+        out[i] = d
+        out[j] = d
+    }
+    out
+}
+
+/// Les côtés d'une région, chacun avec son origine et ce qui le borde : l'autre contour, un bâtiment existant, la fente d'un anneau.
+fn Region.cotes(g: Region, drapeaux: Vec<u32>) -> Vec<Cote> {
+    let points: Vec<f32> = []
+    for s in g.coins {
+        points.push(s.0.to_f32())
+        points.push(s.1.to_f32())
+    }
+    let nu = cotes_nus(points)
+    for i in 0..nu.len() {
+        let de = g.de[i]
+        nu[i].origine = de
+        nu[i].butee = if g.fente[i] { .Fente } else if de >= DE_L_ETAGE { .Etage } else if drapeaux[de.to_u64()] == MUR_EXISTANT { .Existant } else { .Aucune }
+    }
+    nu
+}
+
+/// Ce que le contour `q` laisse à découvert d'un niveau : des contours simples, sans les bandes de moins de 6 po.
+pub fn a_decouvert(bas: Niveau, q: Vec<Cote>) -> Vec<Vec<Cote>> {
+    let out: Vec<Vec<Cote>> = []
+    for g in depasser(bas.c, decaler(q, rapprocher(q, bas.c))) { out.push(g.cotes(bas.drapeaux)) }
+    out
+}
+
+/// Vrai si le sous-sol n'a pas le contour du rez-de-chaussée : le reste de celui-ci est alors sur une dalle.
+pub fn sous_sol_partiel(niv: Vec<Niveau>, r: Reglages) -> bool { r.sous_sol && niv[SOUS_SOL.to_u64()].source != niv[0].source }
+
+/// Le plancher posé sur un sous-sol partiel : le contour du sous-sol, ses côtés amenés au nu des murs dont ils sont à moins de 6 po.
+pub fn plancher_du_sous_sol(niv: Vec<Niveau>) -> Vec<Cote> {
+    let ss = niv[SOUS_SOL.to_u64()]
+    let d = rapprocher(ss.c, niv[0].c)
+    let bouge = false
+    for x in d { if x != 0.0 { bouge = true } }
+    if !bouge { return ss.c.clone() }
+    let p = decaler(ss.c, d)
+    let n = p.len()
+    let reste: Vec<bool> = []
+    for i in 0..n {
+        let (a, b, q) = (p[i], p[(i + 1) % n], ss.c[i])
+        reste.push((b.0 - a.0) * q.ux + (b.1 - a.1) * q.uy >= 0.05)
+    }
+    // Un petit décroché a disparu : ses voisins se suivent tout droit et ne font plus qu'un côté. On part d'un côté dont le voisin reste.
+    let depart: u64 = 0
+    for i in 0..n {
+        if reste[i] && reste[(i + n - 1) % n] {
+            depart = i
+            break
+        }
+    }
+    let points: Vec<f32> = []
+    let drapeaux: Vec<u32> = []
+    let dernier = n
+    for j in 0..n {
+        let i = (depart + j) % n
+        if !reste[i] { continue }
+        if dernier < n && ss.drapeaux[dernier] == ss.drapeaux[i] && ss.c[dernier].ux * ss.c[i].ux + ss.c[dernier].uy * ss.c[i].uy > 0.9999 { continue }
+        points.push(p[i].0)
+        points.push(p[i].1)
+        drapeaux.push(ss.drapeaux[i])
+        dernier = i
+    }
+    cotes(points, drapeaux)
+}
+
+/// Aire de ce que le contour `p` a de plus que `q`, sans les bandes de moins de 6 po.
+pub fn aire_en_trop(p: Vec<Cote>, q: Vec<Cote>) -> f32 {
+    let r: f64 = 0.0
+    for g in depasser(p, decaler(q, rapprocher(q, p))) { r += g.mesures().0 }
+    r.to_f32()
+}
+
+// ── Les toits ───────────────────────────────────────────────────────────────────────────────
+
+/// Un toit : celui du dernier niveau, ou un toit bas.
+pub struct Couvert {
+    pub niveau: u32
+    pub p: Plan
+    /// Ce qu'il couvre, au nu des murs ; puis le même contour, écarté de ce contre quoi il bute. Les côtés se correspondent un à un.
+    pub brut: Vec<Cote>
+    pub c: Vec<Cote>
+    pub h: Toiture
+    pub t: Toit
+}
+
+/// Le contour à couvrir, avant d'en faire un toit. `reculs` : de combien s'écarter de chaque mur contre lequel le toit bute.
+pub struct Ebauche { pub niveau: u32, pub p: Plan, pub nu: Vec<Cote>, pub reculs: Vec<f32>, pub source: u32 }
+
+/// Les contours à couvrir : les toits bas, de bas en haut, puis le toit principal.
+pub fn ebauches(niv: Vec<Niveau>, r: Reglages) -> Vec<Ebauche> {
+    let out: Vec<Ebauche> = []
+    let dernier = r.niveaux - 1
+    for k in 0..dernier {
+        let bas = niv[k.to_u64()]
+        let haut = niv[(k + 1).to_u64()]
+        if bas.source == haut.source { continue }
+        let d = rapprocher(haut.c, bas.c)
+        for g in depasser(bas.c, decaler(haut.c, d)) {
+            let nu = g.cotes(bas.drapeaux)
+            let reculs: Vec<f32> = []
+            for q in nu { reculs.push(match q.butee { .Etage => JEU_MUR - d[(q.origine - DE_L_ETAGE).to_u64()], .Existant => JEU_MUR, _ => 0.0 }) }
+            let p = r.plan_de(k)
+            out.push(Ebauche { niveau: k, p: Plan { pente: if r.pente_basse > 0.0 { r.pente_basse } else { p.pente }, ..p }, nu, reculs, source: bas.source })
+        }
+    }
+    let toit_propre = niv[LE_TOIT]
+    let nu: Vec<Cote> = []
+    let reculs: Vec<f32> = []
+    for i in 0..toit_propre.c.len() {
+        let existant = toit_propre.drapeaux[i] == MUR_EXISTANT
+        nu.push(Cote { pignon: false, butee: if existant { .Existant } else { .Aucune }, ..toit_propre.c[i] })
+        reculs.push(if existant { JEU_MUR } else { 0.0 })
+    }
+    out.push(Ebauche { niveau: dernier, p: r.plan_de(dernier), nu, reculs, source: toit_propre.source })
+    out
+}
+
+/// Tous les toits de la maison, les bas d'abord.
+pub fn couverts(niv: Vec<Niveau>, r: Reglages) -> Vec<Couvert> {
+    let out: Vec<Couvert> = []
+    for e in ebauches(niv, r) { out.push(couvrir_ebauche(e, niv[e.source.to_u64()].drapeaux)) }
+    out
+}
+
+/// Le coin où deux droites se croisent, chacune écartée de son côté vers l'intérieur.
+fn coin_recule(a: Cote, da: f32, b: Cote, db: f32) -> (f32, f32) {
+    let sinus = a.ux * b.uy - a.uy * b.ux
+    let cosinus = a.ux * b.ux + a.uy * b.uy
+    b.point(if std.f32.abs(sinus) < 0.002 { 0.0 } else { (da - db * cosinus) / sinus }, db)
+}
+
+/// Vrai si les versants d'un toit couvrent toute sa région, une seule fois.
+fn complet(o: Couvert) -> bool {
+    let somme: f32 = 0.0
+    for v in o.h.versants {
+        let large: f32 = 0.0
+        for q in v.haut {
+            somme += (q.u1 - q.u0) * (q.t0 + q.t1) * 0.5
+            large += q.u1 - q.u0
+        }
+        for q in v.bas { somme -= (q.u1 - q.u0) * (q.t0 + q.t1) * 0.5 }
+        if v.haut.len() > 0 && std.f32.abs(large - v.u1 + v.u0) > 0.5 { return false }
+    }
+    let tout = aire_de(points_de(o.c))
+    std.f32.abs(somme - tout) < 0.002 * tout + 1.0
+}
+
+/// Fait un toit d'une ébauche. Contre un mur, tous les choix ne sont pas possibles : au bout du mur de l'étage, un égout trop court est
+/// dépassé par le versant voisin. On fait alors monter ce bout de mur jusqu'au toit ; sinon, on cherche quel pignon ajouter ou retirer.
+/// En dernier recours, le toit est tout en versants, comme si l'étage n'y était pas : `c_toits` ne dit plus alors qu'il bute contre un mur.
+pub fn couvrir_ebauche(e: Ebauche, drapeaux: Vec<u32>) -> Couvert {
+    let n = e.nu.len()
+    let adosse = false
+    let demande: Vec<bool> = []
+    for q in e.nu {
+        if q.butee != .Aucune { adosse = true }
+        demande.push(q.butee == .Aucune && drapeaux[q.origine.to_u64()] == 1)
+    }
+    if !adosse { return dresser(e, demande) }
+    let o = adosser_toit(e, demande)
+    if complet(o) { return o }
+    let tous = demande.clone()
+    for i in 0..n {
+        if e.nu[i].butee != .Aucune || demande[i] || !le_long_d_un_mur(e.nu, i) { continue }
+        let un = demande.clone()
+        un[i] = true
+        tous[i] = true
+        let v = adosser_toit(e, un)
+        if complet(v) { return v }
+    }
+    let v = adosser_toit(e, tous)
+    if complet(v) { return v }
+    let aucun: Vec<bool> = []
+    for _q in e.nu { aucun.push(false) }
+    let w = adosser_toit(e, aucun)
+    if complet(w) { return w }
+    let libres: Vec<u64> = []
+    for i in 0..n { if e.nu[i].butee == .Aucune { libres.push(i) } }
+    libres.sort_by { a, b => if e.nu[a].long < e.nu[b].long { Ordering.Less } else if e.nu[a].long > e.nu[b].long { Ordering.Greater } else { Ordering.Equal } }
+    for tour in 0..2u32 {
+        for i in libres {
+            let un = if tour == 0 { demande.clone() } else { aucun.clone() }
+            un[i] = !un[i]
+            let u = adosser_toit(e, un)
+            if complet(u) { return u }
+        }
+    }
+    dresser(e, aucun)
+}
+
+/// Un toit qui ne bute contre rien : des versants et des pignons.
+fn dresser(e: Ebauche, demande: Vec<bool>) -> Couvert {
+    let nu = e.nu.clone()
+    for i in 0..nu.len() {
+        nu[i].butee = .Aucune
+        nu[i].pignon = demande[i]
+    }
+    regler_pignons(mut nu)
+    let h = toiture(nu)
+    let t = toit(e.p, nu)
+    Couvert { niveau: e.niveau, p: e.p, brut: nu.clone(), c: nu, h, t }
+}
+
+/// Un toit qui bute contre au moins un mur : ce qui monte au grand air, les décrochés, puis les lignes et les hauteurs.
+fn adosser_toit(e: Ebauche, demande: Vec<bool>) -> Couvert {
+    let n = e.nu.len()
+    let nu = e.nu.clone()
+    dresser_rampants(mut nu, demande)
+    // Des côtés dans le même alignement, et contre lesquels le toit bute, gardent le même écart.
+    let reculs = e.reculs.clone()
+    for _tour in 0..n {
+        for i in 0..n {
+            let j = (i + 1) % n
+            if nu[i].butee == .Aucune || nu[j].butee == .Aucune || !dans_le_fil(nu[i], nu[j]) { continue }
+            let d = std.f32.max(reculs[i], reculs[j])
+            reculs[i] = d
+            reculs[j] = d
+        }
+    }
+    let brut: Vec<Cote> = []
+    let c: Vec<Cote> = []
+    let pignon: Vec<bool> = []
+    for i in 0..n {
+        let k = (i + n - 1) % n
+        if dans_le_fil(nu[k], nu[i]) && (nu[k].butee == .Aucune) != (nu[i].butee == .Aucune) {
+            // L'égout avance, le mur de l'étage reste : entre les deux s'ouvre un plan vertical, d'équerre. Il se tient un peu au-delà du coin,
+            // pour laisser passer le panneau du mur qui s'en va.
+            let a = nu[k]
+            let sens: f32 = if a.butee == .Aucune { 1.0 } else { -1.0 }
+            let v = Cote { ux: a.uy * sens, uy: -a.ux * sens, long: 0.0, pignon: false, butee: .Decroche, origine: (if a.butee == .Aucune { a } else { nu[i] }).origine, ..nu[i] }
+            brut.push(v)
+            pignon.push(false)
+            let bout = a.point(a.long - sens * JEU_MUR, reculs[k])
+            c.push(Cote { x: bout.0, y: bout.1, ..v })
+            brut.push(nu[i])
+            pignon.push(demande[i])
+            let depart = nu[i].point(-sens * JEU_MUR, reculs[i])
+            c.push(Cote { x: depart.0, y: depart.1, ..nu[i] })
+            continue
+        }
+        brut.push(nu[i])
+        pignon.push(demande[i])
+        let (x, y) = coin_recule(nu[k], reculs[k], nu[i], reculs[i])
+        c.push(Cote { x, y, ..nu[i] })
+    }
+    let m = c.len()
+    for i in 0..m {
+        let j = (i + 1) % m
+        c[i].long = c[i].mesurer(c[j].x, c[j].y).0
+        // Un pignon ne touche jamais un mur plus haut : les deux demi-pignons d'un appentis sont des rampants.
+        c[i].pignon = c[i].butee == .Aucune && pignon[i]
+    }
+    regler_coins(mut c)
+    regler_coins(mut brut)
+    regler_pignons(mut c)
+    for i in 0..m {
+        brut[i].pignon = c[i].pignon
+        if c[i].butee != .Aucune { continue }
+        // Près d'un mur, le bord du toit suit ce mur et non la bissectrice ; il n'avance jamais au-delà du coin.
+        let avant = c[(i + m - 1) % m]
+        let apres = c[(i + 1) % m]
+        if avant.butee != .Aucune {
+            c[i].biais0 = biais_au_mur(avant, c[i])
+            c[i].rentrant0 = c[i].biais0 < 0.0
+        }
+        if apres.butee != .Aucune {
+            c[i].biais1 = biais_au_mur(c[i], apres)
+            c[i].rentrant1 = c[i].biais1 < 0.0
+        }
+    }
+    let h = toiture(c)
+    let t = toit(e.p, c)
+    Couvert { niveau: e.niveau, p: e.p, brut, c, h, t }
+}
+
+/// Déplacement du bord d'un versant le long de son égout, pour un pouce d'avancée, là où il suit un mur : négatif si le mur s'écarte.
+fn biais_au_mur(a: Cote, b: Cote) -> f32 {
+    let sinus = a.ux * b.uy - a.uy * b.ux
+    let cosinus = a.ux * b.ux + a.uy * b.uy
+    if std.f32.abs(sinus) < 0.002 || std.f32.abs(cosinus) < 0.002 { 0.0 } else { std.f32.min(-cosinus / sinus, 0.0) }
+}
+
+/// Un côté demandé en pignon, au bout du mur contre lequel le toit bute, monte jusqu'au toit sans former de triangle complet.
+fn dresser_rampants(mut c: Vec<Cote>, demande: Vec<bool>) {
+    let n = c.len()
+    // Dans le prolongement du mur, de proche en proche.
+    for _tour in 0..n {
+        for i in 0..n {
+            if c[i].butee != .Aucune || !(demande[i] || c[i].long < PETIT_EGOUT) { continue }
+            let avant = c[(i + n - 1) % n]
+            let apres = c[(i + 1) % n]
+            if dans_le_fil(avant, c[i]) && avant.butee is .Etage | .Existant | .Rampant || dans_le_fil(c[i], apres) && apres.butee is .Etage | .Existant | .Rampant { c[i].butee = .Rampant }
+        }
+    }
+    // D'équerre au mur : le bout d'un appentis. Il faut qu'il reste un égout.
+    let bouts: Vec<u64> = []
+    for i in 0..n {
+        if c[i].butee != .Aucune || !demande[i] { continue }
+        let avant = c[(i + n - 1) % n]
+        let apres = c[(i + 1) % n]
+        if avant.butee is .Etage | .Existant && a_angle_droit(avant, c[i]) && !c[i].rentrant0 || apres.butee is .Etage | .Existant && a_angle_droit(c[i], apres) && !c[i].rentrant1 { bouts.push(i) }
+    }
+    for i in bouts {
+        let egouts: u32 = 0
+        for j in 0..n { if j != i && c[j].butee == .Aucune { egouts += 1 } }
+        if egouts > 0 { c[i].butee = .Rampant }
+    }
+}
+
+/// Les pignons d'usage de tous les contours donnés par la page. Les murs existants gardent leur drapeau.
+pub fn proposer_partout(contour: [f32], mut pignons: [u32], r: Reglages) {
+    for i in 0..pignons.len() { if pignons[i] != MUR_EXISTANT { pignons[i] = 0 } }
+    let copie: Vec<u32> = []
+    for v in pignons { copie.push(v) }
+    let niv = lire_niveaux(contour, copie, r)
+    let debut: [u64; 5] = [0; 5]
+    let place: u64 = 0
+    for k in 0..5u64 {
+        if niv[k].source.to_u64() != k { continue }
+        debut[k] = place
+        place += niv[k].c.len()
+    }
+    for e in ebauches(niv, r) {
+        let c = e.nu
+        let n = c.len()
+        let l = pignons_d_usage(c)
+        for i in 0..n {
+            if c[i].butee != .Aucune { continue }
+            // Dans le prolongement du mur de l'étage, le côté monte si le toit a son faîte d'équerre à ce mur.
+            let avant = c[(i + n - 1) % n]
+            let apres = c[(i + 1) % n]
+            let fil = dans_le_fil(avant, c[i]) && avant.butee != .Aucune || dans_le_fil(c[i], apres) && apres.butee != .Aucune
+            let monte = l[i]
+            if fil { for j in 0..n { if l[j] && c[j].ux * c[i].ux + c[j].uy * c[i].uy < -0.999 { monte = true } } }
+            let ou = debut[e.source.to_u64()] + c[i].origine.to_u64()
+            if monte && ou < pignons.len() { pignons[ou] = 1 }
+        }
+    }
+}

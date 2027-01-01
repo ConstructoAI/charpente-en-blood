@@ -98,7 +98,35 @@ pub fn mur_epais(c: Vec<Cote>, i: u64, prof: f32) -> Mur {
     Mur { c: q, no: i.to_u32(), s0, s1, fin0, fin1, prof, nominal: 6 }
 }
 
-pub fn mur(c: Vec<Cote>, i: u64) -> Mur { mur_epais(c, i, L6) }
+/// Un mur à bâtir. Là où il rejoint un bâtiment existant, ou le bord d'une région, il court jusqu'à la face de celui-ci.
+pub fn mur_bati(c: Vec<Cote>, i: u64, prof: f32) -> Mur {
+    let m = mur_epais(c, i, prof)
+    let n = c.len()
+    let avant = c[(i + n - 1) % n]
+    let apres = c[(i + 1) % n]
+    if avant.butee != .Aucune {
+        let k = coupe_au_mur(avant, m.c)
+        m.c = Cote { biais0: k, rentrant0: false, ..m.c }
+        m.fin0 = .Onglet
+        m.s0 = std.f32.max(k * prof, 0.0)
+    }
+    if apres.butee != .Aucune {
+        let k = coupe_au_mur(m.c, apres)
+        m.c = Cote { biais1: k, rentrant1: false, ..m.c }
+        m.fin1 = .Onglet
+        m.s1 = m.c.long - std.f32.max(k * prof, 0.0)
+    }
+    m
+}
+
+/// Coupe du bout d'un mur le long de la face d'un bâtiment existant : ce qu'il perd pour un pouce de profondeur. Zéro d'équerre.
+fn coupe_au_mur(a: Cote, b: Cote) -> f32 {
+    let sinus = a.ux * b.uy - a.uy * b.ux
+    let cosinus = a.ux * b.ux + a.uy * b.uy
+    if sinus > 0.02 && std.f32.abs(cosinus) > 0.002 { -cosinus / sinus } else { 0.0 }
+}
+
+pub fn mur(c: Vec<Cote>, i: u64) -> Mur { mur_bati(c, i, L6) }
 
 /// Étendue où une ouverture et ses poteaux jumelés ne gênent aucun coin.
 pub fn Mur.utile(m: Mur) -> (f32, f32) {
@@ -175,6 +203,8 @@ pub fn poser_longue(mut out: Vec<Piece>, m: Mur, a: f32, ka: f32, b: f32, kb: f3
         let avant = std.f32.max(-k * m.prof, 0.0)
         if b + plus - debut + avant > LONGUEUR_MAX + 0.001 {
             fin = std.f32.floor(std.f32.min(debut - avant + limite, b - 24.0) / entraxe) * entraxe
+            // Dans un angle de quelques degrés, l'onglet est plus long que la planche : rien à couper, la pièce reste entière.
+            if fin < debut + 12.0 { fin = b }
         }
         out.push(m.barre(debut, k, fin, if fin == b { kb } else { 0.0 }, 0.0, m.prof, z, z + EP, genre, etape))
         debut = fin
@@ -366,8 +396,16 @@ fn petits_poteaux(mut out: Vec<Piece>, m: Mur, p: Plan, a: f32, b: f32, z0: f32,
     }
 }
 
+/// Une portion de mur, et l'étendue de ses panneaux, comptée du plancher de son niveau.
+@derive(Copy)
+pub struct Pan { pub a: f32, pub b: f32, pub pied: f32, pub haut: f32 }
+
 /// Revêt un mur de feuilles verticales de 4 pi, de `pied` à `haut`, découpées autour des ouvertures. Rend le rang suivant.
-pub fn revetir(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, pied: f32, haut: f32, rang0: u32) -> u32 {
+pub fn revetir(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, pied: f32, haut: f32, rang0: u32) -> u32 { revetir_pan(mut out, p, m, trous, Pan { a: 0.0, b: m.c.long, pied, haut }, rang0) }
+
+/// La même chose pour une portion du mur.
+pub fn revetir_pan(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, z: Pan, rang0: u32) -> u32 {
+    let (pied, haut) = (z.pied, z.haut)
     let rang = rang0
     // La tranche d'une feuille se cache sous la voisine dans un angle saillant, et bute dans un angle rentrant.
     let debut: f32 = match m.fin0 {
@@ -384,6 +422,12 @@ pub fn revetir(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, pied: f32
     while s < m.c.long - 0.5 {
         let a = if s == 0.0 { debut } else { s + 0.06 }
         let b = if s + 48.0 >= m.c.long - 0.5 { bout } else { s + 48.0 - 0.06 }
+        if z.a > 0.01 { a = std.f32.max(a, z.a + 0.06) }
+        if z.b < m.c.long - 0.01 { b = std.f32.min(b, z.b - 0.06) }
+        if b - a < 0.1 {
+            s += 48.0
+            continue
+        }
         let u = a
         for t in trous {
             if t.b <= u || t.a >= b { continue }
@@ -412,10 +456,13 @@ pub fn proposer_baies(c: Vec<Cote>, etage: bool) -> Vec<Baie> {
     let facade: u64 = 999
     let arriere: u64 = 999
     for i in 0..c.len() {
+        if c[i].butee == .Existant { continue }
         if c[i].ux > 0.5 && (facade == 999 || c[i].long > c[facade].long) { facade = i }
         if c[i].ux < -0.5 && (arriere == 999 || c[i].long > c[arriere].long) { arriere = i }
     }
     for i in 0..c.len() {
+        // Rien ne s'ouvre dans le mur d'un bâtiment existant.
+        if c[i].butee == .Existant { continue }
         let m = mur(c, i)
         let (g, d) = m.utile()
         let l = c[i].long

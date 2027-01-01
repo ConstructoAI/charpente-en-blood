@@ -92,6 +92,162 @@ fn sans_rive(c: Vec<Cote>, e: f32) -> Vec<Cote> {
     cotes(plat, rien)
 }
 
+/// Le contour dont chaque côté recule vers l'intérieur de `d[i]` pouces. Dans un même alignement, deux côtés qui ne reculent pas autant
+/// laissent une marche entre eux.
+pub fn retrecir(c: Vec<Cote>, d: Vec<f32>) -> Vec<Cote> {
+    let n = c.len()
+    let plat: Vec<f32> = []
+    for i in 0..n {
+        let k = (i + n - 1) % n
+        if dans_le_fil(c[k], c[i]) && std.f32.abs(d[k] - d[i]) > 0.01 {
+            let (x, y) = c[k].point(c[k].long, d[k])
+            plat.push(x)
+            plat.push(y)
+        }
+        let (x, y) = coin_recule(c[k], d[k], c[i], d[i])
+        plat.push(x)
+        plat.push(y)
+    }
+    cotes_nus(plat)
+}
+
+/// Le contour vu de l'intérieur, pour des murs de `e` pouces. La face d'un bâtiment existant reste où elle est.
+pub fn interieur_de(c: Vec<Cote>, e: f32) -> Vec<Cote> {
+    let existant = false
+    let d: Vec<f32> = []
+    for q in c {
+        if q.butee == .Existant { existant = true }
+        d.push(if q.butee == .Existant { 0.0 } else { e })
+    }
+    if existant { retrecir(c, d) } else { sans_rive(c, e) }
+}
+
+/// Les portions d'une ligne de `long` pouces, partie de (x, y) dans la direction (ux, uy), qui sont dans le contour.
+fn portions_dedans(c: Vec<Cote>, x: f32, y: f32, ux: f32, uy: f32, long: f32) -> Vec<(f32, f32)> {
+    let l: Vec<f32> = [0.0, long]
+    for q in c {
+        let det = ux * q.uy - uy * q.ux
+        if std.f32.abs(det) < 1.0e-4 { continue }
+        let (dx, dy) = (q.x - x, q.y - y)
+        let s = (dx * q.uy - dy * q.ux) / det
+        let t = (dx * uy - dy * ux) / det
+        if t > -0.01 && t < q.long + 0.01 && s > 0.0 && s < long { l.push(s) }
+    }
+    l.sort_by { a, b => if a < b { Ordering.Less } else if a > b { Ordering.Greater } else { Ordering.Equal } }
+    let out: Vec<(f32, f32)> = []
+    for k in 1..l.len() {
+        let m = (l[k - 1] + l[k]) * 0.5
+        if l[k] - l[k - 1] < 0.01 || !dedans(c, x + ux * m, y + uy * m) { continue }
+        let n = out.len()
+        if n > 0 && l[k - 1] - out[n - 1].1 < 0.01 { out[n - 1].1 = l[k] } else { out.push((l[k - 1], l[k])) }
+    }
+    out
+}
+
+/// Retire l'intervalle de `a` à `b` d'une liste d'intervalles.
+fn oter(l: Vec<(f32, f32)>, a: f32, b: f32) -> Vec<(f32, f32)> {
+    let out: Vec<(f32, f32)> = []
+    for q in l {
+        if b <= q.0 || a >= q.1 {
+            out.push(q)
+            continue
+        }
+        if a > q.0 + 0.01 { out.push((q.0, a)) }
+        if b < q.1 - 0.01 { out.push((b, q.1)) }
+    }
+    out
+}
+
+/// Une poutre de 4 1/2 po tient sous le mur de l'étage, entre ces deux profondeurs.
+const POUTRE_DE: f32 = 0.5
+const POUTRE_A: f32 = 5.0
+
+/// Les portions d'un mur de l'étage sans appui dessous : ni mur du contour à moins de 6 po, ni mur porteur intérieur. Ce qui sort du niveau
+/// du dessous est en porte-à-faux et ne reçoit pas de poutre.
+fn sans_appui(a: Cote, bas: Vec<Cote>, creux: Vec<Cote>, porteurs: Vec<Cloison>) -> Vec<(f32, f32)> {
+    let l: Vec<(f32, f32)> = [(0.0, a.long)]
+    for b in bas {
+        if std.f32.abs(a.ux * b.uy - a.uy * b.ux) > 0.01 || a.ux * b.ux + a.uy * b.uy < 0.0 { continue }
+        let (s, t) = a.mesurer(b.x, b.y)
+        if std.f32.abs(t) <= BANDE + 0.01 { l = oter(l, s, s + b.long) }
+    }
+    for w in porteurs {
+        let (s0, t0) = a.mesurer(w.x0, w.y0)
+        let (s1, t1) = a.mesurer(w.x1, w.y1)
+        if std.f32.abs(t1 - t0) < 0.02 * std.f32.abs(s1 - s0) && std.f32.abs((t0 + t1) * 0.5 - L6 * 0.5) <= BANDE { l = oter(l, std.f32.min(s0, s1), std.f32.max(s0, s1)) }
+    }
+    for t in [POUTRE_DE, POUTRE_A] {
+        let (x, y) = a.point(0.0, t)
+        l = communs(l, portions_dedans(creux, x, y, a.ux, a.uy, a.long))
+    }
+    let out: Vec<(f32, f32)> = []
+    for q in l { if q.1 - q.0 >= 12.0 { out.push(q) } }
+    out
+}
+
+/// Porte les murs d'un étage en retrait : une poutre sous les poutrelles, à l'aplomb de chaque portion sans appui, et une colonne sous chaque
+/// coin qui ne tombe sur rien. `bas` : le contour du niveau du dessous ; `chute` : la hauteur d'un plancher à l'autre.
+pub fn porter(mut out: Vec<Piece>, c: Vec<Cote>, bas: Vec<Cote>, porteurs: Vec<Cloison>, f: Plancher, no: u32, chute: f32) {
+    let zb = -EP_PLANCHER - f.prof
+    let etape = no * PAR_ETAGE
+    let creux = interieur_de(bas, L6)
+    let n = c.len()
+    let libres: Vec<Vec<(f32, f32)>> = []
+    for a in c {
+        let rien: Vec<(f32, f32)> = []
+        libres.push(if a.butee == .Existant { rien } else { sans_appui(a, bas, creux, porteurs) })
+    }
+    let rang: u32 = 0
+    for i in 0..n {
+        let a = c[i]
+        let (h, j) = ((i + n - 1) % n, (i + 1) % n)
+        for l in libres[i] {
+            let (g, d) = l
+            // Au coin de l'étage, la poutre du mur d'avant passe ; celle-ci bute contre elle.
+            let sinus = c[h].ux * a.uy - c[h].uy * a.ux
+            if g < 0.01 && sinus > 0.1 {
+                let cosinus = c[h].ux * a.ux + c[h].uy * a.uy
+                g = (POUTRE_A + 0.06 - (if cosinus > 0.0 { POUTRE_DE } else { POUTRE_A }) * cosinus) / sinus
+                // Un mur porteur occupe toute l'épaisseur du coin.
+                if !atteint_le_bout(libres[h], c[h].long) { g += L6 - POUTRE_A }
+            }
+            if d > a.long - 0.01 {
+                let apres = c[j]
+                let s2 = a.ux * apres.uy - a.uy * apres.ux
+                let c2 = a.ux * apres.ux + a.uy * apres.uy
+                let coin = libres[j].len() > 0 && libres[j][0].0 < 0.01
+                if s2 > 0.1 {
+                    d = a.long - (POUTRE_DE - (if c2 > 0.0 { POUTRE_DE } else { POUTRE_A }) * c2) / s2
+                    if !coin { d = std.f32.min(d, a.long - (L6 + 0.06 - (if c2 > 0.0 { POUTRE_DE } else { POUTRE_A }) * c2) / s2) }
+                } else if s2 < -0.1 && coin && a_angle_droit(a, apres) {
+                    let (x, y) = a.point(a.long + POUTRE_A, (POUTRE_DE + POUTRE_A) * 0.5)
+                    if dedans(creux, x, y) { d = a.long + POUTRE_A }
+                }
+                if coin {
+                    let (x, y) = a.point(d - (POUTRE_A - POUTRE_DE) * 0.5, (POUTRE_DE + POUTRE_A) * 0.5)
+                    let q = colonne(x, y, -chute, zb - L10, etape, rang)
+                    q.mur = PLANCHERS + no
+                    out.push(q)
+                }
+            }
+            if d - g < 6.0 { continue }
+            let p = Plan2 { o: v3(a.x, a.y, 0.0), u: v3(a.ux, a.uy, 0.0), e: v3(-a.uy, a.ux, 0.0) }
+            let q = planche(p, [g, d, d, g], [zb - L10, zb - L10, zb, zb], POUTRE_DE, POUTRE_A, .Poutre, 0, etape, rang)
+            q.longueur = d - g
+            q.fil = v3(a.ux, a.uy, 0.0)
+            q.mur = PLANCHERS + no
+            out.push(q)
+            rang += 1
+        }
+    }
+}
+
+/// Vrai si la dernière portion d'une liste va jusqu'à `long`.
+fn atteint_le_bout(l: Vec<(f32, f32)>, long: f32) -> bool {
+    for q in l { if q.1 > long - 0.01 { return true } }
+    false
+}
+
 /// Un rang à garnir : sa place en travers, son étendue libre. Une poutrelle jumelée ne sert que devant la trémie, de `t0` à `t1`.
 @derive(Copy)
 struct Rang { p: f32, a: f32, b: f32, jumelee: bool, t0: f32, t1: f32 }
@@ -367,8 +523,8 @@ fn poser_poutrelle(mut out: Vec<Piece>, f: Plancher, r: Portee, etape: u32, rang
 }
 
 /// Ce qui porte un plancher : l'épaisseur des murs du contour, dessous, puis, s'il y a un sous-sol, la cote de sa dalle.
-@derive(Copy)
-pub struct Portage { pub assise: bool, pub mur: f32, pub dalle: f32 }
+/// `creux` : l'intérieur du niveau du dessous, s'il n'a pas le même contour.
+pub struct Portage { pub assise: bool, pub mur: f32, pub dalle: f32, pub creux: Vec<Cote> }
 
 /// Pose le plancher du niveau `no`, son dessus à zéro. Rend le nombre de rangs de chacune de ses deux étapes.
 pub fn poser_plancher(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, no: u32, dessous: Portage, trous: Vec<Carre>, porteurs: Vec<Cloison>) -> (u32, u32) {
@@ -380,6 +536,7 @@ pub fn poser_plancher(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, no: u32, d
     let rang: u32 = 0
     if dessous.assise {
         for i in 0..n {
+            if c[i].butee == .Existant { continue }
             let m = mur(c, i)
             let (a, ka, b, kb) = m.bouts(false)
             let debut = out.len()
@@ -389,7 +546,7 @@ pub fn poser_plancher(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, no: u32, d
         }
     }
     let s = solivage(c, f, trous, porteurs)
-    let interieur = sans_rive(c, dessous.mur)
+    let interieur = interieur_de(c, dessous.mur)
     // Un appui par alignement : il court d'un demi-entraxe avant le premier rang à un demi-entraxe après le dernier.
     let fait: Vec<bool> = []
     for _a in s.appuis { fait.push(false) }
@@ -407,7 +564,9 @@ pub fn poser_plancher(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, no: u32, d
         let d = dernier + f.entraxe * 0.5
         let (au_mur0, au_mur1) = (false, false)
         // La poutre s'arrête à la face intérieure du mur qui la reçoit.
-        for q in traverser(interieur, 1 - f.sens, x) {
+        let travers = traverser(interieur, 1 - f.sens, x)
+        if dessous.creux.len() > 0 { travers = communs(travers, traverser(dessous.creux, 1 - f.sens, x)) }
+        for q in travers {
             if q.1 < s.appuis[i].p || q.0 > dernier { continue }
             if q.0 > g || s.appuis[i].p - q.0 < f.entraxe * 1.5 {
                 g = q.0
@@ -502,16 +661,19 @@ fn retrancher(p: Vec<(f32, f32)>, trous: Vec<Carre>) -> Vec<Vec<(f32, f32)>> {
 fn couvrir_plancher(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, etape: u32, trous: Vec<Carre>) -> u32 {
     let morceaux = trapezes(c)
     let (xm, ym) = etendue(c)
+    let (xd, yd) = origine_de(c)
     // Le grand côté d'une feuille va en travers des poutrelles.
     let (dx, dy): (f32, f32) = if f.sens == 0 { (48.0, 96.0) } else { (96.0, 48.0) }
     let rang: u32 = 0
-    let nx = std.f32.ceil(xm / dx).to_u32() + 1
-    let ny = std.f32.ceil(ym / dy).to_u32() + 1
+    // Un étage en porte-à-faux peut commencer avant l'origine : on recule d'un nombre pair de rangs.
+    let (ox, oy) = (std.f32.floor(xd / dx * 0.5) * 2.0 * dx, std.f32.floor(yd / dy * 0.5) * 2.0 * dy)
+    let nx = std.f32.ceil((xm - ox) / dx).to_u32() + 1
+    let ny = std.f32.ceil((ym - oy) / dy).to_u32() + 1
     for j in 0..(if f.sens == 0 { nx } else { ny }) {
         let decale: f32 = if j % 2 == 0 { 0.0 } else { -48.0 }
         for k in 0..(if f.sens == 0 { ny } else { nx }) {
-            let x0 = if f.sens == 0 { j.to_f32() * dx } else { k.to_f32() * dx + decale }
-            let y0 = if f.sens == 0 { k.to_f32() * dy + decale } else { j.to_f32() * dy }
+            let x0 = ox + (if f.sens == 0 { j.to_f32() * dx } else { k.to_f32() * dx + decale })
+            let y0 = oy + (if f.sens == 0 { k.to_f32() * dy + decale } else { j.to_f32() * dy })
             let pose = false
             for t in morceaux {
                 let p: Vec<(f32, f32)> = [t[0], t[1], t[2], t[3]]

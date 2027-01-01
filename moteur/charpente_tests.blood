@@ -349,7 +349,7 @@ test "aucune poutrelle ne dépasse la portée permise, et le sous-plancher couvr
     let ps: Vec<Piece> = []
     let trous: Vec<Carre> = []
     let murs: Vec<Cloison> = []
-    let _n = poser_plancher(mut ps, c, f, 0, Portage { assise: true, mur: L6, dalle: 0.0 }, trous, murs)
+    let _n = poser_plancher(mut ps, c, f, 0, Portage { assise: true, mur: L6, dalle: 0.0, creux: [] }, trous, murs)
     let tour: f32 = 0.0
     for q in c { tour += q.long }
     let surface: f32 = 0.0
@@ -564,7 +564,7 @@ test "autour d'une trémie, aucune poutrelle ne traverse, aucune ne se chevauche
         }
     }
     let ps: Vec<Piece> = []
-    let _n = poser_plancher(mut ps, c, f, 1, Portage { assise: false, mur: L6, dalle: 0.0 }, m.trous, murs)
+    let _n = poser_plancher(mut ps, c, f, 1, Portage { assise: false, mur: L6, dalle: 0.0, creux: [] }, m.trous, murs)
     let pose: f32 = 0.0
     for q in ps { if q.genre == .SousPlancher { pose += q.surface } }
     let vide: f32 = 0.0
@@ -591,7 +591,9 @@ test "les étages s'empilent : chaque niveau repose sur le précédent, et le to
         let k = q.mur / PAR_NIVEAU
         let bas = r.cote(k)
         t.show("pièce", "${q.genre} mur ${q.mur} de ${q.bas.z} à ${q.haut.z}")
-        assert q.bas.z >= bas - (if k == SOUS_SOL { EP_DALLE_SS } else { 0.0 }) - 0.01
+        // Les panneaux du rez-de-chaussée couvrent aussi la rive de son plancher et la lisse d'assise, et s'arrêtent là.
+        let rive: f32 = if q.genre == .PanneauMur && k == 0 && r.plancher(0).sorte != 0 { EP_PLANCHER + r.f.prof + EP } else { 0.0 }
+        assert q.bas.z >= bas - (if k == SOUS_SOL { EP_DALLE_SS } else { rive }) - 0.01
         if q.genre != .PanneauMur { assert q.haut.z <= bas + (if k == SOUS_SOL { r.haut_beton() + EP } else { r.plan_de(k).haut_murs() }) + 0.01 }
     }
     // La somme des parties vaut le tout, genre par genre.

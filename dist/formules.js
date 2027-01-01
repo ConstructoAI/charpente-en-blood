@@ -41,7 +41,7 @@ function bordereau(D,m){
     for(const l of pleines.filter(q))questions.push({code,texte:l.nom.replace(/^À (RÉPONDRE|VALIDER) : /,''),regle:l.regle});
     const lignes=pleines.filter(l=>!q(l));if(lignes.length)groupes.push({code,titre:`${code} ${suite||nom}`,lignes});
   };
-  const T=m.toit,f=PENTE[T.pente],tete=t=>({largeur_ouverture_2plis:petites(t),largeur_ouverture_3plis:grandes(t)});
+  const tete=t=>({largeur_ouverture_2plis:petites(t),largeur_ouverture_3plis:grandes(t)});
   for(const n of m.niveaux){
     const b=n.sorte==='sous-sol',e=n.sorte==='etage',ou=e?', '+n.nom:'';
     if(b){
@@ -55,11 +55,12 @@ function bordereau(D,m){
     if(!b){
       calque(e?'3.06.02':'3.06.01',e?'Mur extérieur'+ou:'',{perimetre_murs_ext_rdc:n.perimetre,perimetre_murs_ext_rdc_nb_points:n.coins,hauteur_mur:n.hauteur,nb_fenetres_rdc:n.fenetres.length,nb_portes_rdc:n.portes.length,...tete([...n.fenetres,...n.portes])});
       calque(e?'3.14.07':'3.14.06',e?'Isolation des murs'+ou:'',{perimetre_murs_ext_rdc:n.perimetre,perimetre_murs_ext_etage:n.perimetre,hauteur_mur:n.hauteur})}
-    if(n.sousToit)calque('3.14.02','',{surface_plafond_rdc:n.plafond,pente:0});else calque('3.14.03','Plafond de poutrelles, '+n.nom,{surface_plafond_sous_sol:n.plafond,pente:0});
+    // Sous un toit, le plafond s'isole ; sous un plancher, il reste de poutrelles. Un niveau peut avoir les deux.
+    const sous=n.plafond-n.comble;if(n.comble>.5)calque('3.14.02',e&&sous>.5||n.sorte==='rdc'&&sous>.5?'Isolation du plafond, '+n.nom:'',{surface_plafond_rdc:n.comble,pente:0});if(sous>.5)calque('3.14.03','Plafond de poutrelles, '+n.nom,{surface_plafond_sous_sol:sous,pente:0});
     if(n.cloisons.l>0){const l=n.cloisons.l,p=n.cloisons.points;
-      if(b)calque('3.20.01','',{longueur_div_interieur:l,longueur_div_interieur_nb_points:p,hauteur_div_interieur:n.hauteur});
-      else if(e)calque('3.19.02','Divisions intérieures'+ou,{longueur_div_int_etage:l,longueur_div_int_etage_nb_points:p,hauteur_div_int_etage:n.hauteur});
-      else calque('3.19.01','',{longueur_div_int_rdc:l,longueur_div_int_rdc_nb_points:p,hauteur_div_int_rdc:n.hauteur})}
+      if(b)calque('3.20.01','',{longueur_div_interieur:l,longueur_div_interieur_nb_points:p,hauteur_div_interieur:n.hauteur,nb_pocketdoor:n.cloisons.escamotables||0});
+      else if(e)calque('3.19.02','Divisions intérieures'+ou,{longueur_div_int_etage:l,longueur_div_int_etage_nb_points:p,hauteur_div_int_etage:n.hauteur,nb_pocketdoor:n.cloisons.escamotables||0});
+      else calque('3.19.01','',{longueur_div_int_rdc:l,longueur_div_int_rdc_nb_points:p,hauteur_div_int_rdc:n.hauteur,nb_pocketdoor:n.cloisons.escamotables||0})}
     if(n.escalier)calque(b?'3.21.01':'3.21.03',b?'':e?'Escalier'+ou:'',{hauteur_escalier_po:n.escalier});
     if(n.palier)calque('3.21.02','Palier, '+n.nom,{surface_palier:n.palier});
     // Gypse : les cloisons et les murs porteurs, des deux côtés.
@@ -68,12 +69,13 @@ function bordereau(D,m){
     calque(k[1],e?'Gypse'+ou+', plafond':'',{[b?'surface_gyproc_plafond_ss':'surface_plafond_'+g]:n.plafond,pente:0});
   }
   if(m.pignons.aire>0)calque('3.08.01','',{surface_murs_pignon:m.pignons.aire,perimetre_pignon:m.pignons.perimetre});
-  const S=T.aire/f,facia=T.egouts+T.rives;
-  calque('3.09.01','',{surface_toiture:S,pente:T.pente,longueur_facia:facia});
-  calque('3.13.01','',{surface_toiture:S,pente:T.pente,longueur_facia:facia,longueur_faite:T.faite+T.aretiers,longueur_noue:T.noues,longueur_bas_toiture:T.egouts});
+  // Chaque toit a sa pente.
+  const total=f=>somme(m.toits,f),facia=T=>T.egouts+T.rives,S=T=>T.aire/PENTE[T.pente];
+  calque('3.09.01','',...m.toits.map(T=>({surface_toiture:S(T),pente:T.pente,longueur_facia:facia(T)})));
+  calque('3.13.01','',...m.toits.map(T=>({surface_toiture:S(T),pente:T.pente,longueur_facia:facia(T),longueur_faite:T.faite+T.aretiers,longueur_noue:T.noues,longueur_bas_toiture:T.egouts})));
   calque('3.22.01','',{nb_ouvertures_total:somme(m.niveaux,n=>n.fenetres.length+n.portes.length)});
-  calque('3.28.00','',{longueur_depart:m.depart,longueur_facia:facia,perimetre_soffite:T.egouts,surface_fourrure:m.revetement});
-  const R=m.reponses||{};calque('3.00.01','',{surface_toit_vraie:T.aire,toit_tole:0,galerie_sur_equerre:0,...(R.canexel!=null?{canexel:R.canexel}:{}),...(R.trappes!=null?{nb_trappes:R.trappes}:{})});
+  calque('3.28.00','',{longueur_depart:m.depart,longueur_facia:total(facia),perimetre_soffite:total(T=>T.egouts),surface_fourrure:m.revetement});
+  const R=m.reponses||{};calque('3.00.01','',{surface_toit_vraie:total(T=>T.aire),toit_tole:0,galerie_sur_equerre:0,...(R.canexel!=null?{canexel:R.canexel}:{}),...(R.trappes!=null?{nb_trappes:R.trappes}:{})});
   groupes.sort((a,b)=>a.code<b.code?-1:a.code>b.code?1:0);
   // À la lecture : la pierre donnée en mètres cubes et en tonnes ne fait qu'une ligne, des clous comptés un à un se nomment ainsi,
   // et le temps de pose se range à part des matériaux.
