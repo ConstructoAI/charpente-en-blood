@@ -33,7 +33,7 @@ const seuls=process.argv.slice(2).flatMap(a=>{const[d,f=d]=a.split("-").map(Numb
 const{p,c,cote,fin}=await ouvrir({port:8360,w:390,h:844,url:"/formules.json"});await faireParler(c);await p.goto(new URL("/",p.url()).href);await p.waitForTimeout(900);p.setDefaultTimeout(120000);
 const t=async s=>plat(await p.textContent(s)),plan=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("charpente-2"))),
  deborde=()=>p.evaluate(()=>{const t=document.querySelector(".tiroir");return[document.documentElement,t].some(e=>e.scrollWidth>e.clientWidth)||[...t.querySelectorAll("button,b,small,h3")].some(b=>b.offsetWidth&&getComputedStyle(b).display!=="inline"&&b.scrollWidth>b.clientWidth+1)}),
- tiroir=async()=>{if(await p.isVisible("#pr-modeles .genres"))return;await p.tap("#projet");await p.waitForTimeout(150);await p.tap("#pr-modeles summary");await p.waitForTimeout(150)},
+ tiroir=async()=>{if(await p.isVisible("#pr-modeles .genres"))return;await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(120);await p.tap("#projet");await p.waitForTimeout(150);await p.tap("#pr-modeles summary");await p.waitForTimeout(150)},
  haut=()=>p.evaluate(()=>document.querySelector(".tiroir").scrollHeight),
  cartes=()=>p.evaluate(()=>[...document.querySelectorAll("#pr-modeles [data-i]")].filter(b=>b.offsetWidth).map(b=>({i:+b.dataset.i,nom:b.querySelector("b").textContent,y:Math.round(b.getBoundingClientRect().top),murs:!!b.querySelector("svg path")?.getAttribute("d")})));
 
