@@ -304,8 +304,11 @@ function beton(d,p,N,murs){
 // ouvertures pour les conduits ; puis le compte par longueur, et la poutrelle la plus fréquente, de face.
 function plancher(d,p,N){
   const f=N.plancher;let y=entete(d,p,f.titre,N.sous);p.texte(M,y+2,f.texte,{t:10});y+=14;
-  // Le plan commence sous le titre et finit sous sa dernière lettre : ce qu'il laisse de blanc sert au bas de la feuille.
-  const g=N.mettre(W,430,{mb:46}),haut=[...g.pts.map(q=>g.Y(q[1])),...g.places.flatMap(m=>[m.gy-g.R,m.gy+g.R,m.ty+3])].filter(Number.isFinite),fin=Math.max(...haut);y+=10-Math.min(...haut);
+  // Le compte, par longueur et, pour les conduits, par place de l'ouverture : hors du milieu, elle donne un sens à la poutrelle.
+  const l=Pl.pareilles(f.large?f.rangs:f.rangs.map(r=>r.slice(0,3))),serre=l.length>12,cols=f.large?serre?3:2:serre?4:3,lig=Math.ceil(l.length/cols),mi=([,c,o])=>Math.abs(o-c/2)<.25,sens=!!f.large&&l.some(q=>q[2]!=null&&!mi(q)),
+    ou=q=>!f.large?'':q[2]==null?'sans ouverture':mi(q)?(serre?'':'ouverture ')+'au milieu':serre?'à '+coter(q[2]):`ouverture à ${D.pieds(q[2])} d’un bout`;
+  // Le plan commence sous le titre et finit sous sa dernière lettre : ce qu'il laisse de blanc sert au bas de la feuille, où la poutrelle de face a sa place.
+  const g=N.mettre(W,430-Math.min(45,(sens?11:0)+17*Math.max(0,lig-2)),{mb:46}),haut=[...g.pts.map(q=>g.Y(q[1])),...g.places.flatMap(m=>[m.gy-g.R,m.gy+g.R,m.ty+3])].filter(Number.isFinite),fin=Math.max(...haut);y+=10-Math.min(...haut);
   const X=v=>M+g.X(v),Y=v=>y+g.Y(v),P=q=>[X(q[0]),Y(q[1])],V=(s,q)=>P(f.T([s,q])),plat=!f.sens,
     cadre=(a,b,e=0)=>[Math.min(a[0],b[0])-e,Math.min(a[1],b[1])-e,Math.max(a[0],b[0])+e,Math.max(a[1],b[1])+e],rect=(B,s)=>p.rect(B[0],B[1],B[2]-B[0],B[3]-B[1],s),cases=f.bandes.map(({cadre:[a,b,c,e]})=>cadre(P([a,b]),P([c,e]))),durs=f.appuis.filter(a=>a.sorte!=='prevoir');
   for(const B of cases)rect(B,{f:'#e3effb',c:null});for(const e of g.escaliers)if(e.vide)dessus(p,e,X,Y);
@@ -345,8 +348,9 @@ function plancher(d,p,N){
   if(f.chevetres.length)dire(`En orange, la cage d’escalier : ${f.doubles.size?`${f.doubles.size} poutrelles jumelées et `:''}des chevêtres doubles. Étriers et calcul à confirmer avec le fabricant.`);
   const nues=vraies.filter(k=>!k.s).length;if(nues)dire(`Faute de place, ${nues>1?`${nues} cotes restent`:'une cote reste'} sans mesure ici : le plan en DXF est à l’échelle.`);
   if(f.dalle)dire(`En tirets, le mur du sous-sol. Au-delà, ${f.dalle.aire} pi² de dalle sur le sol, sur un remblai compacté.`);y+=9;
-  const n=new Map();for(const[,a,b]of f.rangs){const c=Math.round((b-a)*16)/16;n.set(c,(n.get(c)||0)+1)}const l=[...n].sort((a,b)=>b[0]-a[0]),cols=l.length>12?4:3,lig=Math.ceil(l.length/cols),pas=Math.min(17,(744-y)/Math.max(1,lig));
-  l.forEach(([c,k],i)=>{const x=M+Math.floor(i/lig)*W/cols,yy=y+(i%lig)*pas;p.texte(x+22,yy,String(k),{t:11,g:true,a:'d'}).texte(x+28,yy,'× '+D.pieds(c),{t:11})});y+=lig*pas;
+  if(sens){y-=9;dire(serre?'En gris, du bout le plus proche à l’axe de l’ouverture. Quand elle n’est pas au milieu, tournez la poutrelle pour suivre la bande du plan.':'Une poutrelle dont l’ouverture n’est pas au milieu a un sens : tournez-la pour que l’ouverture suive la bande du plan.',{c:'#000000'});y+=9}
+  const T=f.large&&serre?9.5:11,pas=Math.min(17,(744-y)/Math.max(1,lig));
+  l.forEach((q,i)=>{const x=M+Math.floor(i/lig)*W/cols,yy=y+(i%lig)*pas,t='× '+D.pieds(q[1]);p.texte(x+22,yy,String(q[0]),{t:T,g:true,a:'d'}).texte(x+28,yy,t,{t:T}).texte(x+34+Pdf.largeur(t,T),yy,ou(q),{t:serre?7.5:9,c:GRIS})});y+=lig*pas;
   if(f.type)deFace(p,f.type,y,f.large,f.prof)}
 // La poutrelle la plus fréquente, de face, s'il reste de la place au bas de la feuille : ce que le fabricant a besoin de voir.
 function deFace(p,t,y,large,prof){
