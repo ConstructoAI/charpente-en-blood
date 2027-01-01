@@ -17,9 +17,12 @@ const ATTENDU=[["Bungalow",/^1 120 pi² par niveau, un étage et sous-sol/,3],["
 // Les six premiers ne changent plus : des plans enregistrés en partent, et d'autres essais en ont les quantités.
 // Les deux maisons à étage ont changé deux fois, le 1er janvier 2027 : la porte de la salle de bain, de 28 à 30 po (9.5.5.3.), puis celle de la
 // buanderie, de 30 à 32 po (9.5.5.1.). Rien d'autre.
-const FIGES=["d9e3ef59bf","a333b31c5b","9b48b0d2b4","86e245e3a5","8833dcbb1f","8b1aa2766e"];
-// Le passage le plus étroit, en pouces, mesuré sur une trame d'un pouce : un corridor de 36 po y fait 35 ou plus. Dans le Bungalow, la trémie ne laisse que 4 po devant le corridor des chambres.
-const ETROIT={"Bungalow":4};
+// Le Bungalow, une fois, le même jour : sa trémie fermait le corridor des chambres. L'escalier a reculé de 3 pi, et le mur 1 s'allonge jusqu'au bout de la trémie.
+const FIGES=["16088fb7f9","a333b31c5b","9b48b0d2b4","86e245e3a5","8833dcbb1f","8b1aa2766e"];
+// Le passage le plus étroit, en pouces, mesuré sur une trame d'un pouce : un corridor de 36 po y fait 35 ou plus.
+const ETROIT=35;
+// Ce qu'on n'atteint pas de la porte d'entrée, et c'est voulu : un local technique qui a sa porte, l'étage d'une rallonge, ouvert sur celui de la maison.
+const AILLEURS={"Cabanon de piscine":/^0 Rangement et filtration$/,"Rallonge à deux étages":/^1 /};
 // Les pièces des six premiers, quand le modèle ne les nomme pas lui-même : [nom, x, y], en pieds, par niveau.
 const ETAGE=d=>[["Chambre",6.4,4.9+d],["Salle de bain",15.9,4.9+d],["Chambre 2",25.5,4.9+d],["Garde-robe",3.7,12.9+d],["Corridor",16,12.9+d],["Garde-robe 2",28.3,12.9+d],["Chambre 3",8.2,21.1+d],["Chambre 4",23.8,21.1+d]],
  NOMS={"Bungalow":{0:[["Cuisine et salon",10.2,7.2],["Chambre",23.7,7.2],["Garde-robe",28.5,10.8],["Chambre 2",35.9,7.2],["Garde-robe 2",30.9,3.5],["Salle de bain",23.8,22.7],["Chambre 3",33.6,22.7],["Garde-robe 3",36.6,15.8]]},
@@ -89,7 +92,8 @@ for(let i=0;i<n;i++){if(seuls.length&&!seuls.includes(i))continue;await tiroir()
  // Ce que la page en retient : chaque pièce a son nom ; un garage à côté de la maison n'est pas chauffé, et lui seul ; une dépendance sans chauffage, aux murs de 9 pi ou moins, est en 2 × 4.
  if(neuf){const[T,murs]=await p.evaluate(()=>{const[b,ep]=__essai();return[b.ordre.flatMap(k=>b.niv[k].P.pieces.filter(p=>!p.gaine).map(p=>({nom:p.nom,froid:p.froid}))),ep(0)]}),f=T.filter(x=>x.froid).map(x=>x.nom).join(),s=T.filter(x=>!x.nom).length;
   verifier(nom+" : ses pièces et ses murs sont ceux d'un entrepreneur",!s&&f===(FROIDS.has(nom)?"Garage":"")&&murs===(LEGERS.has(nom)?3.5:5.5),`${s} sans nom ; non chauffé : ${f||"rien"} ; murs de ${murs} po`)}
- const e=passage(V),vu=atteintes(V,2);verifier(nom+" : on passe partout",e.w>=(ETROIT[nom]||35)&&P.every(r=>vu.has(r.r)),`${e.w.toFixed(1)} po avant ${e.ou.map(r=>r.nom||r.aire.toFixed(0)+" pi²").join(", ")} ; jamais atteintes : ${P.filter(r=>!vu.has(r.r)).map(r=>r.nom||"?").join(", ")}`);
+ const e=passage(V),vu=atteintes(V,2);verifier(nom+" : on passe partout",e.w>=ETROIT&&P.every(r=>vu.has(r.r)),`${e.w.toFixed(1)} po avant ${e.ou.map(r=>r.nom||r.aire.toFixed(0)+" pi²").join(", ")} ; jamais atteintes : ${P.filter(r=>!vu.has(r.r)).map(r=>r.nom||"?").join(", ")}`);
+ {const E=atteintes(V,32,1),L=P.filter(r=>!E.has(r.r)&&!AILLEURS[nom]?.test(r.k+" "+r.nom));verifier(nom+" : de la porte d'entrée, 32 po de passage jusqu'à chaque pièce",!L.length,L.map(r=>`niveau ${r.k}, ${r.nom||r.aire.toFixed(0)+" pi²"}`).join(" ; "))}
  // Chaque mur intérieur a la longueur écrite dans le modèle, à l'épaisseur des murs où il finit près, et aucun ne finit dans une porte. Pour les six premiers, on le lit dans la page, mur par mur.
  const voulus=await p.evaluate(i=>{const m=Maisons.LISTE[i];return Maisons.plan(m).niveaux.map(k=>(k.cloisons||[]).map(c=>Math.hypot((c.f[2]-c.f[0])*m.cadre[0],(c.f[3]-c.f[1])*m.cadre[1])*12))},i),travers=[],juge=(k,j,L,quoi)=>{if(!(Math.abs(L-voulus[k][j])<(k===3?16.6:11.6)))travers.push(`niveau ${k}, mur ${j+1} : ${quoi}, prévu ${(voulus[k][j]/12).toFixed(1)} pi`)};
  if(neuf)for(const N of R){voulus[N.k].forEach((_,j)=>{const z=N.murs.find(z=>z.k===j);juge(N.k,j,z?.ok?z.L:NaN,z?`${(z.L/12).toFixed(1)} pi`:"absent")})}
