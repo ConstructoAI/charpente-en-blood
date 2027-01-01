@@ -358,14 +358,14 @@ LISTE.push(
         mur(10.7,24.5,10.7,36,[['coulissante',48,.7]]),mur(13.1,24.5,13.1,36,[['coulissante',48,6.1]]),mur(10.7,30,13.1,30),
         mur(0,13.05,12.3,13.05,[['battante',30,3,1]],{c:[1,0]}),mur(12.15,13.05,12.15,20.75,[['battante',28,2,1]]),mur(8.25,13.05,8.25,20.75),mur(15.9,6.45,24,6.45,[['battante',30,3.6,0]])],
       pieces:[['Chambre principale',7,6],['Salle de bain 2',4,17],['Garde-robe',10,17],['Corridor',21,12],['Salle de bain',20,3],['Chambre 2',5,30],['Garde-robe 2',12,27],['Chambre 3',19,30],['Garde-robe 3',12,33]]}}},
- {nom:'Triplex',dit:'32 × 36 pi, sous-sol, un logement de trois chambres par étage ; séparation coupe-feu et issues à vérifier',cadre:[32,36],v:[32,36,0,0],bat:{n:3,ss:1},reglages:{sol:{t:1,prof:11.875,ep:16,portee:16}},niveaux:{
+ {nom:'Triplex',dit:'32 × 36 pi, sous-sol, un logement de trois chambres par étage, balcons ; séparation coupe-feu et issues à vérifier',cadre:[32,36],v:[32,36,0,0],bat:{n:3,ss:1},reglages:{sol:{t:1,prof:11.875,ep:16,portee:16}},niveaux:{
    3:{esc:esc(28.32,8.07,1,{forme:2}),baies:[fen(0,3,36),fen(0,18.5,36),fen(1,18,36),fen(1,29,36),fen(2,5,36),fen(2,22,36),fen(3,5,36),fen(3,16,36),fen(3,28,36)],murs:[mur(16,0,16,36,[],{p:2,pt:{m:1,n:3,h:11.875,o:96,c:2}})],pieces:[['Sous-sol commun',6,6]]},
    0:{sens:0,esc:esc(28.32,8.07,1,{forme:2}),
       baies:[fen(0,2,60),fen(0,9.5,60),fen(0,19,36),porte(0,26.9),...JOUR36,porte(3,22.8)],murs:LOGEMENT36(1),pieces:[...NOMS36,['Entrée commune',28,2]]},
    1:{sens:0,esc:esc(28.32,8.07,1,{forme:2}),
-      baies:[fen(0,2,60),fen(0,9.5,60),fen(0,19,36),fen(0,27,36),...JOUR36],murs:LOGEMENT36(1),pieces:[...NOMS36,['Palier',28,2]]},
+      baies:[fen(0,2,60),fen(0,9.5,60),fen(0,19,36),fen(0,27,36),...JOUR36,porte(3,22.8)],balcons:[[3,20.9,6,5]],murs:LOGEMENT36(1),pieces:[...NOMS36,['Palier',28,2]]},
    2:{sens:0,
-      baies:[fen(0,2,60),fen(0,9.5,60),fen(0,19,36),fen(0,27,36),...JOUR36],murs:LOGEMENT36(0),pieces:[...NOMS36,['Palier',28,2]]}}},
+      baies:[fen(0,2,60),fen(0,9.5,60),fen(0,19,36),fen(0,27,36),...JOUR36,porte(3,22.8)],balcons:[[3,19.9,8,5]],murs:LOGEMENT36(0),pieces:[...NOMS36,['Palier',28,2]]}}},
  {nom:'Cottage carré',dit:'26 × 26 pi, sous-sol, deux étages, trois chambres et un bureau, toit bas à quatre versants',cadre:[26,26],v:[26,26,0,0],bat:{n:2,ss:1},pig:[0,0,0,0],reglages:{S:4,croupe:96},niveaux:{
    3:{esc:esc(21.265,16.24,0,{forme:2}),baies:[fen(0,2,36),fen(0,20,36),fen(1,5,36),fen(2,2,36),fen(2,20,36),fen(3,4,36),fen(3,18,36)],murs:[mur(0,13,26,13,[],{p:2,pt:{m:1,n:3,h:11.875,o:96,c:2}})],pieces:[['Sous-sol à aménager',6,6]]},
    0:{sens:1,esc:esc(21.265,16.24,0,{forme:2}),
@@ -389,7 +389,7 @@ function plan(m){
  const[lx,ly]=m.cadre,d=m.d||[0,1,2,3],cotes=m.cotes||[lx,ly,lx,ly],q=m.niveaux;
  return{forme:{d,l0:cotes.map(po),v:m.v.map(v=>v?po(v):null)},pig:m.pig||null,bat:{n:1,ss:0,et:1,beton:96,ep:8,hors:12,chauffe:1,...m.bat},...m.reglages,
   niveaux:[0,1,2,3].map(k=>{const N=q[k]||{};return{baies:N.baies||null,cloisons:N.murs?N.murs.map(z=>({f:[z.x0/lx,z.y0/ly,z.x1/lx,z.y1/ly],g:z.x0===z.x1?90:0,c:z.c||[1,1],e:z.e||3.5,p:z.p||0,...(z.pt?{pt:z.pt}:{}),...(z.haut?{haut:z.haut}:{}),...(z.iso?{iso:1}:{}),
-    portes:z.portes.map(([t,n,a,o])=>({t,n,l:n*SORTES[t][0]+SORTES[t][1],a:po(a),...(o!=null?{o}:{})}))})):null,esc:N.esc?{...N.esc,p:[N.esc.p[0]/lx,N.esc.p[1]/ly]}:null,sens:N.sens??null,H:N.H||8,rec:N.rec||null,exi:N.exi||null,pig:N.pig||null,hauts:N.hauts||null,sansEsc:0,...(N.pieces?{pieces:N.pieces.map(([nom,x,y,froid=0])=>({p:[x/lx,y/ly],nom,froid}))}:{})}})}}
+    portes:z.portes.map(([t,n,a,o])=>({t,n,l:n*SORTES[t][0]+SORTES[t][1],a:po(a),...(o!=null?{o}:{})}))})):null,esc:N.esc?{...N.esc,p:[N.esc.p[0]/lx,N.esc.p[1]/ly]}:null,sens:N.sens??null,H:N.H||8,rec:N.rec||null,exi:N.exi||null,pig:N.pig||null,hauts:N.hauts||null,sansEsc:0,...(N.pieces?{pieces:N.pieces.map(([nom,x,y,froid=0])=>({p:[x/lx,y/ly],nom,froid}))}:{}),...(N.balcons?{terrasses:N.balcons.map(([m,a,l,p])=>({m,a:po(a),l:po(l),p:po(p)}))}:{})}})}}
 const api={LISTE,plan};
 // Par genre, et dans l'ordre où on les montre ; le dernier mot est celui du bouton. Un modèle de plus s'ajoute à la fin de la liste, et ici.
 api.GENRES=[['Un étage',['Petit bungalow','Plain-pied sur dalle','Bungalow','Grand bungalow','Bungalow et garage','Bungalow surélevé','Plain-pied sans marche','Bungalow en T','Plain-pied en L']],
