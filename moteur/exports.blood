@@ -152,7 +152,7 @@ pub fn c_charges(contour: [f32], pignons: [u32], baies: [f32], cloisons: [f32], 
     let niv = lire_niveaux(contour, pignons, r)
     let l = lire_cloisons(cloisons)
     regler_poutres(mut l, options, [niv[0].c.len().to_u32(), niv[1].c.len().to_u32(), niv[2].c.len().to_u32(), niv[3].c.len().to_u32()])
-    let m = batir(contour, pignons, lire_baies(baies), l, lire_escaliers(escaliers), r, lire_saisies(options))
+    let m = batir_en_sections(contour, pignons, lire_baies(baies), l, lire_escaliers(escaliers), r, lire_saisies(options), lire_coupes(options))
     let n: u64 = 0
     for q in m.charges {
         if (n + 1) * 10 <= sortie.len() {
@@ -165,7 +165,8 @@ pub fn c_charges(contour: [f32], pignons: [u32], baies: [f32], cloisons: [f32], 
 }
 
 /// Bâtit la maison. `infos` reçoit : largeur, profondeur, faîte, terrain, sous-sol, plus grand débord du toit ; puis, pour chacun
-/// des quatre niveaux, son plancher, sa lampe (x, y), son cœur (x, y, dégagement) ; puis le début et la fin de chaque étape.
+/// des quatre niveaux, son plancher, sa lampe (x, y), son cœur (x, y, dégagement) ; puis le début et la fin de chaque étape ; enfin, si le
+/// tableau a plus de 90 nombres, le nombre de joints des murs préfabriqués, puis le mur et la place de chacun.
 @export("c_batir")
 pub fn c_batir(
     contour: [f32], pignons: [u32], baies: [f32], cloisons: [f32], escaliers: [f32], options: [f32], mut pieces: [Piece], mut infos: [f32],
@@ -175,7 +176,7 @@ pub fn c_batir(
     let l = lire_cloisons(cloisons)
     regler_poutres(mut l, options, [niv[0].c.len().to_u32(), niv[1].c.len().to_u32(), niv[2].c.len().to_u32(), niv[3].c.len().to_u32()])
     let e = lire_escaliers(escaliers)
-    let m = batir(contour, pignons, lire_baies(baies), l, e, r, lire_saisies(options))
+    let m = batir_en_sections(contour, pignons, lire_baies(baies), l, e, r, lire_saisies(options), lire_coupes(options))
     let n = std.num.min(m.pieces.len(), pieces.len())
     let haut: f32 = 0.0
     for i in 0..n {
@@ -201,6 +202,15 @@ pub fn c_batir(
     for i in 0..ETAPES {
         infos[30 + i * 2] = m.quand[i].0
         infos[31 + i * 2] = m.quand[i].1
+    }
+    let j = 30 + ETAPES * 2
+    if infos.len() > j {
+        infos[j] = m.joints.len().to_f32()
+        for i in 0..m.joints.len() {
+            if j + 3 + i * 2 > infos.len() { break }
+            infos[j + 1 + i * 2] = m.joints[i].mur.to_f32()
+            infos[j + 2 + i * 2] = m.joints[i].s
+        }
     }
     m.pieces.len().to_u32()
 }

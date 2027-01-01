@@ -271,25 +271,39 @@ pub fn lever_profil(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, jonc
     }
     // La sablière double, parallèle au dessus ; ses deux rangs ont leurs joints décalés.
     let (a0, ka, b0, kb) = m.bouts(false)
-    border(mut out, m, a0, ka, b0, kb, 1.0, etapes[2], p.entraxe, 1.0)
+    let avant = out.len()
+    let dessous: Vec<f32> = []
+    let (debut, k0) = (a0, ka)
+    for i in 0..m.joints.n.to_u64() {
+        let s = m.joints.s[i]
+        if s < debut + 0.5 || s > b0 - 0.5 { continue }
+        border(mut out, m, debut, k0, s, 0.0, 1.0, etapes[2], p.entraxe, 1.0, dessous)
+        debut = s
+        k0 = 0.0
+    }
+    border(mut out, m, debut, k0, b0, kb, 1.0, etapes[2], p.entraxe, 1.0, dessous)
+    // Le rang du haut d'un mur en sections passe par-dessus leurs joints.
+    if m.joints.n > 0 { for i in avant..out.len() { dessous.push(out[i].s0) } }
     let (a1, k1, b1, k2) = m.bouts(true)
-    border(mut out, m, a1, k1, b1, k2, 0.0, etapes[2], p.entraxe, 0.5)
+    border(mut out, m, a1, k1, b1, k2, 0.0, etapes[2], p.entraxe, 0.5, dessous)
 }
 
 /// Un des deux rangs de la sablière, d'un bout à l'autre du mur ; à la pointe, les deux pentes se rejoignent d'aplomb. `sous` : nombre de rangs
-/// au-dessus de celui-ci ; `part` : ce que la première longueur prend d'une planche de 16 pi.
-fn border(mut out: Vec<Piece>, m: Mur, a: f32, ka: f32, b: f32, kb: f32, sous: f32, etape: u32, entraxe: f32, part: f32) {
+/// au-dessus de celui-ci ; `part` : ce que la première longueur prend d'une planche de 16 pi ; `dessous` : pour le rang du haut d'un mur en
+/// sections, les joints du rang qu'il couvre.
+fn border(mut out: Vec<Piece>, m: Mur, a: f32, ka: f32, b: f32, kb: f32, sous: f32, etape: u32, entraxe: f32, part: f32, dessous: Vec<f32>) {
     let s = m.haut.s
     if s > a && s < b {
-        coucher(mut out, m, a, ka, s, 0.0, false, sous, etape, entraxe, part)
-        coucher(mut out, m, s, 0.0, b, kb, true, sous, etape, entraxe, part)
-    } else { coucher(mut out, m, a, ka, b, kb, s > 0.0 && s <= a, sous, etape, entraxe, part) }
+        coucher(mut out, m, a, ka, s, 0.0, false, sous, etape, entraxe, part, dessous)
+        coucher(mut out, m, s, 0.0, b, kb, true, sous, etape, entraxe, part, dessous)
+    } else { coucher(mut out, m, a, ka, b, kb, s > 0.0 && s <= a, sous, etape, entraxe, part, dessous) }
 }
 
 /// Une partie droite d'un rang de sablière, en longueurs de 16 pi au plus, mesurées dans la pente. Les joints tombent sur les poteaux courants,
 /// à 2 pi au moins du bout, comme ceux d'un mur de niveau.
-fn coucher(mut out: Vec<Piece>, m: Mur, a: f32, ka: f32, b: f32, kb: f32, apres: bool, sous: f32, etape: u32, entraxe: f32, part: f32) {
+fn coucher(mut out: Vec<Piece>, m: Mur, a: f32, ka: f32, b: f32, kb: f32, apres: bool, sous: f32, etape: u32, entraxe: f32, part: f32, dessous: Vec<f32>) {
     let k = m.haut.pente(apres)
+    if k == 0.0 && dessous.len() > 0 { return poser_en_liaison(mut out, m, a, ka, b, kb, m.haut.ligne(a, apres) - (sous + 1.0) * EP, etape, entraxe, dessous) }
     if k == 0.0 { return poser_longue(mut out, m, a, ka, b, kb, m.haut.ligne(a, apres) - (sous + 1.0) * EP, .Sabliere, etape, entraxe, LONGUEUR_MAX * part) }
     let biais = std.f32.sqrt(1.0 + k * k)
     let z = m.haut.ligne(0.0, apres) - sous * EP * biais
@@ -302,7 +316,9 @@ fn coucher(mut out: Vec<Piece>, m: Mur, a: f32, ka: f32, b: f32, kb: f32, apres:
     while debut < b - 0.01 {
         let fin = b
         let avant = std.f32.max(-c * m.prof, 0.0)
-        if b + plus - debut + avant > portee + 0.001 {
+        if b + plus - debut + avant > portee + 0.001 && dessous.len() > 0 {
+            fin = joint_en_liaison(debut, debut - avant + portee, b, entraxe, dessous)
+        } else if b + plus - debut + avant > portee + 0.001 {
             fin = std.f32.floor(std.f32.min(debut - avant + limite, b - 24.0) / entraxe) * entraxe
             // Dans une pente raide, la demi-longueur n'atteint pas toujours un poteau : on prend la planche entière.
             if fin < debut + 12.0 { fin = std.f32.floor(std.f32.min(debut - avant + portee, b - 24.0) / entraxe) * entraxe }
