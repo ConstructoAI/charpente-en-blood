@@ -282,14 +282,13 @@ function dessiner(d,p,o){const{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,BLE
   X=[9,121,247,401,459].map(x=>x+M),w=[104,118,146,50,81];const de=C.partie?', '+C.partie:'';let nom='Conformité au Code'+de,y=entete(d,p,nom,C.bilan);
  const note=(t,s=9.5)=>{for(const l of couper(t,W,s)){if(y>742)y=entete(d,p,nom+' (suite)','');p.texte(M,y,l,{t:s,c:GRIS});y+=s*1.3}},
   tete=t=>{y+=17;p.texte(M,y,t,{t:13,g:true});y+=12;['Point','Plan','Exigence','Résultat','Article et fiche'].forEach((c,i)=>p.texte(X[i],y,c,{t:8,c:GRIS}));y+=4};
- note(LIMITES.join(' '));
+ note(LIMITES.join(' '));y+=3;note(C.neige);
  for(const g of groupes(C.liste)){g.points.forEach((q,i)=>{const[dit,c,bord]=RENDU[q.etat],gras=q.etat==='faux',n=q.quoi?[couper(Maj(q.quoi),w[0],8.5,true),couper(Maj(q.plan),w[1],8.5),couper(Maj(q.exige),w[2],8.5)]:[couper(q.dit,X[3]-X[0]-8,8.5,gras)],
    a=[...couper(Maj(q.article),w[4],7.5),...(q.fiche?couper('GCR '+q.fiche,w[4],7.5):[])],h=Math.max(...n.map(l=>l.length*10),a.length*9)+6;
    if(!i){if(y+h+40>742)y=entete(d,p,nom+' (suite)','');tete(g.titre)}else if(y+h>744){p.trait(M,y,L_,y,{e:.4,c:FILET});y=entete(d,p,nom+' (suite)','');tete(g.titre+' (suite)')}
    p.trait(M,y,L_,y,{e:.4,c:FILET}).rect(M,y+2.5,2.6,h-5,{f:bord,c:null});
    n.forEach((L,k)=>L.forEach((l,j)=>p.texte(X[k],y+11+j*10,l,{t:8.5,g:!k&&(!!q.quoi||gras),c:gras&&!k?ROUGE:'#000000'})));p.texte(X[3],y+11,dit,{t:8.5,g:q.etat!=='ok',c});a.forEach((l,j)=>p.texte(X[4],y+10.5+j*9,l,{t:7.5,c:GRIS}));y+=h});
   p.trait(M,y,L_,y,{e:.4,c:FILET})}
- y+=14;note(C.neige);
  if(!C.etapes.length)return;
  nom='À vérifier au chantier'+de;y=entete(d,p,nom,d.sousCommande)+2;note('Quantités tirées du plan. Cochez ce que vous avez vu en place ; les inspections de la municipalité et du plan de garantie gardent leur propre liste.');
  for(const e of C.etapes)e.lignes.forEach((l,i)=>{const T=couper(l.dit,374,9.5),a=[...couper(Maj(l.article),134,7.5),...(l.fiche?['Fiche GCR '+l.fiche]:[])],h=Math.max(T.length*12,a.length*9.2)+6.5,
