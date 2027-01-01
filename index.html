@@ -75,6 +75,7 @@ body[data-clavier] .panneau{height:clamp(150px,calc(100vh - var(--k,371px) - 66p
 #plan .numero rect{fill:var(--bleu)}#plan .numero text{font-weight:700;font-size:14px;fill:#fff;stroke:none}
 #plan .escalier rect{stroke:#8ec6f5;stroke-width:1.1;fill:#0b3f78}#plan .escalier line{stroke:#8ec6f5;stroke-width:1}#plan .escalier .sens{fill:none;stroke:#fff;stroke-width:1.8}#plan .escalier .pointe{fill:#fff}
 #plan .escalier .tremie{fill:none;stroke:var(--orange);stroke-width:1.6;stroke-dasharray:6 4}#plan .escalier.vide .tremie{fill:#021c3f;stroke:#8ec6f5;stroke-dasharray:none}#plan .escalier .croix{fill:none;stroke:#8ec6f5;stroke-width:.9;opacity:.7}
+#plan .fermes line{stroke:#cfe3f8;stroke-width:1.2}#plan .fermes .empannon{stroke:var(--cyan)}#plan .fermes .noue{stroke:var(--cyan);stroke-dasharray:6 3}#plan .fermes .maitresse{stroke:var(--orange);stroke-width:4}#plan .fermes line.vise{stroke:#fff;stroke-width:3.4}#plan .fermes line.maitresse.vise{stroke-width:6}#plan .repere rect{fill:#03285a;stroke:#8ec6f5;stroke-width:1}#plan .repere text{font-size:14px;stroke:none}#plan .repere.maitresse rect{fill:var(--orange);stroke:none}#plan .repere.maitresse text{fill:var(--nuit);font-weight:700}#plan .repere.vise rect{stroke:#fff;stroke-width:2.4}
 #plan .escalier.actif{cursor:grab;touch-action:none}#plan .escalier.actif .corps{fill:#0a5aa6;stroke:#fff}#plan .escalier.actif line{stroke:#cfe6fb}#plan .escalier.monte{cursor:pointer}#plan .chevetre{fill:var(--orange)}
 #plan .jauge{stroke:var(--orange);stroke-width:1.4}#plan .cote{fill:#03285a;stroke:var(--cyan);stroke-width:1.2}#plan .cote.vise{stroke:var(--orange);stroke-width:2.2}
 .invite{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:8px;text-align:center;padding:20px;pointer-events:none}
@@ -89,7 +90,11 @@ body[data-clavier] #outils,body[data-clavier] #z-plan{display:none}
 .niveaux{position:absolute;left:8px;top:8px;z-index:1}.niveaux button{min-height:42px;padding:0 10px;font:600 16.5px/1 var(--titre)}body[data-clavier] #n-plan{display:none}
 @media(max-width:350px){.niveaux button{padding:0 7px;font-size:15px}}
 .loupe{position:absolute;top:8px;right:8px;display:flex;z-index:1}.loupe button{width:42px;height:42px;padding:0;border:1px solid #8ec6f5;background:#001f4ee6;color:#fff;font:500 22px/1 var(--mono)}.loupe button+button{border-left:0}.loupe svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;display:block;margin:auto}
-.scene{background:#9db0c4;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}.scene:active{cursor:grabbing}.scene.deplacer{touch-action:none;cursor:move}.loupe button[aria-pressed=true]{background:var(--bleu)}
+.scene{background:#9db0c4;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}.scene:active{cursor:grabbing}.scene.deplacer{touch-action:none;cursor:move}.scene.visite{touch-action:none}.scene.visite #z-vue button:not([data-z=p]){display:none}
+#v-carte{position:absolute;top:58px;right:8px;width:124px;height:96px;background:#001f4ecc;border:1px solid #8ec6f5;cursor:pointer;z-index:1}#v-carte[hidden]{display:none}#v-carte .sol{fill:#ffffff1c}#v-carte .murs{fill:none;stroke:#fff;stroke-width:2}#v-carte .marches{fill:#35b6ff55;stroke:#35b6ff;stroke-width:.8}#v-ici path{fill:#ff7a1a66}#v-ici circle{fill:var(--orange);stroke:#fff;stroke-width:1.4}
+.manche{position:absolute;left:12px;bottom:68px;width:104px;height:104px;border:2px solid #8ec6f5;border-radius:50%;background:#001f4e99;touch-action:none;padding:0;z-index:1}.manche[hidden]{display:none}.manche i{position:absolute;inset:30px;border-radius:50%;background:#fff;opacity:.9;pointer-events:none}@media(pointer:fine){.manche{display:none}}
+#v-but{position:absolute;width:34px;height:34px;margin:-17px;border:3px solid var(--orange);border-radius:50%;opacity:0;pointer-events:none}#v-but.vu{animation:but .7s ease-out}@keyframes but{0%{opacity:1;transform:scale(1.5)}100%{opacity:0;transform:scale(.4)}}
+html.plein{overflow:hidden}html.plein .scene{position:fixed;inset:0;height:100vh;height:100dvh;z-index:9}html.plein .fixe{z-index:60}html.plein .manche{bottom:calc(74px + env(safe-area-inset-bottom));left:20px;width:120px;height:120px}html.plein .manche i{inset:35px}.loupe button[aria-pressed=true]{background:var(--bleu)}
 .scene canvas,.scene img{position:absolute;inset:0;width:100%;height:100%;display:block}.scene img{object-fit:cover}
 #fin{opacity:0;transition:opacity .5s}.scene[data-net] #fin{opacity:1}
 .scene .choix{background:#001f4ee6;border-color:#8ec6f5;color:#fff;pointer-events:auto}.scene .choix button+button{border-color:#8ec6f5}
@@ -108,11 +113,13 @@ body[data-clavier] #outils,body[data-clavier] #z-plan{display:none}
   <div class="loupe" id="z-plan" role="group" aria-label="Zoom" hidden><button data-z="-" aria-label="Dézoomer">−</button><button data-z="+" aria-label="Zoomer">+</button><button data-z="0" aria-label="Tout voir" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg></button></div>
   <div class="outils" id="outils"></div>
  </div>
- <div class="panneau scene" id="scene" hidden tabindex="0" role="group" aria-label="Vue 3D. Les flèches tournent autour de la maison ; avec la touche Maj, elles la déplacent.">
+ <div class="panneau scene" id="scene" hidden tabindex="0" role="group" aria-label="Vue 3D. Les flèches tournent autour de la maison ; avec la touche Maj, elles la déplacent. En visite, elles font marcher et tourner la tête.">
   <canvas id="apercu"></canvas><canvas id="fin" role="img" aria-label="Charpente de bois calculée en direct"></canvas>
-  <div class="choix niveaux" id="n-vue" role="group" aria-label="Niveau visité" hidden></div>
-  <div class="loupe" id="z-vue" role="group" aria-label="Déplacement et zoom"><button data-z="m" aria-pressed="false" aria-label="Se déplacer" title="Se déplacer"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5v17M1.5 10h17M7.5 4L10 1.5 12.5 4M7.5 16l2.5 2.5 2.5-2.5M4 7.5L1.5 10 4 12.5M16 7.5l2.5 2.5-2.5 2.5"/></svg></button><button data-z="-" aria-label="Dézoomer">−</button><button data-z="+" aria-label="Zoomer">+</button><button data-z="0" aria-label="Tout voir" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg></button></div>
-  <div class="outils"><div class="choix" id="vues" role="group" aria-label="Point de vue"><button data-v="0" aria-pressed="true">Extérieur</button><button data-v="1" aria-pressed="false">Intérieur</button><button data-v="2" aria-pressed="false">Dessus</button></div></div>
+  <div class="choix niveaux" id="n-vue" role="group" aria-label="Où se rendre" hidden></div>
+  <svg id="v-carte" viewBox="0 0 124 96" role="img" aria-label="Où vous êtes dans la maison. Touchez un endroit pour vous y rendre." hidden></svg><i id="v-but" aria-hidden="true"></i>
+  <button type="button" class="manche" id="manche" aria-label="Manette : poussez pour marcher" hidden><i></i></button>
+  <div class="loupe" id="z-vue" role="group" aria-label="Déplacement et zoom"><button data-z="m" aria-pressed="false" aria-label="Se déplacer" title="Se déplacer"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5v17M1.5 10h17M7.5 4L10 1.5 12.5 4M7.5 16l2.5 2.5 2.5-2.5M4 7.5L1.5 10 4 12.5M16 7.5l2.5 2.5-2.5 2.5"/></svg></button><button data-z="-" aria-label="Dézoomer">−</button><button data-z="+" aria-label="Zoomer">+</button><button data-z="p" aria-pressed="false" aria-label="Plein écran" title="Plein écran"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 2h6v6M18 2l-7 7M8 18H2v-6M2 18l7-7"/></svg></button><button data-z="0" aria-label="Tout voir" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg></button></div>
+  <div class="outils"><div class="choix" id="vues" role="group" aria-label="Point de vue"><button data-v="0" aria-pressed="true">Extérieur</button><button data-v="1" aria-pressed="false">Visite</button><button data-v="2" aria-pressed="false">Dessus</button></div></div>
  </div>
  <div class="cadre mesure chiffres"><span id="stat">Démarrage…</span><span id="posees"></span><div class="loupe retour" id="z-retour" role="group" aria-label="Annuler ou rétablir" hidden><button data-r="-1" aria-label="Annuler"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3.5L3 7.5l4 4M3.5 7.5H12a4.7 4.7 0 010 9.5H7"/></svg></button><button data-r="1" aria-label="Rétablir"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3.5l4 4-4 4M16.5 7.5H8a4.7 4.7 0 000 9.5h5"/></svg></button></div></div>
 </div>
@@ -177,6 +184,8 @@ body[data-clavier] #outils,body[data-clavier] #z-plan{display:none}
   <div class="ligne"><span>Entraxe des poteaux</span><div class="choix" id="E" role="group" aria-label="Entraxe des poteaux"><button data-x="12">12 po</button><button data-x="16">16 po</button><button data-x="24">24 po</button></div></div>
   <div class="ligne" id="l-H"><span id="t-H">Hauteur des murs</span><div class="choix" id="H" role="group" aria-label="Hauteur des murs"><button data-x="8">8 pi</button><button data-x="9">9 pi</button></div></div>
   <div id="r-S"></div><div id="r-Sb" hidden></div>
+  <div class="bloc" id="d-croupe" hidden><div class="ligne"><span id="t-croupe">Croupes et noues en</span><div class="choix" id="r-croupe" role="group" aria-label="Croupes et noues"><button data-x="0">Fermes</button><button data-x="-1">Chevrons</button></div></div>
+   <div class="ligne" id="l-recul"><span>Ferme maîtresse à</span><div class="choix" id="r-recul" role="group" aria-label="Distance de la ferme maîtresse au mur d'about"><button data-x="0">Auto</button><button data-x="48">4 pi</button><button data-x="72">6 pi</button><button data-x="96">8 pi</button></div></div><p class="note">Disposition proposée, à la manière d’un fabricant de fermes. Son ingénieur la confirme, avec les plis et les connecteurs.</p></div>
   <div id="r-egout"></div><div id="r-rive"></div><p class="note">Aux pignons, la corniche est en porte-à-faux : des 2 × 4 à plat, aux 24 po, passent par-dessus la ferme de pignon et portent le chevron de rive.</p>
   <div class="ligne"><span id="t-s-t">Plancher</span><div class="choix" id="s-t" role="group" aria-label="Plancher"><button data-x="0">Dalle</button><button data-x="1">Ajourées</button><button data-x="2">En I</button></div></div>
   <div class="ligne" id="l-et" hidden><span>Planchers des étages</span><div class="choix" id="b-et" role="group" aria-label="Planchers des étages"><button data-x="1">Ajourées</button><button data-x="2">En I</button></div></div>
@@ -360,7 +369,7 @@ function ouvrier(port){
     const a=m.av+'|'+m.lampe;if(cleA!==a){nr=x.c_assembler(pp,np,m.av,m.lampe,pr,CP,pn,CN);cleA=a}
     x.c_vue(pv,m.w,m.h,k,n,pi0,90,m.j,m.heure,m.cad,m.niveau,m.tour,m.site,m.loupe.k,m.loupe.x,m.loupe.y);
     // L'œil, trois nombres après les quatre premiers entiers de la vue, avance du déplacement demandé.
-    {const o=new Float32Array(x.memory.buffer,pv+16,3);for(let i=0;i<3;i++)o[i]+=m.pas[i]}
+    {const o=new Float32Array(x.memory.buffer,pv+16,28);for(let i=0;i<3;i++)o[i]+=m.pas[i];if(m.gain)o[27]=m.gain}
     const nl=x.c_lignes(pv),q=m.w*nl;
     if(q*12>cs){if(ps)x.blood_free(ps,cs);cs=q*12;ps=al(cs)}
     if(q*4>ci){if(pi)x.blood_free(pi,ci);ci=q*4;pi=al(ci)}
@@ -399,7 +408,7 @@ function ouvrier(port){
 }
 </script>
 <script src="dessin.js"></script>
-<script src="pdf.js"></script><script src="implantation.js"></script><script src="fermes.js"></script><script src="normes.js"></script>
+<script src="pdf.js"></script><script src="implantation.js"></script><script src="fermes.js"></script><script src="visite.js"></script><script src="normes.js"></script>
 <script src="fiches.js"></script><script src="formules.js"></script>
 <script src="projets.js"></script><script src="partage.js"></script><script src="xlsx.js"></script>
 <script src="page.js"></script>
