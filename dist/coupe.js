@@ -43,14 +43,15 @@ function semelles(coupe,{beton,pied,filantes=[],poteaux=[]}){
   const U=[];for(const r of R.sort((p,q)=>p.a-q.a)){const d=U.find(d=>Math.abs(d.z-r.z)<.5&&Math.abs(d.ep-r.ep)<.1&&r.a<=d.b+.5);if(d)d.b=Math.max(d.b,r.b);else U.push({...r})}
   return U.map(({a,b,z,ep})=>({g:22,pts:[[a,z-ep],[b,z-ep],[b,z],[a,z]]}))}
 
-// ── La fiche ── `C` : {coupe, dela, semelles}, `hauteurs` [{z, nom, fort}] de bas en haut, `sol`, `murs` [{s, nom}], `note`, `compose` [[quoi, texte]…].
+// ── La fiche ── `C` : {coupe, dela, semelles}, `hauteurs` [{z, nom, fort}] de bas en haut, `sol`, `murs` [{s, nom}], `note`, `compose` [[quoi, texte]…] ;
+// `debords` [{b, f, z, sens}] : à chaque bout, de la face du béton à celle des poteaux, à la hauteur de la lisse, et `recul`, cette distance en toutes lettres.
 const TEINTES={0:'#c3cbd5',22:'#aeb8c4',9:'#b98d54',10:'#b98d54',18:'#b98d54',17:'#dcb27c',21:'#c98f4e',28:'#c98f4e',29:'#7f8c9b',23:'#e9d6b4',24:'#e9d6b4',25:'#e9d6b4',26:'#b98d54',56:'#9aa6b4',57:'#c3cbd5',58:'#b98d54',65:'#c3cbd5',66:'#9aa6b4'};
 function dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,BLEU,ECHELLES,Pdf,D}){
   const C=d.coupe;let y=entete(d,p,'Coupe du bâtiment',d.nom===d.resume?'':d.resume);
   // La place de la coupe : ce que laissent ses cotes, sa note et sa composition, dont les lignes sont comptées d'avance.
-  const textes=C.compose.map(([q,t])=>[q,couper(t,W-70,8.5)]),place=747-y-52-textes.reduce((s,[,L])=>s+L.length*10+2.4,0);
+  const textes=C.compose.map(([q,t])=>[q,couper(t,W-70,8.5)]),place=747-y-(C.debords?.length?66:52)-textes.reduce((s,[,L])=>s+L.length*10+2.4,0);
   const tout=[...C.coupe,...C.semelles||[]].flatMap(q=>q.pts),s0=Math.min(...tout.map(q=>q[0])),s1=Math.max(...tout.map(q=>q[0])),z0=Math.min(...tout.map(q=>q[1])),z1=Math.max(...tout.map(q=>q[1]));
-  const G=30,DR=120,[e,nom]=ECHELLES.find(([pi])=>(s1-s0)/12*pi<=W-DR-G&&(z1-z0)/12*pi<=place)||ECHELLES.at(-1),k=e/12,ox=M+G+(W-DR-G-(s1-s0)*k)/2,oy=y+10+(z1-z0)*k,X=s=>ox+(s-s0)*k,Y=z=>oy-(z-z0)*k,poly=(q,o)=>p.poly([q.pts.map(([s,z])=>[X(s),Y(z)])],o);
+  const G=C.debords?.length?44:30,DR=120,[e,nom]=ECHELLES.find(([pi])=>(s1-s0)/12*pi<=W-DR-G&&(z1-z0)/12*pi<=place)||ECHELLES.at(-1),k=e/12,ox=M+G+(W-DR-G-(s1-s0)*k)/2,oy=y+10+(z1-z0)*k,X=s=>ox+(s-s0)*k,Y=z=>oy-(z-z0)*k,poly=(q,o)=>p.poly([q.pts.map(([s,z])=>[X(s),Y(z)])],o);
   // Le terrain, de chaque côté.
   const au=Y(C.sol),[g,r]=[C.murs[0]?.s??s0,C.murs.at(-1)?.s??s1].map(X),ter=C.coupe.filter(q=>terrasse(q.g)).flatMap(q=>q.pts.map(v=>X(v[0]))),hach=(a,b)=>{p.trait(a,au,b,au,{e:1.1,c:'#6b5a45'});for(let x=a+5;x<b;x+=9)p.trait(x,au,x-5,au+6,{e:.4,c:'#9b8a72'})};hach(Math.max(M,Math.min(g-44,...ter.map(x=>x-12))),g-1);hach(r+1,Math.min(L_-DR+4,Math.max(r+44,...ter.map(x=>x+12))));
   for(const q of C.dela)poly(q,{f:'#f6eedd',c:'#cdbb97',e:.25});
@@ -61,11 +62,14 @@ function dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,BLEU,ECHELL
   const xh=L_-DR+14,H=C.hauteurs,yh=H.map(h=>Y(h.z));for(let i=yh.length-2;i>=0;i--)yh[i]=Math.max(yh[i],yh[i+1]+10.5);
   H.forEach((h,i)=>{const a=Y(h.z);p.trait(X(s1)+4,a,xh,a,{e:.35,c:'#8fa3b8',d:[3,2]}).trait(xh,a,xh+9,yh[i],{e:.35,c:'#8fa3b8'}).trait(xh-3,a+3,xh+3,a-3,{e:1,c:MARINE}).texte(xh+12,yh[i]+3,h.nom,{t:8.5,g:!!h.fort,c:h.fort?MARINE:'#000000'});
     if(i){const b=yh[i-1];p.trait(xh,a,xh,Y(H[i-1].z),{e:.6,c:MARINE});if(b-yh[i]>21)p.texte(xh+12,(yh[i]+b)/2+3,D.pieds(Math.round((h.z-H[i-1].z)*16)/16),{t:9,c:GRIS})}});
+  // Le recul de la charpente, à la lisse, du côté où aucune terrasse ne le cache.
+  const re=(C.debords||[]).find(r=>!ter.some(x=>(x-X(r.b))*r.sens<-1));if(re){const x=X(re.b),y=Y(re.z),d=-re.sens,l=Pdf.largeur(C.recul,7.5);p.trait(x,y,x+d*5,y-7,{e:.5,c:MARINE});if(d>0)p.rect(x+6,y-15,l+3,9,{f:'#ffffff',c:null});p.texte(x+d*7,y-8,C.recul,{t:7.5,a:d>0?'g':'d',c:MARINE})}
   // La hauteur du sol au faîte, à gauche.
-  const xg=Math.max(M+6,X(s0)-22),a=Y(C.sol),b=Y(z1);p.trait(xg,a,xg,b,{e:.6,c:MARINE}).trait(xg-3,a+3,xg+3,a-3,{e:1,c:MARINE}).trait(xg-3,b+3,xg+3,b-3,{e:1,c:MARINE}).texte(xg-4,(a+b)/2,`${D.pieds(Math.round((z1-C.sol)*16)/16)} du sol au ${C.haut}`,{t:9,g:true,a:'c',v:true,c:MARINE});
-  // La largeur et le nom des murs traversés, sous la coupe.
-  y=oy+19;if(C.murs.length>1){const[u,v]=[X(C.murs[0].s),X(C.murs.at(-1).s)];p.trait(u,y,v,y,{e:.6,c:MARINE});for(const x of[u,v])p.trait(x-3,y+3,x+3,y-3,{e:1,c:MARINE});const t=D.pieds(C.murs.at(-1).s-C.murs[0].s);p.rect((u+v)/2-Pdf.largeur(t,10,true)/2-3,y-6,Pdf.largeur(t,10,true)+6,12,{f:'#ffffff',c:null}).texte((u+v)/2,y+3.5,t,{t:10,g:true,a:'c'});
-    for(const[x,m]of[[u-15,C.murs[0]],[v+15,C.murs.at(-1)]])p.rect(x-7,y-7,14,14,{f:ORANGE,c:null}).texte(x,y+3.3,m.nom,{t:9,g:true,a:'c'})}
+  const xg=Math.max(M+6,X(s0)-G+8),a=Y(C.sol),b=Y(z1);p.trait(xg,a,xg,b,{e:.6,c:MARINE}).trait(xg-3,a+3,xg+3,a-3,{e:1,c:MARINE}).trait(xg-3,b+3,xg+3,b-3,{e:1,c:MARINE}).texte(xg-4,(a+b)/2,`${D.pieds(Math.round((z1-C.sol)*16)/16)} du sol au ${C.haut}`,{t:9,g:true,a:'c',v:true,c:MARINE});
+  // La largeur et le nom des murs traversés, sous la coupe ; celle du béton ensuite, quand la charpente est en retrait.
+  y=oy+19;const large=(a,b,quoi)=>{const[u,v]=[X(a),X(b)],t=(quoi||'')+D.pieds(b-a),w=Pdf.largeur(t,10,true);p.trait(u,y,v,y,{e:.6,c:MARINE});for(const x of[u,v])p.trait(x-3,y+3,x+3,y-3,{e:1,c:MARINE});p.rect((u+v)/2-w/2-3,y-6,w+6,12,{f:'#ffffff',c:null}).texte((u+v)/2,y+3.5,t,{t:10,g:true,a:'c'});return[u,v]};
+  if(C.murs.length>1){const[u,v]=large(C.murs[0].s,C.murs.at(-1).s,C.debords?.length&&'Charpente : ');for(const[x,m]of[[u-15,C.murs[0]],[v+15,C.murs.at(-1)]])p.rect(x-7,y-7,14,14,{f:ORANGE,c:null}).texte(x,y+3.3,m.nom,{t:9,g:true,a:'c'});
+    if(C.debords?.length){y+=14;const bout=(m,sens)=>C.debords.find(r=>r.sens===sens&&Math.abs(r.f-m.s)<.1)?.b??m.s;large(bout(C.murs[0],1),bout(C.murs.at(-1),-1),'Béton : ')}}
   y+=21;p.texte(M,y,`${C.note} Échelle de ${nom} po au pied.`,{t:9,c:GRIS});y+=15;
   for(const[q,L]of textes){p.texte(M,y,q,{t:8.5,g:true,c:MARINE});L.forEach((l,i)=>p.texte(M+70,y+i*10,l,{t:8.5}));y+=L.length*10+2.4}}
 const api={trancher,traverser,dalles,semelles,dessiner,aire,rogner};

@@ -5,7 +5,9 @@ const etat=()=>p.textContent("#q-etat"),parNom=(L,n)=>L.filter(l=>l.nom?.startsW
 await p.tap('[data-n="L"]');await cote("40");await cote("20");await cote("20");await cote("14");if(await p.isVisible("#clavier"))await p.tap("#k-fermer");
 // Sur une dalle : le béton est compté, ce qui manque est nommé.
 await p.tap('#s-t [data-x="0"]');await p.waitForTimeout(150);let L=await lignes();const aire=nombre((await p.textContent("#q-titre")).replace("Quantités pour ","")),dalle=parNom(L,"Béton de la dalle")[0];
-console.log(dalle,aire);verifier("béton de dalle sur 4 po",Math.abs(nombre(dalle.net)-aire/3/35.3147)<.06);verifier("bord de dalle à confirmer",/à confirmer/.test(parNom(L,"Bord épaissi")[0].note));verifier("la lisse sur le béton est rappelée",/déjà dans les murs/.test(parNom(L,"Lisse posée sur le béton")[0]?.note));
+console.log(dalle,aire);
+// La dalle dépasse les poteaux de 1 1/8 po, sur les 148 pi de son pourtour et ses quatre coins de plus.
+const de=1.125/12;verifier("béton de dalle sur 4 po",Math.abs(nombre(dalle.net)-(aire+148*de+4*de*de)/3/35.3147)<.051,dalle.net);verifier("bord de dalle à confirmer",/à confirmer/.test(parNom(L,"Bord épaissi")[0].note));verifier("la lisse sur le béton est rappelée",/déjà dans les murs/.test(parNom(L,"Lisse posée sur le béton")[0]?.note));
 verifier("ce qui n’est pas compté est dit",parNom(L,"Clous")[0]?.total==="à confirmer");
 // Les ouvertures proposées, puis gardées.
 verifier("ouvertures signalées",/Portes et fenêtres proposées, à confirmer/.test(await etat())&&/proposée, à confirmer/.test(parNom(L,"Fenêtre")[0].note));await p.locator("#s-quantites").scrollIntoViewIfNeeded();await p.evaluate(()=>document.querySelector("#s-quantites").scrollIntoView());await p.screenshot({path:"commande-1.png"});
