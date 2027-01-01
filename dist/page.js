@@ -2328,14 +2328,14 @@ let telecharger=null;
 const seule=(()=>{try{return window.top===window}catch{return false}})();
 const TYPE={jpg:'image/jpeg',pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',json:'application/json',dxf:'application/dxf'},typeDe=nom=>TYPE[nom.split('.').pop()];
 function enregistrer(nom,octets){const u=URL.createObjectURL(new Blob([octets],{type:typeDe(nom)})),a=document.createElement('a');a.href=u;a.download=nom;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4)}
-const boutonsPdf=()=>{const ok=!!telecharger||seule;$('c-pdf').hidden=$('f-pdf').hidden=$('c-excel').hidden=$('c-dxf').hidden=$('n-pdf').hidden=!ok;$('c-sans').hidden=ok};boutonsPdf();
+const boutonsPdf=()=>{const ok=!!telecharger||seule;$('c-pdf').hidden=$('c-decoupe').hidden=$('f-pdf').hidden=$('c-excel').hidden=$('c-dxf').hidden=$('n-pdf').hidden=!ok;$('c-sans').hidden=ok};boutonsPdf();
 const propre=t=>t.replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/ +/g,' ').trim(),doigts_=matchMedia('(pointer:coarse)').matches;
 // Un fichier prêt s'enregistre ; sur un téléphone ou une tablette, il peut aussi partir aussitôt par courriel ou par message.
 let dernier=null;
 const envoyable=()=>{try{if(!dernier||!seule||!doigts_)return null;const f=new File([dernier.octets],dernier.nom,{type:typeDe(dernier.nom)});return navigator.canShare?.({files:[f]})?f:null}catch{return null}};
 const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1,installee=()=>matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
 async function livrer(nom,octets,quoi){
- if(!telecharger&&!seule)return;dernier={nom,octets};$('f-envoyer').hidden=!envoyable();$('f-envoyer').textContent='Envoyer '+(/\.xlsx$/.test(nom)?'le classeur Excel':/\.dxf$/.test(nom)?'le plan en DXF':/\.jpg$/.test(nom)?'l’image':/^Commande/.test(nom)?'la commande':/^Étiquettes/.test(nom)?'les étiquettes':'les fiches');
+ if(!telecharger&&!seule)return;dernier={nom,octets};$('f-envoyer').hidden=!envoyable();$('f-envoyer').textContent='Envoyer '+(/\.xlsx$/.test(nom)?'le classeur Excel':/\.dxf$/.test(nom)?'le plan en DXF':/\.jpg$/.test(nom)?'l’image':/^Commande/.test(nom)?'la commande':/^Plan de coupe/.test(nom)?'le plan de coupe':/^Étiquettes/.test(nom)?'les étiquettes':'les fiches');
  // Dans l'application installée d'un iPhone, un téléchargement mène à un aperçu sans retour : la feuille d'envoi sert alors à enregistrer.
  if(ios&&installee()){const f=envoyable();if(f)try{await navigator.share({files:[f]});dit(`${quoi} est prêt.`);return}catch(e){if(e?.name==='AbortError'){dit('Enregistrement annulé.');return}
    // Le toucher qui a tout lancé est trop loin : l'appareil en veut un autre.
@@ -2344,12 +2344,17 @@ async function livrer(nom,octets,quoi){
  try{await telecharger.save({filename:nom,data:octets.buffer});dit(`${quoi} est prêt.`)}catch(e){dit({declined:'Enregistrement annulé.',rate_limited:'Une demande est déjà ouverte : réessayez dans un instant.',host_unavailable:'Cette application ne peut pas enregistrer de fichier : ouvrez la page dans un navigateur.'}[e?.code]||'Le fichier n’a pas pu être enregistré ici.')}
 }
 $('f-envoyer').onclick=()=>{const f=envoyable();if(f)navigator.share({files:[f],title:f.name.replace(/\.\w+$/,'')}).catch(e=>{if(e?.name!=='AbortError')dit('L’envoi a été refusé par l’appareil : le fichier reste dans vos téléchargements.')})};
-const nomFichier=(quoi,d,ext)=>propre(({commande:'Commande',etiquettes:'Étiquettes des sections',conformite:'Conformité'}[quoi]||'Fiches de chantier')+' - '+[d.nom,quoi==='commande'?d.partie:partie().nom].filter(Boolean).join(' - '))+'.'+ext;
+const nomFichier=(quoi,d,ext)=>propre(({commande:'Commande',decoupe:'Plan de coupe',etiquettes:'Étiquettes des sections',conformite:'Conformité'}[quoi]||'Fiches de chantier')+' - '+[d.nom,quoi==='commande'?d.partie:partie().nom].filter(Boolean).join(' - '))+'.'+ext;
 let enCours=false;
 async function pdf(quoi){if(enCours)return;enCours=true;
- try{let images=null;if(quoi==='chantier'&&entreprise().images!=='0'&&equipe.length){dit('Les images 3D se préparent…');images=await photos()}
-  const d=donnees();livrer(nomFichier(quoi,d,'pdf'),Fiches[quoi]({...d,images}),'Le fichier PDF')}finally{enCours=false}}
-$('c-pdf').onclick=()=>pdf('commande');$('f-pdf').onclick=()=>pdf('chantier');$('b-etiquettes').onclick=()=>pdf('etiquettes');$('n-pdf').onclick=()=>pdf('conformite');
+ try{let images=null,decoupe=null;if(quoi==='decoupe'||quoi==='chantier')decoupe=planDeCoupe();
+  if(quoi==='decoupe'&&!decoupe.sur)return dit('Le plan de coupe ne donne pas les mêmes planches que la commande : il ne s’imprime pas. Servez-vous de la liste de coupe de chaque mur.');
+  if(quoi==='decoupe'&&!decoupe.planches&&!decoupe.longues.length)return dit(partie().ter.length?'Le bois des terrasses n’a pas encore de plan de coupe : ses longueurs sont dans la commande.':'Rien à couper dans cette partie.');
+  if(quoi==='chantier'&&entreprise().images!=='0'&&equipe.length){dit('Les images 3D se préparent…');images=await photos()}
+  // Dans les fiches, ce qui arrive au plan de coupe se dit : absent s'il ne suit pas la commande, à part s'il est trop long.
+  const d={...donnees(),images,decoupe},n=quoi==='chantier'?Fiches.feuillesDeCoupe(d):0,mot=quoi!=='chantier'?'':!decoupe.sur?'Le plan de coupe ne suit pas la commande : il n’y est pas. ':n&&!Fiches.avecCoupe(d)?`Le plan de coupe, de ${n} feuilles, s’imprime à part. `:'';
+  livrer(nomFichier(quoi,d,'pdf'),Fiches[quoi](d),mot+'Le fichier PDF')}finally{enCours=false}}
+$('c-pdf').onclick=()=>pdf('commande');$('c-decoupe').onclick=()=>pdf('decoupe');$('f-pdf').onclick=()=>pdf('chantier');$('b-etiquettes').onclick=()=>pdf('etiquettes');$('n-pdf').onclick=()=>pdf('conformite');
 // ── Images ── Une image à part, pour un document : la maison vue du dehors, à la taille voulue. Rend un canevas, ou rien si elle tarde trop.
 function photographier({w,h,av,tour}){
  if(!equipe.length||!filtre||!bati)return Promise.resolve(null);

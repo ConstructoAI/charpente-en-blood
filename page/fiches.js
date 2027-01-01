@@ -1,7 +1,7 @@
 // Les fiches de chantier, niveau par niveau : plan coté, implantation, plancher, escalier, une page par mur, puis la commande. Tout vient des données déjà calculées par le moteur.
 (function(racine){
 'use strict';
-const D=typeof module!=='undefined'?require('./dessin.js'):racine.Dessin,Coupe=typeof module!=='undefined'?require('./coupe.js'):racine.Coupe,Pdf=typeof module!=='undefined'?require('./pdf.js'):racine.Pdf,{dansBoite}=typeof module!=='undefined'?require('./implantation.js'):racine.Implantation,Fe=typeof module!=='undefined'?require('./fermes.js'):racine.Fermes,Pl=typeof module!=='undefined'?require('./planchers.js'):racine.Planchers,Ter=typeof module!=='undefined'?require('./terrasses.js'):racine.Terrasses;
+const D=typeof module!=='undefined'?require('./dessin.js'):racine.Dessin,Coupe=typeof module!=='undefined'?require('./coupe.js'):racine.Coupe,Pdf=typeof module!=='undefined'?require('./pdf.js'):racine.Pdf,{dansBoite}=typeof module!=='undefined'?require('./implantation.js'):racine.Implantation,Fe=typeof module!=='undefined'?require('./fermes.js'):racine.Fermes,Pl=typeof module!=='undefined'?require('./planchers.js'):racine.Planchers,Ter=typeof module!=='undefined'?require('./terrasses.js'):racine.Terrasses,Debit=typeof module!=='undefined'?require('./debit.js'):racine.Debit;
 const M=36,L=612,L_=L-M,W=L-2*M,GRIS='#4a5c73',ORANGE='#f97316',ROUGE='#b42318',BLEU='#0078d4',MARINE='#00204f';
 const TEINTE=['#ffffff','#e3c79c','#f3e2c2','#dcb27c','#f7ecd6','#c79a62','#e3c79c','#e3c79c'];TEINTE[16]='#c9a36c';TEINTE[22]='#d5dbe1';TEINTE[28]='#a87440';
 
@@ -434,6 +434,9 @@ function commande(d,p){
     p.trait(M,y,L-M,y,{e:.4,c:'#b4cbe2'});y+=6}
 }
 
+// Dans quelle planche se coupe chaque pièce, rangée par rangée. Il suit les murs tant qu'il tient en `BREF` feuilles ; plus long, il s'imprime à part.
+const BREF=4,decoupe=(d,p)=>Debit.dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ROUGE,Pdf,D}),feuillesDeCoupe=d=>{if(!d.decoupe?.sur||!d.decoupe.planches)return 0;const p=new Pdf('');decoupe(d,p);return p.pages.length};
+
 // Ce que chaque pièce demande : plancher, plafond, murs et plinthes, avec un total par niveau.
 function parPiece(d,p){
   const nom='Par pièce'+(d.partie?', '+d.partie:''),X=[L_-216,L_-144,L_-72,L_],nb=v=>new Intl.NumberFormat('fr-CA',{maximumFractionDigits:0}).format(v);let y=entete(d,p,nom,d.sousCommande)+2;
@@ -485,10 +488,12 @@ function charges(d,p){
 function finir(d,p){p.pages.forEach((o,i)=>{p.o=o;p.trait(M,758,L-M,758,{e:.4,c:'#b4cbe2'}).texte(M,769,'Aide au dessin et au compte. Ne remplace ni un plan pour construction ni un calcul de structure.',{t:8,c:GRIS}).texte(M,780,'Gracieuseté de Constructo AI, constructoai.ca',{t:8,g:true,c:MARINE}).texte(L-M,770,`${i+1} / ${p.pages.length}`,{t:9,a:'d',c:GRIS})});return p.octets()}
 
 const api={
-  chantier(d){const p=new Pdf(d.nom),bas=d.images?couverture(d,p):0;let dit=false;d.niveaux.forEach((N,i)=>{plan(d,p,N,!i);if(N.implantation)implantation(d,p,N);if(N.plancher)plancher(d,p,N);if(N.escalier)escalier(d,p,N.escalier);for(const T of N.montage||[]){montage(d,p,N,T);if(T.modeles.length)modelesFermes(d,p,T)}const B=N.murs.filter(m=>m.beton);if(B.length)beton(d,p,N,B);if(N.sections)sections(d,p,N);for(const m of N.murs)if(!m.beton){const note=m.revetu&&!dit?noteFeuilles(m):'';mur(d,p,m,note);dit||=!!note}});for(const t of d.terrasses||[])Ter.dessiner(d,p,t,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,ECHELLES,Pdf,D});if(d.coupe)Coupe.dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,BLEU,ECHELLES,Pdf,D});if(d.charges)charges(d,p);if(d.code?.liste.length)selonLeCode(d,p);if(d.pieces?.length)parPiece(d,p);commande(d,p);if(bas)sommaire(d,p,bas);return finir(d,p)},
+  chantier(d){const p=new Pdf(d.nom),bas=d.images?couverture(d,p):0;let dit=false;d.niveaux.forEach((N,i)=>{plan(d,p,N,!i);if(N.implantation)implantation(d,p,N);if(N.plancher)plancher(d,p,N);if(N.escalier)escalier(d,p,N.escalier);for(const T of N.montage||[]){montage(d,p,N,T);if(T.modeles.length)modelesFermes(d,p,T)}const B=N.murs.filter(m=>m.beton);if(B.length)beton(d,p,N,B);if(N.sections)sections(d,p,N);for(const m of N.murs)if(!m.beton){const note=m.revetu&&!dit?noteFeuilles(m):'';mur(d,p,m,note);dit||=!!note}});if(api.avecCoupe(d))decoupe(d,p);for(const t of d.terrasses||[])Ter.dessiner(d,p,t,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,ECHELLES,Pdf,D});if(d.coupe)Coupe.dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,BLEU,ECHELLES,Pdf,D});if(d.charges)charges(d,p);if(d.code?.liste.length)selonLeCode(d,p);if(d.pieces?.length)parPiece(d,p);commande(d,p);if(bas)sommaire(d,p,bas);return finir(d,p)},
   // Les pages de conformité seules, à joindre à une soumission.
   conformite(d){const p=new Pdf('Conformité, '+d.nom);selonLeCode(d,p);return finir(d,p)},
   commande(d){const p=new Pdf('Commande, '+d.nom);commande(d,p);return finir(d,p)},
+  decoupe(d){const p=new Pdf('Plan de coupe, '+d.nom);decoupe(d,p);return finir(d,p)},
+  feuillesDeCoupe,avecCoupe(d){const n=feuillesDeCoupe(d);return n>0&&n<=BREF},
   // Des étiquettes à coller sur les sections de murs : dix par feuille, de 2 × 4 po chacune. Le nom se lit du sol quand la section est levée.
   etiquettes(d){const p=new Pdf('Étiquettes, '+d.nom),E=d.entreprise||{},I=d.infos||{},projet=[d.nom,I.client,I.no&&'projet '+I.no].filter(Boolean).join(', ');
     d.niveaux.flatMap(N=>(N.sections?.liste||[]).map((s,i,l)=>({...s,rang:`${i+1} de ${l.length}`,niveau:N.titre||''}))).forEach((s,i)=>{const k=i%10;if(!k)p.page();const x=11.25+(k%2)*301.5,y=36+(k>>1)*144,t=[60,50,42].find(t=>Pdf.largeur(s.nom,t,true)<=112)||34,a=x+138,w=x+276-a;

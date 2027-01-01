@@ -22,6 +22,42 @@ function regrouper(planches){
     q.n++;p.coupes.forEach((c,i)=>{const l=q.coupes[i].pieces,o=l.find(o=>o.nom===c.nom&&o.ou===c.ou);if(o)o.n++;else l.push({nom:c.nom,ou:c.ou,n:1})})}
   return[...m.values()].sort((a,b)=>b.format-a.format||b.coupes[0].l-a.coupes[0].l||a.coupes.length-b.coupes.length||a.reste-b.reste)}
 
-const api={TRAIT,FORMATS,debiter,compter,resteDe,regrouper};
+// ── La feuille ── `C` : {partie, groupes [{bois, titre, planches, pieces, rangs}], planches, pieces, chute, perte, formules, longues, hors, usine}.
+const TEINTES=['#f3e2c2','#e3c79c'],PI=12,nombre=v=>v.toLocaleString('fr-CA',{maximumFractionDigits:1}),s_=n=>n>1?'s':'';
+// Ce qu'on écrit sous une coupe, du plus complet au plus court : la pièce et ses murs, les murs seuls, ou rien. Un mur du contour a une lettre ; un mur
+// intérieur, un numéro, qu'on fait précéder de « mur » : « 1 (2) », ou pire « 1 × 2 », se lirait comme une grosseur de bois.
+function origines(c){
+  const noms=[...new Set(c.pieces.map(o=>o.nom))],murs=new Map();for(const o of c.pieces)if(o.ou)murs.set(o.ou,(murs.get(o.ou)||0)+o.n);
+  const L=[...murs].sort((a,b)=>a[0].localeCompare(b[0],'fr',{numeric:true})),dedans=/^\d/.test(L[0]?.[0]||''),mur=dedans?L.length>1?'murs ':'mur ':'',lien=!L.length?'':dedans?', ':' ',
+   compte=L.map(([t,n])=>n>1?`${t} (${n})`:t).join(', '),seuls=L.map(([t])=>t).join(', ');
+  return[...(noms.length===1?[noms[0]+lien+mur+compte,noms[0]+lien+mur+seuls]:[]),mur+compte,mur+seuls,L.length>1?`${L.length} murs`:'',seuls]}
+function dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ROUGE,Pdf,D}){
+  const C=d.decoupe,titre='Plan de coupe'+(C.partie?', '+C.partie:''),sous=d.sousCommande,long=l=>l>=96?D.pieds(l):D.pouces(l),BAS=742;
+  let y=entete(d,p,titre,sous)+2;const suite=()=>{y=entete(d,p,titre+' (suite)',sous)},ecrire=(t,o)=>{for(const l of couper(t,W,o.t,o.g)){if(y>BAS)suite();p.texte(M,y,l,o);y+=o.t*1.35}};
+  // La place d'une planche de 16 pi, entre le nombre de planches et la case à cocher.
+  const X=M+70,H=14,k=(W-70-24)/PLEIN;
+  if(C.planches){ecrire(`${nombre(C.planches)} planche${s_(C.planches)} pour ${nombre(C.pieces)} pièce${s_(C.pieces)}`+(C.formules?', sans aucune perte. Les formules de métré comptent autrement : leurs quantités ne se comparent pas à celles-ci.':C.perte?` : c’est le compte net de la commande. Les planches qu’elle ajoute pour la perte de ${C.perte} % restent en réserve.`:' : c’est le compte de la commande, qui n’ajoute aucune perte.'),{t:10});
+   ecrire(`Couper de gauche à droite, trait de scie de 1/8 po. En hachuré, la chute : ${nombre(C.chute)} % du bois, traits compris. Sous une pièce, son nom et son mur${C.usine?', ou sa section':''} : une lettre au contour, un numéro à l’intérieur, et le nombre de pièces entre parenthèses.`+(C.usine?' « Haut » : le rang du haut de la sablière, à poser au chantier.':''),{t:8.5,c:GRIS})}
+  for(const[i,g]of C.groupes.entries()){
+    const tete=plus=>{y+=i||plus?16:12;p.texte(M,y,g.bois,{t:13,g:true}).texte(M+Pdf.largeur(g.bois+' ',13,true)+3,y,g.titre+plus,{t:11}).texte(L_-36,y,`${g.planches} planche${s_(g.planches)}, ${g.pieces} pièce${s_(g.pieces)}`,{t:9,c:GRIS,a:'d'}).texte(L_,y,'Coupé',{t:9,c:GRIS,a:'d'});y+=7};
+    if(y+62>BAS)suite();tete('');
+    for(const q of g.rangs){
+      // Chaque coupe à sa place, au même endroit que sur la planche ; sa longueur dedans, son mur dessous.
+      let s=0;const B=q.coupes.map(c=>{const a=X+s*k,w=c.l*k;s+=c.l+TRAIT;const dans=[[long(c.l),9],[long(c.l),8],[long(c.l).replace(/ po$/,''),8],[long(c.l).replace(/ po$/,''),6.8]].find(([t,z])=>Pdf.largeur(t,z,true)<=w-3),sous=origines(c).find(t=>t&&Pdf.largeur(t,7)<=w-2.2);return{a,w,c,dans,sous}}),
+       muets=B.some(b=>!b.dans),bas=B.some(b=>b.sous),haut=H+(bas?8:0)+(muets?10:0),pas=Math.max(haut,20.5)+6;
+      if(y+pas>BAS){suite();tete(' (suite)')}
+      p.texte(M,y+9.5,`${q.n} planche${s_(q.n)}`,{t:10,g:true}).texte(M,y+20,`de ${q.format/PI} pi`,{t:9,c:GRIS});
+      B.forEach((b,j)=>{p.rect(b.a,y,b.w,H,{f:TEINTES[j%2],c:MARINE,e:.6});if(b.dans)p.texte(b.a+b.w/2,y+H/2+b.dans[1]*.36,b.dans[0],{t:b.dans[1],g:true,a:'c'});if(b.sous)p.texte(b.a+b.w/2,y+H+7.2,b.sous,{t:7,a:'c',c:GRIS})});
+      const fin=X+q.format*k,de=Math.min(fin,X+s*k);
+      if(fin-de>.4){for(let t=de-H+4;t<fin;t+=4){const a=Math.max(t,de),b=Math.min(t+H,fin);if(b>a)p.trait(a,y+H-(a-t),b,y+H-(b-t),{e:.35,c:'#8fa3b8'})}
+        p.rect(de,y,fin-de,H,{c:GRIS,e:.5});const t=D.pouces(Math.floor(q.reste*16)/16),w=Pdf.largeur(t,7.5);if(q.reste>=12&&w<=fin-de-6)p.rect((de+fin)/2-w/2-2,y+3,w+4,H-6,{f:'#ffffff',c:null}).texte((de+fin)/2,y+H/2+2.7,t,{t:7.5,a:'c',c:GRIS})}
+      // Une coupe trop courte pour porter son nombre : la planche se lit alors en toutes lettres.
+      if(muets)p.texte(X,y+H+(bas?16:8),'De gauche à droite : '+q.coupes.reduce((l,c)=>{const t=long(c.l),o=l.at(-1);if(o?.t===t)o.n++;else l.push({t,n:1});return l},[]).map(o=>o.n>1?`${o.n} × ${o.t}`:o.t).join(' + ')+'.',{t:7.5,c:GRIS});
+      p.rect(L_-11,y+2,10.5,10.5,{e:.7});y+=pas}}
+  y+=12;
+  for(const q of C.longues)ecrire(`Hors de ce plan, à confirmer : ${q.titre}, ${q.n} pièce${s_(q.n)} de ${q.bois} de plus de 16 pi (${q.l.map(l=>D.pieds(l)).join(' ; ')}).`,{t:9.5,g:true,c:ROUGE});
+  if(C.hors.length)ecrire(`Comptés à part dans la commande, et absents de ce plan : ${C.hors.join(', ')}.`,{t:8.5,c:GRIS})}
+
+const api={TRAIT,FORMATS,debiter,compter,resteDe,regrouper,origines,dessiner};
 if(typeof module!=='undefined')module.exports=api;else racine.Debit=api;
 })(typeof window!=='undefined'?window:globalThis);
