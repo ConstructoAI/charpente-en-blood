@@ -1622,8 +1622,10 @@ $('o-piece').onclick=e=>{const b=e.target.closest('button'),p=pieceElue();if(!b|
  if(n==='+'){autre_=true;remplirPiece();$('o-nom').focus();$('o-nom').select();return}
  if(n&&p.e&&Pieces.racineDe(p.nom)===n){autre_=false;remplirPiece();return}nommer(p,n&&Pieces.libre(n,autresNoms(p)))};
 $('o-piece').onkeydown=e=>{if(e.target.id!=='o-nom')return;e.stopPropagation();if(e.key==='Enter')nomLibre();else if(e.key==='Escape'){autre_=false;remplirPiece()}};
+// Tant qu'un mur se déplace sous le doigt, le plan montre une maison provisoire : ses pièces ne sont trouvées qu'au lâcher, et rien d'elles ne s'écrit d'ici là.
+const piecesPerimees=()=>bati.ici.Z!==(bati.niv[etat.niv]||bati.niv[0]).Z;
 // Sur le plan : la pièce choisie et les pièces non chauffées se teintent.
-function teinterPieces(pt){const q=pieceElue();for(const p of bati.ici.P.pieces){const c=p===q?'elue_':p.froid&&etat.bat.chauffe?'froide':'';if(c)svg.append(el('path',{class:c,d:p.t.map(t=>chemin([[t.a0,t.y0],[t.b0,t.y0],[t.b1,t.y1],[t.a1,t.y1]].map(pt),true)).join('')}));if(p===q)svg.append(el('path',{class:'bord_',d:p.faces.map(({s})=>chemin([pt([s[0],s[1]]),pt([s[2],s[3]])])).join('')}))}}
+function teinterPieces(pt){if(piecesPerimees())return;const q=pieceElue();for(const p of bati.ici.P.pieces){const c=p===q?'elue_':p.froid&&etat.bat.chauffe?'froide':'';if(c)svg.append(el('path',{class:c,d:p.t.map(t=>chemin([[t.a0,t.y0],[t.b0,t.y0],[t.b1,t.y1],[t.a1,t.y1]].map(pt),true)).join('')}));if(p===q)svg.append(el('path',{class:'bord_',d:p.faces.map(({s})=>chemin([pt([s[0],s[1]]),pt([s[2],s[3]])])).join('')}))}}
 // Le nom et la superficie, au plus près du cœur de chaque pièce, sans couvrir une cote, une lettre, une porte ni l'escalier. Trop petite, elle ne montre que son nom, ou rien.
 // Pendant qu'un doigt trace, ils ne bougent pas.
 const largeurNom=(t,s)=>Pdf.largeur(t,s,true)*.76,couperNom=t=>{let r=[t],l=largeurNom(t,1);for(const{0:c,index:i}of t.matchAll(/ |-(?=.)/g)){const q=[t.slice(0,i+(c===' '?0:1)),t.slice(i+1)],w=Math.max(...q.map(v=>largeurNom(v,1)));if(w<l){l=w;r=q}}return r};
@@ -1635,7 +1637,7 @@ const placerNoms=(L,X,Y,s,larg,pris,doux=[])=>L.flatMap(p=>{const V=ecritures(p,
  const[w,h]=T[r.i];let y=r.y-h/2;return[{x:r.x,y:r.y,w,h,lignes:V[r.i].map(([t,s,c])=>{y+=s*1.06;return{t,s,c,y:y-s*.24}})}]});
 const boiteDe=P=>[0,1].map(k=>Math.min(...P.map(p=>p[k]))).concat([0,1].map(k=>Math.max(...P.map(p=>p[k])))),boiteR=(b,f=p=>p)=>boiteDe([f([b.x0,b.y0]),f([b.x1,b.y1])]),poutresEn=(N,pt)=>N.Z.filter(z=>z.ok&&z.poutre).map(z=>boiteDe(z.coins.map(pt))),nommees=k=>{const L=bati.niv[k].P.pieces.filter(p=>!p.gaine);return L.some(p=>p.nom)?L:[]};
 let noms_=null;
-function tracerNoms(m,pt){
+function tracerNoms(m,pt){if(piecesPerimees()){noms_=null;return}
  const L=bati.ici.P.pieces.filter(p=>!p.gaine),nommee=L.some(p=>p.e||p.nom);if(!svg.clientWidth||!nommee&&(m==='contour'||L.length<2)){noms_=null;return}const cle=[bati.cle,m,G.z,G.X(0),G.Y(0)].join();
  if(traits.length&&noms_?.cle===cle){svg.append(noms_.g);return}
  const b=svg.getBoundingClientRect(),B=e=>{const q=e.getBBox();return[q.x,q.y,q.x+q.width,q.y+q.height]},lire=s=>[...svg.querySelectorAll(s)].map(B),
