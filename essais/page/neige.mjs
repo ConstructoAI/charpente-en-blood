@@ -6,7 +6,7 @@ for(const[w,h,port,theme]of[[390,844,8750,"light"],[320,640,8751,"dark"],[412,91
  await p.emulateMedia({colorScheme:theme});await p.locator('[data-n="Rectangle"]').first().click();if(await p.isVisible("#clavier"))await p.click("#k-fermer");await pause(200);
  verifier("sans municipalité, rien à saisir",!(await p.isVisible("#m-neige"))&&/^Sans municipalité/.test(await neige()));
  await p.selectOption("#ville","*");await pause(200);verifier("deux charges à saisir",await p.isVisible("#m-neige")&&/^En attendant les deux charges/.test(await neige()),await neige());
- verifier("sa zone sismique reste à demander",/zone sismique est à demander/.test(plat(await p.textContent("#code-liste"))));
+ verifier("sa zone sismique reste à demander",/zone sismique (est )?à demander/.test(plat(await p.textContent("#code-liste"))));
  const ecrire=async(i,t)=>{await p.fill(i,t);await p.press(i,"Tab");await pause(150)};
  await ecrire("#n-ville","Repentigny");await ecrire("#n-ss","2,6");verifier("une seule des deux ne suffit pas",/^En attendant/.test(await neige()),await neige());
  await ecrire("#n-sr","0.4");verifier("les deux servent",await neige()==="Neige à Repentigny, charges saisies : Ss 2,6 kPa, Sr 0,4 kPa. Soit 1,8 kPa sur le toit, avant les accumulations.",await neige());
