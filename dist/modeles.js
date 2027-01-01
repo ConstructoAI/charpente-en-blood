@@ -247,6 +247,37 @@ LISTE.push(
    0:{H:144,baies:[porte(0,1.9,147,{t:'garage',...HAUT}),porte(0,17.7,147,{t:'garage',...HAUT}),porte(0,33.2),fen(0,37.6,60,30),fen(1,3.5,48),fen(1,23,60),porte(2,8.3),fen(2,20,48,84,HAUT),porte(2,28.5),fen(2,34,48,84,HAUT),fen(3,6,48,84,HAUT),fen(3,18,48,84,HAUT)],
       murs:[mur(32,0,32,32,[['battante',36,5.6,1],['battante',36,24.04,1]],{e:5.5,iso:1}),mur(32,11.5,44,11.5,[['libre',36,.5]]),mur(36.1,11.5,36.1,32,[['battante',36,.8,0],['battante',36,8.35,0]]),mur(36.1,19.15,44,19.15)],
       pieces:[['Réception',38,6],['Corridor',34,20],['Salle de toilettes',40,15],['Bureau',40,25]]}}},
+ {nom:'Camp de chasse',dit:'20 × 32 pi sur dalle ; pièce commune, dortoir, salle d’eau, tambour et remise à bois',cadre:[20,32],v:[20,32,0,0],bat:{n:1,ss:0},niveaux:{
+   0:{baies:[porte(0,3.4),fen(0,11.5,48,44),porte(1,1.6),fen(1,7.6,60),porte(1,15.5),fen(1,23.2,24,54),fen(2,7,60),fen(2,13.5,60),fen(3,12.6,60),fen(3,19,60)],
+      murs:[mur(0,6.2,20,6.2,[['battante',32,.9,1]]),mur(7.9,0,7.9,6.2,[['battante',32,1.5,0]]),mur(0,21.3,20,21.3,[['battante',30,1,1],['battante',30,15.1,1]]),mur(13.7,21.3,13.7,32,[['battante',30,6.5,0]]),mur(13.7,27.2,20,27.2)],
+      pieces:[['Tambour',4,3],['Remise à bois',14,3],['Cuisine et salon',10,14],['Dortoir',6,27],['Salle d’eau',17,24],['Rangement',17,29.5]]}}},
+ {nom:'Cabane à sucre',dit:'32 × 20 pi sur dalle, murs de 9 pi ; bouilloire, embouteillage, rangement et remise à bois',cadre:[32,20],v:[32,20,0,0],bat:{n:1,ss:0,chauffe:0},niveaux:{
+   0:{H:9,baies:[porte(0,12.5),fen(0,17,48),fen(0,24.5,60),fen(1,4,48),porte(1,11),fen(2,2,48),fen(2,13,60),porte(3,5.4,111,{t:'garage'})],
+      murs:[mur(10,0,10,20,[['battante',36,12,0]]),mur(22,0,22,20,[['battante',30,4,0],['battante',30,12,0]]),mur(22,10,32,10)],
+      pieces:[['Remise à bois',5,10],['Bouilloire',16,10],['Embouteillage',27,5],['Rangement',27,15]]}}},
+ {nom:'Garage et rangement',dit:'22 × 24 pi sous un seul versant ; garage de 13 pi et rangement de 9 pi',cadre:[22,24],v:[22,24,0,0],bat:{n:1,ss:0,chauffe:0},pig:[1,0,1,3],reglages:{S:3},niveaux:{
+   0:{baies:[porte(0,2,111,{t:'garage'}),fen(1,5,36,44),porte(1,16),fen(2,13.5,48,44),porte(3,18.6)],murs:[mur(13,0,13,24,[['battante',36,10,0]],{p:1,e:5.5,haut:{t:1}})],pieces:[['Rangement',18,12]]}}},
+ {nom:'Remise à machinerie',dit:'48 × 30 pi, murs de 14 pi, trois portes de 12 pi ; deux places pour la machinerie et un atelier fermé',cadre:[48,30],v:[48,30,0,0],bat:{n:1,ss:0,chauffe:0},niveaux:{
+   0:{H:168,baies:[porte(0,1.875,147,{t:'garage',haut:145.5}),porte(0,17.875,147,{t:'garage',haut:145.5}),porte(0,33.875,147,{t:'garage',haut:145.5}),porte(1,3),fen(1,12,60,48),fen(1,21,60,48),fen(2,5.5,60,48),porte(2,22),fen(2,37.5,48,102,{haut:145.5}),porte(3,23.5),fen(3,9,48,102,{haut:145.5})],
+      murs:[mur(32,0,32,30,[['battante',36,13,0]])],pieces:[['Atelier',40,15]]}}},
+ {nom:'Pavillon de cour',dit:'24 × 26 pi sur dalle, logement d’appoint d’une chambre ; règlement municipal à vérifier',cadre:[24,26],v:[24,26,0,0],bat:{n:1,ss:0},niveaux:{
+   0:{baies:[fen(0,2,72,24),porte(0,10.2),fen(0,16.5,60),fen(1,5,48,44),fen(1,15.2,24,54),porte(2,2.8),fen(2,7.4,24,54),fen(2,15.6,60),fen(3,4.5,60),fen(3,15.5,60)],
+      murs:[mur(0,13.2,24,13.2,[['libre',36,11.95]]),mur(12,13.2,12,26,[['battante',30,.55,1]]),mur(9.55,17.3,9.55,26,[['coulissante',72,1.2]],{c:[0,1]}),mur(9.404,17.3,12,17.3,[],{c:[0,1]}),
+       mur(12,19.7,24,19.7,[['battante',32,.4,1]]),mur(15.9,13.2,15.9,19.7,[['battante',32,1.6,0]])],
+      pieces:[['Cuisine et salon',8,6],['Chambre',5,20],['Garde-robe',10.8,22],['Corridor',14,16.5],['Salle de bain',20,16.5],['Buanderie et mécanique',18,23]]}}},
+ {nom:'Plain-pied sans marche',dit:'44 × 28 pi sur dalle basse, toit à quatre versants, deux chambres, portes de 36 po, corridor de 48 po',cadre:[44,28],v:[44,28,0,0],bat:{n:1,ss:0,hors:6},pig:[0,0,0,0],niveaux:{
+   0:{baies:[fen(0,1.2,48,24),fen(0,7,48,24),porte(0,14.6),fen(0,24,36,44),fen(0,33.2,48),fen(0,39,48),fen(1,3.5,48),fen(1,16,60),fen(2,1,48),porte(2,25.5,60.5),fen(2,32.8,48,44),fen(3,4,48),fen(3,16.5,60)],
+      murs:[mur(22,0,22,28,[['libre',48,11.77],['battante',30,24,0]]),mur(22,12,44,12,[['battante',36,2.7,0],['battante',36,8.55,0]]),mur(34.2,12,34.2,28,[['battante',36,.6,0],['coulissante',72,6.5]]),mur(22,16.5,34.2,16.5,[['battante',36,3.9,1]]),
+       mur(30,0,30,12),mur(32.5,0,32.5,6.9,[['coulissante',60,.5]],{c:[1,0]}),mur(30,6.9,32.646,6.9,[],{c:[1,0]}),mur(31.7,16.5,31.7,28),mur(22,23.9,31.7,23.9),
+       mur(19.5,0,19.5,5.5,[['coulissante',48,.4]],{c:[1,0]}),mur(19.354,5.5,22,5.5,[],{c:[0,1]})],
+      pieces:[['Cuisine et salon',10,14],['Vestiaire',20.8,3],['Buanderie et mécanique',26,5],['Chambre',38,5],['Garde-robe',31.3,3],['Corridor',28,14.2],['Salle de bain',27,20],['Garde-manger',27,26],['Chambre principale',39,20],['Garde-robe 2',33,22]]}}},
+ {nom:'Bungalow en T',dit:'44 × 26 pi, avancée de 16 × 8 pi, sur dalle, trois chambres, deux salles de bain',cadre:[44,34],d:[0,3,0,1,0,1,2,3],cotes:[14,8,16,8,14,26,44,26],v:[14,8,16,8,14,26,0,0],bat:{n:1,ss:0},niveaux:{
+   0:{baies:[fen(0,3,60),fen(1,2,48,24),fen(2,1.6,72,24),fen(2,8.2,72,24),fen(3,2,48,24),porte(4,1.6),fen(4,8.5,36,44),fen(5,9,30,54),fen(5,16.5,48),fen(6,3.5,60),fen(6,15.5,48,44),porte(6,21,60.5),fen(6,34.5,60),fen(7,2.5,48),fen(7,11.5,30,54),fen(7,19,48)],
+      murs:[mur(14.23,8,14.23,34,[['libre',48,10.5]]),mur(29.77,8,29.77,34,[['libre',36,.4],['battante',30,13.5,0]]),
+       mur(0,18.1,14.23,18.1,[['battante',30,10,0]]),mur(0,23.9,14.23,23.9,[['battante',30,10,1]]),mur(9.7,18.1,9.7,23.9,[['battante',30,1.4,1]]),
+       mur(11.6,8,11.6,14.5,[['coulissante',60,.4]],{c:[1,0]}),mur(11.454,14.5,14.23,14.5,[],{c:[0,1]}),mur(11.6,27.5,11.6,34,[['coulissante',60,.4]],{c:[0,1]}),mur(11.454,27.5,14.23,27.5,[],{c:[0,1]}),
+       mur(29.77,15.1,44,15.1),mur(36,8,36,15.1,[['battante',32,.5,0]]),mur(29.77,12.7,36,12.7,[['coulissante',48,.9]]),mur(29.77,21.1,44,21.1,[['battante',28,1,0],['battante',30,8,0]]),mur(36.25,15.1,36.25,21.1)],
+      pieces:[['Cuisine et salon',22,16],['Chambre',5,13],['Garde-robe',12.9,11],['Salle de bain',5,21],['Corridor',12,21],['Chambre 2',5,29],['Garde-robe 2',12.9,31],['Entrée',33,10.5],['Vestiaire',33,13.9],['Buanderie et mécanique',40,12],['Garde-robe 3',33,18],['Salle de bain 2',40,18],['Chambre principale',37,28]]}}},
 );
 // Le plan d'un modèle, prêt à charger par-dessus les réglages d'usage.
 function plan(m){
@@ -256,11 +287,11 @@ function plan(m){
     portes:z.portes.map(([t,n,a,o])=>({t,n,l:n*SORTES[t][0]+SORTES[t][1],a:po(a),...(o!=null?{o}:{})}))})):null,esc:N.esc?{...N.esc,p:[N.esc.p[0]/lx,N.esc.p[1]/ly]}:null,sens:N.sens??null,H:N.H||8,rec:N.rec||null,exi:N.exi||null,pig:N.pig||null,hauts:N.hauts||null,sansEsc:0}})}}
 const api={LISTE,plan};
 // Par genre, et dans l'ordre où on les montre ; le dernier mot est celui du bouton. Un modèle de plus s'ajoute à la fin de la liste, et ici.
-api.GENRES=[['Un étage',['Petit bungalow','Plain-pied sur dalle','Bungalow','Grand bungalow','Bungalow et garage','Plain-pied en L']],
+api.GENRES=[['Un étage',['Petit bungalow','Plain-pied sur dalle','Bungalow','Grand bungalow','Bungalow et garage','Plain-pied sans marche','Bungalow en T','Plain-pied en L']],
  ['Deux étages et plus',['Maison étroite','Maison de ville','Deux étages','Quatre versants','Étage en retrait','Deux étages et garage','Chambre au-dessus du garage'],'À étages'],
  ['Plusieurs logements',['Moitié de jumelé','Duplex','Bigénération'],'Logements'],
- ['Chalets et petites maisons',['Mini-maison','Chalet à un versant','Chalet à deux versants','Chalet à étage partiel'],'Chalets'],
- ['Garages et dépendances',['Remise','Cabanon de piscine','Garage simple','Garage double','Garage triple','Garage et atelier','Garage haut','Garage et logement','Atelier','Écurie'],'Garages'],
+ ['Chalets et petites maisons',['Mini-maison','Pavillon de cour','Camp de chasse','Chalet à un versant','Chalet à deux versants','Chalet à étage partiel'],'Chalets'],
+ ['Garages et dépendances',['Remise','Cabanon de piscine','Garage simple','Garage et rangement','Garage double','Garage triple','Garage et atelier','Garage haut','Garage et logement','Atelier','Remise à machinerie','Écurie','Cabane à sucre'],'Garages'],
  ['Petits commerces',['Bureaux','Local commercial','Garage de mécanique'],'Commerces'],
  ['Agrandissements',['Vestibule d’entrée','Solarium','Agrandissement','Rallonge de côté','Rallonge à deux étages','Garage contre la maison','Garage double et buanderie']]];
 if(typeof module!=='undefined')module.exports=api;else racine.Maisons=api;
