@@ -454,11 +454,11 @@ fn eclairer_pieces(mut f: Atelier, l: Logis, baies: [Baie], sortes: [u32], retom
         let (gx, gy) = (x0 + i0.to_f32() * MAILLE, y0 + j0.to_f32() * MAILLE)
         let (lx, ly) = ((i1 - i0 + 1).to_f32() * MAILLE, (j1 - j0 + 1).to_f32() * MAILLE)
         let (rx, ry) = (std.f32.max(std.f32.round(lx / 150.0), 1.0), std.f32.max(std.f32.round(ly / 150.0), 1.0))
-        // Seule une pièce rectangulaire est bétonnée : au-delà, on en couvrirait une autre.
+        // Seule une pièce rectangulaire est bétonnée : au-delà, on en couvrirait une autre. L'épaisseur d'un mur ne compte pas.
         for j in j0..(j1 + 1) {
             for i in i0..(i1 + 1) {
                 let s = salles[j * nx + i]
-                if s != no && (s != 1 || !dedans(l.dans, x0 + (i.to_f32() + 0.5) * MAILLE, y0 + (j.to_f32() + 0.5) * MAILLE)) { garage = false }
+                if s != no && (s != 1 || !l.maconne(x0 + (i.to_f32() + 0.5) * MAILLE, y0 + (j.to_f32() + 0.5) * MAILLE)) { garage = false }
             }
         }
         if garage {
@@ -506,6 +506,17 @@ fn Logis.butee(l: Logis, x: f32, y: f32, dx: f32, dy: f32) -> f32 {
     let t: f32 = -2.0
     while t < 12.0 && !l.plein(x + dx * t, y + dy * t, l.murs.len()) { t += 0.25 }
     t + 0.8
+}
+
+/// Vrai dans la maison, ou dans l'épaisseur d'un mur de son contour, coins compris.
+fn Logis.maconne(l: Logis, x: f32, y: f32) -> bool {
+    if dedans(l.dans, x, y) { return true }
+    for i in 0..l.n {
+        let (s, d) = l.murs[i].c.mesurer(x, y)
+        let e = l.murs[i].prof + 2.0
+        if s > -e && s < l.murs[i].c.long + e && d > -1.0 && d < e { return true }
+    }
+    false
 }
 
 /// Une case libre voisine fait partie de la même pièce.

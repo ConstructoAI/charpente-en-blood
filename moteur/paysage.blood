@@ -496,8 +496,8 @@ fn terrain(decor: [f32], a: Ambiance, v: Vue, q: V3, d: V3, pas: f32, bord: f32)
     // Le détail fin : deux motifs tournés l'un par rapport à l'autre, qui s'effacent avant qu'on puisse en voir la répétition.
     let l = reduction(etale / 13.0 * 256.0)
     let t = pas / v.pixel
-    // Vu de haut, il est tordu lui aussi ; à pied, non : ses brins auraient l'air peignés en vagues.
-    let tord = 13.0 * seuil_doux(350.0, 800.0, t)
+    // Il est tordu lui aussi ; à pied, à peine : assez pour rompre les rangs, sans que les brins aient l'air peignés en vagues.
+    let tord = 4.5 + 8.5 * seuil_doux(350.0, 800.0, t)
     let ux = q.x + (relief(decor, q.x / 83.0, q.y / 83.0, 4) - 0.5) * tord
     let uy = q.y + (relief(decor, q.y / 83.0 + 0.37, q.x / 83.0, 4) - 0.5) * tord
     let menu = relief(decor, ux / 11.0 + 0.3, uy / 11.0, l) + relief(decor, (ux * 0.799 - uy * 0.602) / 16.3, (uy * 0.799 + ux * 0.602) / 16.3, l) - 1.0
@@ -535,7 +535,7 @@ fn terrain(decor: [f32], a: Ambiance, v: Vue, q: V3, d: V3, pas: f32, bord: f32)
         brin += (fond - brin) * pres
     }
     let c = morte.vers(vive, v.vert).fois(borne(0.42 + 0.98 * brin + 0.25 * (n.x - 0.5), 0.14, 1.9))
-    c = c.filtre(v3(0.90 + 0.20 * brin, 1.0, 1.25 - 0.50 * brin)).vers(v3(0.300, 0.262, 0.150), paille * 0.45)
+    c = c.filtre(v3(0.90 + 0.20 * brin, 1.0, 1.25 - 0.50 * brin)).vers(v3(0.300, 0.262, 0.150), paille * (0.40 - 0.18 * v.fini))
     let px = n.y * 5.0 + (f.y + g.y) * 0.42
     let py = n.z * 5.0 + (f.z + g.z) * 0.42
     // Vers l'orée, l'herbe cède aux feuilles mortes, puis à l'ombre des arbres.

@@ -1201,7 +1201,7 @@ fn vitrer(v: Vue, a: Ambiance, decor: [f32], herbier: [u32], noeuds: [Noeud], pr
     let part = 0.12 + 0.88 * k * k * k * k * k
     // Le soir, trois fenêtres sur quatre sont éclairées.
     let eclairee = hasard(p.reserve[0] >> 16) < 0.75
-    let derriere = Vue { oeil: q.plus(d.fois(0.05)), pixel: v.pixel * (1.0 + t / 500.0), allumee: if !entre { 0 } else if eclairee { PAR_LA_VITRE } else { SANS_LUMIERE }, ..v }
+    let derriere = Vue { oeil: q.plus(d.fois(0.05)), pixel: v.pixel * (1.0 + t / 500.0), allumee: if !entre { 0 } else if eclairee { PAR_LA_VITRE } else { SANS_LUMIERE }, chez: if entre { 1 } else { 0 }, ..v }
     // Du dedans, la pièce qui s'y reflète ne se voit pas à côté du jour.
     if !entre { return Reflet { couleur: v3(0.0, 0.0, 0.0), passe: v3(0.88, 0.91, 0.90).fois((1.0 - part) * a.voile), derriere } }
     // Aucune vitre n'est tout à fait plane ni d'aplomb : un léger bombé, et un rien de biais propre à chacune.

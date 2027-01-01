@@ -33,6 +33,9 @@ pub struct Vue {
     pub feuilles: f32
     /// 0 pendant le chantier ; 1 quand la maison est finie : l'herbe revient alors jusqu'aux murs.
     pub fini: f32
+    /// 1 quand l'œil est dans une maison finie, ou y regarde par une vitre : ce qu'il voit ne reçoit que la lumière des pièces. Posé par
+    /// `rendre` et par `vitrer`.
+    pub chez: u32
 }
 
 @derive(Copy)
@@ -217,18 +220,18 @@ fn normale(p: Prisme, q: V3) -> (V3, f32) {
 /// Décalages d'une suite à faible discrépance, un par dimension : la place dans le point, le disque du soleil, la lampe, puis la direction
 /// de chaque rebond.
 const PAS: [f32; 10] = [
-    0.41421356, 0.73205081, 0.23606798, 0.64575131, 0.31662479, 0.60555128, 0.75487767, 0.56984029, 0.56776436, 0.08276253,
+    0.41421356, 0.73205081, 0.23606798, 0.64575131, 0.31662479, 0.60555128, 0.75487767, 0.56984029, 0.61803399, 0.41421356,
 ]
 
 /// Le nombre de la dimension `k` pour tout l'échantillon `n` : les arêtes et les ombres sont nettes dès le premier.
 @inline(always)
 fn tirage(n: f32, k: u64) -> f32 { std.f32.fract(0.5 + (n - 1.0) * PAS[k]) }
 
-/// Les nombres au hasard d'un point, pour son rebond. D'un échantillon à l'autre, une suite remplit l'intervalle sans trous ; d'un point à
+/// Les nombres au hasard d'un point, pour son rebond, puis pour la fenêtre qu'il vise. D'un échantillon à l'autre, une suite remplit l'intervalle sans trous ; d'un point à
 /// l'autre, la tuile de bruit bleu la décale.
 fn tirages(tuile: [f32], x: u32, y: u32, n: f32) -> [f32; 4] {
     let b: [f32; 4] = [0.0; 4]
-    for k in 0..2u64 {
+    for k in 0..4u64 {
         let i = (x.to_u64() + k * 23 + 97) % TUILE
         let j = (y.to_u64() + k * 41 + 175) % TUILE
         b[k] = std.f32.fract(tuile[j * TUILE + i] + n * PAS[6 + k])
@@ -326,7 +329,7 @@ fn sans_grain(couleur: V3, t: f32) -> Vu { Vu { couleur, douce: v3(0.0, 0.0, 0.0
 /// `plafond` borne ce qu'un seul rayon peut rapporter : un éclat trop vif piquerait l'image. Il monte avec le nombre d'échantillons.
 fn douce(
     v: Vue, a: Ambiance, decor: [f32], noeuds: [Noeud], prismes: [Prisme], p0: V3, n0: V3, b: [f32; 4], rebonds: u64, plafond: f32,
-    mut c: Compteur,
+    dedans: bool, mut c: Compteur,
 ) -> V3 {
     let l = v3(0.0, 0.0, 0.0)
     let poids = v3(1.0, 1.0, 1.0)
@@ -369,7 +372,7 @@ fn douce(
         n = m
         let e = directe(a, noeuds, prismes, p, n, 1.0, k + 1, mut c)
         if k + 1 == rebonds {
-            e = e.plus(if i.i == RIEN { a.diffuse(n).fois(0.80) } else if rebonds > 1 { if a.finie { a.veiller(prismes[i.i.to_u64()]) } else { a.diffuse(n).fois(0.35) } } else { a.estimer(v, decor, p, n) })
+            e = e.plus(if i.i == RIEN { a.diffuse(n).fois(0.80) } else if rebonds > 1 { if a.finie { a.veiller(prismes[i.i.to_u64()]) } else { a.diffuse(n).fois(0.35) } } else { a.estimer(v, decor, p, n, dedans) })
         }
         let f = e.filtre(poids)
         let fort = std.f32.max(f.x, std.f32.max(f.y, f.z)) * a.pose
@@ -411,8 +414,8 @@ fn suivre(
     let q = o.plus(d.fois(r.t))
     let (m, bord) = normale(prismes[r.i.to_u64()], q)
     let pas = r.t * v.pixel
-    // Un plafonnier allumé éblouit.
-    if a.nombre > 0 && prismes[r.i.to_u64()].genre == .Plafonnier { return sans_grain(AMPOULE.fois(2.6 * a.feu * a.allumage(prismes[r.i.to_u64()]) + 0.6 / a.pose), r.t) }
+    // Un plafonnier allumé éblouit ; éteint, c'est une boîte blanche.
+    if a.nombre > 0 && prismes[r.i.to_u64()].genre == .Plafonnier && a.allumage(prismes[r.i.to_u64()]) > 0.005 { return sans_grain(AMPOULE.fois(2.6 * a.feu * a.allumage(prismes[r.i.to_u64()]) + 0.6 / a.pose), r.t) }
     let (nm, teinte) = if a.finie || prismes[r.i.to_u64()].genre.fini() || v.allumee >= PAR_LA_VITRE {
         // Maison finie : ses matières ; et la charpente peinte, si on la voit par une fenêtre ou si tout est achevé.
         habiller(prismes[r.i.to_u64()], q, m, bord, pas, d, v.soleil)
@@ -429,7 +432,7 @@ fn suivre(
     if v.allumee >= PAR_LA_VITRE && !a.finie { nette = nette.plus(veiller(v, a, nm)) }
     if prismes[r.i.to_u64()].genre.fini() { nette = assagir(nette, teinte) }
     // Aperçu : ombres franches et ambiance estimée, sans aucun grain.
-    let floue = if n > 0.0 { douce(v, a, decor, noeuds, prismes, p, m, b, 1, std.f32.sqrt(n) + 0.6, mut c) } else { a.estimer(v, decor, p, m) }
+    let floue = if n > 0.0 { douce(v, a, decor, noeuds, prismes, p, m, b, 1, std.f32.sqrt(n) + 0.6, v.chez == 1, mut c) } else { a.estimer(v, decor, p, m, v.chez == 1) }
     let f = floue.filtre(teinte)
     let vue = nette.filtre(teinte).plus(f)
     // L'acier peint et le béton lissé luisent un peu : un éclat du soleil, un reflet du ciel plus fort en lumière rasante.
@@ -457,7 +460,7 @@ fn dehors(
     let p = v.oeil.plus(d.fois(tsol)).plus(plat.fois(0.012 + tsol * 2.0e-6))
     let nette = directe(a, noeuds, prismes, p, f.normale, f.ombre, 0, mut c)
     if a.lune.z > 0.0 { nette = nette.plus(luner(a, noeuds, prismes, p, f.normale, mut c)) }
-    let floue = if n > 0.0 { douce(v, a, decor, noeuds, prismes, p, f.normale, b, 1, std.f32.sqrt(n) + 0.6, mut c) } else { a.diffuse(f.normale).fois(0.86) }
+    let floue = if n > 0.0 { douce(v, a, decor, noeuds, prismes, p, f.normale, b, 1, std.f32.sqrt(n) + 0.6, false, mut c) } else { a.diffuse(f.normale).fois(0.86) }
     let l = floue.filtre(f.teinte)
     Vu { couleur: nette.filtre(f.teinte).plus(l).plus(f.avant), douce: l, matiere: f.teinte, normale: plat, t: tsol }
 }
@@ -474,7 +477,7 @@ pub fn rendre(
     // Maison finie : une fois les abords faits, l'herbe a repris partout.
     a.accueillir(v0, prismes)
     if a.accoutume > 0.0 { a.s_habituer(v0, decor) }
-    let v = if a.finie { Vue { fini: 1.0, ..v0 } } else { v0 }
+    let v = if a.finie { Vue { fini: 1.0, chez: if a.accoutume > 0.0 { 1 } else { 0 }, ..v0 } } else { v0 }
     let c = Compteur { rayons: 0, ecrans: [RIEN; 10] }
     let fin = echantillon > 0
     let n = echantillon.to_f32()

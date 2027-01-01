@@ -18,7 +18,7 @@ On dessine le contour d'une maison au doigt ou à la souris, ou l'on part d'un d
 - linteaux, poteaux, poutres, chevrons, semelles et murs de béton vérifiés selon le Code en vigueur au Québec, pour la neige de votre municipalité ;
 - quantités et liste à commander, par partie ou par article, pour toute la maison ou niveau par niveau, avec ce que le plan ne compte pas ;
 - la photo d'un plan sous le dessin : elle se redresse toute seule, et on trace par-dessus ;
-- fiches de chantier en PDF, au nom de votre entreprise, avec une couverture en images, l'implantation de chaque niveau à l'échelle, une coupe du bâtiment avec ses hauteurs jusqu'au faîte, et commande en Excel ;
+- fiches de chantier en PDF, au nom de votre entreprise, avec une couverture en images, l'implantation de chaque niveau à l'échelle, une coupe du bâtiment cotée des semelles au faîte, et commande en Excel ;
 - plans et coupe en DXF, un calque par niveau et par sujet, à ouvrir dans un logiciel de dessin ou à remettre au fabricant de fermes ;
 - vue 3D de la charpente ou de la maison finie, dehors comme dedans (gypse, planchers, portes et lampes), aux couleurs voulues, dans un paysage qui suit les saisons, avec le soleil à l'heure et à la date choisies, et visite à pied : on entre par la porte, on monte l'escalier, on regarde autour de soi.
 

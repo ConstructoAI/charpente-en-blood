@@ -79,7 +79,7 @@ function suites(F){
 function marques(F,cotes){
   const r=[],n=cotes.length;
   cotes.forEach((c,i)=>{const l=Math.hypot(c.q[0]-c.p[0],c.q[1]-c.p[1])||1,u=[(c.q[0]-c.p[0])/l,(c.q[1]-c.p[1])/l],envers=u[0]<-.01||Math.abs(u[0])<=.01&&u[1]<0,s=[];
-    for(const f of F){if(f.sorte===FAITIER)continue;[f.a,f.b].forEach((p,e)=>{if(f.appui[e]!==-1)return;const w=[p[0]-c.p[0],p[1]-c.p[1]],t=w[0]*u[0]+w[1]*u[1];if(Math.abs(w[0]*u[1]-w[1]*u[0])<1.1&&t>-.1&&t<l+.1)s.push(Math.round((envers?l-t:t)*16)/16)})}
+    for(const f of F){const w=[f.b[0]-f.a[0],f.b[1]-f.a[1]];if(f.sorte===FAITIER||Math.abs(w[0]*u[1]-w[1]*u[0])<.05*Math.hypot(...w))continue;[f.a,f.b].forEach((p,e)=>{if(f.appui[e]!==-1)return;const w=[p[0]-c.p[0],p[1]-c.p[1]],t=w[0]*u[0]+w[1]*u[1];if(Math.abs(w[0]*u[1]-w[1]*u[0])<1.1&&t>-.1&&t<l+.1)s.push(Math.round((envers?l-t:t)*16)/16)})}
     if(!s.length)return;const v=[...new Set(s)].sort((a,b)=>a-b),de=cotes[envers?(i+1)%n:(i+n-1)%n].nom,cle=v.join()+de,o=r.find(o=>o.cle===cle);if(o)o.murs.push(c.nom);else r.push({cle,murs:[c.nom],de,v})});
   for(const o of r){const t=[];for(let i=0;i<o.v.length;){let j=i;while(j+1<o.v.length&&Math.abs(o.v[j+1]-o.v[j]-24)<.04)j++;if(j-i>=2){t.push(`aux 24 po de ${D.pieds(o.v[i])} à ${D.pieds(o.v[j])}`);i=j+1}else t.push(D.pieds(o.v[i++]))}o.texte=t.join(', ')}
   return r}

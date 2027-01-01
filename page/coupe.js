@@ -21,28 +21,51 @@ function trancher(F,U,n,pas,P,u,fond=[],loin=0){
 // Où le plan traverse un contour : la distance le long de la coupe et le rang du côté, de gauche à droite.
 function traverser(C,P,u){const v=[-u[1],u[0]],r=[];C.forEach((p,i)=>{const q=C[(i+1)%C.length],a=(p[0]-P[0])*v[0]+(p[1]-P[1])*v[1],b=(q[0]-P[0])*v[0]+(q[1]-P[1])*v[1];if(a>0===b>0)return;const t=a/(a-b),x=[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];r.push({s:(x[0]-P[0])*u[0]+(x[1]-P[1])*u[1],i})});return r.sort((a,b)=>a.s-b.s)}
 
-// ── La fiche ── `C` : {coupe, dela}, `hauteurs` [{z, nom, fort}] de bas en haut, `sol`, `murs` [{s, nom}], `note`, `compose` [[quoi, texte]…].
+// Une dalle sur le sol, que le module fait épaisse jusqu'au terrain : 4 po de béton, un fond de pierre, et un bord épaissi à chaque bout libre, à confirmer.
+function dalles(coupe){const B=q=>{const s=q.pts.map(v=>v[0]),z=q.pts.map(v=>v[1]);return[Math.min(...s),Math.max(...s),Math.min(...z),Math.max(...z)]},E=q=>{if(q.g!==0)return false;const b=B(q);return b[3]-b[2]>5},U=[],bords=[],rect=(a,b,c,d)=>[[a,c],[b,c],[b,d],[a,d]];
+  for(const b of coupe.filter(E).map(B).sort((p,q)=>p[0]-q[0])){const d=U.find(d=>Math.abs(d[3]-b[3])<.5&&b[0]<=d[1]+1);if(d)d[1]=Math.max(d[1],b[1]);else U.push(b)}
+  const beton=coupe.filter(q=>q.g===22).map(B),libre=s=>!beton.some(b=>s>b[0]-12&&s<b[1]+12),r=coupe.filter(q=>!E(q));
+  for(const[a,b,c,d]of U){const g=libre(a)?a+12:a,h=libre(b)?b-12:b;r.push({g:0,pts:rect(a,b,d-4,d)});
+    if(h-g>12)bords.push({fond:1,pts:rect(g,h,c,d-4)});if(g>a)bords.push({g:22,doute:1,pts:[[a,c],[a+12,c],[a+17,d-4],[a,d-4]]});if(h<b)bords.push({g:22,doute:1,pts:[[b-12,c],[b,c],[b,d-4],[b-17,d-4]]})}
+  return{coupe:r,bords}}
+// Les semelles sous ce que le plan tranche, en rectangles. `beton` {l, ep, e} : celle des murs de béton d'épaisseur `e`, dont le pied est à `pied` ;
+// `filantes` [{no, l, ep, e}] : celles des murs porteurs posés sur la dalle, par numéro de mur ; `poteaux` [{s, l, ep}] : celles des colonnes.
+function semelles(coupe,{beton,pied,filantes=[],poteaux=[]}){
+  const R=[],bornes=L=>{const p=L.flatMap(q=>q.pts);return[Math.min(...p.map(v=>v[0])),Math.max(...p.map(v=>v[0])),Math.min(...p.map(v=>v[1]))]},
+    dalle=s=>{const q=coupe.filter(q=>q.g===0).map(q=>bornes([q])).filter(b=>s>b[0]-.5&&s<b[1]+.5).sort((a,b)=>a[2]-b[2])[0];return q?q[2]:null},
+    // Elle déborde autant de chaque côté ; prise de biais, elle paraît plus large, comme son mur ; prise de long, elle le suit.
+    sous=(a,b,z,{l,ep,e})=>{const r=(b-a)/e,o=(l-e)/2*(r<2?r:1);R.push({a:a-o,b:b+o,z,ep})};
+  if(beton)for(const q of coupe)if(q.g===22){const[a,b,z]=bornes([q]);if(z<pied+1)sous(a,b,z,beton)}
+  for(const f of filantes){const L=coupe.filter(q=>q.mur===f.no&&q.g&&q.g!==22);if(!L.length)continue;const[a,b]=bornes(L),z=dalle((a+b)/2);if(z!=null)sous(a,b,z,f)}
+  for(const c of poteaux){const z=dalle(c.s);if(z!=null)R.push({a:c.s-c.l/2,b:c.s+c.l/2,z,ep:c.ep})}
+  const U=[];for(const r of R.sort((p,q)=>p.a-q.a)){const d=U.find(d=>Math.abs(d.z-r.z)<.5&&Math.abs(d.ep-r.ep)<.1&&r.a<=d.b+.5);if(d)d.b=Math.max(d.b,r.b);else U.push({...r})}
+  return U.map(({a,b,z,ep})=>({g:22,pts:[[a,z-ep],[b,z-ep],[b,z],[a,z]]}))}
+
+// ── La fiche ── `C` : {coupe, dela, semelles}, `hauteurs` [{z, nom, fort}] de bas en haut, `sol`, `murs` [{s, nom}], `note`, `compose` [[quoi, texte]…].
 const TEINTES={0:'#c3cbd5',22:'#aeb8c4',9:'#b98d54',10:'#b98d54',18:'#b98d54',17:'#dcb27c',21:'#c98f4e',28:'#c98f4e',29:'#7f8c9b',23:'#e9d6b4',24:'#e9d6b4',25:'#e9d6b4',26:'#b98d54'};
 function dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,BLEU,ECHELLES,Pdf,D}){
   const C=d.coupe;let y=entete(d,p,'Coupe du bâtiment',d.nom===d.resume?'':d.resume);
-  const tout=C.coupe.flatMap(q=>q.pts),s0=Math.min(...tout.map(q=>q[0])),s1=Math.max(...tout.map(q=>q[0])),z0=Math.min(...tout.map(q=>q[1])),z1=Math.max(...tout.map(q=>q[1]));
-  const G=30,DR=120,[e,nom]=ECHELLES.find(([pi])=>(s1-s0)/12*pi<=W-DR-G&&(z1-z0)/12*pi<=452)||ECHELLES.at(-1),k=e/12,ox=M+G+(W-DR-G-(s1-s0)*k)/2,oy=y+14+(z1-z0)*k,X=s=>ox+(s-s0)*k,Y=z=>oy-(z-z0)*k,poly=(q,o)=>p.poly([q.pts.map(([s,z])=>[X(s),Y(z)])],o);
+  // La place de la coupe : ce que laissent ses cotes, sa note et sa composition, dont les lignes sont comptées d'avance.
+  const textes=C.compose.map(([q,t])=>[q,couper(t,W-70,8.5)]),place=747-y-52-textes.reduce((s,[,L])=>s+L.length*10+2.4,0);
+  const tout=[...C.coupe,...C.semelles||[]].flatMap(q=>q.pts),s0=Math.min(...tout.map(q=>q[0])),s1=Math.max(...tout.map(q=>q[0])),z0=Math.min(...tout.map(q=>q[1])),z1=Math.max(...tout.map(q=>q[1]));
+  const G=30,DR=120,[e,nom]=ECHELLES.find(([pi])=>(s1-s0)/12*pi<=W-DR-G&&(z1-z0)/12*pi<=place)||ECHELLES.at(-1),k=e/12,ox=M+G+(W-DR-G-(s1-s0)*k)/2,oy=y+10+(z1-z0)*k,X=s=>ox+(s-s0)*k,Y=z=>oy-(z-z0)*k,poly=(q,o)=>p.poly([q.pts.map(([s,z])=>[X(s),Y(z)])],o);
   // Le terrain, de chaque côté.
   const au=Y(C.sol),[g,r]=[C.murs[0]?.s??s0,C.murs.at(-1)?.s??s1].map(X),hach=(a,b)=>{p.trait(a,au,b,au,{e:1.1,c:'#6b5a45'});for(let x=a+5;x<b;x+=9)p.trait(x,au,x-5,au+6,{e:.4,c:'#9b8a72'})};hach(Math.max(M,g-44),g-1);hach(r+1,Math.min(L_-DR+4,r+44));
   for(const q of C.dela)poly(q,{f:'#f6eedd',c:'#cdbb97',e:.25});
   // Le béton d'abord, puis le bois, puis les panneaux, qui sont minces.
+  for(const q of C.semelles||[])poly(q,q.fond?{f:'#f1ece1',c:'#cfc4ae',e:.2}:{f:q.doute?'#e6eaef':'#d6dce4',c:MARINE,e:.35,...(q.doute?{d:[2.5,1.8]}:{})});
   const rang=q=>q.g===0||q.g===22?0:[9,10,18,26].includes(q.g)?2:1;for(const q of C.coupe.slice().sort((a,b)=>rang(a)-rang(b)))poly(q,{f:TEINTES[q.g]||'#e3c79c',c:MARINE,e:rang(q)===2?.2:.35});
   // Les hauteurs, à droite : un trait par niveau et son nom ; entre deux, la distance de l'un à l'autre.
   const xh=L_-DR+14,H=C.hauteurs,yh=H.map(h=>Y(h.z));for(let i=yh.length-2;i>=0;i--)yh[i]=Math.max(yh[i],yh[i+1]+10.5);
   H.forEach((h,i)=>{const a=Y(h.z);p.trait(X(s1)+4,a,xh,a,{e:.35,c:'#8fa3b8',d:[3,2]}).trait(xh,a,xh+9,yh[i],{e:.35,c:'#8fa3b8'}).trait(xh-3,a+3,xh+3,a-3,{e:1,c:MARINE}).texte(xh+12,yh[i]+3,h.nom,{t:8.5,g:!!h.fort,c:h.fort?MARINE:'#000000'});
     if(i){const b=yh[i-1];p.trait(xh,a,xh,Y(H[i-1].z),{e:.6,c:MARINE});if(b-yh[i]>21)p.texte(xh+12,(yh[i]+b)/2+3,D.pieds(Math.round((h.z-H[i-1].z)*16)/16),{t:9,c:GRIS})}});
   // La hauteur du sol au faîte, à gauche.
-  const xg=Math.max(M+6,X(s0)-22),a=Y(C.sol),b=Y(z1);p.trait(xg,a,xg,b,{e:.6,c:MARINE}).trait(xg-3,a+3,xg+3,a-3,{e:1,c:MARINE}).trait(xg-3,b+3,xg+3,b-3,{e:1,c:MARINE}).texte(xg-4,(a+b)/2,`${D.pieds(Math.round((z1-C.sol)*16)/16)} du sol au faîte`,{t:9,g:true,a:'c',v:true,c:MARINE});
+  const xg=Math.max(M+6,X(s0)-22),a=Y(C.sol),b=Y(z1);p.trait(xg,a,xg,b,{e:.6,c:MARINE}).trait(xg-3,a+3,xg+3,a-3,{e:1,c:MARINE}).trait(xg-3,b+3,xg+3,b-3,{e:1,c:MARINE}).texte(xg-4,(a+b)/2,`${D.pieds(Math.round((z1-C.sol)*16)/16)} du sol au ${C.haut}`,{t:9,g:true,a:'c',v:true,c:MARINE});
   // La largeur et le nom des murs traversés, sous la coupe.
-  y=oy+20;if(C.murs.length>1){const[u,v]=[X(C.murs[0].s),X(C.murs.at(-1).s)];p.trait(u,y,v,y,{e:.6,c:MARINE});for(const x of[u,v])p.trait(x-3,y+3,x+3,y-3,{e:1,c:MARINE});const t=D.pieds(C.murs.at(-1).s-C.murs[0].s);p.rect((u+v)/2-Pdf.largeur(t,10,true)/2-3,y-6,Pdf.largeur(t,10,true)+6,12,{f:'#ffffff',c:null}).texte((u+v)/2,y+3.5,t,{t:10,g:true,a:'c'});
+  y=oy+19;if(C.murs.length>1){const[u,v]=[X(C.murs[0].s),X(C.murs.at(-1).s)];p.trait(u,y,v,y,{e:.6,c:MARINE});for(const x of[u,v])p.trait(x-3,y+3,x+3,y-3,{e:1,c:MARINE});const t=D.pieds(C.murs.at(-1).s-C.murs[0].s);p.rect((u+v)/2-Pdf.largeur(t,10,true)/2-3,y-6,Pdf.largeur(t,10,true)+6,12,{f:'#ffffff',c:null}).texte((u+v)/2,y+3.5,t,{t:10,g:true,a:'c'});
     for(const[x,m]of[[u-15,C.murs[0]],[v+15,C.murs.at(-1)]])p.rect(x-7,y-7,14,14,{f:ORANGE,c:null}).texte(x,y+3.3,m.nom,{t:9,g:true,a:'c'})}
-  y+=23;p.texte(M,y,`${C.note} Échelle de ${nom} po au pied.`,{t:9,c:GRIS});y+=16;
-  for(const[q,t]of C.compose){const L=couper(t,W-74,9);p.texte(M,y,q,{t:9,g:true,c:MARINE});L.forEach((l,i)=>p.texte(M+74,y+i*11,l,{t:9}));y+=L.length*11+3}}
-const api={trancher,traverser,dessiner,aire,rogner};
+  y+=21;p.texte(M,y,`${C.note} Échelle de ${nom} po au pied.`,{t:9,c:GRIS});y+=15;
+  for(const[q,L]of textes){p.texte(M,y,q,{t:8.5,g:true,c:MARINE});L.forEach((l,i)=>p.texte(M+70,y+i*10,l,{t:8.5}));y+=L.length*10+2.4}}
+const api={trancher,traverser,dalles,semelles,dessiner,aire,rogner};
 if(typeof module!=='undefined')module.exports=api;else racine.Coupe=api;
 })(typeof window!=='undefined'?window:globalThis);

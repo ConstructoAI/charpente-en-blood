@@ -1,0 +1,92 @@
+// Des maisons tirées au hasard, chargées l'une après l'autre : ni erreur, ni nombre absurde, à l'écran, dans les fiches PDF, dans le DXF et dans l'Excel.
+//   node essais/page/hasard.mjs [première graine] [combien]     une graine redonne toujours la même maison
+import { ouvrir } from "./commun.mjs";
+const de = +(process.argv[2] ?? 1), combien = +(process.argv[3] ?? 12);
+const { p, fin } = await ouvrir({ port: 8396, w: 1280, h: 900 });
+const erreurs = [];
+p.on("pageerror", e => erreurs.push(String(e.stack || e).split("\n").slice(0, 3).join(" ¦ ")));
+
+function tirage(graine) {
+  let s = (graine * 2654435761) >>> 0 || 1;
+  const r = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296 };
+  return { r, n: (a, b) => a + Math.floor(r() * (b - a + 1)), un: L => L[Math.floor(r() * L.length)], oui: q => r() < q };
+}
+const pi = v => v * 12;
+function forme(t) {
+  const q = t.n(0, 6), L = pi(t.n(20, 56)), W = pi(t.n(18, 36)), e = () => t.oui(.3) ? t.un([3, 6, 7.5, 4.25]) : 0;
+  const dir = (d, l) => ({ d, l0: l, v: l.slice() });
+  if (q < 2) { const a = L + e(), b = W + e(); return dir([0, 1, 2, 3], [a, b, a, b]) }
+  if (q === 2) { const c = pi(t.n(8, 16)), h = pi(t.n(8, 16)); return dir([0, 1, 2, 1, 2, 3], [L, W, c, h, L - c, W + h]) }
+  if (q === 3) { const g = pi(t.n(12, 24)), a = pi(t.n(2, 8)), h = pi(t.n(14, 24)); const f = W + a - h; return f > 24 ? dir([0, 3, 0, 1, 2, 1, 2, 3], [L, a, g, h, g, f, L, W]) : dir([0, 1, 2, 3], [L, W, L, W]) }
+  if (q === 4) { const a = pi(t.n(8, 14)), c = pi(t.n(8, 14)), b = pi(t.n(8, 16)), h = pi(t.n(6, 12)); return dir([0, 1, 2, 3, 2, 1, 2, 3], [a + b + c, W + h, c, h, b, h, a, W + h]) }
+  if (q === 5) { const s1 = pi(t.n(14, 24)), l = pi(t.n(6, 14)), d = pi(t.n(6, 14)), h = pi(t.n(8, 14)); return dir([0, 1, 0, 1, 2, 3, 0, 3], [s1, h, d, W, l + s1 + d, W, l, h]) }
+  // Un coin coupé à 45 degrés.
+  const k = pi(t.n(4, 8)); return { a: [0, 45, 90, 180, 270], l0: [L - k, k * Math.SQRT2, W - k, L, W], v: [L - k, null, W - k, L, W] };
+}
+function plan(graine) {
+  const t = tirage(graine), f = forme(t), n = f.l0.length, N = t.un([1, 1, 2, 2, 3]), ss = t.oui(.55) ? 1 : 0;
+  const murs = k => {
+    if (t.oui(.25)) return null;
+    return Array.from({ length: t.n(1, 6) }, () => {
+      const v = t.oui(.5), a = t.r() * .8 + .1, b = t.oui(.5) ? 0 : t.r() * .5, c = t.oui(.5) ? 1 : b + .2 + t.r() * (.8 - b), p = t.un([0, 0, 0, 1, 1, 2]), e = p === 1 || t.oui(.2) ? 5.5 : 3.5;
+      const z = { f: v ? [a, b, a, c] : [b, a, c, a], g: v ? 90 : 0, c: [b === 0 ? 1 : 0, c === 1 ? 1 : 0], e, p, portes: [] };
+      if (p === 2) { z.e = 4.5; z.pt = { m: t.n(0, 1), n: t.n(2, 4), h: t.un([9.5, 11.875, 14]), o: t.un([96, 120, 132]), c: t.n(0, 2) } }
+      else if (t.oui(.5)) z.portes = [{ t: t.un(["battante", "double", "coulissante", "libre"]), n: 30, l: 32.5, a: t.n(6, 60), o: t.n(0, 3) }];
+      if (t.oui(.12)) z.haut = { t: 1 };
+      if (t.oui(.15)) z.iso = 1;
+      return z;
+    });
+  };
+  const baies = () => t.oui(.45) ? null : Array.from({ length: t.n(1, 8) }, () => { const m = t.n(0, n - 1), g = t.oui(.12); return { m, a: t.n(6, Math.max(8, Math.floor(f.l0[m] - 60))), l: g ? t.un([111, 195]) : t.un([24, 36, 48, 60, 72, 110]), bas: g ? 0 : t.un([0, 24, 36, 44]), ...(g ? { t: "garage" } : {}), ...(t.oui(.3) ? { p: 1 } : {}), ...(t.oui(.1) ? { haut: t.un([80, 90, 96]) } : {}) } });
+  const rec = k => t.oui(k === 3 ? .35 : .4) ? Array.from({ length: n }, () => t.oui(.3) ? (t.oui(.4) ? { s: t.n(0, n - 1) } : t.un([12, 24, 48, 96, 144])) : null) : null;
+  const un = t.oui(.14), haut = t.n(0, n - 1);
+  const pig = un && f.d ? f.d.map(d => d === f.d[haut] ? 3 : d % 2 === f.d[haut] % 2 ? 0 : 1) : Array.from({ length: n }, () => t.oui(.35) ? 1 : 0);
+  return {
+    forme: f, pig,
+    niveaux: [0, 1, 2, 3].map(k => ({ baies: baies(), cloisons: murs(k), esc: (k < N - 1 || k === 3 && ss) && t.oui(.6) ? { p: [.3 + t.r() * .4, .3 + t.r() * .4], x: null, y: null, sens: t.n(0, 3), forme: t.n(0, 2), gauche: t.n(0, 1), large: 36, giron: 10.25, n: 0, avant: 0, jour: 0, auto: 0 } : null, sens: t.un([null, 0, 1]), H: t.un([8, 8, 9, 10]), rec: k ? rec(k) : null, exi: t.oui(.15) ? Array.from({ length: n }, () => t.oui(.25) ? 1 : null) : null, pig: null, hauts: null, sansEsc: 0 })),
+    bat: { n: N, ss, et: t.n(1, 2), beton: t.un([90, 96, 108]), ep: t.un([8, 10]), hors: t.un([8, 12, 24]), chauffe: t.oui(.85) ? 1 : 0 },
+    sol: { t: t.n(0, 2), prof: t.un([9.5, 11.875, 14, 16]), ep: t.un([12, 16, 19.2, 24]), portee: t.un([14, 16, 18, 20, 24]) },
+    E: t.un([12, 16, 24]), S: t.n(3, 12), Sb: t.oui(.2) ? t.n(3, 12) : null, perte: { bois: 10, panneaux: 10, enveloppe: 10 }, corniche: { egout: t.un([0, 12, 16, 24]), rive: t.un([0, 8, 16, 24]) },
+    infos: { client: "", adresse: "", no: "" }, reponses: { trappes: null, canexel: null }, ville: t.un(["", "Saint-Jérôme", "Québec", "Montréal", "Alma"]), croupe: t.un([0, 0, -1, 48, 72]), finition: [0, 0, 0, 1, 0, 0]
+  };
+}
+const SALE = /NaN|undefined|Infinity|\[object|\bnull\b/;
+const attendre = async (id, motif) => {
+  await p.evaluate(() => { window.__fichiers.length = 0 });
+  if (!await p.isVisible(id)) return null;
+  await p.click(id);
+  for (let i = 0; i < 120; i++) { const f = await p.evaluate(() => window.__fichiers[0] || null); if (f) return { nom: f.filename, t: Buffer.from(f.b, "base64") }; await p.waitForTimeout(100) }
+  return { nom: motif, t: null };
+};
+const textes = b => [...b.toString("latin1").matchAll(/<([0-9a-f]+)> Tj/g)].map(m => Buffer.from(m[1], "hex").toString("latin1")).join("\n");
+let faux = 0;
+const bilan = { fautes: 0, pages: 0, coupes: 0 };
+for (let g = de; g < de + combien; g++) {
+  const q = plan(g), dits = [];
+  erreurs.length = 0;
+  try {
+    await p.evaluate(async d => { location.hash = "plan=" + await Partage.emballer(d) }, { nom: "Hasard " + g, plan: q });
+    await p.waitForFunction(() => !location.hash, null, { timeout: 15000 });
+    await p.waitForTimeout(350);
+    const nom = await p.textContent("#p-nom");
+    if (!nom.includes("Hasard " + g)) dits.push("ERREUR plan refusé : " + (await p.textContent("#avis")).slice(0, 120));
+    for (const o of ["plan", "formules", "article"]) { if (await p.isVisible(`#q-liste [data-x="${o}"]`)) { await p.click(`#q-liste [data-x="${o}"]`); await p.waitForTimeout(60); const t = await p.evaluate(() => document.body.innerText); if (SALE.test(t)) { const i = t.search(SALE); dits.push(`à l’écran (${o}) : ` + t.slice(Math.max(0, i - 90), i + 30).replace(/\s+/g, " ")) } } }
+const faute = await p.evaluate(() => document.querySelector('#s-quantites').hidden && document.querySelector('#stat').textContent.trim());
+    if (faute) { bilan.fautes++; if (process.env.FAUTES) console.log(`graine ${g} : ${faute}`); if (!/réduisez|ne ferme|croisent|touchent/.test(faute)) dits.push("ni quantités ni raison : " + faute); throw 0 }
+    const pdf = await attendre("#f-pdf", "pdf");
+    if (!pdf?.t) dits.push("pas de PDF"); else {
+      const brut = pdf.t.toString("latin1"), t = textes(pdf.t); bilan.pages += brut.split("/Type /Page /Parent").length - 1; if (t.includes(Buffer.from("Coupe du b\u00e2timent", "latin1").toString("latin1"))) bilan.coupes++;
+      if (SALE.test(t)) { const i = t.search(SALE); dits.push("PDF : " + t.slice(Math.max(0, i - 90), i + 30).replace(/\s+/g, " ")) }
+      if (/NaN|undefined|Infinity/.test(brut)) { const i = brut.search(/NaN|undefined|Infinity/); dits.push("PDF, tracé : " + brut.slice(Math.max(0, i - 60), i + 20).replace(/\s+/g, " ")) }
+    }
+    const dxf = await attendre("#c-dxf", "dxf");
+    if (dxf && !dxf.t) dits.push("pas de DXF"); else if (dxf && SALE.test(dxf.t.toString("latin1"))) { const t = dxf.t.toString("latin1"), i = t.search(SALE); dits.push("DXF : " + t.slice(Math.max(0, i - 90), i + 20).replace(/\s+/g, " ")) }
+    const xl = await attendre("#c-excel", "xlsx");
+    if (xl && !xl.t) dits.push("pas d’Excel");
+  } catch (e) { if (e) dits.push("arrêt : " + String(e).split("\n")[0]) }
+  for (const e of new Set(erreurs)) dits.push("erreur : " + e);
+  if (dits.length) { faux++; console.log(`ERREUR graine ${g} : ` + dits.join("\n    ")) }
+}
+console.log(`${combien} maisons, ${faux} à voir, ${bilan.fautes} qui ne ferment pas et le disent ; ${bilan.pages} pages, ${bilan.coupes} coupes`);
+await fin();
+process.exit(faux ? 1 : 0);

@@ -23,48 +23,33 @@ pub fn eclairer_maison(v: Vue, noeuds: [Noeud], prismes: [Prisme], soin: u32, mu
     a.accueillir(v, prismes)
     let c = Compteur { rayons: 0, ecrans: [RIEN; 10] }
     let t = Vec.filled(64 * PAR_COLONNE, 0.0f32)
+    let points = Vec.filled(64 * ETAGES_ABRI, v3(0.0, 0.0, 0.0))
+    for i in 0..64u64 { etager(v, a, noeuds, prismes, i, mut t, mut points, mut c) }
     // Entre des murs pleins et pâles, la lumière se renvoie longtemps : chaque reprise part de ce que la précédente a mesuré. Un aperçu se
     // contente de deux.
     let (reprises, plafond): (u32, f32) = if a.finie { (if soin > 4 { 4 } else { 2 }, 12.0) } else { (1, 3.0) }
     for reprise in 0..reprises {
-        for e in 0..t.len() { t[e] = 0.0 }
         let rebonds: u64 = if reprise == 0 { 2 } else { 1 }
         for i in 0..64u64 {
-            let p = v3(((i % 8).to_f32() + 0.5) * v.longueur / 8.0, ((i / 8).to_f32() + 0.5) * v.profondeur / 8.0, 4000.0)
-            let o = i * PAR_COLONNE
-            let haut: f32 = GRAND
-            let k: u64 = 0
-            for _n in 0..24u32 {
-                c.rayons += 1
-                let r = plus_proche(noeuds, prismes, p, v3(0.0, 0.0, -1.0), GRAND)
-                let fin = r.i == RIEN
-                if !fin {
-                    p.z -= r.t
-                    if !(prismes[r.i.to_u64()].genre is .SousPlancher | .PanneauToit | .Dalle | .Parquet) {
-                        p.z -= 0.4
-                        continue
-                    }
+            for k in 0..ETAGES_ABRI {
+                let o = i * PAR_COLONNE
+                let (bas, haut) = (t[o + k], t[o + 4 + k])
+                if haut <= bas { continue }
+                for e in 0..8u64 { t[o + 8 + k * 8 + e] = 0.0 }
+                let dedans = a.finie && !a_l_air(v, bas, haut)
+                for s in 0..soin * 2 {
+                    let b: [f32; 4] = [0.0; 4]
+                    for e in 0..4u64 { b[e] = std.f32.fract((s / 2).to_f32() * PAS[6 + e] + i.to_f32() * 0.7320508 + e.to_f32() * 0.37) }
+                    let vers = v3(0.0, 0.0, if s & 1 == 0 { 1.0 } else { -1.0 })
+                    let p = points[i * ETAGES_ABRI + k]
+                    // Dans une pièce, le plancher et le plafond ne voient pas les fenêtres du même angle que l'œil.
+                    if dedans && haut - bas > 100.0 { p.z += if s & 1 == 0 { -40.0 } else { 26.0 } }
+                    let l = douce(v, a, decor, noeuds, prismes, p, vers, b, rebonds, plafond, dedans, mut c)
+                    let d = o + 8 + k * 8 + (s & 1).to_u64() * 4
+                    t[d] += l.x
+                    t[d + 1] += l.y
+                    t[d + 2] += l.z
                 }
-                let bas = if fin { v.sol } else { p.z }
-                if haut - bas > 24.0 {
-                    t[o + k] = bas
-                    t[o + 4 + k] = haut
-                    let m = v3(p.x, p.y, bas + std.f32.min((haut - bas) * 0.5, 55.0))
-                    for s in 0..soin * 2 {
-                        let b: [f32; 4] = [0.0; 4]
-                        for e in 0..4u64 { b[e] = std.f32.fract((s / 2).to_f32() * PAS[6 + e] + i.to_f32() * 0.618034 + e.to_f32() * 0.37) }
-                        let vers = v3(0.0, 0.0, if s & 1 == 0 { 1.0 } else { -1.0 })
-                        let l = douce(v, a, decor, noeuds, prismes, m, vers, b, rebonds, plafond, mut c)
-                        let d = o + 8 + k * 8 + (s & 1).to_u64() * 4
-                        t[d] += l.x
-                        t[d + 1] += l.y
-                        t[d + 2] += l.z
-                    }
-                    k += 1
-                }
-                if fin || k == ETAGES_ABRI { break }
-                haut = bas
-                p.z -= 0.4
             }
         }
         // Chaque case prend la moyenne de ses voisines du même étage : si peu de rayons laissent des taches.
@@ -80,7 +65,8 @@ pub fn eclairer_maison(v: Vue, noeuds: [Noeud], prismes: [Prisme], soin: u32, mu
                     if dx * dx + dy * dy > 2 { continue }
                     let q = j * PAR_COLONNE
                     for m in 0..ETAGES_ABRI {
-                        if t[q + 4 + m] > t[q + m] && std.f32.abs(t[q + m] - t[o + k]) < 9.0 {
+                        // Le plein air, au-dessus d'un toit ou à côté d'un mur, n'éclaire pas l'étage voisin.
+                        if t[q + 4 + m] > t[q + m] && std.f32.abs(t[q + m] - t[o + k]) < 9.0 && a_l_air(v, t[q + m], t[q + 4 + m]) == a_l_air(v, t[o + k], t[o + 4 + k]) {
                             for e in 0..8u64 { l[e] += t[q + 8 + m * 8 + e] }
                             n += 1.0
                         }
@@ -93,11 +79,94 @@ pub fn eclairer_maison(v: Vue, noeuds: [Noeud], prismes: [Prisme], soin: u32, mu
     c.rayons
 }
 
+/// Écarts essayés autour d'un point : en place d'abord, puis vers les quatre coins.
+const ECART_X: [f32; 5] = [0.0, 1.0, -1.0, 1.0, -1.0]
+const ECART_Y: [f32; 5] = [0.0, 1.0, -1.0, -1.0, 1.0]
+
+/// Vrai pour un étage ouvert sur le ciel, ou posé sur le terrain.
+@inline
+fn a_l_air(v: Vue, bas: f32, haut: f32) -> bool { haut >= GRAND || bas == v.sol }
+
+/// Combien de planchers finis se trouvent à l'aplomb d'un point.
+fn planchers(noeuds: [Noeud], prismes: [Prisme], p: V3, mut c: Compteur) -> u32 {
+    let q = p
+    let nombre: u32 = 0
+    for _n in 0..24u32 {
+        c.rayons += 1
+        let r = plus_proche(noeuds, prismes, q, v3(0.0, 0.0, -1.0), GRAND)
+        if r.i == RIEN { break }
+        if prismes[r.i.to_u64()].genre == .Parquet { nombre += 1 }
+        q.z -= r.t + 0.4
+    }
+    nombre
+}
+
+/// Les étages de la colonne `i`, du toit au terrain : leur bas et leur haut, et le point d'où l'on mesure chacun.
+fn etager(v: Vue, a: Ambiance, noeuds: [Noeud], prismes: [Prisme], i: u64, mut t: Vec<f32>, mut points: Vec<V3>, mut c: Compteur) {
+    let centre = v3(((i % 8).to_f32() + 0.5) * v.longueur / 8.0, ((i / 8).to_f32() + 0.5) * v.profondeur / 8.0, 4000.0)
+    let p = centre
+    // Maison finie : au bout d'une aile, ou dans une trémie, la colonne se pousse un peu, là où elle traverse le plus de planchers.
+    let mieux: u32 = 0
+    for e in 0..(if a.finie { 5u64 } else { 0 }) {
+        let q = centre.plus(v3(ECART_X[e] * v.longueur * 0.042, ECART_Y[e] * v.profondeur * 0.042, 0.0))
+        let n = planchers(noeuds, prismes, q, mut c)
+        if n > mieux {
+            mieux = n
+            p = q
+        }
+    }
+    let o = i * PAR_COLONNE
+    let haut: f32 = GRAND
+    let k: u64 = 0
+    for _n in 0..24u32 {
+        c.rayons += 1
+        let r = plus_proche(noeuds, prismes, p, v3(0.0, 0.0, -1.0), GRAND)
+        let fin = r.i == RIEN
+        if !fin {
+            p.z -= r.t
+            // Sous le bardeau, le panneau est si près que le pas suivant le sauterait.
+            if !(prismes[r.i.to_u64()].genre is .SousPlancher | .PanneauToit | .Bardeau | .Dalle | .Parquet) {
+                p.z -= 0.4
+                continue
+            }
+        }
+        let bas = if fin { v.sol } else { p.z }
+        if haut - bas > 24.0 {
+            t[o + k] = bas
+            t[o + 4 + k] = haut
+            let m = v3(p.x, p.y, bas + std.f32.min((haut - bas) * 0.5, 55.0))
+            // Dans un mur, on ne mesurerait que son ombre : un pas de côté en sort.
+            let essais: u64 = if a.finie && !a_l_air(v, bas, haut) { 5 } else { 0 }
+            points[i * ETAGES_ABRI + k] = m
+            for e in 0..essais {
+                let q = m.plus(v3(ECART_X[e] * 14.0, ECART_Y[e] * 14.0, 0.0))
+                if !degagee(noeuds, prismes, q, mut c) { continue }
+                points[i * ETAGES_ABRI + k] = q
+                break
+            }
+            k += 1
+        }
+        if fin || k == ETAGES_ABRI { break }
+        haut = bas
+        p.z -= 0.4
+    }
+}
+
+/// Vrai si rien ne se trouve à moins de huit pouces de ce point, à sa hauteur.
+fn degagee(noeuds: [Noeud], prismes: [Prisme], q: V3, mut c: Compteur) -> bool {
+    for e in 0..4u32 {
+        let k: f32 = if e < 2 { 1.0 } else { -1.0 }
+        c.rayons += 1
+        if plus_proche(noeuds, prismes, q, if e & 1 == 0 { v3(k, 0.0, 0.0) } else { v3(0.0, k, 0.0) }, 8.0).i != RIEN { return false }
+    }
+    true
+}
+
 /// La lumière douce en `p`, sans lancer de rayon : dans la maison, celle qui a été mesurée ; sur les façades, celle du ciel et du bois
-/// voisin.
+/// voisin. Maison finie, une face du `dedans` n'emprunte rien au plein air, ni une façade aux pièces.
 @overflow(wrap)
 @inline(never)
-fn Ambiance.estimer(a: Ambiance, v: Vue, decor: [f32], p: V3, n: V3) -> V3 {
+fn Ambiance.estimer(a: Ambiance, v: Vue, decor: [f32], p: V3, n: V3, dedans: bool) -> V3 {
     let q = p.plus(n.fois(8.0))
     let l = a.diffuse(n).fois(0.68).plus(a.bois_clair.fois(0.6))
     if q.x < 0.0 || q.y < 0.0 || q.x > v.longueur || q.y > v.profondeur { return l }
@@ -113,8 +182,10 @@ fn Ambiance.estimer(a: Ambiance, v: Vue, decor: [f32], p: V3, n: V3) -> V3 {
     let haut: f32 = GRAND
     for k in 0..4u32 {
         let o = ABRI + ((j + (k >> 1)) * 8 + i + (k & 1)).to_u64() * PAR_COLONNE
+        let b = lire4(decor, o)
         let h = lire4(decor, o + 4)
-        let m = ((lire4(decor, o) <= z) & (z < h)).bitmask()
+        let m = ((b <= z) & (z < h)).bitmask()
+        if a.finie { m &= ((b >= voies(v.sol)) & (b <= voies(v.sol)) | (h >= voies(GRAND))).bitmask() ^ (if dedans { 15 } else { 0 }) }
         if m == 0 { continue }
         let e: u64 = if m & 1 != 0 { 0 } else if m & 2 != 0 { 1 } else if m & 4 != 0 { 2 } else { 3 }
         let w = (if k & 1 == 0 { 1.0 - kx } else { kx }) * (if k < 2 { 1.0 - ky } else { ky })
@@ -134,9 +205,9 @@ fn Ambiance.estimer(a: Ambiance, v: Vue, decor: [f32], p: V3, n: V3) -> V3 {
 /// effacer tout à fait l'écart entre une pièce claire et une pièce sombre. Par les fenêtres, le dehors garde sa clarté.
 @inline(never)
 fn Ambiance.s_habituer(mut a: Ambiance, v: Vue, decor: [f32]) {
-    let l = a.estimer(v, decor, v.oeil, v3(0.0, 0.0, 1.0)).plus(a.estimer(v, decor, v.oeil, v3(0.0, 0.0, -1.0))).fois(0.5)
+    let l = a.estimer(v, decor, v.oeil, v3(0.0, 0.0, 1.0), true).plus(a.estimer(v, decor, v.oeil, v3(0.0, 0.0, -1.0), true)).fois(0.5)
     // Le jour remplit une pièce aux murs blancs ; les lampes la laissent plus douce.
-    let cible = if v.allumee == 1 { 0.65 } else { 1.0 - 0.52 * a.lampe.x / 21000.0 }
+    let cible = if v.allumee == 1 { 0.65 } else { 0.74 - 0.27 * a.lampe.x / 21000.0 }
     let gain = borne(std.f32.pow(cible / (l.clarte() * a.pose + 0.01), 0.85 * a.accoutume), 0.5, 8.0)
     a.pose *= gain
     a.voile /= gain
