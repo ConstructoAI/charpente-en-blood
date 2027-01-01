@@ -384,7 +384,7 @@ function calculer(){
   for(const T of toits){T.bords=D.decaler(T.pts,T.sortes.map(s=>s===2?0:-(s?(o[8]<4?0:o[8]):o[7])));T.lignes=[];
    const nl=x.c_toiture(...S,...G,...O,T.i,mem.a,300,mem.t,6);for(let q=0;q<nl;q++){const v=F(mem.a+q*mem.ta,6),s=U(mem.a+q*mem.ta+24,1)[0];T.lignes.push([v[0],v[1],v[3],v[4],s])}}
   const nf_=Math.min(x.c_disposition(...S,...G,...O,mem.q,110000),5500),dispo=Fermes.lire(F(mem.q,nf_*Fermes.NB).slice(),nf_),modeles=Fermes.modeles(dispo,nt-1);
-  x.c_enveloppe(...S,...G,mem.b,bt.length,...O,mem.t,45+12*nt);const e=[...F(mem.t,45+12*nt)];
+  x.c_enveloppe(...S,...G,mem.b,bt.length,...O,mem.t,46+12*nt);const e=[...F(mem.t,46+12*nt)];
   for(const k of M){const v=e.slice(k*10,k*10+10);niv[k].E={tour:v[0],tourInt:v[1],aire:v[2],dedans:v[3],vides:v[4],beton:v[5],volume:v[6],dehors:v[7],neuf:v[8],neufInt:v[9]}}
   // Le garage plus bas : ses murs, sa dalle, et la maison sans lui.
   if(garage?.maison){const[tour,tourInt,aire,dedans,limite,beton]=e.slice(40+12*nt),E=niv[0].E;Object.assign(garage,{tour,tourInt,aire,dedans,limite,beton});niv[0].logis.E={...E,aire:E.aire-aire,neuf:E.neuf-tour+limite,tour:E.tour-tour+limite}}
@@ -1653,7 +1653,7 @@ function reglerDebord(presse){
  const d=debord(),autre=![0,RECUL].includes(d),la=coule();$('l-debord').hidden=$('n-debord').hidden=!la;$('m-debord').hidden=!la||!autre;$('l-face').hidden=!la||!d;if(!la)return;
  presse('b-debord',autre?-1:d);presse('b-face',etat.bat.cotes?1:0);$('b-debord-po').lastElementChild.textContent=D.pouces(d);
  const r=etat.forme&&bati?.emprise?.r,i=r?r.cote.findIndex(l=>!existe(0,l)):-1,ou=etat.bat.ss?etat.forme&&bati&&partiel()?'Le béton, sous-sol et dalle, dépasse':'Le béton du sous-sol dépasse':'La dalle dépasse';
- $('n-debord').textContent=insecable(d?`${ou} les poteaux de ${D.pouces(d)} sur tout le tour${etat.forme&&resolu?.L.some((_,i)=>existe(0,i))?', sauf contre le bâtiment existant':''} : le panneau isolant arrive à fleur.${i<0?'':` Mur ${D.lettre(r.cote[i])} : ${[resolu.L[r.cote[i]],r.L[i]].map(v=>D.pieds(v).replace(/ /g,'\u00a0')).join(' de charpente, ')} de béton.`}${resteAppui()}`:'Les poteaux sont à la face du béton.')}
+ $('n-debord').textContent=insecable(mesure_(d?`${ou} les poteaux de ${D.pouces(d)} sur tout le tour${etat.forme&&resolu?.L.some((_,i)=>existe(0,i))?', sauf contre le bâtiment existant':''} : le panneau isolant arrive à fleur.${i<0?'':` Mur ${D.lettre(r.cote[i])} : ${[resolu.L[r.cote[i]],r.L[i]].map(v=>D.pieds(v).replace(/ /g,'\u00a0')).join(' de charpente, ')} de béton.`}${resteAppui()}`:'Les poteaux sont à la face du béton.'))}
 function reglerSemelle(){const b=etat.bat;if(!b.ss)return;for(const c of['sl','se']){const s=$('b-'+c).lastElementChild;s.textContent=b[c]?D.pouces(b[c]):'à choisir'}
  const s=bati?semelleChoisie():null,c=bati?semelleCode():null;$('n-semelle').classList.toggle('faux',!!s?.petite);$('n-semelle').textContent=insecable(`Hauteur coulée sur la semelle ; la dalle de 4 po en cache le pied. ${s?s.petite?`Cette semelle est trop petite : ${ditFilante().split('petite, ')[1]}, sur un sol ordinaire.`:'Armature et drainage restent à confirmer.':`Pour un sol ordinaire, le Code demande ${c?`au moins ${c.l} × ${c.ep} po`:'un calcul'}. Armature et drainage restent à confirmer.`}`)}
 $('m-usine').onclick=e=>{const b=e.target.closest('button');if(b)clavier({camion:b.id.slice(2)})};
@@ -2343,7 +2343,8 @@ function planDeCoupe(quoi=partie()){
   hors:[...(PO.length?['les plis des poutres']:[]),...(PO.some(({z})=>z.pt.c)?['les colonnes de bois']:[]),...AILLEURS.filter(([nom])=>achats.some(l=>nom.test(l.nom))).map(([,t])=>t)]}}
 // Les autres plans de coupe du même document, après celui du bois. `feuilles` : des fonctions `(d, p, outils)`, une par matériau, comme les attend
 // `Fiches.decoupe`. `mot` : ce qu'il faut dire d'un plan qui manque, parce qu'il ne suit pas la commande.
-const apresLeBois=()=>({feuilles:[],mot:''});
+const sansPanneaux=X=>X.sur?'':'Le plan des panneaux ne suit pas la commande : il n’y est pas. ',
+ apresLeBois=()=>{const X=planDesPanneaux();return{feuilles:X.sur&&(X.murs||X.plancher||X.toit)?[(d,p,outils)=>Panneaux.dessiner({...d,panneaux:X},p,outils)]:[],mot:sansPanneaux(X)}};
 // Ce que disent les fiches et le classeur quand le plan de coupe ne suit pas la commande.
 const sansPlan=plan=>!plan||plan.sur?'':'Le plan de coupe du bois ne suit pas la commande : il n’y est pas. ';
 // Les mesures du plan que demandent les formules, en pieds et en pieds carrés. Elles portent sur tout le bâtiment.
@@ -2431,6 +2432,36 @@ function fichePlancher(k){
 function ditLisses(k){
  const d=debord();if(k||!d||!coule())return'';const r=bati.emprise.r,nu=bati.niv[0].existants,seule=!sorteDe(0)||partiel();
  return insecable(`Lisses : battre la ligne à ${D.pouces(d)} en dedans de la face du béton${nu.some(Boolean)?', sauf contre le bâtiment existant':', sur tout le tour'}.`+resteAppui()+(seule?` Béton hors tout${partiel()?', sous-sol et dalle':''} : ${r.cote.map((l,j)=>[l,r.L[j]]).filter(([l])=>!nu[l]).sort(([a],[b])=>a-b).map(([l,v])=>`${D.lettre(l)}, ${D.pieds(Math.round(v*16)/16)}`).join(' ; ')}.`:''))}
+// ── Panneaux ── Où va chaque feuille de 4 × 8 et quels morceaux en sortent, d'après les panneaux que le module a posés. Les murs se comptent comme dans la
+// commande ; au moindre écart avec elle, pas de plan : rend `{sur: false}`.
+function planDesPanneaux(quoi=partie()){
+ const{K,toit}=quoi,hors=K.filter(k=>k!==SS),n=mem.tp/4,X={sur:mem.tp===232,perte:etat.perte.panneaux,formules:parFormules()};if(!X.sur)return X;
+ const P=Panneaux.lire(F(mem.p,pieces*n),U(mem.p,pieces*n),pieces,n),achat=commande(quoi).flatMap(g=>g.lignes),compte=nom=>{const l=achat.find(l=>l.nom.startsWith(nom));return l?{n:l.n,t:l.t}:null},grand=t=>t[0].toUpperCase()+t.slice(1),
+  murs=hors.flatMap(k=>bati.niv[k].tous.filter(M=>M.i!=null&&!M.z).map(M=>({k,M,Q:P.filter(p=>p.g===Panneaux.MUR&&p.m===256*k+M.i)})).filter(o=>o.Q.length)),fl=K.filter(k=>P.some(p=>p.g===Panneaux.PLANCHER&&p.m===P_+k));
+ if(murs.length){
+  const L=murs.map(({k,M,Q})=>{const[ux,uy,x0,y0]=axe(M.i,bati.niv[k]),N=bati.niv[k],m=Panneaux.mur(Q,{u:[ux,uy],o:[x0,y0],sol:bati.infos[6+6*k],L:M.L,bas:N.bas?.[M.i]}),E=elevation(M.i,k);return{k,nom:M.nom,L:M.L,M:m,trous:ouverturesDe(M,N).map(o=>{const a=o.coin??o.a,d=creux(N,M.i,a+o.l/2);return[a,a+o.l,o.bas-d,o.tete-d]}),couches:jointsSansBois(m.filter(q=>!q.dalle),E),auGarage:jointsSansBois(m.filter(q=>q.dalle),E).map(z=>z+etat.bat.dg),joints:(sectionsDe(M,k)?.sections||[]).slice(1).map(s=>s.de)}}),
+   R=Panneaux.ranger(L.flatMap(w=>w.M)),T=Panneaux.marquer(L.flatMap(w=>w.M),'P',{miroir:true}),c=compte('Panneau mural');
+  if(!c||R.compte!==feuillesMur(hors)||R.compte!==c.n)return{...X,sur:false};
+  for(const t of T)t.ou=hors.flatMap(k=>{const l=L.filter(w=>w.k===k&&w.M.some(m=>m.no===t.no)).map(w=>w.nom);return l.length?[(plusieurs()?COURT[k]+' ':'')+l.join(', ')]:[]}).join(' ; ');
+  X.murs={mur:1,pareil:R.length===R.compte,nom:'Panneau mural 7/16 po',R,T,commande:c,niveaux:hors.filter(k=>L.some(w=>w.k===k)).map(k=>({nom:plusieurs()?grand(NIVEAU[k]):'',murs:L.filter(w=>w.k===k)}))}}
+ if(fl.length){
+  const niveaux=fl.map(k=>{const N=bati.niv[k],pts=polyDe(k);return{...Panneaux.plancher(P.filter(p=>p.g===Panneaux.PLANCHER&&p.m===P_+k)),nom:'Plancher du '+NIVEAU[k],pts,dalle:k===0&&(partiel()||!!bati.garage?.maison),trous:N.venu?.trous||[],
+    cotes:pts.map((p,i)=>{const q=pts[(i+1)%pts.length],l=Math.hypot(q[0]-p[0],q[1]-p[1])||1;return{p:[(p[0]+q[0])/2,(p[1]+q[1])/2],n:[(q[1]-p[1])/l,(p[0]-q[0])/l],nom:D.lettre(N.c.noms[i])}})}}),M=niveaux.flatMap(N=>N.M),T=Panneaux.marquer(M,'S'),c=compte('Sous-plancher');
+  if(!c)return{...X,sur:false};X.plancher={nom:'Sous-plancher 23/32 po',dessus:'du dessus',niveaux,R:Panneaux.aligner(M,{tourner:false}),T,commande:c}}
+ const Q=toit?P.filter(p=>p.g===Panneaux.TOIT):[];
+ if(Q.length){const versants=nommerVersants(Panneaux.versants(Q)),M=versants.flatMap(V=>V.M),T=Panneaux.marquer(M,'T'),c=compte('Panneau de toit');if(!c)return{...X,sur:false};X.toit={nom:'Panneau de toit 5/8 po',versants,R:Panneaux.aligner(M),T,commande:c}}
+ return X}
+// Les joints couchés d'un mur qui tombent à côté du bois : rien de couché, lisse, sablière ou linteau, n'y reçoit les clous des deux feuilles. Au coin, la
+// sablière du mur voisin prend la place. Plus bas que le plancher, c'est la rive qui les reçoit.
+function jointsSansBois(M,Q){const B=Q.filter(q=>q[2]-q[1]>10),bois=(s,z)=>B.some(q=>{const f=(s-q[1])/(q[2]-q[1]);return f>=0&&f<=1&&q[3]+(q[7]-q[3])*f<=z&&q[4]+(q[8]-q[4])*f>=z}),r=new Set();
+ for(const m of M)if(m.joint>0){let n=0,rate=0;for(let s=m.a+3;s<m.b-2;s+=6)if(!m.perce.some(([a,b,i,j])=>s>a&&s<b&&m.joint>i-1&&m.joint<j+1)){n++;if(!bois(s,m.joint-.35)||!bois(s,m.joint+.35))rate++}if(rate>n/4)r.add(Math.round(m.joint*16)/16)}
+ return[...r]}
+// Chaque versant porte le nom du mur sous son égout ; les autres, un numéro. Ceux d'un toit bas le disent.
+function nommerVersants(V){const egout=etat.corniche.egout||0,noms=V.map(({v,u,c,M})=>{const bas=Math.min(...M.map(m=>m.y0)),pied=M.filter(m=>m.y0<bas+24),a=Math.min(...pied.map(m=>m.x0)),b=Math.max(...pied.map(m=>m.x0+m.h)),l=new Map();
+   for(const T of bati.toits)T.pts.forEach((p,i)=>{if(T.sortes[i])return;const q=T.pts[(i+1)%T.pts.length],L=Math.hypot(q[0]-p[0],q[1]-p[1])||1,s=((p[0]+q[0])*v[0]+(p[1]+q[1])*v[1])/2,x=((p[0]+q[0])*u[0]+(p[1]+q[1])*u[1])/2;
+    if(((q[1]-p[1])*v[0]-(q[0]-p[0])*v[1])/L<-.99&&Math.abs(s-bas*c-egout)<8&&x>a&&x<b&&nomCote(T,i))l.set(nomCote(T,i),T)});
+   const k=[...l.keys()].sort();return k.length?{nom:`Versant ${k.length>1?'des murs':'du mur'} ${liste(k)}`,T:[...l.values()][0]}:{nom:''}});
+ return V.map((o,i)=>{const{nom,T}=noms[i],haut=T&&plusieurs()&&bati.toits.length>1?T.bas?', toit bas':', toit du '+NIVEAU[T.niveau]:'',n=nom+haut;return{...o,rang:T?T.i:99,nom:n||'Versant '+(i+1)}}).sort((a,b)=>b.rang-a.rang||a.nom.localeCompare(b.nom,'fr')).map((o,i,l)=>l.filter(q=>q.nom===o.nom).length>1?{...o,nom:`${o.nom} (${l.slice(0,i+1).filter(q=>q.nom===o.nom).length})`}:o)}
 // Données des fiches de chantier, telles que calculées pour l'écran, pour la partie choisie.
 function donnees(){
  const A=liste_a_commander(),{K,toit}=partie(),mots={sai:'saisie',ded:'déduite',est:'estimée'},bas=bati.toits.find(T=>T.bas&&T.pente!==etat.S),hauts=[...new Set(bati.ordre.filter(k=>k!==SS).map(ditH))];
@@ -2516,7 +2547,7 @@ const nomFichier=(quoi,d,ext)=>propre(({commande:'Commande',decoupe:'Plan de cou
 let enCours=false;
 async function pdf(quoi){if(enCours)return;enCours=true;
  try{let images=null,decoupe=null;const{feuilles:suite,mot:manque}=quoi==='decoupe'?apresLeBois():{feuilles:[],mot:''};if(quoi==='decoupe'||quoi==='chantier')decoupe=planDeCoupe();
-  if(quoi==='decoupe'&&!decoupe.sur&&!suite.length)return dit('Le plan de coupe ne donne pas les mêmes planches que la commande : il ne s’imprime pas. Servez-vous de la liste de coupe de chaque mur.');
+  if(quoi==='decoupe'&&!decoupe.sur&&!suite.length)return dit(manque+'Le plan de coupe ne donne pas les mêmes planches que la commande : il ne s’imprime pas. Servez-vous de la liste de coupe de chaque mur.');
   if(quoi==='decoupe'&&decoupe.sur&&!decoupe.planches&&!decoupe.longues.length&&!suite.length)return dit(manque+'Rien à couper dans cette partie.');
   if(quoi==='chantier'&&entreprise().images!=='0'&&equipe.length){dit('Les images 3D se préparent…');images=await photos()}
   // Dans les fiches, ce qui arrive au plan de coupe se dit : absent s'il ne suit pas la commande, à part s'il est trop long.
@@ -2541,7 +2572,7 @@ $('i-image').onclick=async()=>{const s=$(scene.hasAttribute('data-net')?'fin':'a
  const ecrire=(t,x,a,f)=>{g.font=`${f} ${Math.round(b*.46)}px Inter,Arial,sans-serif`;g.textAlign=a;g.fillText(t,x,s.height+b/2,c.width*.47)};ecrire([etat.infos.client,nomPlan()].filter(Boolean).join(', '),b*.5,'left','600');ecrire('Gracieuseté de Constructo AI',c.width-b*.5,'right','400');
  const im=await jpeg(c,.92);if(im)livrer(propre(nomPlan()+' - 3D')+'.jpg',im.octets,'L’image')};
 // Le classeur : la commande, la liste de coupe de chaque mur et les ouvertures, en nombres prêts à reprendre dans un autre tableur.
-function classeur(plan){
+function classeur(plan,panneaux){
  const d=donnees(),f=parFormules(),T=(v,s)=>({v,s}),tetes=l=>l.map(v=>T(v,/^(Net|À commander|Quantité|Longueur, po|Largeur|Hauteur|Appui)/.test(v)?11:2)),E=d.entreprise,rond=(v,n=2)=>Math.round(v*10**n)/10**n;
  const haut=titre=>[[T(titre,1)],...[[E.nom,E.contact,E.rbq&&'RBQ '+E.rbq],[d.infos.client&&'Client : '+d.infos.client,d.infos.adresse,d.infos.no&&'Projet '+d.infos.no]].map(l=>l.filter(Boolean).join(', ')).filter(Boolean).map(t=>[T(t,10)]),[T(`${d.nom}, ${d.date}. ${d.resume}.`,10)],...d.alertes.map(t=>[T(t,7)])];
  const C=[...haut('Liste de coupe'),[]],O=[...haut('Ouvertures brutes'),[]];
@@ -2555,7 +2586,7 @@ function classeur(plan){
   // Le rang du haut de la sablière ne part pas avec les sections, mais il se coupe aussi.
   for(const h of N.sections?.haute||[])h.l.forEach((l,i)=>C.push([N.titre||NIVEAU[0],(h.interieur?'Mur intérieur ':'Mur ')+h.mur,'au chantier',`Sablière ${h.bois}, rang du haut`,T(1,8),h.dit[i],Math.round(l*16)/16]))}
  for(const t of d.terrasses)for(const c of t.coupe)C.push([t.niveau,t.titre,t.cote,c.nom,T(c.n,8),c.long,Math.round(c.l*16)/16]);
- return Xlsx.classeur([{nom:parA?'Par article':'Commande',...F1},...(autre?[{nom:parA?'Par partie':'Par article',...autre}]:[]),...(C.length>fiC?[{nom:'Liste de coupe',largeurs:[18,18,18,30,11,16,14],fige:fiC,lignes:C}]:[]),...(plan?.sur&&(plan.planches||plan.longues.length)?[feuilleDecoupe(plan,haut,T)]:[]),...(O.length>fiO?[{nom:'Ouvertures',largeurs:[18,18,24,13,13,12,18],fige:fiO,lignes:O}]:[]),...(d.niveaux.some(N=>N.sections)?[feuilleSections(d,haut,T)]:[]),...(d.pieces.length?[feuillePieces(d,haut,T)]:[])],'Gracieuseté de Constructo AI, constructoai.ca')}
+ return Xlsx.classeur([{nom:parA?'Par article':'Commande',...F1},...(autre?[{nom:parA?'Par partie':'Par article',...autre}]:[]),...(C.length>fiC?[{nom:'Liste de coupe',largeurs:[18,18,18,30,11,16,14],fige:fiC,lignes:C}]:[]),...(plan?.sur&&(plan.planches||plan.longues.length)?[feuilleDecoupe(plan,haut,T)]:[]),...feuillePanneaux(panneaux,haut,T),...(O.length>fiO?[{nom:'Ouvertures',largeurs:[18,18,24,13,13,12,18],fige:fiO,lignes:O}]:[]),...(d.niveaux.some(N=>N.sections)?[feuilleSections(d,haut,T)]:[]),...(d.pieces.length?[feuillePieces(d,haut,T)]:[])],'Gracieuseté de Constructo AI, constructoai.ca')}
 // Le plan de coupe : une ligne par façon de couper une planche, dans l'ordre du PDF. Les coupes et les pièces qu'elles donnent se répondent, d'un « + » à l'autre.
 function feuilleDecoupe(C,haut,T){const A=[...haut('Plan de coupe'+(C.partie?', '+C.partie:'')),...(C.planches?Debit.phrases(C,false).map(t=>[T(t,10)]):[]),[]],fige=A.push([['Bois',2],['Partie',2],['Planches',11],['Longueur',2],['Coupes, de gauche à droite',2],['Pièces',2],['Chute, po',11]].map(c=>T(...c)));
  for(const g of C.groupes)for(const r of g.rangs)A.push([g.bois,g.titre,T(r.n,8),`${r.format/12} pi`,Debit.enMots(r,D),Debit.enNoms(r),Math.round(r.reste*16)/16]);
@@ -2566,9 +2597,19 @@ function feuilleDecoupe(C,haut,T){const A=[...haut('Plan de coupe'+(C.partie?', 
 function feuilleSections(d,haut,T){const A=[...haut('Sections de murs'),[T('Poids approximatif, panneaux compris, sans portes ni fenêtres. Le rang du haut de la sablière se pose au chantier.',10)],...d.niveaux.filter(N=>N.sections?.pignon).map(N=>[T((N.titre?N.titre[0].toUpperCase()+N.titre.slice(1)+'. ':'')+N.sections.pignon.replace(/ : (chacun|il) a sa fiche/,''),10)]),[]],fige=A.push([['Niveau',2],['Section',2],['Longueur',2],['Hauteur',2],['Poids, lb',11],['Ouvertures',11],['Remarque',2]].map(c=>T(...c)));
  for(const N of d.niveaux)for(const s of N.sections?.liste||[])A.push([N.titre||NIVEAU[0],s.nom,s.long,s.haut,T(s.lb,8),T(s.n,8),s.trop.length?T('Dépasse le camion en '+liste(s.trop.map(c=>({long:'longueur',haut:'hauteur',panneaux:'hauteur, panneaux compris'})[c])),7):'']);
  return{nom:'Sections',largeurs:[18,12,18,18,12,12,34],fige,lignes:A}}
+// La feuille « Panneaux » : chaque morceau et sa taille, puis les feuilles à débiter. Rien quand le plan ne suit pas la commande.
+function feuillePanneaux(X,haut,T){
+ const nom=partie().nom,G=[['Murs',X.murs,'Du bord gauche','du bas'],['Plancher',X.plancher,'Du bout gauche','du bord du bas'],['Toit',X.toit,'Du bout gauche','du bord du bas']].filter(g=>g[1]);if(!X.sur||!G.length)return[];
+ const po=v=>D.pouces(Math.round(v*16)/16),seize=v=>Math.round(v*16)/16,A=[...haut('Panneaux'+(nom?', '+nom:'')),[T('Feuilles de 4 × 8, vues de leur face du dehors. Marques et places : voir le plan de coupe en PDF. Trait de scie de 1/8 po.',10)],[]],tete=l=>A.push(l.map(c=>T(...c))),
+  fige=tete([['Partie',2],['Marque',2],['Quantité',11],['Long, po',11],['Large, po',11],['À savoir',2],['Où',2]]);
+ for(const[n,g,a,b]of G){const e=g.R.filter(q=>q.P.length===1&&Panneaux.entiere(q.P[0].m)&&!q.P[0].m.no).length;if(e)A.push([n,'Feuille entière',T(e,8),96,48,'','']);
+  for(const t of g.T)A.push([n,t.no,T(t.M.length,8),seize(t.m.long),seize(t.m.large),[...(t.m.biais?['en biais, coté dans le PDF']:[]),...t.m.vides.map(v=>`découpe de ${po(g.mur?v.dy:v.dx)} × ${po(g.mur?v.dx:v.dy)}, à ${po(g.mur?v.y:v.x)} ${a.toLowerCase()} et ${po(g.mur?v.x:v.y)} ${b}`)].join(' ; '),t.ou||''])}
+ A.push([]);tete([['Partie',2],['Feuilles à débiter',2],['Quantité',11],['',2],['Chute, %',11],['Morceaux dans chacune',2],['',2]]);
+ for(const[n,g]of G)Panneaux.motifs(g.R).forEach((k,i)=>A.push([n,'Façon '+(i+1),T(k.n,8),'',T(Math.round(Panneaux.bilan([k]).chute*100),8),[...k.P.reduce((m,o)=>m.set(o.m.no,(m.get(o.m.no)||0)+1),new Map())].map(([c,n])=>n>1?`${n} × ${c}`:c).join(', '),'']));
+ return[{nom:'Panneaux',largeurs:[12,18,11,11,11,58,26],fige,lignes:A}]}
 function feuillePieces(d,haut,T){const A=[...haut('Par pièce'),[T(d.notePieces,10)],[]],fige=A.push([['Niveau',2],['Pièce',2],['Mesures',2],['Plancher, pi²',11],['Plafond, pi²',11],['Murs, pi²',11],['Plinthes, pi',11],...(etat.bat.chauffe?[['Chauffée',2]]:[])].map(c=>T(...c))),n=(l,s)=>SURFACES.map(c=>T(Math.round(l[c]*10)/10,s));
  for(const g of d.pieces){for(const l of g.lignes)A.push([g.titre,l.nom,l.dit,...n(l,5),...(etat.bat.chauffe?[l.froid?'Non':'Oui']:[])]);A.push([T(g.titre,3),T('Total',3),T('',3),...n(g.total,9)])}return{nom:'Par pièce',largeurs:[18,26,44,13,13,13,13,...(etat.bat.chauffe?[11]:[])],fige,lignes:A}}
-$('c-excel').onclick=()=>{const d=donnees(),plan=planDeCoupe();livrer(nomFichier('commande',d,'xlsx'),classeur(plan),sansPlan(plan)+'Le classeur Excel')};
+$('c-excel').onclick=()=>{const d=donnees(),plan=planDeCoupe(),X=planDesPanneaux();livrer(nomFichier('commande',d,'xlsx'),classeur(plan,X),sansPlan(plan)+sansPanneaux(X)+'Le classeur Excel')};
 // ── Plan en DXF ── Les niveaux côte à côte, du plus bas au plus haut, puis le toit et ses fermes. Une unité vaut un pouce ; un calque par niveau et par sujet.
 const ENCRES={MURS:7,PORTEURS:1,CLOISONS:3,OUVERTURES:4,ESCALIER:6,POUTRES:30,POUTRELLES:5,APPUIS:30,COTES:2,EXISTANT:9,TITRES:7,DEBORDS:5,LIGNES:4,CONDUITS:4,MAITRESSES:30,FERMES:3,CHEVRONS:3,TERRASSE:32,COUPE:3,BETON:9,FOND:8,HAUTEURS:2,PIECES:7};
 function planDxf(){
@@ -2828,7 +2869,8 @@ function plans(){
 // Envoyer un plan : la feuille d'envoi du téléphone, sinon le lien est copié, sinon il s'affiche pour être copié à la main.
 const etatPlans=(t,lien)=>{const e=$('pr-etat');e.textContent=insecable(t);if(lien){const i=document.createElement('input');i.readOnly=true;i.value=lien;i.setAttribute('aria-label','Lien du plan');e.append(i);i.focus();i.select()}};
 async function envoyer(id){const p=Projets.liste().find(p=>p.id===id);if(!p?.plan?.forme){etatPlans('Ce plan est encore vide : dessinez d’abord un contour.');return}
- const d=JSON.parse(DEFAUT),u=await Partage.lien({nom:p.nom,de:p.src||p.id,maj:p.src&&p.maj===p.sr?p.sq:p.maj,plan:Object.fromEntries(Object.entries(p.plan).filter(([c,v])=>JSON.stringify(v)!==JSON.stringify(d[c])))});
+ // Le bâtiment part toujours : sans lui, le plan passerait pour un vieux plan, d'avant le recul de la charpente.
+ const d=JSON.parse(DEFAUT),u=await Partage.lien({nom:p.nom,de:p.src||p.id,maj:p.src&&p.maj===p.sr?p.sq:p.maj,plan:Object.fromEntries(Object.entries(p.plan).filter(([c,v])=>c==='bat'||JSON.stringify(v)!==JSON.stringify(d[c])))});
  if(doigts_&&navigator.share)try{await navigator.share({title:p.nom,text:`Plan de charpente « ${p.nom} »`,url:u});return}catch(e){if(e?.name==='AbortError')return}
  try{await navigator.clipboard.writeText(u);etatPlans('Le lien est copié : collez-le dans un courriel ou un message. Le plan voyage dans le lien lui-même.')}catch{etatPlans('Copiez ce lien pour envoyer le plan :',u)}}
 async function recevoirPlan(){const r=seule&&Partage.recu();if(!r)return;history.replaceState(null,'',location.pathname+location.search);

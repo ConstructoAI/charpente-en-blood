@@ -205,6 +205,14 @@ fn Mur.contre_le_beton(m: Mur, b: Vec<Cote>, bas: f32) -> Mur {
     if r.s1 - r.s0 < PARTIE_MIN { m } else { r }
 }
 
+/// Les pièces `l`, dont les sablières, à partir de `debut`, sont remplacées par celles du mur entier.
+fn avec_ses_sablieres(l: Vec<Piece>, debut: u64, entier: Vec<Piece>) -> Vec<Piece> {
+    let out: Vec<Piece> = []
+    for i in 0..l.len() { if i < debut || l[i].genre != .Sabliere { out.push(l[i]) } }
+    for q in entier { if q.genre == .Sabliere { out.push(q) } }
+    out
+}
+
 /// Lève un mur par parties. La limite tombe entre deux poteaux, un à chacune ; le rang du haut de la sablière passe par-dessus et les lie. `m` : le mur
 /// entier ; `p` : la charpente du niveau ; `beton` : le contour d'un sous-sol qui dépasse la charpente, sinon rien.
 pub fn lever_par_parties(mut out: Vec<Piece>, p: Plan, m: Mur, l: Vec<Partie>, beton: Vec<Cote>, baies: [Baie], jonctions: Vec<Jonction>, etapes: [u32; 3], entailles: Vec<Entaille>, mut charges: Vec<Charge>) {
@@ -216,7 +224,15 @@ pub fn lever_par_parties(mut out: Vec<Piece>, p: Plan, m: Mur, l: Vec<Partie>, b
         let poches: Vec<Entaille> = []
         for e in entailles { if e.mur == m.no && e.b > t.m.s0 && e.a < t.m.s1 { poches.push(Entaille { z0: e.z0 + t.bas, z1: e.z1 + t.bas, ..e }) } }
         let debut = tout.len()
-        lever_sous_charges(mut tout, t.p, t.m.contre_le_beton(beton, t.bas), baies_du_mur(baies, t.m), jonctions, etapes, poches, mut ici)
+        let court = t.m.contre_le_beton(beton, t.bas)
+        let memes = ici.clone()
+        lever_sous_charges(mut tout, t.p, court, baies_du_mur(baies, t.m), jonctions, etapes, poches, mut ici)
+        // Les sablières passent au-dessus de ce béton : elles gardent leur longueur, et lient le garage à la maison.
+        if court.s0 != t.m.s0 || court.s1 != t.m.s1 {
+            let entier: Vec<Piece> = []
+            lever_sous_charges(mut entier, t.p, t.m, baies_du_mur(baies, t.m), jonctions, etapes, poches, mut memes)
+            tout = avec_ses_sablieres(tout, debut, entier)
+        }
         // D'une hauteur quelconque, un mur allongé peut avoir son dernier blocage dans la sablière : il se serre dessous.
         if t.bas > 0.0 && !t.m.haut.actif {
             let zp = t.p.haut_poteaux()
