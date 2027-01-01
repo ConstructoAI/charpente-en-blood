@@ -352,6 +352,21 @@ let calques={},photosDe=null,vise_=null;
 let pose=null,choisie=null;
 // Loupes du plan et de la vue 3D. `k` grossit ; `x` et `y` déplacent, en pixels sur le plan, en fraction de l'image en 3D.
 const loupes={plan:{k:1,x:0,y:0},vue:{k:1,x:0,y:0}},GROS={plan:10,vue:8};
+// Sur un téléphone, le dessin se réduit quand on descend dans les réglages. Le bloc du haut garde sa place dans la page, pour que rien ne saute sous
+// le doigt : il glisse sous le bord de l'écran, et le dessin se resserre dans ce qui en reste. Un bouton lui rend sa pleine grandeur.
+const fixe=document.querySelector('.fixe'),couche_=matchMedia('(max-height:500px) and (min-aspect-ratio:1/1) and (max-width:959px)'),reduit=()=>document.body.dataset.petit!=null;
+let creuse=0,grand=false,defile=0,bientot=0,revenirA=0;
+function replier(){
+ const P=$('p-plan'),b=$('t-plan'),oui=!!etat.forme&&etat.o!=='maison'&&!P.hidden&&!large.matches&&!couche_.matches&&document.body.dataset.clavier==null,
+  entier=P.offsetHeight+creuse,tete=P.offsetTop-creuse,petit=Math.round(borne(innerHeight*.25,150,230)),course=oui&&!grand?Math.max(0,tete+entier-petit):0,c=Math.max(0,borne(scrollY,0,course)-tete);
+ fixe.style.top=course?-course+'px':'';if(c!==creuse){creuse=c;P.style.setProperty('--creuse',c+'px')}
+ document.body.toggleAttribute('data-petit',oui&&!grand&&entier-c<250);
+ b.hidden=!oui||scrollY<=tete+24;if(!b.hidden){b.setAttribute('aria-pressed',grand);b.title=grand?'Réduire le dessin':'Agrandir le dessin';b.setAttribute('aria-label',b.title)}}
+$('t-plan').onclick=()=>{grand=!grand;dessiner()};
+// Pendant le défilement, le dessin suit en se mettant à l'échelle ; ses lettres se replacent quand le doigt s'arrête. Une photo, elle, suit chaque fois.
+addEventListener('scroll',()=>{if(defile++)return;requestAnimationFrame(()=>{defile=0;const avant=creuse,e=reduit();replier();if(creuse===avant&&reduit()===e)return;clearTimeout(bientot);bientot=setTimeout(()=>{bientot=0;dessiner()},photo_()?0:90)})},{passive:true});
+// Le clavier et les cartes ramènent au dessin, en haut de la page ; une fois fermés, on revient où l'on était.
+function monterAuPlan(){if(large.matches)return;if(document.body.dataset.clavier==null)revenirA=scrollY;scrollTo({top:0})}
 // Un signe double ne commence jamais une ligne.
 const insecable=t=>t.replace(/ ([:;?!»])/g,'\u00a0$1').replace(/« /g,'«\u00a0');
 // Une mesure ne se coupe pas en bout de ligne : 92 5/8 po, 4 × 8.
@@ -359,8 +374,9 @@ const mesure_=t=>t.replace(/(\d) (?=\d+\/\d)/g,'$1\u00a0').replace(/(\d) (?=(pi|
 const el=(n,a,t)=>{const e=document.createElementNS(NOIR,n);for(const k in a)e.setAttribute(k,a[k]);if(t!=null)e.textContent=t;return e};
 const chemin=(P,ferme)=>P.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join('')+(ferme?'Z':'');
 function dessiner(){
+ replier();const petit=reduit();
  const w=svg.clientWidth||360,h=svg.clientHeight||340,m=mode(),photo=photo_();svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.replaceChildren();
- svg.dataset.geste=vise_||etat.forme&&m!=='cloisons'?'lire':'tracer';svg.dataset.mode=m;svg.toggleAttribute('data-loupe',loupes.plan.k>1);$('z-plan').hidden=!etat.forme&&!photo;$('z-plan').lastElementChild.hidden=loupes.plan.k===1;
+ svg.dataset.geste=vise_||petit||etat.forme&&m!=='cloisons'?'lire':'tracer';svg.dataset.mode=m;svg.toggleAttribute('data-loupe',!petit&&loupes.plan.k>1);$('z-plan').hidden=!etat.forme&&!photo;$('z-plan').lastElementChild.hidden=loupes.plan.k===1;
  $('invite').hidden=!!etat.forme||traits.length>0||!!photo;
  const out=$('outils');
  if(etat.forme&&!resolu)return;
@@ -376,9 +392,9 @@ function dessiner(){
     ouvert.slice(0,-1).forEach((p,i)=>{const q=ouvert[i+1];pastille(svg,(p[0]+q[0])/2,(p[1]+q[1])/2,D.lettre(i))})}}
   return}
  // Le niveau affiché ; ses murs gardent les lettres du rez-de-chaussée. Quand il n'a pas la même forme, le contour de l'autre paraît dessous.
- const niv_=etat.niv,r=forme_(),n=r.pts.length,vise=i=>cible?.cote===i||cible?.recul===i,textes=r.L.map((v,i)=>m==='escalier'?'':cible?.cote===r.cote[i]&&k.touche?D.plan(saisie()):(r.etat[i]==='est'?'≈ ':'')+D.plan(v)),
+ const niv_=etat.niv,r=forme_(),n=r.pts.length,vise=i=>cible?.cote===i||cible?.recul===i,textes=r.L.map((v,i)=>petit||m==='escalier'?'':cible?.cote===r.cote[i]&&k.touche?D.plan(saisie()):(r.etat[i]==='est'?'≈ ':'')+D.plan(v)),
   autre=niv_?formes[appuiDe(niv_)]:[formes[1],formes[SS]].sort(()=>m==='poutrelles'?-1:0).find(f=>f&&!f.pareil),fond=autre&&autre!==r&&!(autre.pareil&&r.pareil)?autre.pts:null;
- const bas=document.body.dataset.clavier!=null?0:out.offsetHeight+16;G=D.mettre(r,textes,w,h,{mb:bas?bas+(m==='escalier'?44:32):46,bas,mt:bas&&(plusieurs()||r.nus?.some(Boolean))?58:46,obstacles:bas?[[w-140,0,w,50],...(photo?[[w-54,50,w,104]]:[]),...(plusieurs()?[[0,0,$('n-plan').offsetWidth+12,50]]:[])]:[],loupe:loupes.plan,avec:fond||[]});const{X,Y,E,ep}=G,d=chemin(E,true),seg=i=>[E[i],E[(i+1)%n]],pt=p=>[X(p[0]),Y(p[1])];
+ const bas=petit||document.body.dataset.clavier!=null?0:out.offsetHeight+16,vide=petit?35:46;G=D.mettre(r,textes,w,h,{petit,mb:bas?bas+(m==='escalier'?44:32):vide,bas,mt:bas&&(plusieurs()||r.nus?.some(Boolean))?58:vide,obstacles:petit?[[w-58,0,w,54],[0,0,110,24]]:bas?[[w-140,0,w,50],...(photo?[[w-54,50,w,104]]:[]),...(plusieurs()?[[0,0,$('n-plan').offsetWidth+12,50]]:[])]:[],loupe:petit?null:loupes.plan,avec:fond||[]});const{X,Y,E,ep}=G,d=chemin(E,true),seg=i=>[E[i],E[(i+1)%n]],pt=p=>[X(p[0]),Y(p[1])];
  if(photo?.vu&&['contour','cloisons','escalier'].includes(m)){if(!resolu.erreurs.length&&!r.erreurs.length&&photo.n===n)photo.M=Calque.caler(photo.de,photo.i.map(i=>r.pts[i]))||photo.M;const M=photo.M,z=G.z;placerPhoto(M&&[M[0]*z,-M[1]*z,M[2]*z,-M[3]*z,X(M[4]),Y(M[5])])}else placerPhoto(null);
  const faux=resolu.erreurs.length+r.erreurs.length>0,pret=!fautes.length&&!!bati,cl=el('clipPath',{id:'dedans'});cl.append(el('path',{d}));if(fond)svg.append(el('path',{class:'fond',d:D.horsDe(fond,r.pts).map(s=>chemin(s.map(pt))).join('')}));svg.append(cl,el('path',{class:'sol',d}));
  if(pret){
@@ -414,14 +430,15 @@ function dessiner(){
  G.places.forEach((m,i)=>{const g=el('g',{'data-mur':m.i,style:'cursor:pointer'});pastille(g,m.gx,m.gy,m.nom,vise(m.i),G.R);
   if(m.texte)g.append(el('text',{class:cible?.cote===m.i&&k.touche?'sai':r.etat[i],x:m.tx,y:m.ty,'text-anchor':m.col?'middle':'start'},m.texte));svg.append(g)});
  if(pret)tracerCharges(m,pt);
- if(pret&&m==='escalier'&&bati.ici.esc)jaugesEsc(bati.ici.esc,X,Y,w,h-bas);
+ if(petit&&plusieurs())svg.append(el('text',{class:'dit-niveau',x:10,y:20},COURT[niv_]));
+ if(pret&&!petit&&m==='escalier'&&bati.ici.esc)jaugesEsc(bati.ici.esc,X,Y,w,h-bas);
  if(pret&&m!=='poutrelles'&&m!=='escalier'&&m!=='toit'){
   // Distances libres du mur choisi. Quand leurs étiquettes se toucheraient, elles s'écartent le long du mur.
-  const z=bati.Z[etat.mur-bati.n],J=z?.ok&&m==='cloisons'&&!elue()?z.dist.filter(o=>o.nom&&o.v>=1).map(o=>{const a=[z.P[0]+z.m[0]*o.s*z.e/2,z.P[1]+z.m[1]*o.s*z.e/2],p=pt(a),q=pt([a[0]+z.m[0]*o.s*o.v,a[1]+z.m[1]*o.s*o.v]),vu=cible?.cl===z.k&&cible.s===o.s,t=D.plan(vu&&k.touche?saisie():o.v),l=t.length*7.7+12;return{o,p,q,vu,t,l,x:borne((p[0]+q[0])/2,l/2+3,w-l/2-3),y:(p[1]+q[1])/2}}):[];
+  const z=bati.Z[etat.mur-bati.n],J=z?.ok&&m==='cloisons'&&!petit&&!elue()?z.dist.filter(o=>o.nom&&o.v>=1).map(o=>{const a=[z.P[0]+z.m[0]*o.s*z.e/2,z.P[1]+z.m[1]*o.s*z.e/2],p=pt(a),q=pt([a[0]+z.m[0]*o.s*o.v,a[1]+z.m[1]*o.s*o.v]),vu=cible?.cl===z.k&&cible.s===o.s,t=D.plan(vu&&k.touche?saisie():o.v),l=t.length*7.7+12;return{o,p,q,vu,t,l,x:borne((p[0]+q[0])/2,l/2+3,w-l/2-3),y:(p[1]+q[1])/2}}):[];
   if(J.length===2&&Math.abs(J[0].x-J[1].x)<(J[0].l+J[1].l)/2+4&&Math.abs(J[0].y-J[1].y)<30)J.forEach((j,i)=>{const c=i?1:-1;if(Math.abs(z.u[0])>.5)j.x+=c*(j.l/2+3);else j.y+=c*15});
   for(const{o,p,q,vu,t,l,x,y}of J){const g=el('g',{'data-cl':z.k,'data-s':o.s,style:'cursor:pointer'});
    g.append(el('line',{class:'jauge',x1:p[0],y1:p[1],x2:q[0],y2:q[1]}),el('rect',{class:vu?'cote vise':'cote',x:x-l/2,y:y-13,width:l,height:26,rx:5}),el('text',{x,y:y+6,'text-anchor':'middle'},t));svg.append(g)}
-  for(const z of bati.Z)if(z.ok){const g=el('g',{class:'numero','data-cl':z.k,style:'cursor:pointer'}),c=placeNumero(z),p=pt(c);g.append(el('rect',{x:p[0]-11,y:p[1]-11,width:22,height:22}),el('text',{x:p[0],y:p[1]+4.8,'text-anchor':'middle'},z.k+1));svg.append(g)}
+  for(const z of bati.Z)if(z.ok&&!(petit&&etat.mur!==bati.n+z.k)){const g=el('g',{class:'numero','data-cl':z.k,style:'cursor:pointer'}),c=placeNumero(z),p=pt(c);g.append(el('rect',{x:p[0]-11,y:p[1]-11,width:22,height:22}),el('text',{x:p[0],y:p[1]+4.8,'text-anchor':'middle'},z.k+1));svg.append(g)}
   if(elue()&&m==='cloisons')jaugesPorte(elue(),pt,w,h-bas);else if(baieElue()&&!baieElue().hors)jaugesPorte(baieElue(),pt,w,h-bas)}
  if(traits.length&&!pose)doigt(4,1);
 }
@@ -641,7 +658,7 @@ for(const n of['plan','vue']){
  const v=vues[n],D_=doigts[n],lieu=e=>{const b=v.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]},etatPince=()=>{const[a,b]=[...D_.values()];return{m:[(a[0]+b[0])/2,(a[1]+b[1])/2],d:Math.max(20,Math.hypot(a[0]-b[0],a[1]-b[1]))}};
  v.addEventListener('pointerdown',e=>{if(e.target.closest('button,#v-carte')||e.pointerType==='mouse'&&e.button)return;D_.set(e.pointerId,lieu(e));
   if(D_.size===2&&(n==='vue'||etat.forme||photo_())){traine=null;if(tire){Object.assign(tire.b,{a:tire.a,hors:tire.hors});tire=null}if(n==='plan'){if(etat.forme)traits=[];else if(actif!=null)traits.pop();actif=appui=null}else prise=null;glisse=null;arreter();pince[n]={...etatPince(),a:{...loupes[n]},pas:pas.slice()};muet=performance.now()}
-  else if(D_.size===1&&n==='plan'&&!trace()&&loupes.plan.k>1&&!(mode()==='escalier'&&e.target.closest('[data-esc]')))glisse={p:lieu(e),a:{...loupes.plan},bouge:false}},true);
+  else if(D_.size===1&&n==='plan'&&!trace()&&!reduit()&&loupes.plan.k>1&&!(mode()==='escalier'&&e.target.closest('[data-esc]')))glisse={p:lieu(e),a:{...loupes.plan},bouge:false}},true);
  v.addEventListener('pointermove',e=>{if(!D_.has(e.pointerId))return;D_.set(e.pointerId,lieu(e));
   if(pince[n]&&D_.size>=2){const p=pince[n],q=etatPince();if(n==='vue'){if(etat.cad!==1)viser_loupe(n,p.a,p.a.k*q.d/p.d,p.m,p.m);deplacer(p.pas,q.m[0]-p.m[0],q.m[1]-p.m[1],p)}else viser_loupe(n,p.a,p.a.k*q.d/p.d,p.m,q.m);muet=performance.now();e.stopImmediatePropagation()}
   else if(pince[n])e.stopImmediatePropagation();
@@ -788,8 +805,7 @@ function clavier(c,suite){
  k=o.pouces?{pi:'0',po:String(t.pi*12+t.po),fr:t.fr,act:'po',frais:true,touche:false,pouces:true}:{pi:String(t.pi),po:String(t.po),fr:t.fr,act:'pi',frais:true,touche:false};
  k.sens=o.sens||1;if(mur||recul)etat.mur=c.cote??c.recul;const plan=mur||recul||c.champ==='d'||!!c.esc||!!c.carte;
  const etait=document.body.dataset.clavier!=null;$('clavier').hidden=false;$('k-titre').textContent=o.titre||'';$('k-titre').hidden=mur;$('k-angles').hidden=!(mur&&oblique(c.cote));$('k-recul').hidden=!recul;if(recul)choixRecul(c.recul);
- if(plan){if(!large.matches){document.body.style.setProperty('--k',$('clavier').offsetHeight+'px');document.body.dataset.clavier=''}onglet('plan')}
- if(!etait&&plan&&!large.matches)scrollTo({top:0});
+ if(plan){if(!large.matches){if(!etait)monterAuPlan();document.body.style.setProperty('--k',$('clavier').offsetHeight+'px');document.body.dataset.clavier=''}onglet('plan')}
  $('k-lettre').textContent=o.nom;$('k-lettre').classList.toggle('bleue',c.cl!=null||!!c.esc||!!c.haut&&!!bati.tous[etat.mur].z);$('clavier').setAttribute('aria-label',mur?'Cote du mur '+o.nom:o.titre);
  cotes();fiche();affiche();
 }
@@ -846,7 +862,7 @@ function touche(t){
  if(t==='suite'){const j=suivante(),c=cible;if(!k.touche&&cible.cote!=null)passes.add(cible.cote);valider();cible=null;calculer();memoriser();
   return j!=null?clavier({cote:j},true):c.carte?rouvrir(c):fermerClavier()}
 }
-function fermerClavier(){if(cible){valider();cible=null;calculer();memoriser();geste++}choisie=pose=null;if(avantCarte){loupes.plan=avantCarte;avantCarte=null}delete document.body.dataset.clavier;$('clavier').hidden=$('carte').hidden=true;if(etat.forme&&resolu)cotes();dessiner()}
+function fermerClavier(){if(cible){valider();cible=null;calculer();memoriser();geste++}choisie=pose=null;if(avantCarte){loupes.plan=avantCarte;avantCarte=null}delete document.body.dataset.clavier;$('clavier').hidden=$('carte').hidden=true;if(etat.forme&&resolu)cotes();if(revenirA){scrollTo({top:revenirA});revenirA=0}dessiner()}
 $('k-touches').onclick=e=>{const b=e.target.closest('button');if(b)touche(b.dataset.k||b.textContent)};
 $('k-fractions').onclick=e=>{const b=e.target.closest('button');if(b){k.fr=+b.dataset.f;k.touche=true;affiche()}};
 for(const b of document.querySelectorAll('.case'))b.onclick=()=>choisir(b.dataset.c);
@@ -1281,7 +1297,7 @@ function carte(c,j){if(!porteDe(c,j))return fermerClavier();
 function carteBaie(j){if(cible){valider();cible=null;calculer();memoriser()}const b=bati?.baies[j];if(!b)return fermerClavier();choisie={baie:j};etat.mur=b.m;montrerCarte()}
 function montrerCarte(){
  pose=null;avantCarte||={...loupes.plan};onglet('plan');$('clavier').hidden=true;$('carte').hidden=false;fiche();
- if(!large.matches){document.body.style.setProperty('--k',$('carte').offsetHeight+'px');document.body.dataset.clavier='';scrollTo({top:0})}approcher();statut();memoriser()}
+ if(!large.matches){monterAuPlan();document.body.style.setProperty('--k',$('carte').offsetHeight+'px');document.body.dataset.clavier=''}approcher();statut();memoriser()}
 // Sur un petit écran, le plan grossit autour de la porte choisie : on voit son vantail et ses distances. Il reprend sa taille quand la carte se ferme.
 let avantCarte=null;
 function approcher(){loupes.plan={k:1,x:0,y:0};dessiner();const b=elue()||baieElue(),f=b?borne(44/(b.l*G.z),1,3):1;if(f<1.15)return;
@@ -1970,7 +1986,7 @@ async function demarrer(module){
   const w={postMessage:d=>port.onmessage({data:d})};await new Promise(r=>{c.port2.onmessage=e=>e.data.t==='pret'&&r();w.postMessage({t:'init',module,k:0,n:1,seul:true})});c.port2.onmessage=recevoir;equipe=[w];filtre={}}
 }
 const oeil=new IntersectionObserver(e=>{const v=e[e.length-1].isIntersecting;if(v===visible)return;visible=v;if(!v&&!envoi?.photo)for(const p of equipe)p.postMessage({t:'stop'});else if(!envoi||envoi.apercu||net<60)sale=true});oeil.observe(scene);
-const taille=new ResizeObserver(()=>{sale=true;dessiner()});taille.observe(scene);taille.observe($('p-plan'));
+const taille=new ResizeObserver(()=>{sale=true;if(!bientot)dessiner()});taille.observe(scene);taille.observe($('p-plan'));
 const tailleE=new ResizeObserver(()=>{if(etat.forme&&x&&bati)fiche()});tailleE.observe($('elev').parentNode);
 async function ouvrir(donnees){
  const d=moderne(donnees&&donnees.E?donnees:rappel()),neuf=!d;if(d){for(const c in etat)if(d[c]!=null)etat[c]=d[c];if(d.tourExt!=null)etat.tourExt=d.tourExt;
