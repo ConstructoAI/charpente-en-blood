@@ -1,0 +1,297 @@
+/// Le garage attaché dont la dalle est plus basse que le plancher de la maison. La page donne le contour de la maison sans lui : le garage est ce que
+/// celui du rez-de-chaussée a de plus. Ses murs descendent jusqu'à sa dalle et finissent à la hauteur des autres ; le mur mitoyen, dont la face
+/// du côté du garage suit la limite, reste au plancher de la maison. Sans cet enregistrement, rien d'ici ne sert.
+namespace charpente
+
+/// Rang du contour de la maison sans son garage dans la liste des niveaux, après celui du toit.
+pub const LA_MAISON: u64 = 5
+/// Ce qui annonce le garage dans les options ; viennent de combien sa dalle est plus basse, la sorte de son toit (0 : celui de la maison), puis le
+/// nombre de côtés du contour de la maison sans lui.
+const NUMERO_GARAGE: f32 = 327680.0
+const RANG_GARAGE: u64 = 28
+/// Plus bas que cela, la saisie est ignorée.
+pub const ABAISSEMENT_MAX: f32 = 96.0
+/// Une partie de mur plus courte ne reçoit pas ses deux poteaux : elle suit sa voisine.
+const PARTIE_MIN: f32 = 6.0
+
+/// De combien la dalle du garage est plus basse, et le nombre de côtés du contour de la maison sans lui. Deux zéros sans cet enregistrement.
+pub fn lire_garage(o: [f32]) -> (f32, u32) {
+    let i = RANG_GARAGE
+    while i + 5 <= o.len() {
+        if o[i] == NUMERO_GARAGE && o[i + 3] >= 3.0 && o[i + 3] < PAR_NIVEAU.to_f32() { return (if o[i + 1] > 0.0 && o[i + 1] <= ABAISSEMENT_MAX { o[i + 1] } else { 0.0 }, o[i + 3].to_u32()) }
+        i += 5
+    }
+    (0.0, 0)
+}
+
+/// La maison sans son garage, vue comme un niveau. Le long d'un bâtiment existant, ses côtés le restent.
+pub fn maison_seule(points: [f32], rez: Niveau) -> Niveau {
+    let c = cotes_nus(points)
+    let drapeaux: Vec<u32> = []
+    for i in 0..c.len() {
+        for q in rez.c { if q.butee == .Existant && meme_ligne(c[i], q) is .Some(_s) { c[i].butee = .Existant } }
+        drapeaux.push(if c[i].butee == .Existant { MUR_EXISTANT } else { 0 })
+    }
+    Niveau { c, drapeaux, source: LA_MAISON.to_u32() }
+}
+
+/// Les garages plus bas que la maison, chacun par son contour : presque toujours un seul. Aucun si un sous-sol passe dessous : leur dalle n'aurait
+/// pas de sol où s'asseoir.
+pub fn garages(niv: Vec<Niveau>, r: Reglages) -> Vec<Vec<Cote>> {
+    let aucun: Vec<Vec<Cote>> = []
+    if r.abaisse <= 0.0 || niv.len() <= LA_MAISON { return aucun }
+    if r.sous_sol && a_decouvert(niv[SOUS_SOL.to_u64()], niv[LA_MAISON].c).len() > 0 { return aucun }
+    let coins: Vec<(f32, f32)> = []
+    for q in niv[LA_MAISON].c { coins.push((q.x, q.y)) }
+    let out: Vec<Vec<Cote>> = []
+    for q in depasser(niv[0].c, coins) { out.push(q.cotes(niv[0].drapeaux)) }
+    out
+}
+
+/// Vrai si un point est dans un de ces garages.
+pub fn au_garage(g: Vec<Vec<Cote>>, x: f32, y: f32) -> bool {
+    for c in g { if dedans(c, x, y) { return true } }
+    false
+}
+
+/// Ce que couvre le plancher de la maison au rez-de-chaussée : tout le niveau, sauf les garages plus bas.
+pub fn sans_garage(niv: Vec<Niveau>, g: Vec<Vec<Cote>>) -> Niveau {
+    let i = if g.len() > 0 { LA_MAISON } else { 0 }
+    Niveau { c: niv[i].c.clone(), drapeaux: niv[i].drapeaux.clone(), source: niv[i].source }
+}
+
+/// Le contour où chercher le cœur d'un niveau : la lampe se pose sur le plancher de la maison, pas au-dessus de la dalle du garage.
+pub fn contour_habite(niv: Vec<Niveau>, r: Reglages, k: u32) -> Vec<Cote> {
+    if k == 0 && garages(niv, r).len() > 0 { niv[LA_MAISON].c.clone() } else { niv[k.to_u64()].c.clone() }
+}
+
+// ── Les murs ────────────────────────────────────────────────────────────────────────────────
+
+/// Une partie d'un mur, de `a` à `b` le long de sa face, bâtie sur le plancher de la maison ou, `bas` pouces plus bas, sur la dalle du garage. `m`
+/// et `p` se mesurent de là où elle pose : ses poteaux sont plus longs d'autant, et ses ouvertures partent de sa dalle.
+@derive(Copy)
+pub struct Partie { pub m: Mur, pub p: Plan, pub a: f32, pub b: f32, pub bas: f32 }
+
+/// Ce qu'un mur du rez-de-chaussée a dans un garage, de gauche à droite. Un mur intérieur est tout d'un bloc : il est là où est son milieu.
+fn Mur.au_garage(m: Mur, g: Vec<Vec<Cote>>) -> Vec<(f32, f32)> {
+    let l: Vec<(f32, f32)> = []
+    if m.fin0 == .Libre {
+        let (x, y) = m.c.point(m.c.long * 0.5, m.prof * 0.5)
+        if au_garage(g, x, y) { l.push((0.0, m.c.long)) }
+        return l
+    }
+    for c in g {
+        for q in c {
+            if q.butee is .Etage | .Fente || q.origine != m.no % PAR_NIVEAU { continue }
+            let s = m.c.mesurer(q.x, q.y).0
+            l.push((std.f32.max(s, 0.0), std.f32.min(s + q.long, m.c.long)))
+        }
+    }
+    l.sort_by { a, b => if a.0 < b.0 { Ordering.Less } else if a.0 > b.0 { Ordering.Greater } else { Ordering.Equal } }
+    l
+}
+
+/// La partie du mur qui va de `a` à `b`. À une limite, elle finit d'équerre, sur son propre poteau.
+fn Mur.entre(m: Mur, a: f32, b: f32) -> Mur {
+    let r = m
+    if a > 0.0 {
+        r.s0 = a
+        r.fin0 = .Libre
+    }
+    if b < m.c.long {
+        r.s1 = b
+        r.fin1 = .Libre
+    }
+    r.joints = Joints {}
+    r
+}
+
+/// Une hauteur mesurée de `d` pouces plus bas ; celle qui dit « jusqu'au dessus du mur » ne change pas.
+fn de_plus_bas(h: f32, d: f32) -> f32 { if h >= AU_DESSUS { h } else { h + d } }
+
+/// Les parties d'un mur du rez-de-chaussée qui touche à un garage, d'un bout à l'autre. Aucune pour un mur tout entier dans la maison : il se bâtit
+/// comme toujours.
+pub fn Mur.parties(m: Mur, g: Vec<Vec<Cote>>, p: Plan, d: f32) -> Vec<Partie> {
+    let out: Vec<Partie> = []
+    let l = m.au_garage(g)
+    if l.len() == 0 { return out }
+    let long = m.c.long
+    let s: f32 = 0.0
+    for q in l {
+        let a = if q.0 > s + PARTIE_MIN { q.0 } else { s }
+        let b = if q.1 < long - PARTIE_MIN { q.1 } else { long }
+        if b < a + PARTIE_MIN { continue }
+        if a > s { out.push(Partie { m: m.entre(s, a), p, a: s, b: a, bas: 0.0 }) }
+        let h = m.haut
+        let haut = Profil { h0: h.h0 + d, h1: h.h1 + d, hs: if h.s > 0.0 { h.hs + d } else { h.hs }, arret: de_plus_bas(h.arret, d), ..h }
+        out.push(Partie { m: Mur { haut, ..m.entre(a, b) }, p: Plan { poteau: p.poteau + d, ..p }, a, b, bas: d })
+        s = b
+    }
+    if out.len() > 0 && s < long { out.push(Partie { m: m.entre(s, long), p, a: s, b: long, bas: 0.0 }) }
+    out
+}
+
+/// Vrai si le mur est dans un garage à ce bout.
+fn Mur.finit_au_garage(m: Mur, g: Vec<Vec<Cote>>, arrivee: bool) -> bool {
+    for q in m.au_garage(g) { if (if arrivee { q.1 > m.c.long - PARTIE_MIN } else { q.0 < PARTIE_MIN }) { return true } }
+    false
+}
+
+/// À l'angle rentrant où un mur de la maison rencontre un mur du garage, le carré du coin revient à celui des deux qui pose dessous : il passe,
+/// l'autre bute contre lui. Autrement, un bout de mur serait au-dessus du vide, ou dans le plancher.
+pub fn regler_les_coins(mut murs: Vec<Mur>, g: Vec<Vec<Cote>>) {
+    let n = murs.len()
+    for i in 0..n {
+        let j = (i + 1) % n
+        let (a, b) = (murs[i], murs[j])
+        if !a.c.rentrant1 || !(a.fin1 is .Passe | .Bute) || !(b.fin0 is .Passe | .Bute) { continue }
+        let bas = a.finit_au_garage(g, true)
+        if bas == b.finit_au_garage(g, false) { continue }
+        let (x, y) = a.c.point(a.c.long + a.prof * 0.5, a.prof * 0.5)
+        let premier = au_garage(g, x, y) == bas
+        a.finir(true, if premier { .Passe } else { .Bute })
+        b.finir(false, if premier { .Bute } else { .Passe })
+        murs[i] = a
+        murs[j] = b
+    }
+}
+
+/// Descend les pièces d'une partie là où elle pose, leur place dans l'élévation du mur aussi. Ses poteaux se comparent à ceux du niveau : d'une autre
+/// longueur qu'eux, ils se comptent et s'achètent à part. `poteau` : la longueur de ceux du niveau.
+fn Partie.abaisser(t: Partie, mut l: Vec<Piece>, debut: u64, poteau: f32) {
+    if t.bas == 0.0 { return }
+    for i in debut..l.len() {
+        l[i].hisser(-t.bas)
+        l[i].z0 -= t.bas
+        l[i].z1 -= t.bas
+        if l[i].genre == .Poteau { l[i].a_part = if std.f32.abs(l[i].longueur - poteau) > 0.01 { 1 } else { 0 } }
+    }
+}
+
+/// Lève un mur par parties. La limite tombe entre deux poteaux, un à chacune ; le rang du haut de la sablière passe par-dessus et les lie. `m` : le mur
+/// entier ; `p` : la charpente du niveau.
+pub fn lever_par_parties(mut out: Vec<Piece>, p: Plan, m: Mur, l: Vec<Partie>, baies: [Baie], jonctions: Vec<Jonction>, etapes: [u32; 3], entailles: Vec<Entaille>, mut charges: Vec<Charge>) {
+    let tout: Vec<Piece> = []
+    for t in l {
+        // À chaque partie les charges et les poutres qui lui viennent, celles-ci mesurées d'où elle pose.
+        let ici: Vec<Charge> = []
+        for q in charges { ici.push(if q.par == m.no { Charge { poteaux: 0, a_garnir: q.a_garnir && q.b > t.m.s0 + 0.3 && q.a < t.m.s1 - 0.3, ..q } } else { q }) }
+        let poches: Vec<Entaille> = []
+        for e in entailles { if e.mur == m.no && e.b > t.m.s0 && e.a < t.m.s1 { poches.push(Entaille { z0: e.z0 + t.bas, z1: e.z1 + t.bas, ..e }) } }
+        let debut = tout.len()
+        lever_sous_charges(mut tout, t.p, t.m, baies_du_mur(baies, t.m), jonctions, etapes, poches, mut ici)
+        // D'une hauteur quelconque, un mur allongé peut avoir son dernier blocage dans la sablière : il se serre dessous.
+        if t.bas > 0.0 && !t.m.haut.actif {
+            let zp = t.p.haut_poteaux()
+            for i in debut..tout.len() {
+                let q = tout[i]
+                if q.genre == .Blocage && q.z1 > zp { tout[i] = t.m.piece(q.s0, q.s1, q.creux, q.creux + EP, zp - L4, zp, .Blocage, q.etape) }
+            }
+        }
+        t.abaisser(mut tout, debut, p.poteau)
+        for i in 0..charges.len() { if charges[i].par == m.no && charges[i].a_garnir { charges[i].poteaux += ici[i].poteaux } }
+    }
+    for q in mut charges { if q.par == m.no { q.a_garnir = false } }
+    if l.len() == 1 {
+        for q in tout { out.push(q) }
+        return
+    }
+    let dessous: Vec<f32> = []
+    for q in tout { if q.genre != .Sabliere { out.push(q) } }
+    for q in tout {
+        if q.genre != .Sabliere || m.au_rang_du_haut(q, p) { continue }
+        dessous.push(q.s0)
+        out.push(q)
+    }
+    let (a, ka, b, kb) = m.bouts(true)
+    let hauts: Vec<Piece> = []
+    if m.haut.actif { border(mut hauts, m, a, ka, b, kb, 0.0, etapes[2], p.entraxe, 0.5, dessous) } else { poser_en_liaison(mut hauts, m, a, ka, b, kb, p.haut_poteaux() + EP, etapes[2], p.entraxe, dessous) }
+    for e in entailles { if e.mur == m.no { hauts = m.evider(hauts, e.a, e.b, e.z0, e.z1) } }
+    for q in hauts { out.push(q) }
+}
+
+/// Vrai pour une pièce du second rang de la sablière, celui qui touche le dessus du mur.
+fn Mur.au_rang_du_haut(m: Mur, q: Piece, p: Plan) -> bool { std.f32.abs(q.z1 + q.monte1 * 0.5 - m.hauteur((q.s0 + q.s1) * 0.5, p.haut_murs())) < EP * 0.5 }
+
+/// Revêt un mur par parties. `l` : l'étendue de ses panneaux d'un bout à l'autre, mesurée du plancher de la maison. Ceux du garage partent de sa dalle.
+/// Rend le rang suivant.
+pub fn revetir_par_parties(mut out: Vec<Piece>, parties: Vec<Partie>, l: Vec<Pan>, baies: [Baie], rang0: u32) -> u32 {
+    let rang = rang0
+    for t in parties {
+        let trous = baies_du_mur(baies, t.m)
+        for z in l {
+            let (a, b) = (std.f32.max(z.a, t.a), std.f32.min(z.b, t.b))
+            if b - a < 0.1 { continue }
+            let v = if t.bas > 0.0 { Pan { a, b, pied: 0.0, haut: de_plus_bas(z.haut, t.bas), arret: de_plus_bas(z.arret, t.bas) } } else { Pan { a, b, ..z } }
+            let debut = out.len()
+            rang = revetir_pan(mut out, t.p, t.m.dans_la_portion(v), trous, v, rang)
+            t.abaisser(mut out, debut, 0.0)
+        }
+    }
+    rang
+}
+
+/// Les colonnes d'une poutre dessinée au-dessus d'un garage vont jusqu'à sa dalle. `debut` : la première pièce des poutres du niveau.
+pub fn allonger_les_colonnes(mut out: Vec<Piece>, debut: u64, g: Vec<Vec<Cote>>, d: f32) {
+    for i in debut..out.len() {
+        let q = out[i]
+        if !(q.genre is .Colonne | .Poteau) || !au_garage(g, (q.bas.x + q.haut.x) * 0.5, (q.bas.y + q.haut.y) * 0.5) { continue }
+        for j in 0..8u64 { if q.d[j] != INACTIF && q.n[j].z < -0.999 { q.d[j] += d } }
+        q.bas.z -= d
+        q.z0 -= d
+        q.longueur += d
+        out[i] = q
+    }
+}
+
+// ── La dalle ────────────────────────────────────────────────────────────────────────────────
+
+/// La dalle d'un garage, `d` pouces sous le plancher de la maison, et le muret sous ses murs, du terrain jusqu'à elle. `assise` : le pied des bâtiments
+/// existants au droit du plancher voisin ; `suspendu` : sans sous-sol, jusqu'où descend la fondation de la maison, le long du garage.
+pub fn daller_plus_bas(mut out: Vec<Piece>, c: Vec<Cote>, sol: f32, assise: f32, d: f32, suspendu: Option<f32>) {
+    let debut = out.len()
+    couler_dalle(mut out, c, EP_DALLE, 0)
+    for i in debut..out.len() { out[i].hisser(-d) }
+    let dessous = -d - EP_DALLE
+    // Assise dans le sol, la dalle cache son muret.
+    if dessous > sol - 0.9 { fonder(mut out, c, sol, dessous) }
+    for i in 0..c.len() {
+        if c[i].butee == .Existant { adosser(mut out, c, i, std.f32.min(sol, dessous) - 1.0, assise) }
+        // La fondation de la maison descend au moins jusque sous la dalle du garage.
+        if c[i].butee == .Etage {
+            if suspendu is .Some(z) {
+                if z < dessous + 1.0 { continue }
+                let q = mur_epais(c, i, EP_FONDATION).piece(0.0, c[i].long, -EP_FONDATION, 0.0, dessous, z, .Fondation, 0)
+                q.mur = SANS_MUR
+                out.push(q)
+            }
+        }
+    }
+}
+
+/// Ce que la page doit savoir d'un garage plus bas, pour ses surfaces de finition : pourtour extérieur et pourtour intérieur de ses murs à bâtir, aire de
+/// sa dalle, aire entre ses murs, puis longueur de sa limite avec la maison (pi et pi²).
+pub fn mesures_des_garages(g: Vec<Vec<Cote>>, ep: f32) -> Vec<f32> {
+    let t: [f32; 5] = [0.0; 5]
+    for c in g {
+        let d: Vec<f32> = []
+        for q in c { d.push(if q.butee == .Aucune { ep } else { 0.0 }) }
+        let n = c.len()
+        for i in 0..n {
+            if c[i].butee == .Etage { t[4] += c[i].long / 12.0 }
+            if c[i].butee != .Aucune { continue }
+            // Au dedans, un mur va d'un coin à l'autre ; là où la limite le continue tout droit, jusqu'à elle.
+            let (k, j) = ((i + n - 1) % n, (i + 1) % n)
+            let (p, q) = (coin_recule(c[k], d[k], c[i], d[i]), coin_recule(c[i], d[i], c[j], d[j]))
+            let s0 = if dans_le_fil(c[k], c[i]) { 0.0 } else { c[i].mesurer(p.0, p.1).0 }
+            let s1 = if dans_le_fil(c[i], c[j]) { c[i].long } else { c[i].mesurer(q.0, q.1).0 }
+            t[0] += c[i].long / 12.0
+            t[1] += (s1 - s0) / 12.0
+        }
+        t[2] += aire_de(points_de(c)) / 144.0
+        t[3] += aire_de(points_de(retrecir(c, d))) / 144.0
+    }
+    let out: Vec<f32> = []
+    for x in t { out.push(x) }
+    out
+}

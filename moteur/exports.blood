@@ -139,6 +139,7 @@ fn lire_reglages(o: [f32]) -> Reglages {
         f: Plancher { sorte: o[3].to_u32(), prof: o[4], entraxe: o[5], sens: o[11].to_u32(), portee: o[6], conduit: lire_conduit(o) },
         etages: o[9].to_u32(), niveaux: o[10].to_u32(), sens: [o[11].to_u32(), o[12].to_u32(), o[13].to_u32()],
         sous_sol: o[14] > 0.5, beton: o[15], ep_beton: o[16], hors_sol: o[17], poteaux: [o[0], o[18], o[19]],
+        abaisse: lire_garage(o).0, nombre_maison: lire_garage(o).1,
     }
 }
 
@@ -195,7 +196,7 @@ pub fn c_batir(
     let v: [f32; 6] = [x, y, haut, r.sol(), if r.sous_sol { r.cote(SOUS_SOL) } else { 0.0 }, std.f32.max(std.f32.max(r.plan.egout, r.plan.rive), 8.0) - creux]
     for i in 0..6u64 { infos[i] = v[i] }
     for k in r.ordre() {
-        let (cx, cy, d) = coeur_de(r, niv[k.to_u64()].c, l, e, k)
+        let (cx, cy, d) = coeur_de(r, contour_habite(niv, r, k), l, e, k)
         let (lx, ly) = lampe(cx, cy, d)
         let w: [f32; 6] = [r.cote(k), lx, ly, cx, cy, d]
         for i in 0..6u64 { infos[6 + k.to_u64() * 6 + i] = w[i] }
@@ -224,6 +225,31 @@ pub fn c_batir(
         }
     }
     (m.pieces.len() + dehors.len()).to_u32()
+}
+
+/// Ce qui pose sur la dalle d'un garage plus bas que la maison : quatre nombres par mur, ou partie de mur, du rez-de-chaussée, le contour puis
+/// l'intérieur ; son numéro, où elle commence, où elle finit, et de combien elle descend. Rend combien il y en a, même si la place manque : aucune
+/// sans garage plus bas, ou si un sous-sol passe dessous.
+@export("c_garage")
+pub fn c_garage(contour: [f32], pignons: [u32], cloisons: [f32], options: [f32], mut sortie: [f32]) -> u32 {
+    let r = lire_reglages(options)
+    let niv = lire_niveaux(contour, pignons, r)
+    let g = garages(niv, r)
+    let murs: Vec<Mur> = []
+    for i in 0..niv[0].c.len() { murs.push(mur_bati(niv[0].c, i, r.plan.ep)) }
+    for q in lire_cloisons(cloisons) { if q.niveau == 0 { murs.push(mur_de(q, murs.len().to_u32())) } }
+    let n: u64 = 0
+    for m in murs {
+        for t in m.parties(g, r.plan_de(0), r.abaisse) {
+            if t.bas == 0.0 { continue }
+            if (n + 1) * 4 <= sortie.len() {
+                let v: [f32; 4] = [m.no.to_f32(), t.a, t.b, t.bas]
+                for i in 0..4u64 { sortie[n * 4 + i] = v[i] }
+            }
+            n += 1
+        }
+    }
+    n.to_u32()
 }
 
 /// Les terrasses que `c_batir` bâtit pour les mêmes tableaux, et ce qui les gêne : voir MOTEUR.md. `baies`, comme pour `c_batir`, peut manquer : rien

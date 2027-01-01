@@ -2,7 +2,7 @@
 
 Le moteur bâtit de un à trois niveaux hors sol, un sous-sol de béton et un escalier par niveau. Chaque niveau peut avoir son contour : là où l'étage ne couvre pas le niveau du dessous, un toit bas s'appuie contre lui ; là où il n'y a pas de sous-sol, le rez-de-chaussée est sur dalle. Un côté peut être un mur existant.
 
-Le moteur a 45 essais en Blood, dont 29 sur des maisons tirées au hasard, et quinze séries dans Node (`node essais/moteur/tout.mjs`) ; `normes.mjs` vérifie une règle du Code par essai. Sur 1 500 maisons d'un seul niveau, croupes et noues en chevrons, il donne exactement les quantités de la version d'avant les étages (`essais/moteur/pareil.mjs`).
+Le moteur a 45 essais en Blood, dont 29 sur des maisons tirées au hasard, et dix-neuf séries dans Node (`node essais/moteur/tout.mjs`) ; `normes.mjs` vérifie une règle du Code par essai. Sur 1 500 maisons d'un seul niveau, croupes et noues en chevrons, il donne exactement les quantités de la version d'avant les étages (`essais/moteur/pareil.mjs`).
 
 ## Compiler
 
@@ -130,6 +130,17 @@ Un mur trop long pour le camion se coupe en sections (`sections.blood`), à l'ex
 - **Rang du haut de la sablière.** Il passe par-dessus les joints et se pose au chantier. Ses propres joints sont à un entraxe au moins de ceux du rang du bas (CNB 2020, 9.23.11.4. 1)).
 
 Les joints faits sont rendus par `c_batir`, à la suite des étapes dans `infos`.
+
+## Garage plus bas que la maison
+
+La dalle d'un garage attaché se coule plus bas que le plancher de la maison (`garage.blood`). Les murs du garage descendent jusqu'à elle et finissent à la hauteur des autres ; le mur mitoyen reste au plancher de la maison ; le toit ne change pas. Sans demande dans les `options`, rien ne change, à l'octet près.
+
+- **Demande.** `[327680, abaissement, 0, n, 0]` : de combien la dalle est plus basse (96 po au plus), la sorte du toit du garage (0 : celui de la maison ; rien d'autre n'est encore fait), puis le nombre de points du contour de la maison sans son garage. Ces `n` points finissent le tableau `contour`, après celui du toit, et `n` drapeaux à zéro finissent `pignons`. Le garage est ce que le contour du rez-de-chaussée a de plus que celui-là : la page le trouve d'après les pièces, et fait passer la limite par la face du mur mitoyen, du côté du garage.
+- **Rien de fait** si un sous-sol passe sous le garage : sa dalle n'aurait pas de sol où s'asseoir.
+- **Murs.** Un mur du contour qui va de la maison au garage garde son numéro et se bâtit en deux parties. À la limite, chacune finit sur son poteau ; la lisse, le rang du bas de la sablière et les panneaux s'y arrêtent, et le rang du haut passe par-dessus (CNB 2020, 9.23.11.4.). Dans un angle rentrant, le carré du coin revient au mur qui pose dessous. Un mur intérieur est tout d'un bloc, là où est son milieu.
+- **Mesures.** Les ouvertures d'un mur du garage se mesurent de sa dalle : une porte de 84 7/8 po y a son linteau plus bas d'autant. Ses poteaux sont plus longs et s'achètent à part (`a_part`). Dans `c_elevation`, ses pièces ont donc des hauteurs négatives.
+- **Béton.** La dalle du garage a la même épaisseur que celle d'une maison ; un muret monte du sol jusqu'à elle quand elle est plus haute que lui. Sans sous-sol, la fondation de la maison descend le long du garage jusque sous sa dalle.
+- **Ce que la page lit.** `c_garage` rend les murs, ou parties de murs, qui descendent ; `c_enveloppe` ajoute, après les toits, cinq nombres pour le garage.
 
 ## Murs extérieurs en 2 × 4
 
@@ -280,6 +291,7 @@ Une pièce dont `nominal` est 0 ne compte pas : `c_bois` et `c_achat_bois` la pa
 | `options`, à partir de 28 | cinq nombres par mur à hauteur propre : numéro complet du mur, hauteur au départ, à l'arrivée, place de la pointe (0 : il n'y en a pas), hauteur de la pointe. Le départ est celui du côté dans le contour, ou celui du mur intérieur. La dernière saisie valable d'un mur l'emporte |
 | `baies`, 5 par ouverture | mur (numéro complet), début, fin, hauteur de l'appui (0 pour une porte), dessous du linteau (0 : à la hauteur d'usage) |
 | `options`, à partir de 28 | des enregistrements de cinq nombres, dans n'importe quel ordre, selon leur premier : un numéro de mur, pour sa hauteur propre (`hauteurs.blood`) ; 65536 + numéro de mur, pour une poutre dessinée : hauteur de la poutre ; écart permis entre deux colonnes, d'axe en axe (0 : des colonnes aux bouts seulement) ; colonne (0 tube d'acier de 3 po, 1 bois de 5 1/2 po, 2 des 2 × 6 assemblés) ; 0 ; 196608 + numéro de mur, pour ses joints saisis, et 197632, pour la longueur des sections (voir « Murs préfabriqués »). Ou 262144, pour l'ouverture centrale des poutrelles ajourées : sa largeur (0 : aucune ; 6 à 48 po, sinon 24), puis trois 0. Sans cet enregistrement, 24 po |
+| `options`, pour un garage plus bas | `327680`, abaissement, 0, nombre de points du contour de la maison sans lui, 0 : voir « Garage plus bas que la maison ». Ce contour finit le tableau `contour`, et autant de zéros finissent `pignons` |
 | `options`, pour les terrasses | cinq enregistrements par terrasse, de premier nombre 131072 + 16 × rang + r : voir « Terrasses et galeries » |
 | `cloisons`, 7 par mur intérieur | x0, y0, x1, y1, dans l'axe ; profondeur des poteaux, ou largeur de la poutre ; 0 cloison, 1 mur porteur, 2 poutre sur colonnes ; niveau |
 | `escaliers`, 11 par escalier | niveau de départ, x, y, sens (0 est, 1 nord, 2 ouest, 3 sud), forme (0 droit, 1 quart tournant, 2 demi-tour), 1 si la largeur va à gauche, largeur, giron, contremarches et contremarches avant le palier (0 : au calcul), espace entre les volées |
@@ -309,6 +321,8 @@ Deux coins qui se suivent ne doivent pas être confondus : un côté de longueur
 | `c_fermes(contour, pignons, options, sortie)` | les fermes régulières et de pignon seulement ; 7 nombres par ferme : portée, 1 si pignon, numéro du toit, puis x0, y0, x1, y1, à la face extérieure des appuis |
 | `c_enveloppe(contour, pignons, baies, options, sortie)` | rend le nombre de toits. 10 nombres pour chacun des 4 niveaux, puis 12 par toit, à partir de 40 |
 | … par niveau | pourtours extérieur et intérieur (pi) ; aire hors tout, aire entre les murs, ouvertures, béton d'une face (pi²) ; béton des murs (pi³) ; aire en porte-à-faux au-delà du niveau du dessous (pi²) ; pourtours extérieur et intérieur des murs à bâtir (pi) |
+| … pour un garage plus bas | après les toits, cinq nombres : pourtours extérieur et intérieur de ses murs à bâtir (pi) ; aire de sa dalle, aire entre ses murs (pi²) ; longueur de sa limite avec la maison (pi) |
+| `c_garage(contour, pignons, cloisons, options, sortie)` | quatre nombres par mur du rez-de-chaussée, ou partie de mur, qui pose sur la dalle d'un garage plus bas : numéro, début, fin, abaissement. Rend leur nombre, même s'il dépasse la place |
 | … par toit | niveau ; aire en pente avec ses avant-toits, soffite, triangles de pignon et murs rampants, plafond entre les murs (pi²) ; faîtes, arêtiers, noues, égouts, rives, solins (pi) ; aire en pente dont la charpente est en chevrons (pi²), 0 quand tout est en fermes |
 | `c_sous_toit(contour, pignons, cloisons, options, niveau, sortie)` | cinq nombres par mur du niveau, le contour puis l'intérieur, disposés comme les hauteurs des `options` : le profil qui monte juste sous la charpente du toit. Mur de pignon : le dessus de la ferme de pignon, abaissée sous les traverses de rive. Bout d'appentis : le dessous du chevron. Toit d'un seul versant : le profil que le mur prend de lui-même ; pour un mur intérieur, comme sous un appentis, celui qui touche le dessous des chevrons. Ailleurs, la hauteur du niveau. Rend le nombre de murs |
 | `c_elevation(pieces, mur, sortie)` | les pièces d'un mur vu de l'extérieur, neuf nombres chacune : genre, place au bout gauche et au bout droit, pied et tête au bout gauche, retrait, longueur de coupe, pied et tête au bout droit. Avec le numéro d'une terrasse, ses pièces vues de devant ; le retrait est alors leur distance au mur |
@@ -417,7 +431,8 @@ Chaque point est suivi de l'œil vers la lumière. Les lignes sont réparties pa
 - Une poutre dessinée dans un mur du contour s'y superpose à l'image ; `c_charges` la dit mal placée. Deux poutres dessinées qui se croisent se traversent. Une porte trop haute sous une poutre profonde n'est pas signalée par le moteur, ni une poutre posée au-dessus d'une ouverture.
 - Deux charges à 2 ou 3 po l'une de l'autre se disputent la place de leurs blocs, devant un mur oblique ou au bout d'une poutre : le plancher reste en partie creux sous l'une d'elles (environ 1 charge sur 30 000 avec des murs en 2 × 6, 1 sur 12 000 en 2 × 4).
 - Une poutre d'office finit d'équerre : contre un mur oblique du contour, son coin mord d'environ 1/2 po dans la sablière ou dans un poteau.
-- Au-dessus d'un sous-sol partiel, la dalle du reste de la maison, un garage d'ordinaire, est dessinée à la hauteur du plancher ; au chantier, elle est plus basse.
+- Au-dessus d'un sous-sol partiel, la dalle du reste de la maison, un garage d'ordinaire, est à la hauteur du plancher tant que la page ne demande pas un garage plus bas.
+- Un garage plus bas a le toit de la maison : pas de toit à lui, plus bas. Ses marches vers la maison ne sont pas bâties. Un mur intérieur qui traverse la limite suit son milieu, d'un seul tenant.
 - Dans un mur de béton de 8 po, le bout d'une poutre, dessinée ou d'office, mord de 1 po dans la lisse d'assise, qui s'entaille au chantier : la lisse reste d'un seul morceau.
 - Une ligne d'appui qui passe entre 6 1/2 et 15 1/2 po d'une trémie ne sert pas aux poutrelles que celle-ci coupe : si leur portée l'exige, elles en demandent une autre (environ 1 plancher à escalier sur 100).
 - Le long d'une ligne d'appui, le nez d'une marche peut entamer une colonne de moins d'un pouce (environ 1 cage sur 200).
