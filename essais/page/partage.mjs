@@ -25,6 +25,8 @@ const louche=await r.evaluate(()=>Partage.lien({nom:'<img src=x onerror="window.
  lien=(de,maj,long,nom="Cottage")=>s.evaluate(([de,maj,l,nom])=>Partage.lien({nom,de,maj,plan:{forme:{d:[0,1,2,3],l0:[l,288,l,288],v:[l,288,null,null]}}}),[de,maj,long,nom]),
  recevoir=async u=>{await s.evaluate(h=>{location.hash=h},u.slice(u.indexOf("#")));await s.waitForTimeout(900);return plat(await s.textContent("#avis span"))},t0=Date.now();
  const un_=await recevoir(await lien("pessai1",t0-9e6,384));verifier("premier envoi : rien à remplacer",/Il est gardé/.test(un_)&&!await s.isVisible("#avis .bouton"));
+ // Renvoyée telle quelle, une version reçue garde sa date à elle, pas celle de son arrivée ici.
+ const date=await s.evaluate(async()=>{const f=Partage.lien,clic=q=>document.querySelector(q).click();let m;Partage.lien=d=>{m=d.maj;return f(d)};clic("#projet");clic("#pr-liste .plus");clic('[data-a="envoi"]');await new Promise(r=>setTimeout(r,300));Partage.lien=f;clic("#pr-fermer");return m});verifier("renvoyée telle quelle, elle garde sa date",date===t0-9e6);
  const deux=await recevoir(await lien("pessai1",t0-8e6,400));verifier("deuxième version reconnue : "+deux,/version plus ancienne, reçue le/.test(deux)&&await s.isVisible("#avis .bouton"));verifier("rien n'est remplacé d'office",(await noms()).join()==="Cottage,Cottage (2)");await s.screenshot({path:"lien-version.png"});
  await s.tap("#avis .bouton");await s.waitForTimeout(200);verifier("la nouvelle prend la place et le nom",(await noms()).join()==="Cottage"&&/33\D{1,4}4/.test(await s.textContent("#cotes"))&&await s.textContent("#p-nom")==="Cottage");
  await s.tap("#avis .bouton");await s.waitForTimeout(200);verifier("« Annuler » rend les deux",(await noms()).join()==="Cottage,Cottage (2)");
