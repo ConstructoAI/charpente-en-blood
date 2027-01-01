@@ -352,7 +352,7 @@ function statut(){
  else if(!etat.forme)s.textContent=ouvert?'Continuez le contour, ou fermez la forme.':photo_()?'Tracez le contour de la maison par-dessus la photo.':'Exemple en 3D : une maison de 32 × 24 pi.';
  else if(fautes.length){s.className='faux';const e=fautes[0];s.textContent=e.type==='fermeture'?`Le contour ne ferme pas : écart de ${D.pieds(Math.abs(e.sp-e.sm))}.`:phrase(e)}
  else if(pieceElue())s.textContent='Donnez un nom à cette pièce, ou touchez-en une autre.';
- else if(terElue()&&(m==='contour'||m==='cloisons'))s.textContent=`${terElue().nom} ${terElue().no} : ${m==='contour'?`glissez-${terElue().k?'le':'la'} le long de son mur, ou `:''}touchez une mesure. Ses réglages sont dans la fiche, plus bas.`;
+ else if(terElue()&&(m==='contour'||m==='cloisons'))s.textContent=`${terElue().nom} ${terElue().no} : ${m==='contour'?`glissez-${terElue().k?'le':'la'} le long de son mur, ou `:''}touchez une mesure. Ses réglages sont plus bas.`;
  else if(baieElue())s.textContent=`${nomBaie(baieElue())} du mur ${D.lettre(baieElue().m)} : touchez la mesure à changer.`;
  else if(m==='cloisons')s.textContent=pose?`Touchez le mur où va ${pose==='libre'?'l’ouverture':'la porte'}.`:elue()?`Faites glisser ${sansPorte(elue())?'l’ouverture':'la porte'}, ou touchez une distance.`:manie!=null&&etat.mur===bati.n+manie?'Tirez un bout pour l’étirer, le milieu pour le déplacer.':bati.Z.length?'Touchez un mur pour le déplacer, une pièce pour la nommer, ou tracez un autre mur.':'Tracez un mur intérieur, d’un bord à l’autre.';
  else if(m==='poutrelles')s.textContent=`${nf(bati.poutrelles.length)} poutrelles${ditDoubles([etat.niv])}. La plus longue : ${D.pieds(Math.max(0,...bati.poutrelles.map(p=>p[2]-p[1])))}.`;
@@ -1689,7 +1689,8 @@ function numerosTer(pt,w,h,petit,cotes_,bas){
   raye=(p,q)=>Array.from({length:15},(_,i)=>(i+1)/16).filter(f=>{const x=p[0]+(q[0]-p[0])*f,y=p[1]+(q[1]-p[1])*f;return pris.some(B=>x>B[0]-2&&x<B[2]+2&&y>B[1]-2&&y<B[3]+2)}).length;
  for(const T of tersVues()){if(T.k!==etat.niv)continue;const elu_=T===terElue();if(petit&&!elu_)continue;const P=(s,d)=>pt([T.ox+T.ux*s+T.uy*d,T.oy+T.uy*s-T.ux*d]),s_=f=>T.a+(T.b-T.a)*f;
   const c=placer([.5,.16,.84,.32,.68].flatMap(f=>[.66,.45,.84].map(g=>P(s_(f),T.prof*g))),24,22),g=el('g',{class:'numero ter'+(elu_?' elu':''),'data-ter':T.j,style:'cursor:pointer'});g.append(el('rect',{x:c[0]-12,y:c[1]-11,width:24,height:22}),el('text',{x:c[0],y:c[1]+4.8,'text-anchor':'middle'},T.no));
-  if(elu_&&cotes_&&!petit){const o=17/G.z,gauche=T.esc?.cote===3?T.a-o:T.b+o,da=[o*1.5,T.prof,T.prof/2].map(d=>[raye(P(0,d),P(T.a,d)),d]).sort((a,b)=>a[0]-b[0])[0][1];
+  if(elu_&&cotes_&&!petit){const o=17/G.z,gauche=T.esc?.cote===3?T.a-o:T.b+o,da=[o*1.5,T.prof,T.prof/2].map(d=>[raye(P(0,d),P(T.a,d)),d]).sort((a,b)=>a[0]-b[0])[0][1],E=(T.esc?.coins||[]).map(c=>pt(c));
+   if(E.length)pris.push([Math.min,Math.max].flatMap(f=>[0,1].map(i=>f(...E.map(c=>c[i])))));
    for(const[champ,p,q,v]of[['p',P(gauche,0),P(gauche,T.prof),T.src.p],['l',P(T.a,T.prof+o),P(T.b,T.prof+o),T.src.l],...(T.src.a>6?[['a',P(0,da),P(T.a,da),T.src.a]]:[])]){
     const vu=cible?.ter===T.j&&cible.champ===champ,t=D.plan(vu&&k.touche?saisie():v),l=t.length*7.7+12,u=placer([.5,.3,.7,.12,.88,1.2,-.2].map(f=>[p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f]),l,26),b=el('g',{'data-ter':T.j,'data-champ':champ,style:'cursor:pointer'});
     b.append(el('line',{class:'jauge',x1:p[0],y1:p[1],x2:q[0],y2:q[1]}),el('rect',{class:vu?'cote vise':'cote',x:u[0]-l/2,y:u[1]-13,width:l,height:26,rx:5}),el('text',{x:u[0],y:u[1]+6,'text-anchor':'middle'},t));svg.append(b)}}
