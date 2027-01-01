@@ -82,15 +82,15 @@ function equerre(C){
   return s?[r,s]:[r]}
 
 // Tout ce qu'il faut marquer au plancher d'un niveau. `pts` : les coins du contour, dans le sens antihoraire ; `noms` : la lettre de chaque côté ;
-// `estimes` : les côtés dont la longueur vient encore du dessin ; `cloisons`, `baies`, `portes` : les murs intérieurs et les ouvertures tels que
+// `estimes` : les côtés dont la longueur vient encore du dessin ; `existants` : ceux où l'on s'appuie à un bâtiment déjà là ; `cloisons`, `baies`, `portes` : les murs intérieurs et les ouvertures tels que
 // placés par le module, mesurés du départ de leur mur, qui est son coin gauche vu de l'extérieur ; `trous` : les trémies de CE plancher ;
 // `emprise` et `corps` : la place au sol de l'escalier qui monte, ses volées et son palier ; `fixes` : pour chacun des deux, le côté d'où chaque
 // distance a été saisie ; `semelles` : le centre de chacune, ses dimensions et si sa place est sûre. `approche` : au moins une mesure vient encore du dessin.
-function relever({pts,noms,estimes=[],cloisons=[],baies=[],portes=[],trous=[],emprise=null,corps=[],fixes=[],semelles=[]}){
+function relever({pts,noms,estimes=[],existants=[],cloisons=[],baies=[],portes=[],trous=[],emprise=null,corps=[],fixes=[],semelles=[]}){
   const C=cotes(pts,noms),sur=u=>!C.some(c=>estimes[c.i]&&!equerre_(c,u)),murs=cloisons.filter(z=>z.ok).map(z=>murInterieur(C,z,portes,cloisons,sur)),tremies=trous.map(t=>rectangle(C,t,sur,fixes[0])),escalier=emprise?rectangle(C,emprise,sur,fixes[1],corps):null,lignes=parLignes(C,semelles,sur);
   return{pts,murs,tremies,escalier,semelles:lignes,equerre:equerre(C),
     approche:estimes.some(Boolean)||[...murs.flatMap(w=>[w.longueur,w.pres,w.loin,...w.libres,...w.bouts,w.biais&&{fixe:false}]),...[...tremies,escalier].flatMap(t=>t?.mesures),...lignes.flatMap(s=>[s.a,...s.b])].some(m=>m&&!m.fixe),
-    cotes:C.map(c=>({...c,estime:!!estimes[c.i],baies:baies.filter(b=>b.i===c.i&&!b.hors).sort((a,b)=>a.a-b.a).map(b=>({sorte:b.sorte||'Ouverture',vitre:b.bas>0,g:b.a,c:b.a+b.l/2,d:b.a+b.l,l:b.l,h:b.tete-b.bas}))}))}}
+    cotes:C.map(c=>({...c,estime:!!estimes[c.i],existant:!!existants[c.i],baies:baies.filter(b=>b.i===c.i&&!b.hors).sort((a,b)=>a.a-b.a).map(b=>({sorte:b.sorte||'Ouverture',vitre:b.bas>0,g:b.a,c:b.a+b.l/2,d:b.a+b.l,l:b.l,h:b.tete-b.bas}))}))}}
 
 const api={relever,equerre,cotes,tirer,mesurer,dansBoite,fixe};
 if(typeof module!=='undefined')module.exports=api;else racine.Implantation=api;
