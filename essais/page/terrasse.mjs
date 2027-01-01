@@ -14,6 +14,8 @@ await mur("A");const porte=(await plan()).niveaux[0].baies?.filter(b=>b.m===0&&!
 verifier("12 pi sur 10, dans le mur",q.l===144&&q.p===120&&q.a>=0&&q.a+q.l<=432,JSON.stringify(q));verifier("la fiche la montre",/^Terrasse T1, 12 pi × 10 pi$/.test(await p.textContent("#m-titre"))&&await p.isVisible("#m-terrasse")&&!await p.isVisible("#ajouts"));
 verifier("aucun reproche",!(await p.textContent("#t-alerte"))&&!(await p.textContent("#t-avis")),await p.textContent("#t-alerte"),await p.textContent("#t-avis"));
 console.log(await p.textContent("#t-note"));
+// Une porte touchée sur le même mur : la fiche passe de la terrasse au mur.
+{const n=(await plan()).niveaux[0].baies?.findIndex(b=>b.m===0&&!b.bas)??-1;if(n>=0){await p.locator(`#plan [data-baie="${n}"]`).first().click({force:true});await p.waitForTimeout(250);verifier("une porte touchée laisse la terrasse",await p.isVisible("#carte")&&/^Mur A/.test(await p.textContent("#m-titre")),await p.textContent("#m-titre"));await p.keyboard.press("Escape");await p.waitForTimeout(150)}await T('#lettres [data-ter="0"]')}
 // Les réglages : une valeur choisie s'enregistre, « Auto » s'efface.
 await saisir('#t-cotes [data-h="l"]',"16");await saisir('#t-cotes [data-h="p"]',"12");q=(await ter())[0];verifier("16 pi sur 12",q.l===192&&q.p===144,JSON.stringify(q));
 await T('#t-g [data-x="42"]');await T('#t-ap [data-x="1"]');await T('#t-esc [data-x="2"]');q=(await ter())[0];verifier("garde-corps de 42 po, béton, escalier à gauche",q.g===42&&q.ap===1&&q.esc===2,JSON.stringify(q));
@@ -33,7 +35,7 @@ const corps=()=>p.evaluate(()=>[...document.querySelectorAll("#q-corps tr")].map
 await T('#s-t [data-x="1"]');await T('#lettres [data-ter="0"]');await T("#t-retirer");const c0=await corps(),a0=await achat();await mur("A");await T('#ajouts [data-t="terrasse"]');await p.waitForTimeout(200);
 {const c=(await corps()).split("\n"),i=c.findIndex(l=>/^Terrasse T1/.test(l)),t=c.slice(i+1),r=n=>t.find(l=>l.startsWith(n))?.split("|").slice(1,3).join(" "),a=await achat();
  verifier("quantités comptées à la main",r("Platelage")==="21 256"&&r("Lambourde et solives")==="11 109"&&r("Plis des poutres")==="2 24"&&r("Pieux vissés")==="3 ",[r("Platelage"),r("Lambourde et solives"),r("Plis des poutres"),r("Pieux vissés")].join(" ; "));
- verifier("à commander",/2 × 10 × 12 pi\|2\|3/.test(a)&&/Étrier à solive 2 × 8\|10\|10/.test(a)&&/Pieu vissé\|3\|3/.test(a));
+ verifier("à commander",/2 × 10 × 12 pi traité\|2\|3/.test(a)&&/Étrier à solive 2 × 8\|10\|10/.test(a)&&/Pieu vissé\|3\|3/.test(a));
  const sansT=a.split("\n"),d=sansT.findIndex(l=>l.startsWith("Terrasse T1")),f=sansT.findIndex((l,i)=>i>d&&!l.includes("|"));verifier("le reste de la commande ne bouge pas",[...sansT.slice(0,d),...sansT.slice(f)].join("\n")===a0);
  verifier("le reste des quantités ne bouge pas",c.filter((_,j)=>j<i||j>i+c.slice(i).findIndex(l=>l.startsWith("Total"))).join("\n")===c0);}
 // Glisser la terrasse le long de son mur : au doigt après un bref appui, à la souris tout de suite. Elle s'arrête au coin, et Annuler la ramène.
@@ -69,6 +71,9 @@ await T('#b-n [data-x="2"]');if(await p.isVisible("#avis .fermer"))await T("#avi
 // Une porte d'étage qui n'ouvre sur rien se signale ; le balcon posé devant la règle.
 await T('#ajouts [data-t="patio"]');verifier("porte d'étage sans balcon",(await code()).some(l=>/^Porte du 2e étage, mur C.*9\.8\.8\.1\. 3\)/.test(l.t)),(await code()).map(l=>l.t).join(" | "));await mur("C");await T('#ajouts [data-t="terrasse"]');verifier("avec un balcon, plus rien",!(await code()).some(l=>/^Porte/.test(l.t)),(await code()).map(l=>l.t).join(" | "));
 const B=(await ter(1))?.[0];verifier("balcon de 8 pi sur 5",B?.l===96&&B?.p===60&&/^Balcon T2/.test(await p.textContent("#m-titre")),await p.textContent("#m-titre"));
+// Un mur reculé de 25 pi emporte le balcon : la page le dit, et « Annuler » le ramène.
+await p.evaluate(()=>document.querySelectorAll("#cotes button")[1].click());await p.waitForTimeout(150);await saisir('#k-recul [data-s="1"]',"25");if(await p.isVisible("#clavier"))await T("#k-fermer");{const a=(await p.textContent("#avis span")).replace(/\u00a0/g," ");verifier("un balcon perdu se dit",!(await ter(1))&&/un balcon étai.* retirés?\. « Annuler »/i.test(a),a)}
+await haut();await T('#z-retour [data-r="-1"]');verifier("et Annuler le ramène",JSON.stringify((await ter(1))?.[0])===JSON.stringify(B),JSON.stringify(await ter(1)));
 await haut();await p.screenshot({path:`terrasse-${w}-etage.png`});await T('#n-plan [data-n="0"]');await p.screenshot({path:`terrasse-${w}-plan.png`});
 // Le lien, ouvert ailleurs.
 await haut();await T("#projet");await T("#pr-liste .plus");await T('[data-a="envoi"]');await p.waitForTimeout(300);const envoi=w<900?await p.evaluate(()=>__envois.pop()):{url:await p.evaluate(()=>navigator.clipboard.readText())},t0=await ter(0),t1=await ter(1);

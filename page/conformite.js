@@ -197,7 +197,8 @@ const REGLES=[
  // ── Énergie ──
  function energie(d,pt){const L=isolants(d,true);if(!d.chauffe||!d.logement||!L.length)return;const ou=d.dj?`à ${d.ville}, ${nf(d.dj)} degrés-jours`:d.autre?'degrés-jours à demander, jugé pour moins de 6 000':'sans municipalité, zone de moins de 6 000 degrés-jours',f='FT-9.36. -01';
   pt(ENERGIE,'isolation','voir','Isolation',ou,`au moins, en tout : ${L.join(', ')}${d.gros===6&&d.niveaux.some(n=>!n.ss)?` ; sur des poteaux aux ${d.E} po, un isolant continu de ${R(d.E<mm(600)?.7:.53)} au moins en plus des nattes`:''}`,d.beton||d.dalle?'9.36.2.5. 16), tableaux 9.36.2.6.-A et 9.36.2.8.-A (Québec)':'9.36.2.5. 16) et tableau 9.36.2.6.-A (Québec)',f);
-  if(d.murs){const q=d.perce/d.murs;pt(ENERGIE,'percees',q<=.3?'ok':d.existant?'voir':'faux','Portes et fenêtres',`${nf(q*100)} % de l’aire des murs${d.existant?', partie neuve seulement':''}`,`30 % au plus${q>.3&&d.existant?' pour le bâtiment entier, sauf pour un agrandissement de 10 m² ou moins':''}, sans compter les portes de garage`,`9.36.2.7. 9)${q>.3&&d.existant?' et 11)':''} (Québec)`,f)}},
+  // La limite vaut pour le bâtiment entier : un niveau seul peut la dépasser.
+  if(d.murs&&d.tout){const q=d.perce/d.murs;pt(ENERGIE,'percees',q<=.3?'ok':d.existant?'voir':'faux','Portes et fenêtres',`${nf(q*100)} % de l’aire des murs${d.existant?', partie neuve seulement':''}`,`30 % au plus${q>.3&&d.existant?' pour le bâtiment entier, sauf pour un agrandissement de 10 m² ou moins':''}, sans compter les portes de garage`,`9.36.2.7. 9)${q>.3&&d.existant?' et 11)':''} (Québec)`,f)}},
  // ── Terrain ──
  function voisin(d,pt){const F=[...new Set(d.facades.filter(f=>f.percee).map(f=>f.mur))].sort();if(!F.length)return;pt(TERRAIN,'voisin','voir','Distance aux limites du terrain',`${F.length>1?'façades percées':'façade percée'} ${liste(F)}`,`à moins de ${minip(1200)} d’une limite, aucune fenêtre et un mur qui résiste 45 minutes au feu ; plus loin, la surface permise croît avec la distance ; pour un mur mitoyen, une séparation coupe-feu d’une heure, de la semelle au toit`,'9.10.11.2., 9.10.15.4. et 9.10.15.5.','FT-9.10.14./9.10.15. -01')}
 ];
@@ -229,7 +230,7 @@ function chantier(d){const E=[],etape=(titre,L)=>{L=L.filter(Boolean);if(L.lengt
  etape('Murs',[...hors.filter(n=>n.poteaux).map(n=>li(`${d.niveaux.length>1?Maj(n.nom):'Contour'} : ${nf(n.poteaux.n)} poteaux de 2 × ${n.poteaux.g} ${d.niveaux.length>1?'au contour, ':''}aux ${d.E} po.`,'tableau 9.23.10.1.')),
   hors.some(n=>n.linteaux.n)&&li(`${nf(hors.reduce((s,n)=>s+n.linteaux.n,0))} linteaux de mur porteur, sur des poteaux jumelés ; triplés au-delà de ${maxip(3000)}.`,'9.23.10.6. et 9.23.12.3.'),
   d.poutres.length&&li(`${d.poutres.length>1?`${d.poutres.length} poutres`:'Une poutre'} : ${mini(89)} d’appui au moins à chaque bout.`,'9.23.8.1.'),
-  li(`Panneaux de 7/16 po cloués aux 6 po sur les rives et aux 12 po ailleurs${d.sa>.7?' ; clouage plus serré des panneaux contreventés en zone sismique':''}.`,d.sa>.7?'tableaux 9.23.3.5.-A et -B':'tableau 9.23.3.5.-A'),
+  hors.length&&li(`Panneaux de 7/16 po cloués aux 6 po sur les rives et aux 12 po ailleurs${d.sa>.7?' ; clouage plus serré des panneaux contreventés en zone sismique':''}.`,d.sa>.7?'tableaux 9.23.3.5.-A et -B':'tableau 9.23.3.5.-A'),
   d.facades.some(f=>f.exige)&&li(`Panneaux contreventés en zone sismique : ${liste([...new Set(d.facades.filter(f=>f.exige).map(f=>`${nf(f.exige*100)} %`))].sort())} au moins de la longueur des façades, en bouts de ${mini(750)} ou plus.`,'tableau 9.23.13.5.'),
   d.logement&&hors.some(n=>n.pieces.some(p=>!p.garage&&p.baies.some(exterieure)))&&li(`Portes extérieures : ${hors.some(n=>n.pieces.some(p=>p.baies.some(o=>o.sorte==='patio')))?'verre trempé, feuilleté ou armé dans la porte-patio ; ':''}un judas ou une vitre claire à l’entrée principale.`,'9.6.1.4. et 9.7.2.1.'),
   C&&li(`${C} fenêtre${s_(C)} de chambre : ouverte${s_(C)}, ${C>1?'chacune dégage':'elle dégage'} 0,35 m² (3,8 pi²) et 15 po au moins dans les deux sens.`,'9.9.10.1.'),
@@ -261,7 +262,8 @@ function sujetDe({t,a}){for(const[r,theme,fiche]of SUJETS)if(r.test(a))return{th
 function correction(d,c){const A=[...d.niveaux.flatMap(n=>[...(n.poteaux?[n.poteaux.max]:[]),...n.porteurs.map(o=>o.max)])].filter(Boolean),b=d.beton;
  if(/9\.23\.10\.1/.test(c.a)&&c.g===2){const v=Math.min(...A);return d.E>v&&!/ne suffisent pas/.test(c.t)?{cle:'E',v,dit:`poteaux aux ${v} po`}:null}
  if(/9\.15\.4\.2/.test(c.a)&&c.g===2&&b&&b.ep<10&&b.retenue<=b.max10+.01)return{cle:'ep',v:10,dit:'murs de 10 po'};
- if(/9\.8\.2\.1/.test(c.a)){const n=d.niveaux.find(n=>n.esc&&n.esc.large<35.5&&c.t.startsWith(`Escalier de ${D.pouces(n.esc.large)}`));return n?{cle:'large',k:n.k,v:36,dit:'escalier de 36 po'}:null}
+ // Deux escaliers ont souvent la même largeur : le constat dit alors lequel.
+ if(/9\.8\.2\.1/.test(c.a)){const E=d.niveaux.filter(n=>n.esc&&n.esc.large<35.5&&c.t.startsWith(`Escalier de ${D.pouces(n.esc.large)}`)),n=E.find(n=>c.t.includes(`, du ${n.nom} au ${n.esc.vers} :`))||E[0];return n?{cle:'large',k:n.k,v:36,dit:'escalier de 36 po'}:null}
  if(/9\.26\.3\.1/.test(c.a)){const p=d.toit?.pentes.find(p=>p<4&&c.t.includes(`${nf(p,p%1?1:0)}/12`));return p==null?null:{cle:'pente',de:p,v:4,dit:'pente de 4/12'}}
  return null}
 
@@ -282,14 +284,13 @@ function dessiner(d,p,o){const{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,BLE
   X=[9,121,247,401,459].map(x=>x+M),w=[104,118,146,50,81];const de=C.partie?', '+C.partie:'';let nom='Conformité au Code'+de,y=entete(d,p,nom,C.bilan);
  const note=(t,s=9.5)=>{for(const l of couper(t,W,s)){if(y>742)y=entete(d,p,nom+' (suite)','');p.texte(M,y,l,{t:s,c:GRIS});y+=s*1.3}},
   tete=t=>{y+=17;p.texte(M,y,t,{t:13,g:true});y+=12;['Point','Plan','Exigence','Résultat','Article et fiche'].forEach((c,i)=>p.texte(X[i],y,c,{t:8,c:GRIS}));y+=4};
- note(LIMITES.join(' '));
+ note(LIMITES.join(' ')+' Les fiches techniques de GCR sont citées par leur numéro ; ni GCR ni la RBQ n’ont vérifié ce relevé ou ce plan.');y+=3;note(C.neige);
  for(const g of groupes(C.liste)){g.points.forEach((q,i)=>{const[dit,c,bord]=RENDU[q.etat],gras=q.etat==='faux',n=q.quoi?[couper(Maj(q.quoi),w[0],8.5,true),couper(Maj(q.plan),w[1],8.5),couper(Maj(q.exige),w[2],8.5)]:[couper(q.dit,X[3]-X[0]-8,8.5,gras)],
    a=[...couper(Maj(q.article),w[4],7.5),...(q.fiche?couper('GCR '+q.fiche,w[4],7.5):[])],h=Math.max(...n.map(l=>l.length*10),a.length*9)+6;
    if(!i){if(y+h+40>742)y=entete(d,p,nom+' (suite)','');tete(g.titre)}else if(y+h>744){p.trait(M,y,L_,y,{e:.4,c:FILET});y=entete(d,p,nom+' (suite)','');tete(g.titre+' (suite)')}
    p.trait(M,y,L_,y,{e:.4,c:FILET}).rect(M,y+2.5,2.6,h-5,{f:bord,c:null});
    n.forEach((L,k)=>L.forEach((l,j)=>p.texte(X[k],y+11+j*10,l,{t:8.5,g:!k&&(!!q.quoi||gras),c:gras&&!k?ROUGE:'#000000'})));p.texte(X[3],y+11,dit,{t:8.5,g:q.etat!=='ok',c});a.forEach((l,j)=>p.texte(X[4],y+10.5+j*9,l,{t:7.5,c:GRIS}));y+=h});
   p.trait(M,y,L_,y,{e:.4,c:FILET})}
- y+=14;note(C.neige);
  if(!C.etapes.length)return;
  nom='À vérifier au chantier'+de;y=entete(d,p,nom,d.sousCommande)+2;note('Quantités tirées du plan. Cochez ce que vous avez vu en place ; les inspections de la municipalité et du plan de garantie gardent leur propre liste.');
  for(const e of C.etapes)e.lignes.forEach((l,i)=>{const T=couper(l.dit,374,9.5),a=[...couper(Maj(l.article),134,7.5),...(l.fiche?['Fiche GCR '+l.fiche]:[])],h=Math.max(T.length*12,a.length*9.2)+6.5,
