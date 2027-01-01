@@ -1,5 +1,6 @@
 // La page : gestes, cotes, fiches et affichage. Tous les calculs de charpente viennent du module Blood.
-{
+// Une fonction, pas un simple bloc : avant iOS 17.4, les fonctions déclarées dans un bloc n'en voient pas les constantes.
+(()=>{
 const $=i=>document.getElementById(i),D=window.Dessin,scene=$('scene'),svg=$('plan');
 const nf=(v,d=0)=>new Intl.NumberFormat('fr-CA',{maximumFractionDigits:d,minimumFractionDigits:d}).format(v);
 const borne=(v,a,b)=>Math.min(b,Math.max(a,v)),liste=t=>t.length<2?t.join(''):t.slice(0,-1).join(', ')+' et '+t[t.length-1];
@@ -286,13 +287,18 @@ let traine=null;
 svg.addEventListener('pointerdown',e=>{if(mode()!=='escalier'||!bati?.ici.esc||e.button||pince.plan||resolu.erreurs.length||!e.target.closest('[data-esc]'))return;e.preventDefault();svg.setPointerCapture(e.pointerId);const E=bati.ici.esc,b=E.emprise;traine={id:e.pointerId,p:point(e),c:E.c.slice(),t:[b.x1-b.x0,b.y1-b.y0],e:E.src,bouge:false}});
 svg.addEventListener('pointermove',e=>{if(!traine||e.pointerId!==traine.id)return;const p=point(e),d=[p[0]-traine.p[0],p[1]-traine.p[1]];if(!traine.bouge&&Math.hypot(...d)<6)return;traine.bouge=true;
  const N=bati.ici,ep=epDe(etat.niv),M=[0,1].map(k=>Math.max(...resolu.pts.map(q=>q[k]),1)),c=[traine.c[0]+d[0]/G.z,traine.c[1]-d[1]/G.z].map((v,k)=>{const l=traine.t[k]/2+ep;return M[k]>2*l?borne(v,l,M[k]-l):M[k]/2}),f={...traine.e,p:[c[0]/M[0],c[1]/M[1]],x:null,y:null};
- for(const o of[...situer(etat.niv,f,N.Z).dist].sort((a,b)=>a.v-b.v))if(o.nom&&!f[o.axe]&&o.v*G.z<14)f[o.axe]={s:o.s,d:0};
+ // Le collage d'un axe peut changer le mur qui fait face à l'autre : on ne colle que si l'escalier arrive là où on le voyait.
+ const libre=situer(etat.niv,f,N.Z);let ou=libre.c;for(const o of[...libre.dist].sort((a,b)=>a.v-b.v))if(o.nom&&!f[o.axe]&&o.v*G.z<14){const i=o.axe==='x'?0:1,q=situer(etat.niv,{...f,[o.axe]:{s:o.s,d:0}},N.Z).c;if(Math.abs((q[i]-ou[i])*o.s-o.v)<1&&Math.abs(q[1-i]-ou[1-i])<1){f[o.axe]={s:o.s,d:0};ou=q}}
  // Une place hors des murs est refusée, sauf si l'escalier y était déjà.
  const E=situer(etat.niv,f,N.Z),tient=E.corps.every(b=>D.contenu(resolu,ep,b));if(!tient&&traine.f&&traine.tient)return;
  traine.tient=tient;traine.f=f;N.esc=E;E.defauts=defauts(E,bati.niv);demande||=requestAnimationFrame(()=>{demande=0;dessiner();escalier_()})});
 const lacherEsc=e=>{if(!traine||e.pointerId!==traine.id)return;const t=traine;traine=null;if(t.bouge){muet=performance.now();poser(etat.niv,{esc:t.f});calculer();memoriser()}};
 svg.addEventListener('pointerup',lacherEsc);svg.addEventListener('pointercancel',lacherEsc);
-svg.addEventListener('touchmove',e=>{if(trace())e.preventDefault()},{passive:false});
+// Un téléphone ne tient pas compte du `touch-action` d'un élément placé dans un dessin, et le dessin se refait pendant qu'on glisse :
+// c'est donc l'élément touché au départ, même retiré de la page, qui dit au navigateur de ne pas faire défiler.
+function retenir(s,pour){s.addEventListener('touchstart',e=>{if(e.touches.length>1)return;const c=e.target,{clientX:X,clientY:Y}=e.touches[0],m=v=>{const q=v.touches[0];if(v.cancelable&&pour(q.clientX-X,q.clientY-Y))v.preventDefault()},fin=()=>{c.removeEventListener('touchmove',m);c.removeEventListener('touchend',fin);c.removeEventListener('touchcancel',fin)};
+ c.addEventListener('touchmove',m,{passive:false});c.addEventListener('touchend',fin);c.addEventListener('touchcancel',fin)},{passive:false})}
+retenir(svg,()=>trace()||!!traine);
 
 // ── Zoom : pincer, boutons, molette avec Ctrl, double toucher ──
 const pince={plan:null,vue:null},vues={plan:svg,vue:scene},doigts={plan:new Map(),vue:new Map()};
@@ -394,10 +400,10 @@ function clavier(c,suite){
  cible=c;const mur=c.cote!=null,o=viser(c),t=D.decouper(o.v);if(mur||c.champ==='d'||c.esc)loupes.plan={k:1,x:0,y:0};
  k=o.pouces?{pi:'0',po:String(t.pi*12+t.po),fr:t.fr,act:'po',frais:true,touche:false,pouces:true}:{pi:String(t.pi),po:String(t.po),fr:t.fr,act:'pi',frais:true,touche:false};
  if(mur)etat.mur=c.cote;const plan=mur||c.champ==='d'||!!c.esc;
- const etait=document.body.dataset.clavier!=null;$('clavier').hidden=false;$('k-titre').hidden=mur;$('k-angles').hidden=!(mur&&oblique(c.cote));
+ const etait=document.body.dataset.clavier!=null;$('clavier').hidden=false;$('k-titre').textContent=o.titre||'';$('k-titre').hidden=mur;$('k-angles').hidden=!(mur&&oblique(c.cote));
  if(plan){if(!large.matches){document.body.style.setProperty('--k',$('clavier').offsetHeight+'px');document.body.dataset.clavier=''}onglet('plan')}
  if(!etait&&plan&&!large.matches)scrollTo({top:0});
- $('k-titre').textContent=o.titre||'';$('k-lettre').textContent=o.nom;$('k-lettre').classList.toggle('bleue',c.cl!=null||!!c.esc);$('clavier').setAttribute('aria-label',mur?'Cote du mur '+o.nom:o.titre);
+ $('k-lettre').textContent=o.nom;$('k-lettre').classList.toggle('bleue',c.cl!=null||!!c.esc);$('clavier').setAttribute('aria-label',mur?'Cote du mur '+o.nom:o.titre);
  cotes();fiche();affiche();
 }
 function affiche(){
@@ -518,7 +524,7 @@ $('ajouts').onclick=e=>{const b=e.target.closest('button');if(!b)return;const M=
 $('baies').onclick=e=>{const b=e.target.closest('button');if(!b)return;const M=bati.tous[etat.mur],d=b.dataset,j=+(d.x??d.p??d.h??d.s??d.l),champ=d.p!=null?'a':d.h!=null?'h':d.s!=null?'bas':'l';
  if(M.z){const p=bati.portes[j];if(b.dataset.x!=null){changer(p.c,q=>q.portes.splice(p.j,1));calculer();memoriser()}else clavier({cl:p.c,porte:p.j,champ})}
  else if(b.dataset.x!=null){manuel();poser(etat.niv,{baies:ici().baies.filter((_,i)=>i!==j)});calculer();memoriser()}else clavier({baie:j,champ})};
-{let gl=null;const s=$('elev');
+{let gl=null;const s=$('elev');retenir(s,(dx,dy)=>!!gl&&(gl.pris||=Math.abs(dx)>=Math.abs(dy)));
  s.addEventListener('pointerdown',e=>{const g=e.target.closest('[data-b]');if(!g||!vueElev)return;const M=bati.tous[etat.mur],j=+g.dataset.b;let lire,ecrire;
   if(M.z){const p=bati.portes[j];lire=()=>ici().cloisons[p.c].portes[p.j];ecrire=v=>changer(p.c,q=>q.portes[p.j].a=v)}else{manuel();lire=()=>ici().baies[j];ecrire=v=>poser(etat.niv,{baies:ici().baies.map((b,i)=>i===j?{...b,a:v}:b)})}
   gl={lire,ecrire,x:e.clientX,a:lire().a,f:s.viewBox.baseVal.width/s.clientWidth/vueElev.e};s.setPointerCapture(e.pointerId)});
@@ -684,8 +690,11 @@ const propre=t=>t.replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/ +/g,' ').trim(),
 // Un fichier prêt s'enregistre ; sur un téléphone ou une tablette, il peut aussi partir aussitôt par courriel ou par message.
 let dernier=null;
 const envoyable=()=>{try{if(!dernier||!seule||!doigts_)return null;const f=new File([dernier.octets],dernier.nom,{type:typeDe(dernier.nom)});return navigator.canShare?.({files:[f]})?f:null}catch{return null}};
+const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1,installee=()=>matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
 async function livrer(nom,octets,quoi){
  if(!telecharger&&!seule)return;dernier={nom,octets};$('f-envoyer').hidden=!envoyable();
+ // Dans l'application installée d'un iPhone, un téléchargement mène à un aperçu sans retour : la feuille d'envoi sert alors à enregistrer.
+ if(ios&&installee()){const f=envoyable();if(f)try{await navigator.share({files:[f]});dit(`${quoi} est prêt.`);return}catch(e){if(e?.name==='AbortError'){dit('Enregistrement annulé.');return}}}
  if(!telecharger){enregistrer(nom,octets);dit(`${quoi} est dans vos téléchargements.`);return}
  try{await telecharger.save({filename:nom,data:octets.buffer});dit(`${quoi} est prêt.`)}catch(e){dit({declined:'Enregistrement annulé.',rate_limited:'Une demande est déjà ouverte : réessayez dans un instant.',host_unavailable:'Cette application ne peut pas enregistrer de fichier : ouvrez la page dans un navigateur.'}[e?.code]||'Le fichier n’a pas pu être enregistré ici.')}
 }
@@ -852,7 +861,9 @@ function plans(){
   li.querySelector('b').textContent=p.nom;li.querySelector('small').textContent=`${nf(p.aire||0)} pi²${p.plan?.bat?.n>1?`, ${p.plan.bat.n} étages`:''}${p.plan?.bat?.ss?', sous-sol':''}, modifié le ${new Intl.DateTimeFormat('fr-CA',{day:'numeric',month:'long'}).format(new Date(p.maj))}`;
   if(ouvertMenu===p.id){const m=document.createElement('div');m.className='menu';m.innerHTML=phase==='nom'?'<input type="text" maxlength="60" aria-label="Nom du plan" autocomplete="off"><button data-a="ok">Enregistrer</button>':phase==='efface'?'<span>Supprimer ce plan ?</span><button data-a="oui">Supprimer</button><button data-a="non">Garder</button>':`<button data-a="nom">Renommer</button><button data-a="copie">Dupliquer</button>${seule?'<button data-a="envoi">Envoyer</button>':''}<button data-a="efface">Supprimer</button>`;li.append(m);const i=m.querySelector('input');if(i){i.value=p.nom;i.onkeydown=e=>{if(e.key==='Enter')m.querySelector('button').click()};queueMicrotask(()=>{i.focus();i.select()})}}
   return li}));
- $('pr-note').textContent=(L.length?'':'Aucun plan enregistré : dessinez un contour, il s’enregistre de lui-même. ')+({compte:'Vos plans sont conservés dans votre compte, en privé, et sur cet appareil.',plein:'L’espace de votre compte est plein : les nouveaux plans restent sur cet appareil.'}[Projets.lieu]||'Vos plans sont conservés sur cet appareil.');
+ $('pr-note').textContent=(L.length?'':'Aucun plan enregistré : dessinez un contour, il s’enregistre de lui-même. ')+({compte:'Vos plans sont conservés dans votre compte, en privé, et sur cet appareil.',plein:'L’espace de votre compte est plein : les nouveaux plans restent sur cet appareil.'}[Projets.lieu]||'Vos plans sont conservés sur cet appareil.')
+  // Safari vide les sites laissés sans visite ; l'application de l'écran d'accueil y échappe, mais elle commence vide.
+  +(ios&&seule&&!installee()?' Safari efface toutefois ceux d’un site laissé longtemps sans visite (30 jours, ou 7 jours avant iOS 18). Pour les garder : touchez « Sauvegarder mes plans », ajoutez la page à l’écran d’accueil (Partager, puis « Sur l’écran d’accueil »), et ouvrez-y la sauvegarde.':'');
 }
 // Envoyer un plan : la feuille d'envoi du téléphone, sinon le lien est copié, sinon il s'affiche pour être copié à la main.
 const etatPlans=(t,lien)=>{const e=$('pr-etat');e.textContent=insecable(t);if(lien){const i=document.createElement('input');i.readOnly=true;i.value=lien;i.setAttribute('aria-label','Lien du plan');e.append(i);i.focus();i.select()}};
@@ -884,10 +895,9 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('projets').hidden)fermerP
 // `reste` : l'avis attend une réponse au lieu de s'effacer après quelques secondes.
 function annoncer(t,bouton,f,reste){const a=$('avis'),[s,b]=a.children;s.textContent=insecable(t);b.hidden=!bouton;b.textContent=bouton||'';b.onclick=()=>{a.hidden=true;f?.()};a.hidden=false;clearTimeout(annoncer.z);if(!reste)annoncer.z=setTimeout(()=>a.hidden=true,bouton?14000:9000)}
 $('avis').lastElementChild.onclick=()=>{$('avis').hidden=true};
-const installee=()=>matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
 function horsReseau(){
- const n=$('pr-installe'),ios=/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
- const pret=()=>{n.hidden=false;n.textContent='La page est gardée sur cet appareil : elle s’ouvre et calcule même sans réseau.'+(ios&&!installee()?' Pour l’avoir parmi vos applications : touchez Partager, puis « Sur l’écran d’accueil ».':'')};
+ const n=$('pr-installe');
+ const pret=()=>{n.hidden=false;n.textContent='La page est gardée sur cet appareil : elle s’ouvre et calcule même sans réseau.'};
  let demande_=null,choisi=false;addEventListener('beforeinstallprompt',e=>{e.preventDefault();demande_=e;$('pr-installer').hidden=false});addEventListener('appinstalled',()=>{$('pr-installer').hidden=true});
  $('pr-installer').onclick=async()=>{if(!demande_)return;demande_.prompt();await demande_.userChoice;demande_=null;$('pr-installer').hidden=true};
  if(!seule||!('serviceWorker'in navigator)||!(location.protocol==='https:'||/[?&]horsligne\b/.test(location.search)))return;
@@ -904,7 +914,7 @@ function panne(m){if(scene.dataset.panne)return;scene.dataset.panne=1;for(const 
  // Sans WebAssembly, rien ne se calcule : on montre l’image seule. Sinon, le dessin et les quantités restent disponibles.
  if(!x){onglet('maison');$('onglets').hidden=$('c-maison').hidden=true}
  $('vues').hidden=true;
- $('stat').textContent=x?'L’image 3D ne peut pas être calculée ici : en voici une calculée d’avance. Le dessin et les quantités fonctionnent.':'Ce navigateur bloque le calcul (WebAssembly) : voici une image calculée d’avance. Pour dessiner, ouvrez la page dans un autre navigateur.';console.warn(m)}
+ $('stat').textContent=x?'L’image 3D ne peut pas être calculée ici : en voici une calculée d’avance. Le dessin et les quantités fonctionnent.':ios?'Le calcul demande iOS 16.4 ou plus : voici une image calculée d’avance. Mettez cet appareil à jour (Réglages, Général), ou ouvrez la page sur un autre.':'Ce navigateur ne peut pas faire le calcul (WebAssembly) : voici une image calculée d’avance. Pour dessiner, mettez-le à jour ou ouvrez la page dans un autre.';console.warn(m)}
 async function demarrer(module){
  const code=$('ouvrier').textContent;let url;try{url=URL.createObjectURL(new Blob([code+';ouvrier(self)'],{type:'text/javascript'}))}catch{}
  const essai=await new Promise(r=>{try{const w=new Worker(url),z=setTimeout(()=>r(null),4000);w.onerror=()=>{clearTimeout(z);r(null)};w.onmessage=e=>{clearTimeout(z);r(e.data.t==='pret'?w:null)};w.postMessage({t:'init',module,k:0,n:N})}catch{r(null)}});
@@ -940,4 +950,4 @@ fetch('blood/index.json').then(r=>r.json()).then(I=>{
  for(const d of $('sources').children){let texte='';d.addEventListener('toggle',async()=>{if(!d.open||texte)return;try{texte=await(await fetch('blood/'+d.dataset.f+'.txt')).text();d.querySelector('code').innerHTML=colorer(texte)}catch{d.querySelector('code').textContent='Le fichier n’a pas pu être chargé.'}});
   const b=d.querySelector('.bouton');b.onclick=()=>texte&&navigator.clipboard.writeText(texte).then(()=>{b.textContent='Copié';setTimeout(()=>b.textContent='Copier',1500)},()=>{b.textContent='Copie refusée'})}
 }).catch(()=>{});
-}
+})();
