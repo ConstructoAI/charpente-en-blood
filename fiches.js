@@ -274,18 +274,18 @@ function hauteursDe(m){
   return`Hauteurs, du plancher brut : dessous ${O.length>1?'des linteaux':'du linteau'} ${dire('tete',O)}${F.length?` ; dessus ${F.length>1?'des appuis':'de l’appui'} ${dire('bas',F)}`:''}.`}
 
 function mur(d,p,m,note){
-  let y=entete(d,p,m.titre,m.cote);const B=bandes(m),pieds=debout(m),lisses=m.pieces.filter(q=>q[0]===(m.pignon?7:1)),org=lisses.length?Math.min(...lisses.map(q=>q[1])):0,suite=()=>{y=entete(d,p,m.titre+' (suite)',m.cote)};
+  let y=entete(d,p,m.titre,m.cote);const B=bandes(m),pieds=debout(m),lisses=m.pieces.filter(q=>q[0]===(m.pignon?7:1)),org=lisses.length?Math.min(...lisses.map(q=>q[1])):0,suite=()=>{y=entete(d,p,m.titre+' (suite)',m.cote)},mots=[hauteursDe(m),m.reperes,note].filter(Boolean).flatMap(t=>couper(t,W,10));
   // Traçage de la lisse : bord gauche de chaque poteau, mesuré du bout gauche de la lisse, là où s'accroche le ruban.
   const tracer=(X,L,R=[])=>{let der=-1e9;for(const q of L){const x=X((q[1]+q[2])/2),r=R.includes(q),g=q[0]!==2||r,t=coter(Math.max(0,q[1]-org));p.trait(x,y+1,x,y+5,{e:.5});if(x-der>7.4||r){p.texte(x+2.4,y+8+Pdf.largeur(t,6.8,g),t,{t:6.8,g,v:true});der=x}}};
   if(B){
     // Chaque bande aussi haute que possible, sans dépasser la feuille quand il y en a deux.
-    const[pied,haut]=hauteurs(m),prend=(b,max)=>{const e=Math.min(b.e,max/(haut-pied));return 21+chaineDe(m,e,b).v+14+(haut-pied)*e+66},max=[190,175,160,145].find(h=>y+B.reduce((s,b)=>s+prend(b,h),0)<=(note?680:708))||150;
+    const[pied,haut]=hauteurs(m),fond=Math.min(708,731-14*mots.length),prend=(b,max)=>{const e=Math.min(b.e,max/(haut-pied));return 21+chaineDe(m,e,b).v+14+(haut-pied)*e+66},max=[190,175,160,145,132,120].find(h=>y+B.reduce((s,b)=>s+prend(b,h),0)<=fond)||150;
     B.forEach((b,k)=>{if(y+prend(b,max)>748)suite();y+=13;p.texte(M,y,`Bande ${k+1} de ${B.length}, ${b.de?'du raccord':'du bout gauche'} ${b.a?'au raccord':'au bout droit'}`,{t:9.5,g:true});y+=8;
-    const E=elevation(p,m,y,max,b);y=E.y;tracer(E.X,pieds.filter(q=>(!b.de||q[1]>b.de[1]-.01)&&(!b.a||q[1]<b.a[1]+.01)),[b.de,b.a]);y+=66});y+=6}
+    const E=elevation(p,m,y,max,b);y=E.y;tracer(E.X,pieds.filter(q=>(!b.de||q[1]>b.de[1]-.01)&&(!b.a||q[1]<b.a[1]+.01)),[b.de,b.a]);y+=66});if(y+17+14*mots.length>748){suite();y+=4}y+=6}
   else{const E=elevation(p,m,y,225);y=E.y;tracer(E.X,pieds);y+=50;hors_tout(p,m,E.X,y);y+=20}
   p.texte(M,y,m.vue+'. Traçage : bord gauche de chaque pièce ; en gras, les pièces d’ouverture.',{t:8.5,c:GRIS});y+=11;
   p.texte(M,y,`Mesures prises du bout gauche de la ${m.pignon?'sablière':'lisse'}`+(Math.abs(org)<.02?'.':org>0?`, à ${D.pouces(org)} du coin.`:`, ${D.pouces(-org)} avant le coin.`)+(B?' Au raccord, le poteau orange est le même sur les deux bandes.':''),{t:8.5,c:GRIS});
-  for(const t of[hauteursDe(m),m.reperes,note])if(t)for(const l of couper(t,W,10)){y+=14;if(y>746){suite();y+=2}p.texte(M,y,l,{t:10})}
+  for(const l of mots){y+=14;if(y>746){suite();y+=2}p.texte(M,y,l,{t:10})}
   // La liste de coupe passe sur deux colonnes quand elle serait trop serrée, puis sur une autre feuille.
   const n=Math.max(1,m.coupe.length),tient=c=>(690-y)/Math.ceil(n/c)>=13;let c=tient(1)?1:2;if(!tient(c)){suite();y-=10;c=tient(1)?1:2}
   y+=26;p.texte(M,y,'Liste de coupe',{t:14,g:true});y+=8;
@@ -457,12 +457,12 @@ function couverture(d,p){
   const w=(W-12)/2;let bas=0;b.forEach((im,i)=>{const x=M+i*(w+12),k=w*im.h/im.w;p.image(im,x,y,w,k).rect(x,y,w,k,{e:.5,c:'#b4cbe2'}).texte(x,y+k+12,LEGENDES[i+1],{t:8.5,c:GRIS});bas=Math.max(bas,k)});return y+bas+32}
 // Le contenu se remplit quand toutes les pages sont faites : une ligne par partie, avec sa première page.
 function sommaire(d,p,y){
-  const L=[];for(const[t,n]of p.titres){const s=t.replace(/ \(suite\)$/,''),c=s.replace(/^(?:Section |Mur (?!de béton)(?:intérieur )?)\S+/,'Murs').replace(/^(Plan de montage des fermes|Fermes à fabriquer).*/,'Fermes de toit');if(!L.some(o=>o[0]===c))L.push([c,n])}
+  const L=[];for(const[t,n]of p.titres){const s=t.replace(/ \(suite\)$/,''),c=s.replace(/^(?:Section |Mur (?!de béton)(?:intérieur )?)\S+/,'Murs').replace(/^Pignon du mur \S+/,'Pignons').replace(/^(Plan de montage des fermes|Fermes à fabriquer).*/,'Fermes de toit');if(!L.some(o=>o[0]===c))L.push([c,n])}
   p.o=p.pages[0];const w=(W-24)/2,max=Math.floor((746-y-16)/13);p.texte(M,y,'Le projet',{t:12,g:true,c:MARINE}).texte(M+w+24,y,'Dans ces fiches',{t:12,g:true,c:MARINE});
   // Une phrase entre au complet ou pas du tout.
   let z=y+16,n_=0;for(const t of[...(d.infos?.adresse?[d.infos.adresse]:[]),...d.reglages]){const l=couper(t,w,9);if(n_+l.length>max)continue;n_+=l.length;for(const s of l){p.texte(M,z,s,{t:9,c:GRIS});z+=13}}
   // Trop long : les pages de détail sortent de la liste en premier, jamais la commande.
-  let R=L;for(const d of[/^Implantation/,/^Escalier/,/^Plancher/,/^Murs de béton/,/^Murs/])if(R.length>max)R=R.filter(o=>!d.test(o[0]));z=y+16;for(const[t,n]of R.slice(0,max)){p.texte(M+w+24,z,tenir(t,w-26,9),{t:9}).texte(L_,z,String(n),{t:9,g:true,a:'d'});z+=13}}
+  let R=L;for(const d of[/^À vérifier/,/^Implantation/,/^Escalier/,/^Pignons/,/^Plancher/,/^Murs de béton/,/^Murs/])if(R.length>max)R=R.filter(o=>!d.test(o[0]));if(R.length>max){const fin=R.filter(o=>/^Commande/.test(o[0]));R=[...R.filter(o=>!fin.includes(o)).slice(0,max-fin.length),...fin]}z=y+16;for(const[t,n]of R.slice(0,max)){p.texte(M+w+24,z,tenir(t,w-26,9),{t:9}).texte(L_,z,String(n),{t:9,g:true,a:'d'});z+=13}}
 
 // ── Descente des charges ── Un petit plan par niveau, où une case barrée marque ce qui descend, avec le numéro de sa ligne ; puis le chemin de chacune.
 function charges(d,p){
@@ -477,7 +477,7 @@ function charges(d,p){
       if(m.semelle)p.rect(x-m.semelle*z/2,y-m.semelle*z/2,m.semelle*z,m.semelle*z,{c:GRIS,e:.6,d:[2,1.5]});
       if(m.colonne)p.rect(x-2.6,y-2.6,5.2,5.2,{f:MARINE,c:null});else p.rect(x-r,y-r,2*r,2*r,{f:'#ffffff',c,e:1.3}).trait(x-r,y-r,x+r,y+r,{c,e:1}).trait(x-r,y+r,x+r,y-r,{c,e:1})}
     // Les numéros, tout près de leur repère, sans en couvrir un autre.
-    for(const m of P.marques){const[x,y]=Q([m.x,m.y]),l=Pdf.largeur(m.no,7.5,true),places=[[x+5.5,y-4.5],[x+5.5,y+9.5],[x-5.5-l,y-4.5],[x-5.5-l,y+9.5],[x-l/2,y-7],[x-l/2,y+12.5]].map(([a,b])=>({a,b,B:[a-1,b-6.5,a+l+1,b+1.5]})),t=places.find(t=>!pris.some(q=>commun(q,t.B)>.2))||places[0];pris.push(t.B);p.texte(t.a,t.b,m.no,{t:7.5,g:true,c:m.g===2?ROUGE:MARINE})}});
+    for(const m of P.marques){const[x,y]=Q([m.x,m.y]),l=Pdf.largeur(m.no,7.5,true),r=Math.max(3.5,(m.semelle||0)*z/2),places=[[x+r+2,y-4.5],[x+r+2,y+9.5],[x-r-2-l,y-4.5],[x-r-2-l,y+9.5],[x-l/2,y-r-3.5],[x-l/2,y+r+9]].map(([a,b])=>({a,b,B:[a-1,b-6.5,a+l+1,b+1.5]})),t=places.find(t=>!pris.some(q=>commun(q,t.B)>.2))||places[0];pris.push(t.B);p.texte(t.a,t.b,m.no,{t:7.5,g:true,c:m.g===2?ROUGE:MARINE})}});
   y=bas+8;const suite=()=>{y=entete(d,p,'Descente des charges (suite)',d.nom===d.resume?'':d.resume)+10;tete()},tete=()=>{p.texte(M+22,y,'Ce qui descend',{t:8.5,c:GRIS}).texte(M+232,y,'Ce qui le reçoit, jusqu’au sol',{t:8.5,c:GRIS});y+=5};
   tete();for(const r of C.lignes){const a=couper(r.de+(r.n>1?`, ${r.n} fois`:''),198,9.5,true),b=couper(r.vers[0].toUpperCase()+r.vers.slice(1)+'.',L_-M-232,9.5),n=Math.max(a.length,b.length);if(y+n*12+6>742)suite();
     p.trait(M,y,L_,y,{e:.4,c:'#b4cbe2'}).texte(M,y+11.5,r.no,{t:10,g:true,c:r.g===2?ROUGE:MARINE});a.forEach((t,i)=>p.texte(M+22,y+11.5+i*12,t,{t:9.5,g:true}));b.forEach((t,i)=>p.texte(M+232,y+11.5+i*12,t,{t:9.5,c:r.g===2?ROUGE:'#000000'}));y+=n*12+5}
