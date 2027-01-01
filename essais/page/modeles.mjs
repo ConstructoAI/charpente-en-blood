@@ -36,7 +36,7 @@ const seuls=process.argv.slice(2).flatMap(a=>{const[d,f=d]=a.split("-").map(Numb
 const{p,c,cote,fin}=await ouvrir({port:8360,w:390,h:844,url:"/formules.json"});await faireParler(c);await p.goto(new URL("/",p.url()).href);await p.waitForTimeout(900);p.setDefaultTimeout(120000);
 const t=async s=>plat(await p.textContent(s)),plan=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("charpente-2"))),
  deborde=()=>p.evaluate(()=>{const t=document.querySelector(".tiroir");return[document.documentElement,t].some(e=>e.scrollWidth>e.clientWidth)||[...t.querySelectorAll("button,b,small,h3")].some(b=>b.offsetWidth&&getComputedStyle(b).display!=="inline"&&b.scrollWidth>b.clientWidth+1)}),
- tiroir=async()=>{if(await p.isVisible("#pr-modeles .genres"))return;await p.tap("#projet");await p.waitForTimeout(150);await p.tap("#pr-modeles summary");await p.waitForTimeout(150)},
+ tiroir=async()=>{if(await p.isVisible("#pr-modeles .genres"))return;await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(120);await p.tap("#projet");await p.waitForTimeout(150);await p.tap("#pr-modeles summary");await p.waitForTimeout(150)},
  haut=()=>p.evaluate(()=>document.querySelector(".tiroir").scrollHeight),
  cartes=()=>p.evaluate(()=>[...document.querySelectorAll("#pr-modeles [data-i]")].filter(b=>b.offsetWidth).map(b=>({i:+b.dataset.i,nom:b.querySelector("b").textContent,y:Math.round(b.getBoundingClientRect().top),murs:!!b.querySelector("svg path")?.getAttribute("d")})));
 
@@ -69,7 +69,7 @@ for(let i=0;i<n;i++){if(seuls.length&&!seuls.includes(i))continue;await tiroir()
  // Aucune porte ni fenêtre du modèle n'est refusée, et l'escalier tient.
  const g=await p.locator("#charges-liste li.faux").count();verifier(nom+" : ses charges descendent",g===0,g);
  if(N.some(k=>k.esc))verifier(nom+" : son escalier sert",!/Escalier/.test(q),q);await refermer();
- if(!neuf){const h=await p.evaluate(i=>{const m=Maisons.plan(Maisons.LISTE[i]);return JSON.stringify([m.forme,m.pig,m.bat,m.S??null,m.sol??null,m.niveaux.map(k=>[k.baies,k.cloisons,k.esc,k.sens,k.H,k.rec,k.exi,k.pig,k.hauts,k.sansEsc])])},i),f=createHash("sha1").update(h).digest("hex").slice(0,10);verifier(nom+" : pas un seizième n'a bougé",f===FIGES[i],f)}
+ if(!neuf){const h=await p.evaluate(i=>{const m=Maisons.plan(Maisons.LISTE[i]),{recul,...bat}=m.bat;return JSON.stringify([m.forme,m.pig,bat,m.S??null,m.sol??null,m.niveaux.map(k=>[k.baies,k.cloisons,k.esc,k.sens,k.H,k.rec,k.exi,k.pig,k.hauts,k.sansEsc])])},i),f=createHash("sha1").update(h).digest("hex").slice(0,10);verifier(nom+" : pas un seizième n'a bougé, sauf le béton, qui dépasse de 1 1/8 po",f===FIGES[i]&&(await plan()).bat.recul===1.125,f)}
  // Son plan, marché pièce par pièce. Une chambre neuve reçoit un rectangle de 9 × 10 pi, à deux ou trois pouces près.
  const noms=await p.evaluate(i=>Maisons.LISTE[i].niveaux&&Object.fromEntries(Object.entries(Maisons.LISTE[i].niveaux).map(([k,N])=>[k,N.pieces||null])),i),R=await releve(p),V=R.map(N=>lire(N,noms[N.k]||NOMS[nom]?.[N.k]||[])),dits=V.flatMap(v=>v.fautes.map(f=>`niveau ${v.k}, ${f}`)),P=V.flatMap(v=>v.A.filter(r=>r.aire>3).map(r=>({...r,r,k:v.k}))),
   dire=(quoi,ok)=>{if(!ok)dits.push(quoi)},est=(r,s)=>s.test(r.nom),mesures=r=>`${r.nom} ${r.libre.map(v=>v.toFixed(1)).join(" × ")} pi`,aire=V.find(v=>!v.k).aire,dit=plat(M.L[i].dit);

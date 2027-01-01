@@ -321,6 +321,9 @@ pub struct Terrasse {
     zb: f32
     tete: f32
     hs: f32
+    /// Dos de la lambourde, qui suit le béton là où il dépasse la charpente ; et ce que le reste laisse au revêtement, ou à ce béton.
+    mur: f32
+    degage: f32
     entraxe: f32
     portee: f32
     debord: f32
@@ -359,7 +362,7 @@ pub struct Terrasse {
 fn terrasse_vide(rang: u32) -> Terrasse {
     Terrasse {
         rang, no: 0, signes: SIGNE_DONNEES, batie: false, p: Plan2 { o: v3(0.0, 0.0, 0.0), u: v3(1.0, 0.0, 0.0), e: v3(0.0, -1.0, 0.0) }, cote: 0.0,
-        a: 0.0, b: 0.0, depart: 0.0, prof: 0.0, dessus: 0.0, sol: 0.0, zb: 0.0, tete: 0.0, hs: 0.0, entraxe: 0.0, portee: 0.0, debord: 0.0, hp: 0.0, plis: 0,
+        a: 0.0, b: 0.0, depart: 0.0, prof: 0.0, dessus: 0.0, sol: 0.0, zb: 0.0, tete: 0.0, hs: 0.0, mur: EP_MUR, degage: DEGAGE, entraxe: 0.0, portee: 0.0, debord: 0.0, hp: 0.0, plis: 0,
         ecart: 0.0, garde: 0.0, pilier: false, seule: false, noyee: false, poteaux: false, bouts: [EP, EP], rive: EP, surplombs: [SURPLOMB; 4],
         vides: [], axes: [], lignes: [], appuis: [], solives: [], entretoises: [], rangs: [], jeu: 0.0, gardes: [], escalier: .None, utile: (0.0, 0.0),
     }
@@ -375,8 +378,8 @@ fn terrasse_vide(rang: u32) -> Terrasse {
 @inline fn Terrasse.bas_solives(t: Terrasse) -> f32 { t.dessus - EP_PLANCHE - t.hs }
 /// Hauteur du platelage au-dessus du terrain.
 @inline fn Terrasse.haut(t: Terrasse) -> f32 { t.dessus - t.sol }
-/// Dos de la charpente, côté maison : la lambourde touche le panneau du mur ; une terrasse autoportante laisse passer le revêtement.
-@inline fn Terrasse.dos(t: Terrasse) -> f32 { if t.seule { DEGAGE } else { EP_MUR } }
+/// Dos de la charpente, côté maison : la lambourde touche le mur ; une terrasse autoportante laisse passer le revêtement.
+@inline fn Terrasse.dos(t: Terrasse) -> f32 { if t.seule { t.degage } else { t.mur } }
 
 fn Terrasse.sans_mur(t: Terrasse, s: f32) -> bool {
     for q in t.vides { if s > q.0 && s < q.1 { return true } }
@@ -389,10 +392,10 @@ fn Terrasse.arriere(t: Terrasse, s: f32) -> f32 { t.dos() + (if t.noyee && (t.se
 /// Axes du premier et du dernier appui des solives. Le premier est la face de la lambourde, ou la poutre côté maison.
 fn Terrasse.bornes_des_portees(t: Terrasse) -> (f32, f32) {
     let ep = t.ep()
-    if t.noyee { return (if t.seule { DEGAGE + ep * 0.5 } else { EP_MUR + EP }, t.prof - ep * 0.5) }
+    if t.noyee { return (if t.seule { t.degage + ep * 0.5 } else { t.mur + EP }, t.prof - ep * 0.5) }
     // Au bord, la poutre recule d'un rien : son poteau n'en sort pas, et les solives y ont 38 mm d'appui derrière la rive (CNB 2020, 9.23.9.1. 1)).
     let fin = t.prof - std.f32.max(std.f32.max(t.debord, t.demi_appui() - ep * 0.5), t.rive + EP - ep) - ep * 0.5
-    (if t.seule { borne(fin - RECUL_POUTRE, 6.0, RECUL_POUTRE) } else { EP_MUR + EP }, fin)
+    (if t.seule { borne(fin - RECUL_POUTRE, 6.0, RECUL_POUTRE) } else { t.mur + EP }, fin)
 }
 
 fn Terrasse.flancs(t: Terrasse) -> [Flanc; 4] {
@@ -463,6 +466,9 @@ fn asseoir(d: Demande, niv: Vec<Niveau>, r: Reglages) -> Terrasse {
     t.seule = v[13] > 0.5
     t.garde = v[14]
     if t.haut() < EP_PLANCHE + 0.5 { return t }
+    // Devant un béton en avant des poteaux, tout avance d'autant ; les appuis d'une terrasse autoportante descendent le long de lui.
+    if k == 0 && t.prise(t.sol, t.haut_du_beton(niv, r)) > 0.0 { t.mur += r.debord_beton }
+    if t.seule || t.mur > EP_MUR { t.degage = std.f32.max(DEGAGE, EP_MUR + r.debord_beton) }
     let sous = t.bas_solives() - t.hp
     t.noyee = sous - t.sol < SOUS_POUTRE
     // Moins haute que les solives qui s'y accrochent, une poutre de même plan s'aligne sous elles, et la page le dit.
@@ -634,7 +640,7 @@ fn Terrasse.charpenter(mut t: Terrasse) {
     for j in 1..=m { t.axes.push(debut + (fin - debut) * j.to_f32() / m.to_f32()) }
     for d in t.axes { t.lignes.push(Portant { d, s0: t.a, s1: t.b, partielle: false }) }
     for x in t.vides {
-        let d = if t.noyee { EP_MUR + ep * 0.5 } else { borne(fin - RECUL_POUTRE, 6.0, RECUL_POUTRE) }
+        let d = if t.noyee { t.mur + ep * 0.5 } else { borne(fin - RECUL_POUTRE, 6.0, RECUL_POUTRE) }
         // Sous les solives, un bout de poutre passe devant le mur s'il est trop court pour deux appuis.
         let (s0, s1) = if t.noyee { (x.0, x.1) } else if x.0 < t.a + 0.01 { (x.0, std.f32.max(x.1, x.0 + 24.0)) } else if x.1 > t.b - 0.01 { (std.f32.min(x.0, x.1 - 24.0), x.1) } else { (x.0, x.1) }
         t.lignes.push(Portant { d, s0, s1, partielle: true })
@@ -644,7 +650,7 @@ fn Terrasse.charpenter(mut t: Terrasse) {
         let q = t.lignes[i]
         let long = q.s1 - q.s0 - 2.0 * demi
         // Contre la maison, l'appui laisse passer le revêtement, tant que la poutre le couvre de 1 1/2 po.
-        let d = std.f32.max(q.d, std.f32.min(rayon + DEGAGE, q.d + ep * 0.5 + (if t.pilier { rayon * 0.866 } else { rayon }) - EP))
+        let d = std.f32.max(q.d, std.f32.min(rayon + t.degage, q.d + ep * 0.5 + (if t.pilier { rayon * 0.866 } else { rayon }) - EP))
         let k = parts(long, t.ecart)
         for j in 0..=k { t.appuis.push((i, q.s0 + demi + long * j.to_f32() / k.to_f32(), d)) }
     }
@@ -661,7 +667,7 @@ fn Terrasse.charpenter(mut t: Terrasse) {
 
     // Les planches, de la maison vers le dehors : entières si le jeu le permet ; sinon on refend la première, ou les deux premières plutôt que
     // de laisser une languette.
-    let (d0, long) = (DEGAGE, t.prof + t.surplombs[DEVANT] - DEGAGE)
+    let (d0, long) = (t.degage, t.prof + t.surplombs[DEVANT] - t.degage)
     let n = std.f32.ceil((long + JEUX[2]) / (L6 + JEUX[2]) - 0.001)
     t.jeu = (long - n * L6) / (n - 1.0)
     let etroites: [f32; 2] = [L6, L6]
@@ -1076,14 +1082,14 @@ fn Terrasse.lever(t: Terrasse, mut out: Vec<Piece>) {
     // Le dos : la lambourde là où il y a un mur, une rive ailleurs ; dans le plan des solives, une poutre en tient lieu.
     let milieux = t.points_de_joint(true)
     if t.seule {
-        if !t.noyee { for x in entre_joints(t.a, t.b, joints_de(t.points_de_joint(false), t.a, t.b, LONGUEUR_MAX, LONGUEUR_MAX, rien)) { out.push(t.barre([x.0, x.1, DEGAGE, DEGAGE + EP], bas, haut, .RiveTerrasse, ns, LE_LONG)) } }
+        if !t.noyee { for x in entre_joints(t.a, t.b, joints_de(t.points_de_joint(false), t.a, t.b, LONGUEUR_MAX, LONGUEUR_MAX, rien)) { out.push(t.barre([x.0, x.1, t.degage, t.degage + EP], bas, haut, .RiveTerrasse, ns, LE_LONG)) } }
     } else {
         let reste: Vec<(f32, f32)> = [(t.a, t.b)]
         for x in t.vides {
             reste = sans_l_etendue(reste, x)
-            if !t.noyee { for y in entre_joints(x.0, x.1, joints_de(milieux, x.0, x.1, LONGUEUR_MAX, LONGUEUR_MAX, rien)) { out.push(t.barre([y.0, y.1, EP_MUR, EP_MUR + EP], bas, haut, .RiveTerrasse, ns, LE_LONG)) } }
+            if !t.noyee { for y in entre_joints(x.0, x.1, joints_de(milieux, x.0, x.1, LONGUEUR_MAX, LONGUEUR_MAX, rien)) { out.push(t.barre([y.0, y.1, t.mur, t.mur + EP], bas, haut, .RiveTerrasse, ns, LE_LONG)) } }
         }
-        for x in reste { for y in entre_joints(x.0, x.1, joints_de(milieux, x.0, x.1, LONGUEUR_MAX, LONGUEUR_MAX, rien)) { out.push(t.barre([y.0, y.1, EP_MUR, EP_MUR + EP], bas, haut, .Lambourde, ns, LE_LONG)) } }
+        for x in reste { for y in entre_joints(x.0, x.1, joints_de(milieux, x.0, x.1, LONGUEUR_MAX, LONGUEUR_MAX, rien)) { out.push(t.barre([y.0, y.1, t.mur, t.mur + EP], bas, haut, .Lambourde, ns, LE_LONG)) } }
     }
     for q in t.solives {
         let plis = std.f32.round((q.s1 - q.s0) / EP).to_u32()
@@ -1329,7 +1335,7 @@ fn Terrasse.devant_les_baies(t: Terrasse, niv: Vec<Niveau>, r: Reglages, baies: 
         for i in 0..c.len() {
             if c[i].butee == .Existant || c[i].ux * t.p.u.x + c[i].uy * t.p.u.y < 0.9999 { continue }
             let (s, d) = t.local(c[i].x, c[i].y)
-            if std.f32.abs(d) > 2.0 { continue }
+            if std.f32.abs(d) > 2.0 + (if j == SOUS_SOL { r.debord_beton } else { 0.0 }) { continue }
             let m = Mur { no: j * PAR_NIVEAU + i.to_u32(), ..mur_bati(c, i, r.ep_mur(j)) }
             for b in baies_du_mur(baies, m) {
                 if s + b.b < t.a + 1.0 || s + b.a > t.b - 1.0 { continue }
@@ -1346,14 +1352,18 @@ fn Terrasse.devant_les_baies(t: Terrasse, niv: Vec<Niveau>, r: Reglages, baies: 
 /// Hauteur de la lambourde qui touche une étendue du mur ; négative si elle passe à côté.
 fn Terrasse.prise(t: Terrasse, a: f32, b: f32) -> f32 { std.f32.min(t.haut_solives(), b) - std.f32.max(t.bas_solives(), a) }
 
+/// Au rez-de-chaussée, vrai si le mur derrière la terrasse se dresse sur une dalle ; puis le dessus de son béton.
+fn Terrasse.sur_dalle(t: Terrasse, niv: Vec<Niveau>, r: Reglages) -> bool { r.plancher(0).sorte == 0 || sous_sol_partiel(niv, r) && !t.sur_le_sous_sol(niv) }
+fn Terrasse.haut_du_beton(t: Terrasse, niv: Vec<Niveau>, r: Reglages) -> f32 { if t.sur_dalle(niv, r) { 0.0 } else { -EP_PLANCHER - r.f.prof - EP } }
+
 /// Ce que touche la lambourde : 0 rien (terrasse autoportante), 1 la rive du plancher, 2 du béton, 3 autre chose ; puis vrai s'il lui manque de
 /// quoi se fixer : 5 po de haut pour deux rangs de boulons, ou toute sa hauteur si elle en a moins.
 fn Terrasse.attache(t: Terrasse, niv: Vec<Niveau>, r: Reglages) -> (u32, bool) {
     if t.seule { return (0, false) }
     let k = t.no / PAR_NIVEAU
-    let dalle = k == 0 && (r.plancher(0).sorte == 0 || sous_sol_partiel(niv, r) && !t.sur_le_sous_sol(niv))
+    let dalle = k == 0 && t.sur_dalle(niv, r)
     let bois = if dalle { -1.0 } else { t.prise(-EP_PLANCHER - r.f.prof, -EP_PLANCHER) }
-    let beton = if dalle { t.prise(t.sol, 0.0) } else if k == 0 { t.prise(t.sol, -EP_PLANCHER - r.f.prof - EP) } else { -1.0 }
+    let beton = if k == 0 { t.prise(t.sol, t.haut_du_beton(niv, r)) } else { -1.0 }
     (if bois >= beton && bois > 0.0 { 1 } else if beton > 0.0 { 2 } else { 3 }, std.f32.max(bois, beton) < std.f32.min(5.0, t.hs - 0.01))
 }
 
@@ -1362,7 +1372,7 @@ fn Terrasse.sur_le_sous_sol(t: Terrasse, niv: Vec<Niveau>) -> bool {
     for q in niv[SOUS_SOL.to_u64()].c {
         if q.ux * t.p.u.x + q.uy * t.p.u.y < 0.9999 { continue }
         let (s, d) = t.local(q.x, q.y)
-        if std.f32.abs(d) < 1.0 && s < (t.a + t.b) * 0.5 && s + q.long > (t.a + t.b) * 0.5 { return true }
+        if std.f32.abs(d) < BANDE && s < (t.a + t.b) * 0.5 && s + q.long > (t.a + t.b) * 0.5 { return true }
     }
     false
 }

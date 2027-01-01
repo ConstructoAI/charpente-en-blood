@@ -7,9 +7,11 @@
 On dessine le contour d'une maison au doigt ou à la souris, ou l'on choisit parmi plus de cinquante modèles (bungalows, maisons à étages, immeubles de 2 à 12 logements, chalets, garages et dépendances, petits commerces, agrandissements), on entre les cotes en pieds, pouces et fractions, et la page donne la charpente :
 
 - murs, planchers de poutrelles, escaliers et toit, d'un à trois étages, avec ou sans sous-sol, à angle droit ou en biais ;
+- jusqu'à six escaliers par étage, droits, en L ou en U : chacun a sa trémie dans le plancher, et sa cage continue d'un étage à l'autre ; les issues d'un étage de trois logements ou plus se comptent ;
 - murs extérieurs en 2 × 6 ou en 2 × 4, de 8 ou 9 pieds ou à la hauteur voulue, niveau par niveau ou mur par mur, droits, en angle ou en pointe ;
 - murs montés sur place ou en usine : en usine, chaque mur part en sections d'au plus 20 pieds de long et 16 pieds de haut, avec des joints hors des ouvertures qu'on déplace au besoin, le poids de chaque section, sa liste de coupe, une étiquette à coller dessus et un plan qui dit où elle va ;
 - des étages de formes différentes : garage d'un seul niveau avec son toit bas, sous-sol sous la maison seulement et garage sur dalle, étage en retrait ou en porte-à-faux, agrandissement contre un bâtiment existant ;
+- charpente en retrait de la face du béton, de 1 1/8 po ou de la mesure voulue, pour que l'isolant y arrive à fleur : les cotes, les surfaces et les mètres cubes de la fondation en tiennent compte, et vos cotes se lisent à la face de la charpente ou à celle du béton ;
 - fenêtres, portes et portes de garage, à la largeur et à la hauteur voulues ;
 - portes et ouvertures des murs intérieurs, posées du doigt sur le plan : battante, double, pliante, escamotable, coulissante, passage libre ou passe-plat, avec le côté, les pentures et les distances ;
 - pièces nommées, avec leur superficie ; un garage peut rester sans chauffage, et l'isolant ne se compte que là où il en faut ;
@@ -19,9 +21,12 @@ On dessine le contour d'une maison au doigt ou à la souris, ou l'on choisit par
 - poutres de bois ou de LVL sur colonnes, là où l'on ouvre un mur porteur ;
 - descente des charges : chaque charge concentrée est suivie jusqu'au sol, avec ses blocs, ses poteaux et ses semelles, et la page dit laquelle s'arrête en chemin ;
 - fiche et liste de coupe de chaque mur ;
+- plan de coupe du bois, en PDF et en Excel : dans quelle planche se coupe chaque pièce des murs, des escaliers, du toit et des terrasses, avec sa chute, pour autant de planches que la commande en compte ;
+- plan des panneaux, dans le même document : où va chaque feuille de 4 × 8 sur les murs, les planchers et le toit, et quels morceaux sortent de quelle feuille, avec les biais et les découpes d'ouvertures cotés ;
 - linteaux, poteaux, poutres, chevrons, semelles et murs de béton vérifiés selon le Code en vigueur au Québec, pour la neige de votre municipalité, ou pour les charges que vous saisissez ;
+- poteaux aux 16 et aux 24 pouces comparés d'un toucher : leur nombre, le bois des murs, et ce que le Code permet à cette maison ;
 - conformité : chaque point du Code que le dessin permet de vérifier, avec son article et le numéro de la fiche technique de GCR qui en traite : respecté, à corriger ou à confirmer ; puis la liste de ce qui se vérifie au chantier ;
-- quantités et liste à commander, par partie ou par article, pour toute la maison ou niveau par niveau, avec ce que le plan ne compte pas ;
+- quantités et liste à commander, par partie ou par article, pour toute la maison ou niveau par niveau, avec ce que le plan ne compte pas ; en paquets, en rouleaux et en feuilles dès que vous dites ce qu'ils couvrent chez votre fournisseur ;
 - la photo d'un plan sous le dessin : elle se redresse toute seule, et on trace par-dessus ;
 - fiches de chantier en PDF, au nom de votre entreprise, avec une couverture en images, l'implantation de chaque niveau à l'échelle, une coupe du bâtiment cotée des semelles au faîte, et commande en Excel ;
 - plans et coupe en DXF, un calque par niveau et par sujet, à ouvrir dans un logiciel de dessin ou à remettre au fabricant de fermes ;

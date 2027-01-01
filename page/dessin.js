@@ -157,6 +157,8 @@ const coteDe=(r,i)=>r.cote?r.cote[i]:i,cadreDe=r=>r.cadre||[Math.max(...r.pts.ma
 // ── Cotes ──
 // Les valeurs saisies priment. Le reste est estimé en gardant les proportions du croquis, sauf le dernier côté libre d'un axe,
 // qui se déduit. Un contour qui ne ferme pas est signalé, jamais corrigé.
+// Le pied entier le plus proche pour le côté `i`, quand la page le lit plus long de `f.plus[i]` : les cotes prises à la face du béton.
+const auPied=(f,v,i)=>{const p=f.plus?.[i]||0;return Math.max(12,Math.round((v+p)/12)*12-p)};
 function resoudre(f){
   if(f.a)return resoudreBiais(f);
   const n=f.d.length,L=Array(n).fill(0),etat=Array(n).fill('est'),erreurs=[];
@@ -179,7 +181,7 @@ function resoudre(f){
       const grand=trop===lp?P:M,autre=trop===lp?M:P;erreurs.push({type:'place',libres:trop,fixes:grand.filter(i=>!libre(i)),contre:autre.filter(i=>!libre(i)),sf:som(grand.filter(i=>!libre(i)),L),sc:som(autre.filter(i=>!libre(i)),L)});
       for(const i of[...lp,...lm])L[i]=Math.max(12,f.l0[i]*k);return}
     // Au pied près ; le plus long côté libre absorbe le reste.
-    for(const i of lp)L[i]=Math.max(12,Math.round(f.l0[i]*kp/12)*12);for(const i of lm)L[i]=Math.max(12,Math.round(f.l0[i]*km/12)*12);
+    for(const i of lp)L[i]=auPied(f,f.l0[i]*kp,i);for(const i of lm)L[i]=auPied(f,f.l0[i]*km,i);
     let e=som(P,L)-som(M,L);
     while(Math.abs(e)>1/64){const max=t=>t.reduce((m,j)=>m==null||L[j]>L[m]?j:m,null),i=max(e>0?lp:lm),j=max(e>0?lm:lp),a=Math.abs(e);
       const r=i!=null&&L[i]-12>=a?a:0;if(r){L[i]-=r;break}if(j!=null){L[j]+=a;break}
@@ -211,7 +213,7 @@ function resoudreBiais(f){
     const d=a*c-b*b,s=a+c;let p,q;if(rang(l)===2&&d>1e-9*s*s){p=(c*rx-b*ry)/d;q=(a*ry-b*rx)/d}else{const u=l.length?e[l[0]]:[0,0],t=s?(rx*u[0]+ry*u[1])/s:0;p=t*u[0];q=t*u[1]}
     for(const i of l)L[i]=f.l0[i]*k*(1+p*e[i][0]+q*e[i][1])};
   const poses=new Set(S);fermer(libres,i=>poses.has(i));let reste=f.net&&libres.every(i=>Math.abs(L[i]-f.l0[i])<.05)?[]:[...libres];
-  for(;;){const c=reste.filter(i=>rang(reste.filter(j=>j!==i))===rang(reste)).sort((a,b)=>L[b]-L[a]);if(!c.length)break;const i=c[0];L[i]=Math.max(12,Math.round(L[i]/12)*12);poses.add(i);reste=reste.filter(j=>j!==i);if(reste.length)fermer(reste,j=>poses.has(j))}
+  for(;;){const c=reste.filter(i=>rang(reste.filter(j=>j!==i))===rang(reste)).sort((a,b)=>L[b]-L[a]);if(!c.length)break;const i=c[0];L[i]=auPied(f,L[i],i);poses.add(i);reste=reste.filter(j=>j!==i);if(reste.length)fermer(reste,j=>poses.has(j))}
   let x=0,y=0;const pts=[];for(let i=0;i<n;i++){pts.push([x,y]);x+=L[i]*e[i][0];y+=L[i]*e[i][1]}
   // Un quart de pouce se perd dans l'arrondi des mesures en biais ; au-delà, l'écart est signalé.
   if(Math.hypot(x,y)>.25)erreurs.push({type:'biais',dx:-x,dy:-y,libres});
@@ -310,7 +312,8 @@ const liste0=d=>d.map(c=>c.src);
 // Un côté réduit à rien disparaît, et deux côtés qui tombent sur la même droite n'en font plus qu'un, au nom du plus long.
 // `part[i]` dit où se retrouve le côté `i` : le côté `m` qui le porte et sa distance `dec` au début de celui-ci, ou null.
 // Une forme qui ne tient pas est signalée, jamais corrigée.
-function etager(r,dec){
+// `mini` : le plus court bout de mur permis.
+function etager(r,dec,mini=12){
   const n=r.pts.length,cadre=cadreDe(r);
   if(!dec||!dec.some(v=>Math.abs(v||0)>.01))return{...r,erreurs:[],cadre,cote:r.pts.map((_,i)=>i),part:r.pts.map((_,i)=>({m:i,dec:0})),pareil:true};
   const P=decaler(r.pts,dec.map(v=>r.direct?v||0:-(v||0))),erreurs=[];
@@ -325,8 +328,19 @@ function etager(r,dec){
   const pts=S.map(o=>[...o.p]),L=S.map(o=>Math.abs(o.l)),aire=pts.reduce((s,p,i)=>{const q=pts[(i+1)%pts.length];return s+p[0]*q[1]-q[0]*p[1]},0)/2,part=Array(n).fill(null);
   for(const o of S)for(const[i,s]of o.de)part[i]={m:o.i,dec:s};
   if(S.length<3||aire>0!==r.direct||Math.abs(aire)<14400)erreurs.push({type:'vide'});
-  else{const c=croisement(pts);if(c)erreurs.push({type:'croise',a:S[c[0]].i,b:S[c[1]].i});else S.forEach((o,j)=>{if(L[j]<12-.01)erreurs.push({type:'bout',cote:o.i,l:L[j],a:S[(j+S.length-1)%S.length].i,b:S[(j+1)%S.length].i})})}
+  else{const c=croisement(pts);if(c)erreurs.push({type:'croise',a:S[c[0]].i,b:S[c[1]].i});else S.forEach((o,j)=>{if(L[j]<mini-.01)erreurs.push({type:'bout',cote:o.i,l:L[j],a:S[(j+S.length-1)%S.length].i,b:S[(j+1)%S.length].i})})}
   return{pts,L,etat:S.map(o=>o.de.some(([i])=>r.etat[i]==='est')?'est':'ded'),erreurs,aire,direct:r.direct,cadre,cote:S.map(o=>o.i),part,pareil:false};
+}
+// Le contour `f` d'un niveau, chaque côté avancé de `e[j]` pouces vers le dehors. Aucun côté ne naît, ne disparaît ni ne se fond dans son voisin : deux
+// côtés d'une même ligne, qui avancent ensemble, restent deux. `part` : un mur garde sa place le long de sa ligne ; le premier commence avec son côté.
+function avancer(f,e){
+  if(!e.some(v=>Math.abs(v||0)>.01))return f;
+  const n=f.pts.length,P=decaler(f.pts,e.map(v=>f.direct?-(v||0):v||0)),u=f.pts.map((p,i)=>{const q=f.pts[(i+1)%n],l=Math.hypot(q[0]-p[0],q[1]-p[1])||1;return[(q[0]-p[0])/l,(q[1]-p[1])/l]}),
+    L=P.map((p,i)=>{const q=P[(i+1)%n];return(q[0]-p[0])*u[i][0]+(q[1]-p[1])*u[i][1]}),erreurs=[...f.erreurs],nom=i=>f.cote[(i+n)%n];
+  if(!erreurs.length)L.forEach((l,i)=>{if(l<1)erreurs.push({type:'bout',cote:nom(i),l:Math.abs(l),a:nom(i-1),b:nom(i+1)})});
+  if(!erreurs.length){const x=croisement(P);if(x)erreurs.push({type:'croise',a:nom(x[0]),b:nom(x[1])})}
+  return{...f,pts:P,L:L.map(Math.abs),erreurs,aire:P.reduce((s,p,i)=>{const q=P[(i+1)%n];return s+p[0]*q[1]-q[0]*p[1]},0)/2,pareil:false,
+    part:f.part.map(t=>{if(!t||Math.abs(t.dec)<.01)return t;const j=f.cote.indexOf(t.m),a=f.pts[j],b=P[j];return{m:t.m,dec:t.dec+(a[0]-b[0])*u[j][0]+(a[1]-b[1])*u[j][1]}})};
 }
 // Le contour `A` sort-il de `B` ? Un pouce de jeu, aux coins comme au milieu des côtés.
 const sortDe=(A,B)=>A.some((p,i)=>{const q=A[(i+1)%A.length];return[p,[(p[0]+q[0])/2,(p[1]+q[1])/2]].some(m=>!dansPoly(B,m)&&B.every((a,j)=>{const b=B[(j+1)%B.length],v=[b[0]-a[0],b[1]-a[1]],s=Math.max(0,Math.min(1,((m[0]-a[0])*v[0]+(m[1]-a[1])*v[1])/(v[0]*v[0]+v[1]*v[1]||1)));return Math.hypot(m[0]-a[0]-v[0]*s,m[1]-a[1]-v[1]*s)>1}))});
@@ -375,6 +389,15 @@ function decaler(pts,e){
   const d=i=>Array.isArray(e)?e[i]:e;
   return pts.map((p,i)=>{const h=(i+n-1)%n,a=u[h],b=u[i],s=a[0]*b[1]-a[1]*b[0],c=a[0]*b[0]+a[1]*b[1],k=Math.abs(s)<1e-3?0:(d(h)-d(i)*c)/s,f=d(i);return[p[0]+b[0]*k-b[1]*f,p[1]+b[1]*k+b[0]*f]});
 }
+// Deux côtés qui se suivent sur une même ligne.
+const alignes=(A,i)=>{const t=mod(A[(i+1)%A.length]-A[i]);return t<.6||t>359.4};
+// Ce que chaque côté de la forme `f` gagne en longueur quand il avance de `e[i]` pouces vers le dehors, et ses voisins du leur : des directions seules, donc
+// vrai même si les cotes ne ferment pas.
+function gains(f,e){
+  const A=angles(f),n=A.length,t=A.map((a,i)=>{const v=mod(A[(i+1)%n]-a);return v>180?v-360:v}),sens=t.reduce((s,v)=>s+v,0)<0?-1:1,g=Array(n).fill(0);
+  t.forEach((v,i)=>{const j=(i+1)%n,s=Math.sin(v*Math.PI/180)*sens,c=Math.cos(v*Math.PI/180);if(alignes(A,i)||Math.abs(s)<1e-3)return;g[i]+=(e[j]-c*e[i])/s;g[j]+=(e[i]-c*e[j])/s});
+  // Au millionième : de quoi revenir au même nombre quand on change d'avis.
+  return g.map(v=>Math.round(v*1e6)/1e6)}
 // Longueur d'un segment prise dans une boîte.
 function dansBoite(p,q,B){
   let a=0,b=1;const d=[q[0]-p[0],q[1]-p[1]];
@@ -429,6 +452,6 @@ function vantaux(sorte,l,e,o=0){
   else if(sorte==='escamotable'){for(const t of[-e/2,e/2])ligne([[S(0),t],[S(l/2),t]]);ligne([[S(l/2),-e/2],[S(l/2),e/2]]);ligne([[S(j),0],[S(l/2),0]],{d:1});ligne([[S(l/2),0],[S(l/2+W*.3),0]],{v:1})}
   else for(const t of[-e/2,e/2])ligne([[0,t],[l,t]],sorte==='guichet'?{}:{d:1});
   return r}
-const api={vantaux,avancee,epais,sortDe,horsDe,coeurHors,reperes,couper,lisser,avale,etager,alignements,coteDe,cadreDe,antihoraire,facesDe,poserEscalier,contenu,touche,mettre,decaler,redresser,croisement,forme,resoudre,contour,angles,inclinaison,incliner,poserCloisons,tracerCloisons,dansPoly,lettre,FR,decouper,pieds,pouces,plan};
+const api={vantaux,avancee,epais,sortDe,horsDe,coeurHors,reperes,couper,lisser,avale,etager,avancer,alignements,coteDe,cadreDe,antihoraire,facesDe,poserEscalier,contenu,touche,mettre,decaler,gains,alignes,redresser,croisement,forme,resoudre,contour,angles,inclinaison,incliner,poserCloisons,tracerCloisons,dansPoly,lettre,FR,decouper,pieds,pouces,plan};
 if(typeof module!=='undefined')module.exports=api;else racine.Dessin=api;
 })(typeof window!=='undefined'?window:globalThis);
