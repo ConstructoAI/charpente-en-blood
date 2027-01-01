@@ -255,6 +255,15 @@ function sections(d,p,N){
 // Posées debout, des feuilles de la longueur courante s'arrêtent à un pouce du haut du mur : mieux vaut le savoir avant de commander.
 function noteFeuilles(m){if(m.profil)return'';const h=Math.max(...m.pieces.map(q=>q[4])),n=Math.floor(h/12+.001);return h-n*12>.06&&h-n*12<4?`Posées debout, des feuilles de 4 × ${n} ne couvrent pas ce mur de ${D.pouces(h)} : prévoyez des feuilles plus longues ou une rangée de plus. La commande compte la rangée de plus, en 4 × 8.`:''}
 
+// Les hauteurs à tracer sur les poteaux. Une même hauteur se dit une fois ; quand il y en a plusieurs, la largeur des ouvertures les départage, ou leur
+// place si deux pareilles n'ont pas la même hauteur.
+function hauteursDe(m){
+  const O=m.beton?[]:m.ouvertures.filter(o=>o.tete>0),F=O.filter(o=>o.bas>.01);if(!O.length)return'';
+  const dire=(c,L)=>{const G=new Map();for(const o of L){const v=Math.round(o[c]*16)/16;G.set(v,[...G.get(v)||[],o])}
+    const large=l=>[...new Set(l.map(o=>D.pouces(o.l).replace(/ po$/,'')))],tous=[...G.values()].flatMap(large),net=new Set(tous).size===tous.length;
+    return[...G].sort((a,b)=>b[1].length-a[1].length).map(([v,l])=>`à ${D.pouces(v)}`+(G.size<2?'':` (${l.length>1?'celles':'celle'} ${net?`de ${large(l).join(', ')} po de large`:`qui commence${l.length>1?'nt':''} à ${l.map(o=>D.pieds(Math.round(o.a*16)/16)).join(', ')}`})`)).join(', ')};
+  return`Hauteurs, du plancher brut : dessous ${O.length>1?'des linteaux':'du linteau'} ${dire('tete',O)}${F.length?` ; dessus ${F.length>1?'des appuis':'de l’appui'} ${dire('bas',F)}`:''}.`}
+
 function mur(d,p,m,note){
   let y=entete(d,p,m.titre,m.cote);const B=bandes(m),pieds=debout(m),lisses=m.pieces.filter(q=>q[0]===1),org=lisses.length?Math.min(...lisses.map(q=>q[1])):0,suite=()=>{y=entete(d,p,m.titre+' (suite)',m.cote)};
   // Traçage de la lisse : bord gauche de chaque poteau, mesuré du bout gauche de la lisse, là où s'accroche le ruban.
@@ -267,7 +276,7 @@ function mur(d,p,m,note){
   else{const E=elevation(p,m,y,225);y=E.y;tracer(E.X,pieds);y+=50;hors_tout(p,m,E.X,y);y+=20}
   p.texte(M,y,m.vue+'. Traçage : bord gauche de chaque pièce ; en gras, les pièces d’ouverture.',{t:8.5,c:GRIS});y+=11;
   p.texte(M,y,'Mesures prises du bout gauche de la lisse'+(Math.abs(org)<.02?'.':org>0?`, à ${D.pouces(org)} du coin.`:`, ${D.pouces(-org)} avant le coin.`)+(B?' Au raccord, le poteau orange est le même sur les deux bandes.':''),{t:8.5,c:GRIS});
-  for(const t of[m.reperes,note])if(t)for(const l of couper(t,W,10)){y+=14;p.texte(M,y,l,{t:10})}
+  for(const t of[hauteursDe(m),m.reperes,note])if(t)for(const l of couper(t,W,10)){y+=14;p.texte(M,y,l,{t:10})}
   // La liste de coupe passe sur deux colonnes quand elle serait trop serrée, puis sur une autre feuille.
   const n=Math.max(1,m.coupe.length),tient=c=>(690-y)/Math.ceil(n/c)>=13;let c=tient(1)?1:2;if(!tient(c)){suite();y-=10;c=tient(1)?1:2}
   y+=26;p.texte(M,y,'Liste de coupe',{t:14,g:true});y+=8;
