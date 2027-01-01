@@ -261,7 +261,8 @@ function sujetDe({t,a}){for(const[r,theme,fiche]of SUJETS)if(r.test(a))return{th
 function correction(d,c){const A=[...d.niveaux.flatMap(n=>[...(n.poteaux?[n.poteaux.max]:[]),...n.porteurs.map(o=>o.max)])].filter(Boolean),b=d.beton;
  if(/9\.23\.10\.1/.test(c.a)&&c.g===2){const v=Math.min(...A);return d.E>v&&!/ne suffisent pas/.test(c.t)?{cle:'E',v,dit:`poteaux aux ${v} po`}:null}
  if(/9\.15\.4\.2/.test(c.a)&&c.g===2&&b&&b.ep<10&&b.retenue<=b.max10+.01)return{cle:'ep',v:10,dit:'murs de 10 po'};
- if(/9\.8\.2\.1/.test(c.a)){const n=d.niveaux.find(n=>n.esc&&n.esc.large<35.5&&c.t.startsWith(`Escalier de ${D.pouces(n.esc.large)}`));return n?{cle:'large',k:n.k,v:36,dit:'escalier de 36 po'}:null}
+ // Deux escaliers ont souvent la même largeur : le constat dit alors lequel.
+ if(/9\.8\.2\.1/.test(c.a)){const E=d.niveaux.filter(n=>n.esc&&n.esc.large<35.5&&c.t.startsWith(`Escalier de ${D.pouces(n.esc.large)}`)),n=E.find(n=>c.t.includes(`, du ${n.nom} au ${n.esc.vers} :`))||E[0];return n?{cle:'large',k:n.k,v:36,dit:'escalier de 36 po'}:null}
  if(/9\.26\.3\.1/.test(c.a)){const p=d.toit?.pentes.find(p=>p<4&&c.t.includes(`${nf(p,p%1?1:0)}/12`));return p==null?null:{cle:'pente',de:p,v:4,dit:'pente de 4/12'}}
  return null}
 
