@@ -71,9 +71,9 @@ const JOUR32=[mur(16,0,16,17.6,[['libre',48,.6]],{c:[1,0],p:1,e:5.5}),mur(16,17.
  NOMS32=[['Corridor',14.5,10],['Chambre',6,6],['Garde-robe',3.5,13.9],['Chambre 2',6,21],['Garde-robe 2',9.5,13.9],['Chambre 3',26,6],['Garde-robe 3',28.5,13.9],['Chambre principale',26,21],['Garde-robe 4',22.5,13.9],['Salle de bain',16,24]];
 // Un logement du triplex, pareil aux trois étages : l'escalier commun en U dans son coin, derrière des murs de 2 × 6 ; `p` : le mur du milieu porte le plancher d'au-dessus.
 const LOGEMENT36=p=>[mur(16,0,16,36,[['libre',36,.5],['libre',36,12.55],['battante',30,22.65,1],['battante',28,28.6,0]],{p,e:5.5}),mur(25,0,25,12.629,[['battante',34,.42,1]],{c:[1,0],e:5.5}),mur(24.771,12.4,32,12.4,[],{c:[0,1],e:5.5}),
-  mur(16,12.4,25,12.4,[['battante',30,.5,0]]),mur(16,4.55,25,4.55,[['pliante',36,5]]),mur(20.6,4.55,20.6,6.996,[],{c:[1,0]}),mur(20.454,6.85,25,6.85,[],{c:[0,1]}),
-  mur(19.65,12.4,19.65,36,[['battante',30,6.65,0],['battante',30,10.75,0]]),mur(19.65,22.85,32,22.85),mur(16,26.25,19.65,26.25),mur(0,22.55,16,22.55),
-  mur(22.1,12.4,22.1,18.6,[['coulissante',60,.4]],{c:[1,0]}),mur(19.65,18.6,22.246,18.6,[],{c:[1,0]}),mur(22.1,26.85,22.1,36,[['coulissante',72,1]],{c:[0,1]}),mur(19.65,26.85,22.246,26.85,[],{c:[1,0]})],
+  mur(16,12.4,25,12.4,[['battante',32,.4,0]]),mur(16,4.55,25,4.55,[['pliante',36,5]]),mur(20.6,4.55,20.6,6.996,[],{c:[1,0]}),mur(20.454,6.85,25,6.85,[],{c:[0,1]}),
+  mur(19.8,12.4,19.8,36,[['battante',30,6.65,0],['battante',30,10.75,0]]),mur(19.8,22.85,32,22.85),mur(16,26.25,19.8,26.25),mur(0,22.55,16,22.55),
+  mur(22.25,12.4,22.25,18.6,[['coulissante',60,.4]],{c:[1,0]}),mur(19.8,18.6,22.396,18.6,[],{c:[1,0]}),mur(22.25,26.85,22.25,36,[['coulissante',72,1]],{c:[0,1]}),mur(19.8,26.85,22.396,26.85,[],{c:[1,0]})],
  NOMS36=[['Cuisine et salon',8,10],['Entrée',20,2.5],['Vestiaire',23,5.7],['Salle de bain et lavage',18,9],['Corridor',18,18],['Chambre',28,18],['Garde-robe',21,15],['Chambre 2',28,30],['Garde-robe 2',21,31],['Chambre principale',8,29],['Garde-robe 3',18,31]],
  JOUR36=[fen(1,15.5,48),fen(1,28,48),fen(2,3,60),fen(2,22,60),fen(3,5,48),fen(3,16.5,48,44),fen(3,28.5,48)];
 // Deux logements par étage, de part et d'autre du même escalier en U : celui de gauche, puis le même vu dans un miroir.
@@ -310,7 +310,7 @@ LISTE.push(
         mur(21.5,16.5,21.5,26),mur(28.6,16.5,28.6,26),mur(22.3,0,22.3,13),mur(31.65,0,31.65,13,[['coulissante',60,.5]]),mur(34.15,0,34.15,13,[['coulissante',60,6.2]]),mur(31.65,6.5,34.15,6.5)],
       pieces:[['Salle familiale',10,6],['Chambre',27,6],['Garde-robe',33,3],['Garde-robe 2',33,10],['Chambre 2',39,6],['Corridor',25,15],['Rangement',10,21],['Salle de bain',25,21],['Buanderie et mécanique',36,21]]},
    0:{baies:[fen(0,2.4,72,24),fen(0,9.2,48,24),porte(0,14.4),fen(0,23.5,60),fen(0,36.5,60),fen(1,4,48),fen(1,18.5,48),fen(2,3.5,60),fen(2,15.5,30,54),fen(2,26,48,44),porte(2,33.5,60.5),fen(3,4,48),fen(3,16.5,60)],
-      murs:[mur(5.9,13,17.3,13,[],{c:[0,0]}),mur(21,0,21,26,[['libre',36,11.2],['battante',30,21.4,0]]),mur(21,11.4,44,11.4,[['battante',30,6.6,0],['battante',30,12.75,0]]),mur(21,15,37.1458,15,[['battante',28,2.5,1],['battante',30,11.3,1]],{c:[1,0]}),mur(37,11.4,37,15),
+      murs:[mur(5.9,13,17.3,13,[],{c:[0,0]}),mur(21,0,21,26,[['libre',36,11.2],['battante',30,21.4,0]]),mur(21,11.4,44,11.4,[['battante',30,6.6,0],['battante',30,12.75,0]]),mur(21,15,37.1458,15,[['battante',30,2.5,1],['battante',30,11.3,1]],{c:[1,0]}),mur(37,11.4,37,15),
         mur(31.1,0,31.1,11.4,[['coulissante',48,.5]]),mur(33.5,0,33.5,11.4,[['coulissante',48,5.9]]),mur(31.1,5.7,33.5,5.7),
         mur(29.1,15,29.1,26),mur(31.5,18.6,31.5,26,[['coulissante',60,.8]],{c:[0,1]}),mur(29.1,18.6,31.6458,18.6,[],{c:[1,0]}),mur(21,20.9,29.1,20.9),
         mur(18.5,0,18.5,5.5,[['coulissante',48,.4]],{c:[1,0]}),mur(18.354,5.5,21,5.5,[],{c:[0,1]})],
@@ -371,7 +371,7 @@ LISTE.push(
    0:{sens:1,esc:esc(21.265,16.24,0,{forme:2}),
       baies:[fen(0,2.2,60,24),fen(0,9.5,60,24),porte(0,18.6),fen(1,7.2,48),fen(1,21,36,48),fen(2,9.6,48,44),porte(2,18.6,60.5),fen(3,3,60,44),fen(3,17,60)],
       murs:[mur(0,13,26,13,[['libre',48,2.6],['libre',48,9.6]],{p:1,e:5.5}),mur(17.25,0,17.25,13,[['libre',42,.9],['battante',30,6.1,0]]),mur(17.25,5.9,26,5.9),mur(23.2,0,23.2,5.9,[['coulissante',48,.5]]),
-        mur(17.1042,19.4,26,19.4,[],{c:[0,1]}),mur(17.25,19.4,17.25,26,[['battante',30,.6,0]])],
+        mur(17.1042,19.4,26,19.4,[],{c:[0,1]}),mur(17.25,19.4,17.25,26,[['battante',32,.6,0]])],
       pieces:[['Salon',8,6],['Entrée',20,3],['Vestiaire',24.5,3],['Bureau',21,9],['Cuisine et salle à manger',8,20],['Salle d’eau et lavage',21,22]]},
    1:{sens:1,
       baies:[fen(0,3,48),fen(0,19,60),fen(1,4,48),fen(1,21,36,48),fen(2,18.5,60),fen(3,3,48),fen(3,18,48)],
