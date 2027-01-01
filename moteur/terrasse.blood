@@ -1329,7 +1329,7 @@ fn Terrasse.devant_les_baies(t: Terrasse, niv: Vec<Niveau>, r: Reglages, baies: 
         for i in 0..c.len() {
             if c[i].butee == .Existant || c[i].ux * t.p.u.x + c[i].uy * t.p.u.y < 0.9999 { continue }
             let (s, d) = t.local(c[i].x, c[i].y)
-            if std.f32.abs(d) > 2.0 { continue }
+            if std.f32.abs(d) > 2.0 + (if j == SOUS_SOL { r.debord_beton } else { 0.0 }) { continue }
             let m = Mur { no: j * PAR_NIVEAU + i.to_u32(), ..mur_bati(c, i, r.ep_mur(j)) }
             for b in baies_du_mur(baies, m) {
                 if s + b.b < t.a + 1.0 || s + b.a > t.b - 1.0 { continue }
@@ -1362,7 +1362,7 @@ fn Terrasse.sur_le_sous_sol(t: Terrasse, niv: Vec<Niveau>) -> bool {
     for q in niv[SOUS_SOL.to_u64()].c {
         if q.ux * t.p.u.x + q.uy * t.p.u.y < 0.9999 { continue }
         let (s, d) = t.local(q.x, q.y)
-        if std.f32.abs(d) < 1.0 && s < (t.a + t.b) * 0.5 && s + q.long > (t.a + t.b) * 0.5 { return true }
+        if std.f32.abs(d) < BANDE && s < (t.a + t.b) * 0.5 && s + q.long > (t.a + t.b) * 0.5 { return true }
     }
     false
 }

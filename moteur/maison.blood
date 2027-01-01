@@ -26,6 +26,8 @@ pub struct Reglages {
     pub beton: f32 = 96.0
     pub ep_beton: f32 = 8.0
     pub hors_sol: f32 = 12.0
+    /// De combien le béton dépasse la charpente, hors d'un sous-sol, dont la page donne le contour.
+    pub debord_beton: f32 = 0.0
     /// Nombre de côtés du contour propre à chaque niveau, sous-sol compris, puis de celui du toit principal ; 0 : pas de contour propre.
     pub nombres: [u32; 4] = [0, 0, 0, 0]
     pub nombre_toit: u32 = 0
@@ -405,7 +407,7 @@ pub fn batir_en_sections(
         let recul: Vec<Piece> = []
         let faces: Vec<f32> = []
         if k < dernier && niv[(k + 1).to_u64()].source != niv[k.to_u64()].source { faces = porter(mut recul, niv[(k + 1).to_u64()].c, c, porteurs_sous(r, appuis, k + 1), r.plancher(k + 1), k + 1, r.montee(k), r.plan.ep) }
-        etages.push(Etage { k, p, n: c.len(), murs, l, pose, recul, faces })
+        etages.push(Etage { k, p, n: c.len(), murs, l, pose, recul, faces, debord: if k == SOUS_SOL { r.debord_beton } else { 0.0 } })
     }
     let charges = descendre(r, niv, etages, toits, baies)
     for rang in 0..etages.len() {
@@ -420,9 +422,9 @@ pub fn batir_en_sections(
         if k != SOUS_SOL {
             let f = r.plancher(k)
             if f.sorte == 0 {
-                couler_dalle(mut out, c, EP_DALLE, k)
+                couler_dalle(mut out, if k == 0 { beton_sous(c, r.debord_beton) } else { c.clone() }, EP_DALLE, k)
             } else {
-                if k == 0 && !r.sous_sol { fonder(mut out, c, r.sol(), -EP_PLANCHER - f.prof - EP) }
+                if k == 0 && !r.sous_sol { fonder(mut out, beton_sous(c, r.debord_beton), r.sol(), -EP_PLANCHER - f.prof - EP) }
                 let dessous = Portage { assise: k == 0, mur: if k == 0 && r.sous_sol { r.ep_beton } else { r.plan.ep }, dalle: if k == 0 && r.sous_sol { r.cote(SOUS_SOL) } else { 0.0 }, creux: [], lisse: r.plan.ep }
                 let porteurs = porteurs_sous(r, appuis, k)
                 if k > 0 && niv[k.to_u64()].source != niv[(k - 1).to_u64()].source {
@@ -433,11 +435,12 @@ pub fn batir_en_sections(
                 // Un sous-sol plus petit que le rez-de-chaussée ne porte que son plancher ; le reste est sur dalle.
                 let partiel = k == 0 && sous_sol_partiel(niv, r)
                 let bord: Vec<Cote> = if partiel { plancher_du_sous_sol(niv) } else { c.clone() }
+                if partiel { dessous.faces = dedans_du_beton(niv, bord, r.ep_beton) }
                 let trous = tremies(r, escaliers, k)
                 let (a, b) = poser_plancher(mut out, bord, f, k, dessous, trous, porteurs)
                 nombre[e0.to_u64()] = a
                 nombre[(e0 + 1).to_u64()] = b
-                if partiel { for g in a_decouvert(niv[0], niv[SOUS_SOL.to_u64()].c) { daller(mut out, g, r.sol(), -EP_PLANCHER - f.prof - EP) } }
+                if partiel { for g in a_decouvert(niv[0], niv[SOUS_SOL.to_u64()].c) { daller(mut out, beton_sous(g, r.debord_beton), r.sol(), -EP_PLANCHER - f.prof - EP) } }
                 // Les poutres dessinées au niveau du dessous remplacent celles d'office ; puis les blocs, sous les charges.
                 if rang > 0 { ceder_la_place(mut out, debut, etages[rang - 1].pose.poutres) }
                 let avant = out.len()
