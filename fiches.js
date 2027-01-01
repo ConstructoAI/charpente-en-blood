@@ -40,6 +40,7 @@ function plan(d,p,N,premier){
     for(const l of o.traits||[])l.p.slice(1).forEach((q,i)=>p.trait(...P(l.p[i]),...P(q),{c:MARINE,e:l.v?1.3:.5,...(l.d?{d:[2,2]}:{})}))}
   for(const[x0,y0,x1,y1,s]of g.lignes)p.trait(X(x0),Y(y0),X(x1),Y(y1),{c:'#5b9bd0',e:.7,d:s===2?[1.5,3]:[5,3]});
   for(const c of g.cloisons||[]){const[x,y]=P(c.c);carre(p,x,y,8,{f:BLEU,c:null}).texte(x,y+3.4,c.nom,{t:9.5,g:true,a:'c',c:'#ffffff'})}
+  for(const m of g.noms||[]){p.rect(M+m.x-m.w/2-1.5,y+m.y-m.h/2,m.w+3,m.h+1,{f:'#ffffff',c:null});for(const l of m.lignes)p.texte(M+m.x,y+l.y,l.t,{t:l.s,g:l.c==='nom',a:'c',c:l.c==='nom'?MARINE:GRIS})}
   lettres(p,g,y);
   const monte=g.escaliers.some(e=>!e.vide),vide=g.escaliers.some(e=>e.vide);
   y+=h+20;p.texte(M,y,N.beton?'Cotes hors tout du béton, qui s’aligne sur la face extérieure des poteaux.':'Cotes hors tout de la charpente, à la face extérieure des poteaux.',{t:9,c:GRIS});
@@ -343,6 +344,16 @@ function commande(d,p){
     p.trait(M,y,L-M,y,{e:.4,c:'#b4cbe2'});y+=6}
 }
 
+// Ce que chaque pièce demande : plancher, plafond, murs et plinthes, avec un total par niveau.
+function parPiece(d,p){
+  const nom='Par pièce'+(d.partie?', '+d.partie:''),X=[L_-216,L_-144,L_-72,L_],nb=v=>new Intl.NumberFormat('fr-CA',{maximumFractionDigits:0}).format(v);let y=entete(d,p,nom,d.sousCommande)+2;
+  for(const l of couper(d.notePieces,W,9.5)){p.texte(M,y,l,{t:9.5,c:GRIS});y+=12.5}
+  const tete=t=>{y+=16;p.texte(M,y,t,{t:13,g:true});['Plancher, pi²','Plafond, pi²','Murs, pi²','Plinthes, pi'].forEach((c,i)=>p.texte(X[i],y,c,{t:9,c:GRIS,a:'d'}));y+=6},suite=t=>{if(y>728){y=entete(d,p,nom+' (suite)',d.sousCommande);tete(t+' (suite)')}},filet=()=>p.trait(M,y,L_,y,{e:.4,c:'#b4cbe2'}),
+    rang=(l,g)=>['plancher','plafond','murs','plinthes'].forEach((c,i)=>p.texte(X[i],y+13,nb(l[c]),{t:10.5,g,a:'d'}));
+  for(const g of d.pieces){const t=d.pieces.length>1||g.k?g.titre:'Pièces';if(y>660){y=entete(d,p,nom+' (suite)',d.sousCommande)}tete(t);
+    for(const l of g.lignes){suite(t);const x=M+Pdf.largeur(l.nom,10.5)+6,tient=x+Pdf.largeur(l.dit,8.5)<X[0]-50;filet();p.texte(M,y+13,l.nom,{t:10.5}).texte(tient?x:M,y+(tient?13:23.5),l.dit,{t:8.5,c:GRIS});rang(l);y+=tient?18:28.5}
+    suite(t);p.trait(M,y,L_,y,{e:1,c:MARINE}).texte(M,y+13,'Total',{t:10.5,g:true});rang(g.total,true);y+=20}}
+
 // Ce que la page a vérifié dans le plan, avec l'article du Code.
 function selonLeCode(d,p){
   const nom='Selon le Code';let y=entete(d,p,nom,'CNB 2020 modifié pour le Québec')+6;
@@ -387,7 +398,7 @@ function charges(d,p){
 function finir(d,p){p.pages.forEach((o,i)=>{p.o=o;p.trait(M,758,L-M,758,{e:.4,c:'#b4cbe2'}).texte(M,769,'Aide au dessin et au compte. Ne remplace ni un plan pour construction ni un calcul de structure.',{t:8,c:GRIS}).texte(M,780,'Gracieuseté de Constructo AI, constructoai.ca',{t:8,g:true,c:MARINE}).texte(L-M,770,`${i+1} / ${p.pages.length}`,{t:9,a:'d',c:GRIS})});return p.octets()}
 
 const api={
-  chantier(d){const p=new Pdf(d.nom),bas=d.images?couverture(d,p):0;let dit=false;d.niveaux.forEach((N,i)=>{plan(d,p,N,!i);if(N.implantation)implantation(d,p,N);if(N.plancher)plancher(d,p,N);if(N.escalier)escalier(d,p,N.escalier);for(const T of N.montage||[]){montage(d,p,N,T);if(T.modeles.length)modelesFermes(d,p,T)}const B=N.murs.filter(m=>m.beton);if(B.length)beton(d,p,N,B);for(const m of N.murs)if(!m.beton){const note=m.revetu&&!dit?noteFeuilles(m):'';mur(d,p,m,note);dit||=!!note}});if(d.coupe)Coupe.dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,BLEU,ECHELLES,Pdf,D});if(d.charges)charges(d,p);if(d.code?.liste.length)selonLeCode(d,p);commande(d,p);if(bas)sommaire(d,p,bas);return finir(d,p)},
+  chantier(d){const p=new Pdf(d.nom),bas=d.images?couverture(d,p):0;let dit=false;d.niveaux.forEach((N,i)=>{plan(d,p,N,!i);if(N.implantation)implantation(d,p,N);if(N.plancher)plancher(d,p,N);if(N.escalier)escalier(d,p,N.escalier);for(const T of N.montage||[]){montage(d,p,N,T);if(T.modeles.length)modelesFermes(d,p,T)}const B=N.murs.filter(m=>m.beton);if(B.length)beton(d,p,N,B);for(const m of N.murs)if(!m.beton){const note=m.revetu&&!dit?noteFeuilles(m):'';mur(d,p,m,note);dit||=!!note}});if(d.coupe)Coupe.dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,BLEU,ECHELLES,Pdf,D});if(d.charges)charges(d,p);if(d.code?.liste.length)selonLeCode(d,p);if(d.pieces?.length)parPiece(d,p);commande(d,p);if(bas)sommaire(d,p,bas);return finir(d,p)},
   commande(d){const p=new Pdf('Commande, '+d.nom);commande(d,p);return finir(d,p)}
 };
 if(typeof module!=='undefined')module.exports=api;else racine.Fiches=api;
