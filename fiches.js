@@ -410,15 +410,16 @@ function couper(t,w,s,g=false){const L=[];let l='';for(const m of t.split(' ')){
 // Coupe un texte au mot, pour qu'il tienne dans `w` points.
 function tenir(t,w,s,g=false){if(Pdf.largeur(t,s,g)<=w)return t;const m=t.split(' ');while(m.length&&Pdf.largeur(m.join(' ')+' …',s,g)>w)m.pop();return m.length?m.join(' ')+' …':''}
 
+// À droite, une case à cocher quand la livraison arrive.
 function commande(d,p){
-  const nom='Commande'+(d.parArticle?' par article':'')+(d.partie?', '+d.partie:'');let y=entete(d,p,nom,d.sousCommande);const suite=()=>{y=entete(d,p,nom+' (suite)',d.sousCommande)};
+  const TOTAL=L-M-34,NET=TOTAL-82,nom='Commande'+(d.parArticle?' par article':'')+(d.partie?', '+d.partie:'');let y=entete(d,p,nom,d.sousCommande);const suite=()=>{y=entete(d,p,nom+' (suite)',d.sousCommande)};
   p.texte(M,y+2,d.perte,{t:10,c:GRIS});y+=18;for(const t of d.alertes){p.texte(M,y,t,{t:10.5,g:true,c:ROUGE});y+=14}
   if(d.questions.length){p.texte(M,y,'Questions ouvertes',{t:11,g:true,c:ROUGE});y+=14;for(const q of d.questions){p.texte(M,y,q,{t:9.5});y+=12}y+=4}
-  for(const g of d.commande){const tete=t=>{y+=14;p.texte(M,y,t,{t:13,g:true}).texte(L-M-90,y,d.colonnes[0],{t:9,c:GRIS,a:'d'}).texte(L-M,y,d.colonnes[1],{t:9,c:GRIS,a:'d'});y+=6};if(y>670)suite();tete(g.titre);
+  for(const g of d.commande){const tete=t=>{y+=14;p.texte(M,y,t,{t:13,g:true}).texte(NET,y,d.colonnes[0],{t:9,c:GRIS,a:'d'}).texte(TOTAL,y,d.colonnes[1],{t:9,c:GRIS,a:'d'}).texte(L-M,y,'Reçu',{t:9,c:GRIS,a:'d'});y+=6};if(y>670)suite();tete(g.titre);
     for(const l of g.lignes){
      // Une note trop longue pour la place qui reste à droite du nom passe dessous, entière.
-     const x=M+Pdf.largeur(l.nom,10.5)+6,note={t:8.5,c:l.doute?ROUGE:GRIS},tient=!l.note||Pdf.largeur(l.note,8.5)<=L-M-90-Pdf.largeur(l.net,10.5)-8-x,dessous=tient?[]:couper(l.note,L-2*M-100,8.5);
-     if(y+dessous.length*10.5>732){suite();tete(g.titre+' (suite)')}p.trait(M,y,L-M,y,{e:.4,c:'#b4cbe2'}).texte(M,y+13,l.nom,{t:10.5});if(l.note&&tient)p.texte(x,y+13,l.note,note);dessous.forEach((t,i)=>p.texte(M,y+23.5+i*10.5,t,note));p.texte(L-M-90,y+13,l.net,{t:10.5,a:'d',c:GRIS}).texte(L-M,y+13,l.total,{t:l.t==null?10:11.5,g:true,a:'d',c:l.t==null?ROUGE:'#000000'});y+=18+dessous.length*10.5}
+     const x=M+Pdf.largeur(l.nom,10.5)+6,note={t:8.5,c:l.doute?ROUGE:GRIS},tient=!l.note||Pdf.largeur(l.note,8.5)<=NET-Pdf.largeur(l.net,10.5)-8-x,dessous=tient?[]:couper(l.note,NET-M-20,8.5);
+     if(y+dessous.length*10.5>732){suite();tete(g.titre+' (suite)')}p.trait(M,y,L-M,y,{e:.4,c:'#b4cbe2'}).texte(M,y+13,l.nom,{t:10.5});if(l.note&&tient)p.texte(x,y+13,l.note,note);dessous.forEach((t,i)=>p.texte(M,y+23.5+i*10.5,t,note));p.texte(NET,y+13,l.net,{t:10.5,a:'d',c:GRIS}).texte(TOTAL,y+13,l.total,{t:l.t==null?10:11.5,g:true,a:'d',c:l.t==null?ROUGE:'#000000'}).rect(L-M-11,y+3.5,10.5,10.5,{e:.7});y+=18+dessous.length*10.5}
     p.trait(M,y,L-M,y,{e:.4,c:'#b4cbe2'});y+=6}
 }
 
