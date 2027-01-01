@@ -378,7 +378,7 @@ pub fn transferer(mut out: Vec<Piece>, debut: u64, c: Vec<Cote>, f: Plancher, tr
         if q.recu == .Rien { q.tomber(out, debut) }
         let vide = q.recu == .Rien
         for t in trous { if q.pied.x > t.x0 && q.pied.x < t.x1 && q.pied.y > t.y0 && q.pied.y < t.y1 { vide = true } }
-        if !vide { n += poser_blocs(mut out, debut, c, f, q, k) }
+        if !vide { n += poser_blocs(mut out, debut, c, f, trous, q, k) }
     }
     n
 }
@@ -434,10 +434,19 @@ fn en_commun(c0: f32, h0: f32, c1: f32, h1: f32) -> (f32, f32) {
 @derive(Copy)
 struct Rangee { v: f32, large: f32, g: f32, d: f32, u0: f32, u1: f32 }
 
+/// Vrai si une solive de rive suit le contour.
+fn au_pourtour(c: Vec<Cote>, q: Piece) -> bool {
+    for m in c {
+        let (s, t) = m.mesurer((q.bas.x + q.haut.x) * 0.5, (q.bas.y + q.haut.y) * 0.5)
+        if t > -2.0 && t < 2.0 && s > -2.0 && s < m.long + 2.0 { return true }
+    }
+    false
+}
+
 /// Remplit un plancher sous une charge. Les blocs se dressent serrés les uns contre les autres, leur largeur le long des poutrelles ; une
 /// poutrelle qui passe sous la charge en a au moins un de chaque côté. La solive de rive, les chevêtres et les blocs d'une charge voisine
 /// gardent leur place.
-fn poser_blocs(mut out: Vec<Piece>, debut: u64, c: Vec<Cote>, f: Plancher, q: Charge, k: u32) -> u32 {
+fn poser_blocs(mut out: Vec<Piece>, debut: u64, c: Vec<Cote>, f: Plancher, trous: Vec<Carre>, q: Charge, k: u32) -> u32 {
     // Au-dessus d'une colonne, les blocs portent sur la poutre, qui continue de part et d'autre.
     let dessous = if q.recu == .Colonne { q.arrivee } else { q.pied }
     // `v` le long des poutrelles, `u` en travers.
@@ -459,9 +468,16 @@ fn poser_blocs(mut out: Vec<Piece>, debut: u64, c: Vec<Cote>, f: Plancher, q: Ch
     }
     for i in debut..out.len() {
         let p = out[i]
-        if !(p.genre is .Chevetre | .Bloc) { continue }
+        // La solive de rive qui ferme une trémie borne les blocs, même celui qui flanque une poutrelle hors de la charge. Celles du contour
+        // viennent d'être comptées.
+        let cage = p.genre == .Rive && !au_pourtour(c, p)
+        if !(p.genre is .Chevetre | .Bloc) && !cage { continue }
         let (a, g) = tourner(f.sens, p.bas.x, p.bas.y)
         let (b, d) = tourner(f.sens, p.haut.x, p.haut.y)
+        if cage {
+            g -= 2.0 * f.demi() + EP
+            d += 2.0 * f.demi() + EP
+        }
         if p.genre == .Bloc {
             // Ceux d'une charge à l'aplomb servent aux deux ; à côté de ceux d'une voisine, on se glisse.
             let large = std.f32.max(hv, L4 * 0.5)
@@ -478,7 +494,7 @@ fn poser_blocs(mut out: Vec<Piece>, debut: u64, c: Vec<Cote>, f: Plancher, q: Ch
     if v1 - v0 < large || u1 - u0 < EP || b < a { return 0 }
     let v = std.f32.min(std.f32.max((a + b - large) * 0.5, v0), v1 - large)
     let (g, d) = (std.f32.max(cu - hu, u0), std.f32.min(cu + hu, u1))
-    let n = Rangee { v, large, g, d, u0, u1 }.poser(mut out, debut, f, biais, k)
+    let n = Rangee { v, large, g, d, u0, u1 }.poser(mut out, debut, f, trous, biais, k)
     // Devant une rive oblique, une poutrelle peut finir sous la charge : des 2 × 4 prennent la suite de sa ligne.
     for i in debut..out.len() {
         let p = out[i]
@@ -491,13 +507,14 @@ fn poser_blocs(mut out: Vec<Piece>, debut: u64, c: Vec<Cote>, f: Plancher, q: Ch
         if !finit && !commence { continue }
         let s = if finit { b1 } else { a1 - L4 }
         if s < v0 - 0.01 || s + L4 > v1 + 0.01 { continue }
-        n += Rangee { v: s, large: L4, g: std.f32.max(g, g1), d: std.f32.min(d, d1), u0, u1 }.poser(mut out, debut, f, biais, k)
+        n += Rangee { v: s, large: L4, g: std.f32.max(g, g1), d: std.f32.min(d, d1), u0, u1 }.poser(mut out, debut, f, trous, biais, k)
     }
     n
 }
 
-/// Pose une rangée dans les vides que laissent les pièces du plancher. `biais` : les côtés obliques, où les blocs se coupent comme la rive.
-fn Rangee.poser(l: Rangee, mut out: Vec<Piece>, debut: u64, f: Plancher, biais: Vec<Cote>, k: u32) -> u32 {
+/// Pose une rangée dans les vides que laissent les pièces du plancher, hors des trémies. `biais` : les côtés obliques, où les blocs se coupent
+/// comme la rive.
+fn Rangee.poser(l: Rangee, mut out: Vec<Piece>, debut: u64, f: Plancher, trous: Vec<Carre>, biais: Vec<Cote>, k: u32) -> u32 {
     let (v, large, g, d, u0, u1) = (l.v, l.large, l.g, l.d, l.u0, l.u1)
     let pris = occupes(out, debut, f.sens, v, v + large)
     pris.push(creneau(u1, u1))
@@ -529,6 +546,9 @@ fn Rangee.poser(l: Rangee, mut out: Vec<Piece>, debut: u64, f: Plancher, biais: 
             if r is .Some(p) { r = p.en_deca(n, n.scalaire(v3(x, y, 0.0))) }
         }
         let .Some(p) = r else { continue }
+        let dans_le_vide = false
+        for t in trous { if p.haut.x > t.x0 + 0.05 && p.bas.x < t.x1 - 0.05 && p.haut.y > t.y0 + 0.05 && p.bas.y < t.y1 - 0.05 { dans_le_vide = true } }
+        if dans_le_vide { continue }
         // Un éclat ne porte rien.
         if p.haut.x - p.bas.x < 0.75 || p.haut.y - p.bas.y < 0.75 { continue }
         p.mur = PLANCHERS + k

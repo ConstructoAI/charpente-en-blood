@@ -27,4 +27,8 @@ console.log("contours d’étage bons :",bons,", dont avec des murs fondus :",fo
 {const f={d:[0,1,2,1,2,3],l0:[480,240,192,144,288,384],v:[480,240,192,144,288,384]},r=D.resoudre(f),l=D.alignements(r,1);if(l[0]?.i!==3||Math.abs(l[0].d-192)>1e-6)dire("alignement de B sur D",JSON.stringify(l));const e=D.etager(r,[0,192,0,0,0,0]);
  if(e.erreurs.length||e.pts.length!==4||Math.abs(aire(e)-768)>.01||D.lettre(e.part[3].m)!=="B"&&D.lettre(e.part[1].m)!=="D")dire("étage d’une maison en L",JSON.stringify(e.pts),JSON.stringify(e.part));
  const p=D.etager(r,[-24,0,0,0,0,0]);if(Math.abs(aire(p)-aire(r)-80)>.01||p.pts.some(q=>q[1]<-24.01))dire("porte-à-faux de 2 pi",aire(p));const q=D.mettre(e,e.L.map(D.plan),390,410,{avec:r.pts});if(q.places.map(m=>m.nom).join("")!==e.cote.map(D.lettre).join(""))dire("lettres de l’étage")}
+// Un garage en avant de la façade : aligner son seul mur de côté suffit, sans laisser de pointe devant ; ce qui reste hors de l'étage se trouve.
+{const f={d:[0,3,0,1,2,1,2,3],l0:[384,48,168,288,168,72,384,312],v:[384,48,168,288,168,72,null,null]},r=D.resoudre(f),e=D.etager(r,[0,0,0,D.alignements(r,3).find(o=>o.i===5).d,0,0,0,0]);
+ if(e.erreurs.length||e.pts.length!==4||Math.abs(aire(e)-832)>.01||e.part[1]||e.part[2]||e.cote.map(D.lettre).join("")!=="ADGH")dire("étage derrière un garage en avant",JSON.stringify(e.erreurs),JSON.stringify(e.pts),e.cote.map(D.lettre).join(""));
+ const c=D.coeurHors(r.pts,e.pts);if(!c||c.p[0]<390||c.d<70||c.d>84.5||D.coeurHors(e.pts,r.pts))dire("place du mot « dalle »",JSON.stringify(c))}
 console.log(rates?rates+" écart(s)":"juste  tout concorde");process.exitCode=rates?1:0;

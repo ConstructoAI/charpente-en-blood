@@ -42,7 +42,7 @@ const api={
   choisir(id){if(!P[id])return null;courant=id;garder();return P[id].plan},
   nouveau(){courant=null;garder()},
   renommer(id,nom){nom=nom.trim().slice(0,60);if(!nom||!P[id])return;P[id].nom=nom;P[id].maj=Date.now();garder();if(col)plus_tard(id)},
-  dupliquer(id){const p=P[id];if(!p)return;const n=neuf();P[n]={...JSON.parse(JSON.stringify(p)),nom:libre(p.nom+', copie'),maj:Date.now(),sync:0};garder();if(col)plus_tard(n)},
+  dupliquer(id){const p=P[id];if(!p)return null;const n=neuf();P[n]={...JSON.parse(JSON.stringify(p)),nom:libre(p.nom+', copie'),maj:Date.now(),sync:0};garder();if(col)plus_tard(n);return n},
   // Un plan venu d'un lien : s'il est déjà ici, on rouvre celui qu'on a.
   recevoir(nom,plan,aire){const t=JSON.stringify(plan),d=Object.entries(P).find(([,p])=>JSON.stringify(p.plan)===t);if(d){courant=d[0];garder();return d[0]}
     const id=neuf();P[id]={nom:libre(String(nom||'Plan reçu').trim().slice(0,60)||'Plan reçu'),maj:Date.now(),plan:JSON.parse(t),aire,sync:0};courant=id;garder();if(col)plus_tard(id);return id},

@@ -38,6 +38,8 @@ for(const[w,h,theme]of[[390,844,"light"],[320,640,"dark"],[1280,800,"light"]]){
  await T("#v-photo");await p.waitForTimeout(100);note("elle se cache",!(await p.isVisible("#photo")));await T("#v-photo");await p.waitForTimeout(300);
  note("rien ne déborde",await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth));
  await p.reload();await p.waitForTimeout(1500);note("elle revient avec le plan",await p.isVisible("#photo"));
+ await T("#projet");await T("#pr-liste .plus");await T('[data-a="copie"]');await p.waitForTimeout(500);{const o=p.locator("#pr-liste li",{hasText:"copie"}).locator(".ouvrir");if(M)await o.tap();else await o.click()}await p.waitForTimeout(1200);
+ note("un plan copié garde la photo",/copie/.test(await p.textContent("#p-nom"))&&await p.isVisible("#photo"),await p.textContent("#p-nom"));
  await p.evaluate(()=>document.querySelector('#b-photo [data-a="retirer"]').click());await p.waitForTimeout(200);note("elle se retire",!(await p.isVisible("#photo"))&&/retirée/.test(await p.textContent("#avis")));
  await p.evaluate(()=>document.querySelector("#avis .bouton.plein").click());await p.waitForTimeout(300);note("et se remet",await p.isVisible("#photo"));
  await p.setInputFiles("#f-photo",{name:"plan.pdf",mimeType:"application/pdf",buffer:Buffer.from("%PDF-1.4")});await p.waitForTimeout(400);note("un PDF est refusé poliment",/capture d’écran/.test(await p.textContent("#avis")));

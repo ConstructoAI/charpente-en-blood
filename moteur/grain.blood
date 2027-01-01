@@ -43,6 +43,7 @@ fn rayonner(mut cle: [f32], noyau: [f32], c: u64, signe: f32) {
 }
 
 /// La case prise la plus entourée, ou la case libre la plus isolée.
+@inline(never)
 fn extreme(cle: [f32], prise: bool) -> u64 {
     let m = voies(if prise { -GRAND } else { GRAND })
     let n = cle.len() / 4
@@ -60,7 +61,11 @@ fn extreme(cle: [f32], prise: bool) -> u64 {
 pub fn tisser(mut t: [f32]) {
     let n = TUILE * TUILE
     let noyau: [f32; 225] = [0.0; 225]
-    for j in 0..15i64 { for i in 0..15i64 { noyau[(j * 15 + i).to_u64()] = std.f32.exp(-((i - 7) * (i - 7) + (j - 7) * (j - 7)).to_f32() / 4.5) } }
+    for k in 0..std.num.min(t.len(), 225) {
+        let i = (k % 15).to_f32() - 7.0
+        let j = (k / 15).to_f32() - 7.0
+        noyau[k] = std.f32.exp(-(i * i + j * j) / 4.5)
+    }
     let cle = Vec.filled(n, 0.0f32)
     // Un dixième des cases au hasard ; puis, tant que c'est utile, une case quitte le plus gros amas pour le plus grand vide.
     let depart = n / 10
@@ -183,8 +188,11 @@ fn place_passe(large: u64, passe: u64, ligne: u64) -> u64 {
 
 @inline(always) fn large_de(v: Vue) -> u64 { (v.largeur.to_u64() + 3) / 4 * 4 + 2 * MARGE_L }
 
-/// Place de l'image réduite qui sert au halo, après les anneaux et la ligne qui sort de la dernière passe.
-@inline fn place_petite(v: Vue) -> u64 { place_passe(large_de(v), PASSES, 0) + 4 * large_de(v) }
+/// Place d'une ligne sortie de la dernière passe ; on en garde quatre.
+@inline(always) fn place_lisse(large: u64, ligne: u64) -> u64 { place_passe(large, PASSES, 0) + (ligne & 3) * 4 * large }
+
+/// Place de l'image réduite qui sert au halo, après les anneaux et les lignes lissées.
+@inline fn place_petite(v: Vue) -> u64 { place_passe(large_de(v), PASSES, 0) + 16 * large_de(v) }
 
 /// Taille de l'image réduite : un point pour huit sur huit.
 @inline fn petite(v: Vue) -> (u64, u64) { ((v.largeur.to_u64() + 7) / 8, (v.hauteur.to_u64() + 7) / 8) }
@@ -209,7 +217,7 @@ pub fn filtrer(v: Vue, echantillons: u32, mut paquets: [Paquet], mut travail: [f
     let doute = 0.30 / echantillons.to_f32()
     let large = large_de(v)
     for i in 0..travail.len() { travail[i] = 0.0 }
-    for y in 0..(h + RETARD[PASSES]) {
+    for y in 0..(h + RETARD[PASSES] + 1) {
         deballer(v, paquets, y, mut travail)
         if y > 0 { if y <= h { ecreter(v, large, y - 1, marge, mut travail) } else { effacer(large, 0, y - 1, mut travail) } }
         for e in 0..PASSES {
@@ -217,14 +225,13 @@ pub fn filtrer(v: Vue, echantillons: u32, mut paquets: [Paquet], mut travail: [f
             let ligne = y - RETARD[e + 1]
             if ligne < h { lisser(v, large, e, ligne, doute, mut travail) } else { effacer(large, e + 1, ligne, mut travail) }
         }
-        if y >= RETARD[PASSES] { recomposer(v, y - RETARD[PASSES], mut paquets, mut travail) }
+        if y > RETARD[PASSES] { recomposer(v, y - RETARD[PASSES] - 1, doute, mut paquets, mut travail) }
     }
 }
 
 /// Une ligne au-delà de l'image : rien à y voir.
 fn effacer(large: u64, passe: u64, ligne: u64, mut travail: [f32]) {
-    if passe >= PASSES { return }
-    let o = place_passe(large, passe, ligne)
+    let o = if passe < PASSES { place_passe(large, passe, ligne) } else { place_lisse(large, ligne) }
     for i in o..(o + large * 4) { travail[i] = 0.0 }
 }
 
@@ -247,10 +254,7 @@ fn deballer(v: Vue, paquets: [Paquet], y: u64, mut travail: [f32]) {
         let m = matiere_de(p)
         let c = borne((m.x + m.y + m.z) * 4.0, 0.0, 1.0)
         if c <= 0.0 { continue }
-        let n = v3(
-            ((p.normale & 255).to_f32() - 127.0) / 127.0, (((p.normale >> 8) & 255).to_f32() - 127.0) / 127.0,
-            (((p.normale >> 16) & 255).to_f32() - 127.0) / 127.0,
-        )
+        let n = normale_de(p)
         // Sur un plan, l'inverse de la distance varie en ligne droite d'un point à l'autre : la normale dit de combien.
         let d = v.avant.plus(v.droite.fois((x.to_f32() + 0.5) * kx - 1.0)).plus(v.haut.fois(sy))
         let nd = n.scalaire(d)
@@ -275,6 +279,14 @@ fn deballer(v: Vue, paquets: [Paquet], y: u64, mut travail: [f32]) {
         let e = g * g * 4.0 * u.clarte()
         travail[j + large * 3] = e * e
     }
+}
+
+@inline
+fn normale_de(p: Paquet) -> V3 {
+    v3(
+        ((p.normale & 255).to_f32() - 127.0) / 127.0, (((p.normale >> 8) & 255).to_f32() - 127.0) / 127.0,
+        (((p.normale >> 16) & 255).to_f32() - 127.0) / 127.0,
+    )
 }
 
 @inline
@@ -327,7 +339,7 @@ fn clarte4(t: [f32], i: u64, large: u64) -> simd<f32, 4> {
 @overflow(wrap)
 fn lisser(v: Vue, large: u64, passe: u64, y: u64, doute: f32, mut travail: [f32]) {
     let pas: u64 = 1 << passe
-    let sortie = if passe + 1 < PASSES { place_passe(large, passe + 1, y) } else { place_passe(large, PASSES, 0) }
+    let sortie = if passe + 1 < PASSES { place_passe(large, passe + 1, y) } else { place_lisse(large, y) }
     let zero = voies(0.0)
     let un = voies(1.0)
     let quart = voies(0.25)
@@ -409,11 +421,25 @@ fn lisser(v: Vue, large: u64, passe: u64, y: u64, doute: f32, mut travail: [f32]
     }
 }
 
+/// Une lumière lissée, et le grain qui lui reste, rapporté à sa clarté. Un point resté noir se croit sans grain : `doute` l'en détrompe.
+@inline
+fn lissee(t: [f32], i: u64, large: u64, doute: f32) -> (V3, f32) {
+    let u = v3(t[i], t[i + large], t[i + large * 2])
+    let c = u.clarte()
+    (u, (t[i + large * 3] + doute * doute * 0.25) / (c * c + 1.0e-12))
+}
+
 /// Remet une ligne filtrée à sa place : la couleur calculée, où la lumière douce lissée remplace la lumière douce bruitée.
-fn recomposer(v: Vue, y: u64, mut paquets: [Paquet], mut travail: [f32]) {
+///
+/// Un point à cheval sur une arête ne ressemble à aucun autre : les passes l'ont laissé seul avec son grain. Plus il lui en reste, plus il
+/// se range à l'avis de ses huit voisins. Et si l'arête sépare deux plans, sa normale moyenne dit quelle part il en voit : il mêle leurs
+/// lumières d'autant.
+@overflow(wrap)
+fn recomposer(v: Vue, y: u64, doute: f32, mut paquets: [Paquet], mut travail: [f32]) {
     let w = v.largeur.to_u64()
     let large = large_de(v)
-    let o = place_passe(large, PASSES, 0) + MARGE_L
+    let o = place_lisse(large, y) + MARGE_L
+    let l3: [u64; 3] = [place_lisse(large, if y > 0 { y - 1 } else { y }) + MARGE_L, o, place_lisse(large, y + 1) + MARGE_L]
     let (l, _h) = petite(v)
     let r = place_petite(v) + y / 8 * l * 3
     for x in 0..w {
@@ -422,10 +448,57 @@ fn recomposer(v: Vue, y: u64, mut paquets: [Paquet], mut travail: [f32]) {
         let m = matiere_de(p)
         if p.proche > 0.0 && m.x + m.y + m.z > 0.0 {
             let d = desserrer(p.douce)
+            let (u, grain) = lissee(travail, o + x, large, doute)
+            if grain > 0.004 {
+                let total = 1.0 / (grain + 0.0005)
+                u = u.fois(total)
+                for i in 0..9u64 {
+                    let (w, g) = lissee(travail, l3[i / 3] + x + i % 3 - 1, large, doute)
+                    if i == 4 || w.y <= 0.0 { continue }
+                    let k = 0.25 / (g + 0.03)
+                    u = u.plus(w.fois(k))
+                    total += k
+                }
+                u = u.fois(1.0 / total)
+            }
+            let n = normale_de(p)
+            if n.scalaire(n) < 0.94 {
+                // Le voisin qui lui ressemble le plus, puis celui qui diffère le plus de ce voisin.
+                let (pa, pb) = (0u64, 0u64)
+                let na = v3(0.0, 0.0, 0.0)
+                let nb = na
+                let meilleur: f32 = -1.0
+                let pire: f32 = 0.80
+                for tour in 0..2u32 {
+                    for i in 0..9u64 {
+                        let j = l3[i / 3] + x + i % 3 - 1
+                        let yv = y + i / 3
+                        let xv = x + i % 3
+                        if yv == 0 || xv == 0 || yv > v.hauteur.to_u64() || xv > w { continue }
+                        let autre = paquets[(yv - 1) * w + xv - 1]
+                        let m = normale_de(autre)
+                        if autre.proche <= 0.0 || m.scalaire(m) < 0.94 { continue }
+                        let e = m.scalaire(if tour == 0 { n } else { na })
+                        if tour == 0 && e > meilleur {
+                            meilleur = e
+                            na = m
+                            pa = j
+                        } else if tour == 1 && e < pire {
+                            pire = e
+                            nb = m
+                            pb = j
+                        }
+                    }
+                }
+                if pb > 0 {
+                    let ecart = na.moins(nb)
+                    let part = borne(n.moins(nb).scalaire(ecart) / ecart.scalaire(ecart), 0.0, 1.0)
+                    u = lissee(travail, pb, large, doute).0.vers(lissee(travail, pa, large, doute).0, part)
+                }
+            }
             c = v3(
-                std.f32.max(c.x - d.x + travail[o + x] * std.f32.max(m.x, 0.004), 0.0),
-                std.f32.max(c.y - d.y + travail[o + large + x] * std.f32.max(m.y, 0.004), 0.0),
-                std.f32.max(c.z - d.z + travail[o + large * 2 + x] * std.f32.max(m.z, 0.004), 0.0),
+                std.f32.max(c.x - d.x + u.x * std.f32.max(m.x, 0.004), 0.0), std.f32.max(c.y - d.y + u.y * std.f32.max(m.y, 0.004), 0.0),
+                std.f32.max(c.z - d.z + u.z * std.f32.max(m.z, 0.004), 0.0),
             )
             paquets[y * w + x].couleur = serrer_ton(c)
         }
@@ -442,16 +515,18 @@ fn recomposer(v: Vue, y: u64, mut paquets: [Paquet], mut travail: [f32]) {
 const CRANS: u64 = 2304
 const PREMIER_CRAN: i32 = 115 * 128
 
-/// La réponse de la pellicule, lue par les bits du nombre : un gris moyen reste un gris moyen, les ombres se tassent, les hautes lumières
-/// s'approchent du blanc sans jamais y buter.
+/// La réponse de la pellicule, lue par les bits du nombre : un gris moyen reste un gris moyen, les ombres se tassent sans se boucher, les
+/// hautes lumières s'approchent du blanc sans jamais y buter.
 fn courbe() -> [f32; 2305] {
     let t: [f32; 2305] = [0.0; 2305]
-    let contraste: f32 = 1.5
+    let contraste: f32 = 1.62
     // 18 % de lumière donnent 19 % à l'écran.
     let m = std.f32.pow(0.18, contraste) * 0.81 / 0.19
     for i in 0..(CRANS + 1) {
         let x = std.f32.from_bits(((i.to_i32() + PREMIER_CRAN) << 16).to_u32())
-        let p = std.f32.pow(x, contraste)
+        // Plus l'ombre est profonde, moins elle se tasse.
+        let u = std.f32.min(std.f32.log2(x / 0.18), 0.0)
+        let p = std.f32.pow(x, contraste) * std.f32.exp2(0.17 * u * u / (1.0 - 0.5 * u))
         let y = p / (p + m)
         t[i] = 255.0 * (if y <= 0.0031308 { y * 12.92 } else { 1.055 * std.f32.pow(y, 1.0 / 2.4) - 0.055 })
     }

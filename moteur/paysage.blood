@@ -1,0 +1,673 @@
+/// Le paysage autour du chantier : le terrain, la lisière arbre par arbre, puis les collines.
+namespace charpente
+
+/// Ce qu'on voit dans une direction quand la maison n'y est pas.
+@derive(Copy)
+pub struct Fond {
+    /// Couleur propre du terrain, réduite à la part qu'on en voit ; nulle pour le ciel.
+    teinte: V3
+    normale: V3
+    /// Part du soleil que les arbres laissent au terrain.
+    ombre: f32
+    /// Lumière de ce qui se dresse devant ou au-delà : forêt, collines, ciel.
+    avant: V3
+}
+
+/// Le paysage dans la direction `d` ; `sol` est la distance du terrain, `GRAND` si le rayon ne le touche pas.
+pub fn paysage(v: Vue, a: Ambiance, decor: [f32], herbier: [u32], o: V3, d: V3, sol: f32, pixel: f32) -> Fond {
+    let f = Fond { teinte: v3(0.0, 0.0, 0.0), normale: v3(0.0, 0.0, 1.0), ombre: 1.0, avant: v3(0.0, 0.0, 0.0) }
+    let c = Couche { couleur: v3(0.0, 0.0, 0.0), part: 0.0 }
+    let q = o.plus(d.fois(if sol == GRAND { 1.0 } else { sol }))
+    let x = q.x - a.cx
+    let y = q.y - a.cy
+    let r = std.f32.sqrt(x * x + y * y)
+    if sol == GRAND || r > a.clairiere * 0.74 {
+        c = lointain(decor, herbier, a, v, o, d, pixel, sol, r)
+        if c.part > 0.97 {
+            f.avant = c.couleur.fois(1.0 / c.part)
+            return f
+        }
+    }
+    f.avant = c.couleur
+    if sol == GRAND {
+        f.avant = c.couleur.plus(ciel(decor, a, v, d, pixel).fois(1.0 - c.part))
+        return f
+    }
+    let t = terrain(decor, a, v, q, d, sol * pixel, r - a.clairiere)
+    f.teinte = t.teinte.fois(1.0 - c.part)
+    f.normale = t.normale
+    f.ombre = sous_les_arbres(decor, herbier, a, v, q)
+    f
+}
+
+// ── La forêt ────────────────────────────────────────────────────────────────────────────────
+
+/// Largeur d'une place d'arbre le long d'un rang, et distance des premiers rangs entre eux.
+const PLACE: f32 = 190.0
+const ENTRE_RANGS: f32 = 200.0
+/// Aucun arbre ne dépasse cette hauteur.
+const CIME: f32 = 600.0
+/// Rangs regardés avant de conclure qu'on ne voit plus que l'ombre du sous-bois.
+const RANGS: u32 = 9
+/// Le rang des arbres isolés, gardés dans la clairière ; `ORBE` est son rayon, rapporté à celui de la clairière.
+const SEULS: u32 = 99
+const ORBE: f32 = 0.76
+/// Broussailles et jeunes arbres, au pied de la lisière.
+const BROUSSE: f32 = 150.0
+
+/// Ce que montre un point du lointain : une couleur déjà multipliée par la part qu'elle cache, et cette part.
+@derive(Copy)
+pub struct Couche { couleur: V3, part: f32 }
+
+@inline
+fn Couche.devant(a: Couche, c: V3, part: f32) -> Couche {
+    let k = (1.0 - a.part) * part
+    Couche { couleur: a.couleur.plus(c.fois(k)), part: a.part + k }
+}
+
+/// Direction de (`x`, `y`), de 0 à 1 pour un tour complet, à un cent-millième près.
+@inline
+pub fn angle(x: f32, y: f32) -> f32 {
+    let ax = std.f32.abs(x)
+    let ay = std.f32.abs(y)
+    let k = std.f32.min(ax, ay) / (std.f32.max(ax, ay) + 1.0e-20)
+    let q = k * k
+    let r = k * (0.159134 + q * (-0.0525688 + q * (0.0286703 + q * (-0.0135494 + q * 0.00331601))))
+    if ay > ax { r = 0.25 - r }
+    if x < 0.0 { r = 0.5 - r }
+    if y < 0.0 { 0.5 - r } else { 0.5 + r }
+}
+
+/// Le repère d'un rayon pour regarder des silhouettes toujours tournées vers l'œil.
+@derive(Copy)
+struct Regard {
+    /// Départ, mesuré du centre de la clairière et du sol.
+    o: V3
+    d: V3
+    /// Longueur à plat de la direction, et direction à plat.
+    plat: f32
+    ux: f32
+    uy: f32
+    /// Le soleil dans ce repère : vers la droite, vers le haut, vers l'œil.
+    sr: f32
+    su: f32
+    sf: f32
+    pixel: f32
+    /// Couleur de l'air au ras de l'horizon : les arbres y pâlissent avec la distance.
+    voile: V3
+}
+
+fn viser(a: Ambiance, v: Vue, o: V3, d: V3, pixel: f32) -> Regard {
+    let plat = std.f32.sqrt(d.x * d.x + d.y * d.y) + 1.0e-6
+    let ux = d.x / plat
+    let uy = d.y / plat
+    Regard {
+        o: v3(o.x - a.cx, o.y - a.cy, o.z - v.sol), d, plat, ux, uy,
+        sr: v.soleil.x * uy - v.soleil.y * ux, su: v.soleil.z, sf: -(v.soleil.x * ux + v.soleil.y * uy), pixel, voile: v3(0.0, 0.0, 0.0),
+    }
+}
+
+/// Où le rayon sort d'un cercle centré sur la clairière ; négatif s'il ne le touche pas.
+@inline
+fn Regard.sortir(w: Regard, rayon: f32) -> f32 {
+    let b = w.o.x * w.ux + w.o.y * w.uy
+    let q = b * b - (w.o.x * w.o.x + w.o.y * w.o.y) + rayon * rayon
+    if q < 0.0 { return -1.0 }
+    (std.f32.sqrt(q) - b) / w.plat
+}
+
+/// Regarde les arbres d'un rang que le rayon traverse à la distance `t0`. Le rang 0 est l'orée.
+@inline(never) @overflow(wrap)
+fn regarder(decor: [f32], herbier: [u32], a: Ambiance, v: Vue, w: Regard, rang: u32, rayon: f32, t0: f32, c0: Couche) -> Couche {
+    let c = c0
+    let px = w.o.x + w.d.x * t0
+    let py = w.o.y + w.d.y * t0
+    // Incidence du rayon sur le cercle.
+    let cosi = std.f32.abs(px * w.ux + py * w.uy) / rayon
+    let tour = angle(px, py)
+    let seuls = rang == SEULS
+    // L'orée avance et recule.
+    let creux = if seuls { 0.0 } else { (relief(decor, tour * 3.0, rang.to_f32() * 0.137 + 0.05, 3) - 0.5) * 420.0 }
+    let t = t0 + creux / (std.f32.max(cosi, 0.35) * w.plat)
+    let z = w.o.z + w.d.z * t
+    if z > CIME || z < -5.0 { return c }
+    let places = if seuls { 11.0 } else { std.f32.floor(std.f32.TAU * rayon / PLACE) }
+    let large = std.f32.TAU * rayon / places
+    let u = tour * places
+    let k0 = std.f32.floor(u).to_i32()
+    let m = places.to_i32()
+    // Les places paires sont un peu devant les autres : l'ordre ne change pas d'un point à l'autre.
+    let ordre: [i32; 3] = if (k0 & 1) == 0 { [0, -1, 1] } else { [-1, 1, 0] }
+    for i in 0..3u64 {
+        let k = k0 + ordre[i]
+        let j = (if k < 0 { k + m } else if k >= m { k - m } else { k }).to_u32()
+        let n = j * 2654435 + rang * 977131
+        let hasard1 = hasard(n ^ 0x2c1b)
+        let loin = (u - k.to_f32() - 0.5 - (hasard1 - 0.5) * 0.62) * large
+        let e = loin * cosi
+        if std.f32.abs(e) > 192.0 { continue }
+        if seuls && hasard(n ^ 0x51ed) < 0.50 { continue }
+        // Ce qu'est cet arbre : des bosquets de conifères, d'érables, de bouleaux, avec des intrus.
+        let hasard2 = hasard(n ^ 0x77a1)
+        let choix = hasard2 * 0.62 + hasard((j >> 2) * 7331 + rang * 131 + 5) * 0.62 - 0.12
+        let hasard3 = hasard(n ^ 0x93d7)
+        let conifere = choix < 0.50
+        // Beaucoup d'arbres moyens, quelques grands, des jeunes à l'orée.
+        let jeune = if rang == 0 && hasard1 > 0.72 { 0.55 } else { 1.0 }
+        let haut = (if conifere { 310.0 + 280.0 * hasard3 } else { 320.0 + 150.0 * hasard3 }) * jeune * (if rang == 0 || seuls { 0.92 } else { 1.0 })
+        if z > haut { continue }
+        let (essence, rapport) = if conifere { ((hasard2 * 2.999).to_u64(), 0.5f32) } else if choix < 0.72 { (ERABLE, 0.806f32) } else if choix < 0.86 { (HETRE, 0.676f32) } else { (BOULEAU, 0.526f32) }
+        let demi = haut * rapport * 0.5
+        if std.f32.abs(e) >= demi { continue }
+        // Le chemin d'entrée passe entre les arbres.
+        if rang < 3 && py < 0.0 && std.f32.abs(px + loin * py / rayon + a.cx - axe_entree(v, py + a.cy)) < 120.0 { continue }
+        let sens: f32 = if (n & 64) == 0 { -1.0 } else { 1.0 }
+        c = eclairer(herbier, a, v, w, c, essence, e / demi * sens * 0.5 + 0.5, z / haut, t * w.pixel / haut * 256.0, sens, hasard(n ^ 0xa5), rang)
+        if c.part > 0.97 { return c }
+    }
+    c
+}
+
+/// Les broussailles au pied de la lisière : des touffes de feuilles ou de rameaux, et de très jeunes sapins.
+@overflow(wrap)
+fn debroussailler(decor: [f32], herbier: [u32], a: Ambiance, v: Vue, w: Regard, rang: u32, c0: Couche) -> Couche {
+    let c = c0
+    let rayon = a.clairiere - 110.0 + rang.to_f32() * 85.0
+    let t0 = w.sortir(rayon)
+    if t0 <= 0.0 { return c }
+    let px = w.o.x + w.d.x * t0
+    let py = w.o.y + w.d.y * t0
+    let cosi = std.f32.abs(px * w.ux + py * w.uy) / rayon
+    let tour = angle(px, py)
+    // Elles suivent la même ligne que les arbres du premier rang.
+    let t = t0 + (relief(decor, tour * 3.0, 0.05, 3) - 0.5) * 420.0 / (std.f32.max(cosi, 0.35) * w.plat)
+    let z = w.o.z + w.d.z * t
+    if z > BROUSSE || z < -3.0 { return c }
+    let places = std.f32.floor(std.f32.TAU * rayon / 72.0)
+    let large = std.f32.TAU * rayon / places
+    let u = tour * places
+    let k0 = std.f32.floor(u).to_i32()
+    let m = places.to_i32()
+    let ordre: [i32; 3] = if (k0 & 1) == 0 { [0, -1, 1] } else { [-1, 1, 0] }
+    for i in 0..3u64 {
+        let k = k0 + ordre[i]
+        let n = (if k < 0 { k + m } else if k >= m { k - m } else { k }).to_u32() * 7654321 + rang * 41213
+        let h1 = hasard(n)
+        let h2 = hasard(n ^ 0x3a7)
+        let haut = 30.0 + 80.0 * h1 * h1
+        if z > haut || h2 > 0.90 { continue }
+        let sapin = h2 < 0.20
+        let demi = if sapin { haut * 0.30 } else { haut * 0.55 + 14.0 + 16.0 * h2 }
+        let loin = (u - k.to_f32() - 0.5 - (hasard(n ^ 0x1b3) - 0.5) * 0.7) * large
+        let e = loin * cosi
+        if std.f32.abs(e) >= demi || (py < 0.0 && std.f32.abs(px + loin * py / rayon + a.cx - axe_entree(v, py + a.cy)) < 95.0) { continue }
+        let y = borne(z / haut, 0.0, 1.0)
+        // Un buisson est une couronne d'arbre posée par terre.
+        let (essence, v0, dv) = if sapin { (1u64, 0.02f32, 0.98f32) } else { (if h1 < 0.5 { HETRE } else { ERABLE }, 0.50f32, 0.50f32) }
+        c = eclairer(herbier, a, v, w, c, essence, e / demi * 0.5 + 0.5, v0 + dv * y, t * w.pixel / haut * 256.0 * dv, 1.0, hasard(n ^ 0xa5), if sapin { 0 } else { BUISSON })
+        if c.part > 0.97 { return c }
+    }
+    c
+}
+
+const BUISSON: u32 = 98
+
+/// Ajoute un arbre derrière ce qu'on voit déjà. `x`, `y` : place dans sa silhouette ; `grain` : points de la silhouette par point d'image.
+fn eclairer(herbier: [u32], a: Ambiance, v: Vue, w: Regard, c0: Couche, essence: u64, x: f32, y: f32, grain: f32, sens: f32, teinte: f32, rang: u32) -> Couche {
+    let c = c0
+    let conifere = essence < ERABLE
+    let devant = rang == 0 || rang >= BUISSON
+    // Le pied des arbres du dedans ne voit pas le soleil ; celui des premiers, moins que leur tête.
+    let dedans = if devant { 0.55 + 0.45 * seuil_doux(0.0, 0.45, y) } else { seuil_doux(0.20, 0.90, y) * 0.9 + 0.1 }
+    // Plus un arbre est loin, plus il est pâle.
+    let pale = if devant { 0.02 } else { std.f32.min(0.035 + 0.022 * rang.to_f32(), 0.30) }
+    if !conifere && a.feuilles > 0.02 {
+        let f = cueillir(herbier, essence + 1, x, y, grain)
+        let part = borne((f[0] - 0.9 * (1.0 - a.feuilles)) / (0.9 * a.feuilles + 0.1), 0.0, 1.0)
+        if part > 0.01 {
+            let inv = 1.0 / f[0]
+            let l = a.eclat(w, f[1] * inv * sens, f[2] * inv, f[3] * inv, feuillage(a, v, essence, teinte), dedans, 0.55)
+            c = c.devant(l.vers(w.voile, pale), part)
+        }
+        if c.part > 0.97 { return c }
+    }
+    let f = cueillir(herbier, essence, x, y, grain)
+    if f[0] < 0.01 { return c }
+    let inv = 1.0 / f[0]
+    let ny = f[2] * inv
+    let jour = f[3] * inv
+    let propre = if conifere {
+        let b = v3(0.026, 0.046, 0.024).vers(v3(0.052, 0.076, 0.040), teinte).fois(0.75 + 0.6 * jour)
+        // Un peu de neige reste sur le dessus des branches.
+        b.vers(v3(0.80, 0.83, 0.88), v.neige * seuil_doux(0.30, 0.85, ny) * seuil_doux(0.20, 0.8, jour) * (0.12 + 0.30 * teinte))
+    } else if essence == BOULEAU {
+        v3(0.10, 0.085, 0.075).vers(v3(0.55, 0.53, 0.48), seuil_doux(0.25, 0.75, jour))
+    } else {
+        v3(0.105, 0.088, 0.075).vers(v3(0.17, 0.15, 0.13), jour)
+    }
+    let l = a.eclat(w, f[1] * inv * sens, ny, if conifere { jour } else { 0.8 }, propre, dedans, if conifere { 0.18 } else { 0.0 })
+    c.devant(l.vers(w.voile, pale), f[0])
+}
+
+/// Couleur des feuilles, du vert tendre aux rouges d'octobre.
+fn feuillage(a: Ambiance, v: Vue, essence: u64, teinte: f32) -> V3 {
+    let vert = if essence == BOULEAU { v3(0.070, 0.112, 0.032) } else { v3(0.042, 0.078, 0.022).vers(v3(0.066, 0.100, 0.030), teinte) }
+    if a.automne <= 0.0 { return vert }
+    let mur = if essence == BOULEAU { v3(0.44, 0.30, 0.050) } else if teinte < 0.42 { v3(0.34, 0.095, 0.028) } else if teinte < 0.72 { v3(0.38, 0.185, 0.035) } else { v3(0.30, 0.225, 0.055) }
+    // Chaque arbre tourne à son heure.
+    vert.vers(mur, seuil_doux(0.0, 0.45, a.automne - teinte * 0.5))
+}
+
+/// Lumière renvoyée vers l'œil par un feuillage de normale (`nx`, `ny`), plus ou moins enfoui. `perce` : ce qui traverse les feuilles.
+@inline
+fn Ambiance.eclat(a: Ambiance, w: Regard, nx: f32, ny: f32, jour: f32, propre: V3, dedans: f32, perce: f32) -> V3 {
+    let nz = std.f32.sqrt(std.f32.max(1.0 - nx * nx - ny * ny, 0.0))
+    let l = nx * w.sr + ny * w.su + nz * w.sf
+    let direct = (std.f32.max((l + 0.22) / 1.22, 0.0) + perce * std.f32.max(-w.sf, 0.0) * 0.5 * jour) * jour * dedans
+    let ciel = jour * (0.25 + 0.75 * dedans)
+    propre.filtre(a.soleil.fois(direct * 0.95).plus(a.moyen.plus(a.gagne.fois(ny)).fois(ciel)))
+}
+
+/// Rayon d'un rang d'arbres : les derniers sont de plus en plus éloignés l'un de l'autre, et vont jusqu'au pied des collines.
+@inline
+fn Ambiance.rayon_du_rang(a: Ambiance, rang: u32) -> f32 {
+    let i = rang.to_f32()
+    a.clairiere + i * ENTRE_RANGS + i * i * 42.0
+}
+
+/// Tout ce qui se dresse au-delà de la clairière dans une direction, depuis les arbres de l'orée jusqu'aux collines. `sol` : distance du
+/// terrain, atteint à `r` pouces du centre.
+fn lointain(decor: [f32], herbier: [u32], a: Ambiance, v: Vue, o: V3, d: V3, pixel: f32, sol: f32, r: f32) -> Couche {
+    let c = Couche { couleur: v3(0.0, 0.0, 0.0), part: 0.0 }
+    let w = viser(a, v, o, d, pixel)
+    let ze = w.o.z
+    let t1 = w.sortir(a.clairiere)
+    if d.z >= 0.0 && ze + d.z * w.sortir(a.clairiere * ORBE) > CIME && d.z > 0.12 * w.plat { return c }
+    w.voile = air(decor, a, v, v3(w.ux, w.uy, 0.02)).filtre(v3(0.95, 1.0, 1.08))
+    // Quelques arbres gardés dans la clairière. Ceux qui seraient entre l'œil et la maison s'effacent.
+    let t0 = w.sortir(a.clairiere * ORBE)
+    if t0 > 0.0 && t0 < sol && ze + d.z * t0 < CIME {
+        let px = w.o.x + d.x * t0
+        let py = w.o.y + d.y * t0
+        if a.dedans || px * w.o.x + py * w.o.y < 0.45 * a.clairiere * ORBE * std.f32.sqrt(w.o.x * w.o.x + w.o.y * w.o.y) {
+            c = regarder(decor, herbier, a, v, w, SEULS, a.clairiere * ORBE, t0, c)
+            if c.part > 0.97 { return c }
+        }
+    }
+    // Premier rang utile : celui où le rayon passe sous les cimes.
+    let i0: u32 = 0
+    if d.z < 0.0 && ze > CIME {
+        let t = (CIME - ze) / d.z
+        let x = w.o.x + d.x * t
+        let y = w.o.y + d.y * t
+        let e = std.f32.sqrt(x * x + y * y)
+        while i0 < 40 && a.rayon_du_rang(i0 + 1) < e - 250.0 { i0 += 1 }
+    }
+    if i0 == 0 && ze + d.z * t1 < BROUSSE + 60.0 {
+        for i in 0..2u32 {
+            c = debroussailler(decor, herbier, a, v, w, i, c)
+            if c.part > 0.97 { return c }
+        }
+    }
+    // Vu du sol, un rang cache vite le suivant ; en plongée, il en faut plus.
+    let fin = i0 + (if d.z > -0.05 { RANGS - 2 } else { RANGS })
+    for i in i0..fin {
+        let e = a.rayon_du_rang(i)
+        let t = w.sortir(e)
+        if t <= 0.0 { continue }
+        let z = ze + d.z * t
+        // Au-dessus des cimes et en montant, il n'y a plus que le ciel.
+        if z > CIME { if d.z >= 0.0 { break } else { continue } }
+        if z < -110.0 { break }
+        c = regarder(decor, herbier, a, v, w, i, e, t, c)
+        if c.part > 0.97 { return c }
+    }
+    // Entre les troncs, l'ombre du sous-bois, qui gagne peu à peu sur le terrain ; plus haut, la masse des arbres suivants.
+    let z = ze + d.z * std.f32.max(w.sortir(a.clairiere + ENTRE_RANGS * 3.0), 0.0)
+    let fond = (1.0 - seuil_doux(150.0, 330.0, z)) * (if sol < GRAND { seuil_doux(a.clairiere - 20.0, a.clairiere + 520.0, r) } else { 1.0 })
+    if fond > 0.0 {
+        let ombre = v3(0.028, 0.034, 0.020).vers(v3(0.16, 0.16, 0.17), v.neige * 0.8)
+        c = c.devant(ombre.filtre(a.moyen.fois(0.50).plus(a.soleil.fois(0.05))).vers(w.voile, 0.07), fond)
+    }
+    if c.part > 0.97 { return c }
+    if sol < GRAND {
+        if z > 150.0 { c = mer_de_cimes(decor, a, v, w, c, seuil_doux(150.0, 330.0, z)) }
+        return c
+    }
+    collines(decor, a, v, w, c)
+}
+
+/// Couleur d'une forêt vue de loin, mêlée de conifères plus sombres.
+@inline
+fn manteau(a: Ambiance, v: Vue, sombre: f32) -> V3 {
+    let hiver = v3(0.155, 0.140, 0.135).vers(v3(0.215, 0.215, 0.225), v.neige)
+    hiver.vers(v3(0.044, 0.070, 0.030), v.vert).vers(v3(0.20, 0.115, 0.045), a.automne * a.feuilles).vers(v3(0.030, 0.046, 0.030), sombre)
+}
+
+/// Au-delà des rangs regardés un à un, la mer des cimes, jusqu'au pied des collines.
+fn mer_de_cimes(decor: [f32], a: Ambiance, v: Vue, w: Regard, c: Couche, part: f32) -> Couche {
+    let t = std.f32.max(w.o.z - 340.0, 30.0) / std.f32.max(-w.d.z, 1.0e-4)
+    let x = w.o.x + w.d.x * t
+    let y = w.o.y + w.d.y * t
+    // Un point de l'image couvre une longue bande de forêt : plus elle est longue, plus le motif est réduit.
+    let etale = t * w.pixel / std.f32.max(-w.d.z, 0.002)
+    let n = relief(decor, x / 1400.0, y / 1400.0, reduction(etale / 1400.0 * 256.0))
+    let g = relief(decor, x / 9000.0, y / 9000.0 + 0.3, std.num.max(reduction(etale / 9000.0 * 256.0), 2))
+    let m = manteau(a, v, 0.2 + 0.5 * seuil_doux(0.40, 0.62, g)).fois(0.45 + 1.0 * n)
+    let clair = m.filtre(a.soleil.fois(0.34 + 0.35 * w.su + 0.2 * w.sf).plus(a.moyen.plus(a.gagne)))
+    c.devant(clair.vers(w.voile, 0.10 + 0.24 * (1.0 - std.f32.exp(-t * 4.5e-5))), part)
+}
+
+/// Les collines, derrière la forêt : trois rangs longs et ronds, de plus en plus bleus.
+fn collines(decor: [f32], a: Ambiance, v: Vue, w: Regard, c0: Couche) -> Couche {
+    let c = c0
+    let pente = w.d.z / w.plat
+    if pente > 0.085 { return c }
+    let tour = angle(w.d.x, w.d.y)
+    let proche: [f32; 3] = [46000.0, 130000.0, 330000.0]
+    let haut: [f32; 3] = [0.034, 0.050, 0.062]
+    let bleu: [f32; 3] = [0.24, 0.50, 0.76]
+    for i in 0..3u64 {
+        let crete = relief(decor, tour * (i + 2).to_f32(), 0.13 + i.to_f32() * 0.31, 3)
+        let h = haut[i] * (0.30 + (crete - 0.28) * 1.5) + (relief(decor, tour * 61.0, 0.7, reduction(w.pixel * 2600.0)) - 0.5) * 0.0018 - w.o.z / proche[i]
+        let part = borne((h - pente) / w.pixel + 0.5, 0.0, 1.0)
+        if part <= 0.0 { continue }
+        // Des bosses et des creux, éclairés de côté ; des plaques de conifères plus sombres.
+        let y = (h - pente) * 9.0
+        let x = tour * 23.0 + i.to_f32() * 0.37
+        let l = reduction(w.pixel * 900.0)
+        let bosse = relief(decor, x, y, l)
+        let cote = relief(decor, x + 0.012, y + 0.02, l) - bosse
+        let sombre = seuil_doux(0.42, 0.62, relief(decor, x * 2.3 + 0.4, y * 2.0, l))
+        let m = manteau(a, v, 0.25 + 0.40 * sombre).fois(0.80 + 0.4 * bosse)
+        let jour = borne(0.42 + 0.30 * w.sf + cote * 4.0 * (if w.sr > 0.0 { 1.0 } else { -1.0 }) + 0.25 * w.su, 0.05, 1.0)
+        let l2 = m.filtre(a.soleil.fois(jour).plus(a.moyen.plus(a.gagne.fois(0.6))))
+        // Le pied des collines baigne dans plus d'air que leurs crêtes.
+        c = c.devant(l2.vers(w.voile, borne(bleu[i] + y * 0.10, 0.0, 0.94)), part)
+        if c.part > 0.985 { return c }
+    }
+    c
+}
+
+/// Part du soleil que les arbres laissent à un point du terrain.
+fn sous_les_arbres(decor: [f32], herbier: [u32], a: Ambiance, v: Vue, q: V3) -> f32 {
+    if v.soleil.z < 0.03 || a.soleil.x < 0.02 { return 1.0 }
+    let w = viser(a, v, v3(q.x, q.y, v.sol), v.soleil, 0.0093)
+    let ici = std.f32.sqrt(w.o.x * w.o.x + w.o.y * w.o.y)
+    let vide = Couche { couleur: v3(0.0, 0.0, 0.0), part: 0.0 }
+    let libre: f32 = 1.0
+    let t = w.sortir(a.clairiere)
+    // L'ombre de l'orée s'efface avant la maison : les pièces, elles, restent au soleil.
+    let k = 1.0 - seuil_doux(650.0, 1150.0, t * w.plat)
+    if t > 0.0 && t * v.soleil.z < CIME && k > 0.01 { libre = 1.0 - k * regarder(decor, herbier, a, v, w, 0, a.clairiere, t, vide).part }
+    // Un arbre isolé fait de l'ombre des deux côtés de son rang ; elle aussi s'efface en s'allongeant.
+    let r = a.clairiere * ORBE
+    if std.f32.abs(ici - r) < std.f32.min(1250.0, CIME * w.plat / v.soleil.z) {
+        let b = w.o.x * w.ux + w.o.y * w.uy
+        let e = b * b - ici * ici + r * r
+        if e > 0.0 {
+            let s = std.f32.sqrt(e)
+            for i in 0..2u32 {
+                let t2 = (if i == 0 { s - b } else { -s - b }) / w.plat
+                let k2 = 1.0 - seuil_doux(500.0, 1250.0, t2 * w.plat)
+                if t2 > 0.0 && k2 > 0.01 && t2 * v.soleil.z < CIME { libre *= 1.0 - k2 * regarder(decor, herbier, a, v, w, SEULS, r, t2, vide).part }
+            }
+        }
+    }
+    0.07 + 0.93 * libre
+}
+
+// ── Le terrain ──────────────────────────────────────────────────────────────────────────────
+
+/// Un point du terrain : sa couleur propre et sa normale.
+@derive(Copy)
+struct Terrain { teinte: V3, normale: V3 }
+
+/// Hauteur d'un motif qui se répète tous les `taille` pouces, tourné d'un angle (`c`, `s`), et ses pentes par pouce.
+@inline @overflow(wrap)
+fn pente(decor: [f32], x: f32, y: f32, taille: f32, c: f32, s: f32, pas: f32, doux: u64) -> V3 {
+    let niveau = std.num.min(reduction(pas / taille * 256.0) + doux, 7)
+    let cote = COTE_RELIEF >> niveau
+    let k = cote.to_f32() / taille
+    let u = (x * c + y * s) * k
+    let w = (y * c - x * s) * k
+    let fu = std.f32.floor(u)
+    let fw = std.f32.floor(w)
+    let m = cote.to_u32() - 1
+    let i = fu.to_i32().to_u32()
+    let j = fw.to_i32().to_u32()
+    let o = DEBUTS[niveau]
+    let l0 = o + ((j & m) * (m + 1)).to_u64()
+    let l1 = o + (((j + 1) & m) * (m + 1)).to_u64()
+    let i0 = (i & m).to_u64()
+    let i1 = ((i + 1) & m).to_u64()
+    // Passage adouci d'une maille à l'autre : pas de facettes quand le motif est agrandi.
+    let a = u - fu
+    let b = w - fw
+    let ka = a * a * (3.0 - 2.0 * a)
+    let kb = b * b * (3.0 - 2.0 * b)
+    let p = decor[l0 + i0]
+    let q = decor[l0 + i1]
+    let r = decor[l1 + i0]
+    let t = decor[l1 + i1]
+    let h = p + (q - p) * ka
+    let g = r + (t - r) * ka
+    let hu = ((q - p) + (t - r - q + p) * kb) * k
+    let hw = (g - h) * k
+    v3(h + (g - h) * kb, hu * c - hw * s, hu * s + hw * c)
+}
+
+/// L'axe de l'entrée, qui part du devant de la maison et disparaît entre les arbres.
+@inline(always)
+fn axe_entree(v: Vue, y: f32) -> f32 { v.longueur * 0.80 + 70.0 * std.f32.sin(y * 0.0017) - y * 0.06 }
+
+/// Des pas dans la neige ou la terre molle, le long d'une ligne : `s` est le chemin parcouru, `e` l'écart à la ligne. Creux et pentes.
+@inline @overflow(wrap)
+fn empreinte_de_pas(s: f32, e: f32, graine: u32) -> V3 {
+    let k = std.f32.floor(s / 29.0)
+    let n = k.to_i32().to_u32() * 7919 + graine
+    let cote = if (k.to_i32() & 1) == 0 { 6.5 } else { -6.5 }
+    let x = (s - (k + 0.5) * 29.0 - 6.0 * (hasard(n) - 0.5)) / 6.4
+    let y = (e - cote - 5.0 * (hasard(n ^ 0x77) - 0.5)) / 2.9
+    let r = x * x + y * y
+    if r >= 1.7 { return v3(0.0, 0.0, 0.0) }
+    // Un fond plat, un bord net, un léger bourrelet.
+    let creux = 1.0 - seuil_doux(0.45, 1.05, r)
+    let mur = if r > 0.45 && r < 1.05 { 1.5 } else { 0.0 }
+    v3(creux, x * mur, y * mur * 1.4)
+}
+
+/// Le terrain sous un point : terre battue au pied des murs, gravier de l'entrée et ses ornières, herbe, sous-bois ; la neige par-dessus.
+/// `pas` : largeur d'un point de l'image à cette distance ; `bord` : distance à l'orée, négative dans la clairière.
+fn terrain(decor: [f32], a: Ambiance, v: Vue, q: V3, d: V3, pas: f32, bord: f32) -> Terrain {
+    let dx = std.f32.max(std.f32.max(-q.x, q.x - v.longueur), 0.0)
+    let dy = std.f32.max(std.f32.max(-q.y, q.y - v.profondeur), 0.0)
+    let loin = std.f32.sqrt(dx * dx + dy * dy)
+    // Un point de l'image couvre une bande allongée du terrain.
+    let etale = pas / std.f32.sqrt(std.f32.max(std.f32.abs(d.z), 0.02))
+    let m = relief(decor, q.x * 0.000218 + q.y * 0.000082, q.y * 0.000218 - q.x * 0.000082, 2)
+    let n = pente(decor, q.x, q.y, 520.0, 0.829, -0.559, etale, 0)
+    // Un petit motif répété à perte de vue dessinerait une grille : les grandes ondulations le tordent.
+    let tx = (n.x - 0.5) * 46.0 + (m - 0.5) * 130.0
+    let ty = (n.x - 0.5) * 34.0 - (m - 0.5) * 110.0
+    let f = pente(decor, q.x + tx, q.y + ty, 37.0, 0.985, 0.174, etale, 0)
+    let g = pente(decor, q.x - ty, q.y + tx, 59.0, 0.819, 0.574, etale, 0)
+    let fin = (f.x + g.x) * 0.5
+    // Le détail fin : deux motifs tournés l'un par rapport à l'autre, qui s'effacent avant qu'on puisse en voir la répétition.
+    let l = reduction(etale / 13.0 * 256.0)
+    let t = pas / v.pixel
+    // Vu de haut, il est tordu lui aussi ; à pied, non : ses brins auraient l'air peignés en vagues.
+    let tord = 13.0 * seuil_doux(350.0, 800.0, t)
+    let ux = q.x + (relief(decor, q.x / 83.0, q.y / 83.0, 4) - 0.5) * tord
+    let uy = q.y + (relief(decor, q.y / 83.0 + 0.37, q.x / 83.0, 4) - 0.5) * tord
+    let menu = relief(decor, ux / 11.0 + 0.3, uy / 11.0, l) + relief(decor, (ux * 0.799 - uy * 0.602) / 16.3, (uy * 0.799 + ux * 0.602) / 16.3, l) - 1.0
+    let grain = 0.5 + menu * 0.72 * borne(1.35 - etale * 0.45, 0.0, 1.0)
+    // ── L'herbe : des brins clairs sur un fond sombre, des plaques plus sèches.
+    let sec = seuil_doux(0.40, 0.72, m * 0.55 + n.x * 0.45) * (1.0 - 0.5 * v.fini)
+    let vive = v3(0.100, 0.138, 0.042).vers(v3(0.165, 0.165, 0.070), sec)
+    let morte = v3(0.245, 0.200, 0.118).vers(v3(0.185, 0.148, 0.088), sec)
+    let brin = 0.5 + (fin - 0.5) * 0.80 + (grain - 0.5) * 0.85
+    // De près, on voit les brins : la ligne de visée traverse l'herbe, couche par couche, jusqu'au premier.
+    let pres = 1.0 - seuil_doux(0.24, 0.70, pas)
+    let paille: f32 = 0.0
+    if pres > 0.0 && v.neige < 0.95 {
+        let k = -1.0 / std.f32.min(d.z, -0.06)
+        let l = reduction(pas / 2.9 * 256.0 * 0.6)
+        let fond: f32 = 0.13
+        // Par endroits elle est drue, ailleurs plus rare.
+        let touffe = 0.462 + (f.x - 0.5) * 0.18 + (n.x - 0.5) * 0.10
+        let couches: u32 = if t < 420.0 { 7 } else { 5 }
+        for i in 0..couches {
+            let h = 1.0 - i.to_f32() / couches.to_f32()
+            let z = h * (1.1 + 2.4 * g.x) * k
+            let x = ux - d.x * z
+            let y = uy - d.y * z
+            // Deux motifs tournés l'un par rapport à l'autre : leur somme ne se répète pas.
+            let b1 = relief(decor, (x * 0.883 - y * 0.469) / 3.1, (y * 0.883 + x * 0.469) / 3.1, l)
+            let b2 = relief(decor, (x * 0.788 + y * 0.616) / 5.3, (y * 0.788 - x * 0.616) / 5.3, l)
+            let b = (b1 + b2) * 0.5
+            if b > touffe + 0.135 * h {
+                fond = h * 0.50 + 0.24 + (b - 0.5) * 0.9 + (g.x - 0.5) * 0.7
+                paille = seuil_doux(0.60, 0.74, b2 * 0.7 + f.x * 0.3) * pres
+                break
+            }
+        }
+        brin += (fond - brin) * pres
+    }
+    let c = morte.vers(vive, v.vert).fois(borne(0.42 + 0.98 * brin + 0.25 * (n.x - 0.5), 0.14, 1.9))
+    c = c.filtre(v3(0.90 + 0.20 * brin, 1.0, 1.25 - 0.50 * brin)).vers(v3(0.300, 0.262, 0.150), paille * 0.45)
+    let px = n.y * 5.0 + (f.y + g.y) * 0.42
+    let py = n.z * 5.0 + (f.z + g.z) * 0.42
+    // Vers l'orée, l'herbe cède aux feuilles mortes, puis à l'ombre des arbres.
+    let bois = seuil_doux(-230.0, 60.0, bord + (n.x - 0.5) * 300.0)
+    if bois > 0.0 { c = c.vers(v3(0.100, 0.076, 0.046).fois(0.35 + 1.1 * brin), bois * 0.80).fois(1.0 - 0.55 * seuil_doux(-60.0, 420.0, bord)) }
+    // ── La terre battue du chantier : elle s'arrête en lambeaux dans l'herbe.
+    let orniere: f32 = 0.0
+    let allee: f32 = 0.0
+    let ecart = q.x - axe_entree(v, q.y)
+    let terre = (1.0 - seuil_doux(0.30, 0.70, (loin - 135.0) / 190.0 + (m - 0.5) * 1.3 + (n.x - 0.5) * 1.5 + 0.5 + (fin - 0.5) * 1.1)) * (1.0 - v.fini)
+    if terre > 0.0 {
+        let seche = seuil_doux(0.26, 0.74, n.x * 0.75 + fin * 0.25)
+        let t = v3(0.180, 0.128, 0.082).vers(v3(0.340, 0.262, 0.178), seche).fois(1.0 + (fin - 0.5) * 0.80 + (grain - 0.5) * 0.55)
+        c = c.vers(t, terre)
+        px += (n.y * 6.0 + (f.y + g.y) * 0.45 - px) * terre
+        py += (n.z * 6.0 + (f.z + g.z) * 0.45 - py) * terre
+    }
+    // ── L'entrée de gravier ; deux roues y ont creusé des ornières, jusqu'au pied de la façade.
+    if q.y < 40.0 && std.f32.abs(ecart) < 170.0 {
+        let e = (std.f32.abs(ecart) - 78.0) / 40.0 + (n.x - 0.5) * 1.1 + (fin - 0.5) * 1.3
+        // Près de la maison, le gravier se perd dans la terre du chantier ; plus tard, il s'arrête plus loin.
+        allee = (1.0 - seuil_doux(-0.15, 0.25, e)) * (1.0 - seuil_doux(-190.0, -40.0, q.y + (n.x + fin - 1.0) * 110.0 + 190.0 * v.fini))
+        if allee > 0.0 {
+            let l = reduction(etale / 5.0 * 256.0)
+            let caillou = (relief(decor, ux / 4.1, uy / 4.1, l) + relief(decor, (ux * 0.616 - uy * 0.788) / 5.9, (uy * 0.616 + ux * 0.788) / 5.9, l) - 1.0) * borne(1.25 - etale * 0.8, 0.0, 1.0)
+            let t = v3(0.245, 0.228, 0.198).vers(v3(0.385, 0.366, 0.328), borne(0.5 + (fin - 0.5) * 0.25 + (grain - 0.5) * 0.35 + caillou * 1.5, 0.0, 1.0)).fois(0.82 + 0.30 * n.x)
+            c = c.vers(t, allee)
+            px += ((f.y + g.y) * 0.10 - px) * allee
+            py += ((f.z + g.z) * 0.10 - py) * allee
+        }
+        let w = std.f32.abs(std.f32.abs(ecart + (n.x - 0.5) * 18.0) - 32.0)
+        orniere = (1.0 - seuil_doux(5.0, 14.0, w)) * (0.25 + 0.75 * std.f32.max(allee, terre)) * (1.0 - seuil_doux(-90.0, -30.0, q.y))
+        c = c.fois(1.0 - 0.30 * orniere)
+    }
+    // De près, le sol nu montre ses cailloux.
+    if pas < 0.9 && terre + allee > 0.05 {
+        c = c.fois(1.0 + (seuil_doux(0.40, 0.62, grain) - 0.42) * 0.45 * terre * borne(1.5 - pas * 1.7, 0.0, 1.0))
+    }
+    if v.neige > 0.0 {
+        // ── La neige : un manteau qui ondule, rongé au pied des murs et là où l'on a travaillé.
+        let pied = seuil_doux(3.0, 30.0, loin + (n.x - 0.5) * 50.0 + (fin - 0.5) * 30.0)
+        let couvert = seuil_doux(0.10, 0.55, v.neige * 1.45 - 0.95 * (1.0 - pied) - 0.50 * n.x + 0.08 - 0.50 * orniere * (1.3 - fin))
+        let ph = std.f32.sin(q.x * 0.0031 + 1.0) * 1.4 + std.f32.sin(q.y * 0.0026) * 1.6
+        let o1 = std.f32.cos(q.x * 0.0105 + q.y * 0.0061 + ph) * 0.022
+        let o2 = std.f32.cos(q.y * 0.0168 - q.x * 0.0049 + ph * 1.7) * 0.020
+        let o3 = std.f32.cos(q.x * 0.0270 - q.y * 0.0215 - ph * 2.3) * 0.012
+        let vent = pente(decor, q.x, q.y * 0.7, 260.0, 0.966, 0.259, etale, 1)
+        let sx = o1 * 0.86 - o2 * 0.28 + o3 * 0.78 + vent.y * 1.2 + f.y * 0.05
+        let sy = o1 * 0.50 + o2 * 0.96 - o3 * 0.62 + vent.z * 1.2 + f.z * 0.05
+        let blanc = v3(0.890, 0.894, 0.896).fois(0.97 + 0.06 * fin)
+        // Des allées et venues : le long de la façade, et de l'entrée jusqu'à la porte.
+        if pas < 3.5 && loin < 700.0 && loin > 20.0 {
+            let t1 = empreinte_de_pas(q.x, q.y + 62.0 + 14.0 * std.f32.sin(q.x * 0.013), 11)
+            let ux: f32 = 0.66
+            let uy: f32 = 0.75
+            let bx = q.x - v.longueur * 0.42
+            let by = q.y + 40.0
+            let t2 = if by < 0.0 && by > -620.0 { empreinte_de_pas(-(bx * ux - by * uy), bx * uy + by * ux + 16.0 * std.f32.sin(by * 0.011), 23) } else { v3(0.0, 0.0, 0.0) }
+            let creux = std.f32.max(t1.x, t2.x) * (1.0 - seuil_doux(1.8, 3.5, pas))
+            blanc = blanc.fois(1.0 - 0.28 * creux)
+            sx += (t1.y - t2.y * ux + t2.z * uy) * 0.55
+            sy += (t1.z + t2.y * uy + t2.z * ux) * 0.55
+        }
+        c = c.vers(blanc, couvert)
+        px += (sx - px) * couvert
+        py += (sy - py) * couvert
+    }
+    Terrain { teinte: c, normale: v3(-px, -py, 1.0).unitaire() }
+}
+
+// ── Le fond d'un aperçu ─────────────────────────────────────────────────────────────────────
+
+/// Pour un aperçu, le paysage est calculé un point sur deux dans chaque sens, puis étalé en douceur ; la maison et les ombres gardent toute
+/// leur finesse. Ce tampon en garde quatre rangées, celles d'un groupe de huit lignes.
+pub struct Fonds {
+    cases: Vec<Case>
+    large: u32
+    /// Première ligne du groupe en cours.
+    haut: u32
+}
+
+/// Un point du paysage : teinte et ombre ; normale, puis la ligne du groupe auquel il appartient ; lumière.
+@derive(Copy)
+struct Case { teinte: simd<f32, 4>, normale: simd<f32, 4>, avant: simd<f32, 4>, groupe: u32 }
+
+pub fn fonds(largeur: u32, apercu: bool) -> Fonds {
+    let large = largeur / 2 + 2
+    let vide = Case { teinte: voies(0.0), normale: voies(0.0), avant: voies(0.0), groupe: 0xffff_ffff }
+    Fonds { cases: Vec.filled(if apercu { (large * 4).to_u64() } else { 0 }, vide), large, haut: 0xffff_ffff }
+}
+
+/// Le paysage au point (`x`, `y`) de l'image.
+@overflow(wrap)
+pub fn Fonds.entre(mut f: Fonds, v: Vue, a: Ambiance, decor: [f32], herbier: [u32], x: u32, y: u32) -> Fond {
+    f.haut = y & 0xffff_fff8
+    // Les cases tombent entre deux points ; au bord du groupe, la dernière rangée sert seule.
+    let i0 = (x + 1) / 2
+    let kx: f32 = if (x & 1) == 0 { 0.75 } else { 0.25 }
+    let l = y & 7
+    let j0 = std.num.max((l + 1) / 2, 1) - 1
+    let j1 = std.num.min((l + 1) / 2, 3)
+    let ky: f32 = if (l & 1) == 0 { 0.75 } else { 0.25 }
+    let c0 = f.case(v, a, decor, herbier, i0, j0)
+    let c1 = f.case(v, a, decor, herbier, i0 + 1, j0)
+    let c2 = if j1 == j0 { c0 } else { f.case(v, a, decor, herbier, i0, j1) }
+    let c3 = if j1 == j0 { c1 } else { f.case(v, a, decor, herbier, i0 + 1, j1) }
+    let p = voies((1.0 - kx) * (1.0 - ky))
+    let q = voies(kx * (1.0 - ky))
+    let r = voies((1.0 - kx) * ky)
+    let s = voies(kx * ky)
+    let t = (c0.teinte * p + c1.teinte * q + c2.teinte * r + c3.teinte * s).to_array()
+    let n = (c0.normale * p + c1.normale * q + c2.normale * r + c3.normale * s).to_array()
+    let w = (c0.avant * p + c1.avant * q + c2.avant * r + c3.avant * s).to_array()
+    Fond { teinte: v3(t[0], t[1], t[2]), ombre: t[3], normale: v3(n[0], n[1], n[2]), avant: v3(w[0], w[1], w[2]) }
+}
+
+/// Une case, calculée au premier passage.
+@inline(always) @overflow(wrap)
+fn Fonds.case(mut f: Fonds, v: Vue, a: Ambiance, decor: [f32], herbier: [u32], i: u32, j: u32) -> Case {
+    let k = (j * f.large + i).to_u64()
+    if f.cases[k].groupe != f.haut { f.cases[k] = f.calculer(v, a, decor, herbier, i, j) }
+    f.cases[k]
+}
+
+@inline(never) @overflow(wrap)
+fn Fonds.calculer(f: Fonds, v: Vue, a: Ambiance, decor: [f32], herbier: [u32], i: u32, j: u32) -> Case {
+    let sx = (i.to_f32() * 2.0 - 1.0) * 2.0 / v.largeur.to_f32() - 1.0
+    let sy = 1.0 - (f.haut.to_f32() + j.to_f32() * 2.0 + 1.0) * 2.0 / v.hauteur.to_f32()
+    let d = v.avant.plus(v.droite.fois(sx)).plus(v.haut.fois(sy)).unitaire()
+    let t = paysage(v, a, decor, herbier, v.oeil, d, v.au_sol(v.oeil, d), v.pixel * 2.0)
+    Case {
+        teinte: quatre(t.teinte.x, t.teinte.y, t.teinte.z, t.ombre), normale: quatre(t.normale.x, t.normale.y, t.normale.z, 0.0),
+        avant: quatre(t.avant.x, t.avant.y, t.avant.z, 0.0), groupe: f.haut,
+    }
+}

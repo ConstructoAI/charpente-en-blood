@@ -313,7 +313,10 @@ function etager(r,dec){
   if(!dec||!dec.some(v=>Math.abs(v||0)>.01))return{...r,erreurs:[],cadre,cote:r.pts.map((_,i)=>i),part:r.pts.map((_,i)=>({m:i,dec:0})),pareil:true};
   const P=decaler(r.pts,dec.map(v=>r.direct?v||0:-(v||0))),erreurs=[];
   let S=r.pts.map((a,i)=>{const b=r.pts[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=[(b[0]-a[0])/l,(b[1]-a[1])/l],p=P[i],q=P[(i+1)%n];return{i,p,u,l:(q[0]-p[0])*u[0]+(q[1]-p[1])*u[1],de:[[i,0]]}}).filter(o=>Math.abs(o.l)>=.06);
-  for(let k=0;k<S.length&&S.length>3;){const a=S[k],b=S[(k+1)%S.length];if(a.l*b.l<=0||a.u[0]*b.u[0]+a.u[1]*b.u[1]<.9999){k++;continue}
+  // Deux côtés de suite sur une même ligne n'en font qu'un. S'ils reviennent l'un sur l'autre, comme à l'avant d'un garage que
+  // l'étage ne couvre pas, la pointe entre les deux ne borde rien : il reste ce que le plus long a de plus.
+  for(let k=0;k<S.length&&S.length>3;){const a=S[k],b=S[(k+1)%S.length],c=a.u[0]*b.u[0]+a.u[1]*b.u[1];if(a.l*b.l<=0||Math.abs(c)<.9999||c<0&&a.l<0){k++;continue}
+    if(c<0){const l=a.l-b.l,o=Math.abs(l)<.06?[]:l>0?[{...a,l}]:[{...b,p:[b.p[0]+b.u[0]*a.l,b.p[1]+b.u[1]*a.l],l:-l,de:b.de.map(([i,s])=>[i,s-a.l])}];if(k+1<S.length)S.splice(k,2,...o);else{S.splice(k,1,...o);S.shift()}k=0;continue}
     const l=a.l+b.l,o={i:Math.abs(a.l)>=Math.abs(b.l)?a.i:b.i,p:a.p,u:a.u,l,de:[...a.de,...b.de.map(([i,s])=>[i,s+Math.abs(a.l)])]};if(k+1<S.length)S.splice(k,2,o);else{S[k]=o;S.shift();k--}}
   const pts=S.map(o=>[...o.p]),L=S.map(o=>Math.abs(o.l)),aire=pts.reduce((s,p,i)=>{const q=pts[(i+1)%pts.length];return s+p[0]*q[1]-q[0]*p[1]},0)/2,part=Array(n).fill(null);
   for(const o of S)for(const[i,s]of o.de)part[i]={m:o.i,dec:s};
@@ -327,6 +330,12 @@ function horsDe(A,B,jeu=1){
     const pris=B.map((a,j)=>[a,B[(j+1)%B.length]]).filter(([a,b])=>d(a)<jeu&&d(b)<jeu).map(([a,b])=>[Math.min(s(a),s(b)),Math.max(s(a),s(b))]).sort((a,b)=>a[0]-b[0]);
     let t=0;for(const[a,b]of[...pris,[L,L]]){if(a-t>jeu)S.push([[p[0]+u[0]*t,p[1]+u[1]*t],[p[0]+u[0]*Math.min(a,L),p[1]+u[1]*Math.min(a,L)]]);t=Math.max(t,b)}});
   return S}
+// Le point de `A`, hors de `B`, le plus loin de leurs bords : la place d'un mot ; `d`, sa distance au plus proche. Rien si `B` couvre `A`.
+function coeurHors(A,B){
+  const[x0,y0]=[0,1].map(k=>Math.min(...A.map(p=>p[k]))),[x1,y1]=[0,1].map(k=>Math.max(...A.map(p=>p[k]))),bords=[A,B].flatMap(P=>P.map((p,i)=>[p,P[(i+1)%P.length]]));let m=null;
+  for(let i=1;i<40;i++)for(let j=1;j<40;j++){const p=[x0+(x1-x0)*i/40,y0+(y1-y0)*j/40];if(!dansPoly(A,p)||dansPoly(B,p))continue;
+    const d=Math.min(...bords.map(([a,b])=>{const v=[b[0]-a[0],b[1]-a[1]],t=Math.max(0,Math.min(1,((p[0]-a[0])*v[0]+(p[1]-a[1])*v[1])/(v[0]*v[0]+v[1]*v[1]||1)));return Math.hypot(p[0]-a[0]-v[0]*t,p[1]-a[1]-v[1]*t)}));if(!m||d>m.d+.01)m={p,d}}
+  return m}
 // De combien reculer le côté `i` pour l'aligner sur chaque autre côté qui lui est parallèle : [{i, d}], du plus proche au plus loin.
 function alignements(r,i){
   const n=r.pts.length,N=j=>{const a=r.pts[j],b=r.pts[(j+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,s=r.direct?1:-1;return{a,m:[-(b[1]-a[1])/l*s,(b[0]-a[0])/l*s]}},o=N(i),s=[];
@@ -411,6 +420,6 @@ function vantaux(sorte,l,e,o=0){
   else if(sorte==='escamotable'){for(const t of[-e/2,e/2])ligne([[S(0),t],[S(l/2),t]]);ligne([[S(l/2),-e/2],[S(l/2),e/2]]);ligne([[S(j),0],[S(l/2),0]],{d:1});ligne([[S(l/2),0],[S(l/2+W*.3),0]],{v:1})}
   else for(const t of[-e/2,e/2])ligne([[0,t],[l,t]],sorte==='guichet'?{}:{d:1});
   return r}
-const api={vantaux,avancee,epais,horsDe,reperes,couper,lisser,avale,etager,alignements,coteDe,cadreDe,antihoraire,facesDe,poserEscalier,contenu,touche,mettre,decaler,redresser,croisement,forme,resoudre,contour,angles,inclinaison,incliner,poserCloisons,tracerCloisons,dansPoly,lettre,FR,decouper,pieds,pouces,plan};
+const api={vantaux,avancee,epais,horsDe,coeurHors,reperes,couper,lisser,avale,etager,alignements,coteDe,cadreDe,antihoraire,facesDe,poserEscalier,contenu,touche,mettre,decaler,redresser,croisement,forme,resoudre,contour,angles,inclinaison,incliner,poserCloisons,tracerCloisons,dansPoly,lettre,FR,decouper,pieds,pouces,plan};
 if(typeof module!=='undefined')module.exports=api;else racine.Dessin=api;
 })(typeof window!=='undefined'?window:globalThis);

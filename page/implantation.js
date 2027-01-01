@@ -46,6 +46,19 @@ function rectangle(C,t,sur,fixes={},corps=[]){
   const[g,d,b,h]=[[[t.x0,G.y0],[t.x0,G.y1],[-1,0]],[[t.x1,R.y0],[t.x1,R.y1],[1,0]],[[B.x0,t.y0],[B.x1,t.y0],[0,-1]],[[H.x0,t.y1],[H.x1,t.y1],[0,1]]].map(o=>mesurer(C,...o));
   return{x0:t.x0,y0:t.y0,x1:t.x1,y1:t.y1,l:t.x1-t.x0,h:t.y1-t.y0,mesures:[[g,d,fixes.x],[b,h,fixes.y]].map(([a,b,s])=>{const du=s<0?a:s>0?b:null,m=du||proche(a,b);return m&&{...m,fixe:!!du||!!s&&sur(m.u)}}).filter(Boolean)}}
 
+// Les semelles de colonne, par ligne : `a`, la distance que partagent toutes celles d'une ligne, et `b`, celle de chacune le long de la ligne ; de leur centre
+// à la face extérieure de deux murs d'équerre. Sur une même ligne, chaque grandeur (`dit`) se lit à part. Rien dans `a` : aucun mur d'équerre en vue.
+// À distance égale, on part du mur de gauche ou de celui du bas, comme pour les ouvertures.
+function parLignes(C,S,sur){
+  const sens=C.reduce((r,{n})=>r.some(u=>u[0]*n[0]+u[1]*n[1]>.99999)?r:[...r,n],[]),compte=new Map(),G=new Map(),cle=m=>m.i+'/'+Math.round(m.v*4),avant=(p,q,d=p.v-q.v)=>Math.abs(d)>.1?d:p.u[0]+p.u[1]-q.u[0]-q.u[1];
+  const vues=S.map(s=>sens.map(u=>{const h=tirer(C,[s.x,s.y],u);return h&&equerre_(h.c,u)?{v:h.t,nom:h.c.nom,i:h.c.i,u,fixe:s.fixe&&sur(u)}:null}).filter(Boolean));
+  for(const m of vues.flat())compte.set(cle(m),(compte.get(cle(m))||0)+1);
+  S.forEach((s,k)=>{const a=[...vues[k]].sort((p,q)=>compte.get(cle(q))-compte.get(cle(p))||avant(p,q))[0],c=a?cle(a):'';if(!G.has(c))G.set(c,{a,L:[]});G.get(c).L.push({s,V:a?vues[k].filter(m=>equerre_(m,a.u)):[]})});
+  return[...G.values()].flatMap(({a,L})=>{
+    // Le long de la ligne, un seul mur de départ pour toutes, le plus proche de l'une d'elles ; à défaut, chacune le sien.
+    const pres=p=>Math.min(...L.map(o=>o.V.find(m=>m.i===p.i).v)),commun=L[0].V.filter(m=>L.every(o=>o.V.some(q=>q.i===m.i))).sort((p,q)=>avant(p,q,pres(p)-pres(q)))[0];
+    return[...new Set(L.map(o=>o.s.dit))].map(dit=>({dit,n:L.filter(o=>o.s.dit===dit).length,a,b:L.filter(o=>o.s.dit===dit).map(o=>commun?o.V.find(m=>m.i===commun.i):[...o.V].sort((p,q)=>avant(p,q))[0]).filter(Boolean).sort((p,q)=>p.nom===q.nom?p.v-q.v:p.nom<q.nom?-1:1)}))})}
+
 // Ce qu'un segment prend à l'intérieur d'une boîte [x0, y0, x1, y1] ; le bord ne compte pas.
 function dansBoite(p,q,B){
   let a=0,b=1;const d=[q[0]-p[0],q[1]-p[1]];
@@ -72,11 +85,11 @@ function equerre(C){
 // `estimes` : les côtés dont la longueur vient encore du dessin ; `cloisons`, `baies`, `portes` : les murs intérieurs et les ouvertures tels que
 // placés par le module, mesurés du départ de leur mur, qui est son coin gauche vu de l'extérieur ; `trous` : les trémies de CE plancher ;
 // `emprise` et `corps` : la place au sol de l'escalier qui monte, ses volées et son palier ; `fixes` : pour chacun des deux, le côté d'où chaque
-// distance a été saisie. `approche` : au moins une mesure vient encore du dessin.
-function relever({pts,noms,estimes=[],cloisons=[],baies=[],portes=[],trous=[],emprise=null,corps=[],fixes=[]}){
-  const C=cotes(pts,noms),sur=u=>!C.some(c=>estimes[c.i]&&!equerre_(c,u)),murs=cloisons.filter(z=>z.ok).map(z=>murInterieur(C,z,portes,cloisons,sur)),tremies=trous.map(t=>rectangle(C,t,sur,fixes[0])),escalier=emprise?rectangle(C,emprise,sur,fixes[1],corps):null;
-  return{pts,murs,tremies,escalier,equerre:equerre(C),
-    approche:estimes.some(Boolean)||[...murs.flatMap(w=>[w.longueur,w.pres,w.loin,...w.libres,...w.bouts,w.biais&&{fixe:false}]),...[...tremies,escalier].flatMap(t=>t?.mesures)].some(m=>m&&!m.fixe),
+// distance a été saisie ; `semelles` : le centre de chacune, ses dimensions et si sa place est sûre. `approche` : au moins une mesure vient encore du dessin.
+function relever({pts,noms,estimes=[],cloisons=[],baies=[],portes=[],trous=[],emprise=null,corps=[],fixes=[],semelles=[]}){
+  const C=cotes(pts,noms),sur=u=>!C.some(c=>estimes[c.i]&&!equerre_(c,u)),murs=cloisons.filter(z=>z.ok).map(z=>murInterieur(C,z,portes,cloisons,sur)),tremies=trous.map(t=>rectangle(C,t,sur,fixes[0])),escalier=emprise?rectangle(C,emprise,sur,fixes[1],corps):null,lignes=parLignes(C,semelles,sur);
+  return{pts,murs,tremies,escalier,semelles:lignes,equerre:equerre(C),
+    approche:estimes.some(Boolean)||[...murs.flatMap(w=>[w.longueur,w.pres,w.loin,...w.libres,...w.bouts,w.biais&&{fixe:false}]),...[...tremies,escalier].flatMap(t=>t?.mesures),...lignes.flatMap(s=>[s.a,...s.b])].some(m=>m&&!m.fixe),
     cotes:C.map(c=>({...c,estime:!!estimes[c.i],baies:baies.filter(b=>b.i===c.i&&!b.hors).sort((a,b)=>a.a-b.a).map(b=>({sorte:b.sorte||'Ouverture',vitre:b.bas>0,g:b.a,c:b.a+b.l/2,d:b.a+b.l,l:b.l,h:b.tete-b.bas}))}))}}
 
 const api={relever,equerre,cotes,tirer,mesurer,dansBoite,fixe};

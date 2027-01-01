@@ -2,13 +2,13 @@
 
 **[Ouvrir l'outil en ligne](https://constructoai.github.io/charpente-en-blood/)** : gratuit, sans compte et sans installation, sur téléphone, tablette ou ordinateur.
 
-<img src="page/affiche.jpg" alt="Charpente d'une maison de bois au soleil d'hiver, calculée par l'outil" width="480">
+<img src="page/affiche.jpg" alt="Une maison à garage, finie, devant la forêt d'automne, dessinée par l'outil" width="480">
 
-On dessine le contour d'une maison au doigt ou à la souris, on entre les cotes en pieds, pouces et fractions, et la page donne la charpente :
+On dessine le contour d'une maison au doigt ou à la souris, ou l'on part d'un des six modèles (bungalow, deux étages, garage, chalet, agrandissement), on entre les cotes en pieds, pouces et fractions, et la page donne la charpente :
 
 - murs, planchers de poutrelles, escaliers et toit, d'un à trois étages, avec ou sans sous-sol, à angle droit ou en biais ;
 - murs de 8 ou 9 pieds, ou à la hauteur voulue, niveau par niveau ou mur par mur, droits, en angle ou en pointe ;
-- des étages de formes différentes : garage d'un seul niveau avec son toit bas, étage en retrait ou en porte-à-faux, agrandissement contre un bâtiment existant ;
+- des étages de formes différentes : garage d'un seul niveau avec son toit bas, sous-sol sous la maison seulement et garage sur dalle, étage en retrait ou en porte-à-faux, agrandissement contre un bâtiment existant ;
 - fenêtres, portes et portes de garage, à la largeur et à la hauteur voulues ;
 - portes et ouvertures des murs intérieurs, posées du doigt sur le plan : battante, double, pliante, escamotable, coulissante, passage libre ou passe-plat, avec le côté, les pentures et les distances ;
 - toit en fermes à deux, trois ou quatre versants, noues comprises : fermes maîtresses, empannons, fermes de noue et étriers, avec le repère de chaque ferme sur le plan ; ou d'un seul versant en chevrons, avec des murs qui montent jusqu'à lui ;
@@ -18,8 +18,9 @@ On dessine le contour d'une maison au doigt ou à la souris, on entre les cotes 
 - linteaux, poteaux, poutres, chevrons, semelles et murs de béton vérifiés selon le Code en vigueur au Québec, pour la neige de votre municipalité ;
 - quantités et liste à commander, par partie ou par article, pour toute la maison ou niveau par niveau, avec ce que le plan ne compte pas ;
 - la photo d'un plan sous le dessin : elle se redresse toute seule, et on trace par-dessus ;
-- fiches de chantier en PDF, au nom de votre entreprise, avec une couverture en images, l'implantation de chaque niveau à l'échelle, et commande en Excel ;
-- vue 3D de la charpente ou de la maison finie, dehors comme dedans (gypse, planchers, portes et lampes), aux couleurs voulues, avec le soleil à l'heure et à la date choisies, et visite à pied : on entre par la porte, on monte l'escalier, on regarde autour de soi.
+- fiches de chantier en PDF, au nom de votre entreprise, avec une couverture en images, l'implantation de chaque niveau à l'échelle, une coupe du bâtiment avec ses hauteurs jusqu'au faîte, et commande en Excel ;
+- plans et coupe en DXF, un calque par niveau et par sujet, à ouvrir dans un logiciel de dessin ou à remettre au fabricant de fermes ;
+- vue 3D de la charpente ou de la maison finie, dehors comme dedans (gypse, planchers, portes et lampes), aux couleurs voulues, dans un paysage qui suit les saisons, avec le soleil à l'heure et à la date choisies, et visite à pied : on entre par la porte, on monte l'escalier, on regarde autour de soi.
 
 Un décroché ou une avancée s'ajoute à un mur sans tout redessiner. Sur un ordinateur, le dessin reste sous les yeux pendant qu'on règle le reste à droite.
 

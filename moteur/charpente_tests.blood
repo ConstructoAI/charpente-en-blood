@@ -614,7 +614,13 @@ test "autour d'une trémie, aucune poutrelle ne traverse, aucune ne se chevauche
     for i in 0..s.poutrelles.len() {
         let p = s.poutrelles[i]
         t.show("poutrelle", "en ${p.p}, de ${p.a} à ${p.b}")
-        assert p.b - p.a > 2.0 && p.b - p.a <= f.portee + 0.01
+        // La portée va d'un appui à l'autre. Le long d'une cage, la poutrelle dépasse le sien de 5 3/8 po au plus, jusqu'à la solive de rive.
+        let long = p.b - p.a
+        for q in s.rives {
+            let (s0, s1, p0, p1) = q.tourne(f.sens)
+            if p.p + demi > p0 && p.p - demi < p1 && (std.f32.abs(p.b - s0) < 0.01 || std.f32.abs(p.a - s1) < 0.01) { long -= 5.38 }
+        }
+        assert p.b - p.a > 2.0 && long <= f.portee + 0.01
         for q in m.trous {
             let (s0, s1, p0, p1) = q.tourne(f.sens)
             t.show("trémie", "de ${s0} à ${s1}, en travers de ${p0} à ${p1}")

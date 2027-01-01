@@ -123,11 +123,12 @@ pub fn finir(
     pieces: [Piece], niv: Vec<Niveau>, baies: [Baie], sortes: [u32], r: Reglages, choix: Choix, interieurs: [Cloison], escaliers: [Escalier],
 ) -> Vec<Piece> {
     let f = Atelier { out: Vec.with_capacity<Piece>(1536), lots: [0; 8], choix }
-    finir_toits(mut f, pieces, r)
+    let seuls = versants_uniques(niv, r)
+    finir_toits(mut f, pieces, r, seuls)
     finir_ouvertures(mut f, pieces, niv, baies, sortes, r)
-    finir_murs(mut f, pieces, niv, r)
+    finir_murs(mut f, pieces, niv, r, seuls)
     finir_dessous(mut f, niv, r)
-    finir_dedans(mut f, pieces, niv, baies, sortes, r, interieurs, escaliers)
+    finir_dedans(mut f, pieces, niv, baies, sortes, r, interieurs, escaliers, seuls)
     engazonner(mut f, niv[0].c, r.sol())
     for q in mut f.out {
         let e = q.etape.to_u64() - ETAPES
@@ -171,6 +172,28 @@ fn lire_feuille(mut l: Vec<Feuille>, q: Piece, i: u64) {
     l.push(move t)
 }
 
+/// Un toit d'un seul versant : le niveau qu'il couvre, le dessus de ses panneaux, et s'il déborde du mur du haut.
+@derive(Copy)
+struct SeulVersant { niveau: u32, dessus: Pente, deborde: bool }
+
+/// Le plan du plafond posé sous ses chevrons.
+fn SeulVersant.plafond(o: SeulVersant) -> Pente {
+    let pente = o.dessus.raideur()
+    o.dessus.releve(-(EP_TOIT + L10 + EP_PLAFOND) * std.f32.sqrt(1.0 + pente * pente))
+}
+
+/// Ceux de la maison. Aucun côté n'est marqué comme un haut : il n'y en a pas, et rien n'est à calculer.
+fn versants_uniques(niv: Vec<Niveau>, r: Reglages) -> Vec<SeulVersant> {
+    let out: Vec<SeulVersant> = []
+    let marque = false
+    for n in niv { for d in n.drapeaux { if d == HAUT_DU_VERSANT { marque = true } } }
+    if marque { for o in couverts(niv, r) { if o.seul { out.push(SeulVersant { niveau: o.niveau, dessus: o.dessus_du_versant().releve(r.cote(o.niveau)), deborde: o.t.rive > 0.0 }) } } }
+    out
+}
+
+/// De combien ce plan monte, par pouce, vers le dehors d'un côté de direction (ux, uy) : le dehors est à droite.
+@inline fn Pente.vers_dehors(a: Pente, ux: f32, uy: f32) -> f32 { a.px * uy - a.py * ux }
+
 /// Ce qui se trouve au-delà d'un bord de panneau : la suite du versant, le vide, un mur plus haut, un autre versant.
 const SUITE: u32 = 0
 const LIBRE: u32 = 1
@@ -193,6 +216,8 @@ struct Bord {
     saillie: f32
     /// Le dessous de la charpente au bord de l'avant-toit.
     bas: f32
+    /// Vrai au bord d'un toit d'un seul versant.
+    seul: bool
 }
 
 @inline fn Bord.long(b: Bord) -> f32 { std.f32.sqrt((b.x1 - b.x0) * (b.x1 - b.x0) + (b.y1 - b.y0) * (b.y1 - b.y0)) }
@@ -206,6 +231,18 @@ struct Bord {
     b.dessus.px * ux + b.dessus.py * uy
 }
 @inline fn Bord.egout(b: Bord) -> bool { std.f32.abs(b.montee()) < 0.02 }
+/// Le bord haut d'un toit d'un seul versant : de niveau comme un égout, mais le toit y monte vers le dehors.
+@inline fn Bord.au_haut(b: Bord) -> bool {
+    let (ux, uy) = b.sens()
+    b.seul && b.egout() && b.dessus.vers_dehors(ux, uy) > 0.02
+}
+
+/// Cote du dessous d'une pièce en pente, à l'aplomb d'un point.
+fn Piece.dessous_en(q: Piece, x: f32, y: f32) -> f32 {
+    let z: f32 = -1.0e9
+    for j in 0..8u64 { if q.d[j] < 9.0e5 && q.n[j].z < -0.05 { z = std.f32.max(z, (q.d[j] - q.n[j].x * x - q.n[j].y * y) / q.n[j].z) } }
+    z
+}
 
 /// Ceux dont la boîte passe à moins de `g` du segment.
 fn aux_abords(pieces: [Piece], l: Vec<u64>, b: Bord, g: f32) -> Vec<u64> {
@@ -298,7 +335,7 @@ fn joindre_bords(mut l: Vec<Bord>) {
 }
 
 /// Les deux coins, dehors et dedans, où la corniche du bord `i` finit ou commence : en onglet contre un autre égout, au ras du fascia
-/// voisin à un pignon, d'équerre ailleurs.
+/// voisin à un pignon, d'équerre ailleurs. Là où un toit d'un seul versant monte plus loin, celle du bord haut va jusqu'au mur d'à côté.
 fn coins_de(l: Vec<Bord>, i: u64, fin: bool) -> ((f32, f32), (f32, f32)) {
     let b = l[i]
     let (ux, uy) = b.sens()
@@ -318,6 +355,10 @@ fn coins_de(l: Vec<Bord>, i: u64, fin: bool) -> ((f32, f32), (f32, f32)) {
         }
         // Le point à `a` au-delà du premier bord et à `c` au-delà du second.
         let (sa, sc) = (o.saillie, if b.egout() && o.egout() { -(o.large + 1.0) } else { o.saillie })
+        if b.au_haut() && !o.egout() && (det < 0.0) == fin {
+            sa = -(o.large + 1.0)
+            sc = sa
+        }
         let en = (x + (-da * vx + sa * ux) / det, y + (sa * uy - da * vy) / det)
         let dans = (x + (-db * vx + sc * ux) / det, y + (sc * uy - db * vy) / det)
         return (en, dans)
@@ -326,7 +367,7 @@ fn coins_de(l: Vec<Bord>, i: u64, fin: bool) -> ((f32, f32), (f32, f32)) {
 }
 
 /// Les bardeaux de chaque panneau, puis les corniches le long des bords libres et les faîtages le long des arêtes.
-fn finir_toits(mut f: Atelier, pieces: [Piece], r: Reglages) {
+fn finir_toits(mut f: Atelier, pieces: [Piece], r: Reglages, seuls: Vec<SeulVersant>) {
     let l: Vec<Feuille> = []
     let toits: Vec<u64> = []
     let murs: Vec<u64> = []
@@ -346,16 +387,20 @@ fn finir_toits(mut f: Atelier, pieces: [Piece], r: Reglages) {
         let m = l[i].coins.len()
         let q = Piece { genre: .Bardeau, ..pieces[l[i].i] }
         let plus: [f32; 8] = [0.06; 8]
+        let (xs, ys) = l[i].coins[0]
+        let seul = false
+        for o in seuls { if std.f32.abs(o.dessus.px - l[i].dessus.px) + std.f32.abs(o.dessus.py - l[i].dessus.py) < 0.002 && std.f32.abs(o.dessus.en(xs, ys) - l[i].dessus.en(xs, ys)) < 0.1 { seul = true } }
         for j in 0..m {
             let (x0, y0) = l[i].coins[j]
             let (x1, y1) = l[i].coins[(j + 1) % m]
-            let b = Bord { x0, y0, x1, y1, sorte: SUITE, dessus: l[i].dessus, autre: l[i].dessus, large: 0.0, saillie: 0.0, bas: 1.0e9 }
+            let b = Bord { x0, y0, x1, y1, sorte: SUITE, dessus: l[i].dessus, autre: l[i].dessus, large: 0.0, saillie: 0.0, bas: 1.0e9, seul }
             let long = b.long()
             if long < 0.4 { continue }
             let voisins = aux_abords(pieces, toits, b, 0.5)
             let pres = aux_abords(pieces, murs, b, 1.2)
-            // On sonde le bord de place en place, et l'on cherche l'endroit exact où ce qui le longe change.
-            let n = std.f32.max(std.f32.ceil(long / 8.0), 2.0)
+            // On sonde le bord de place en place, et l'on cherche l'endroit exact où ce qui le longe change. Un toit d'un seul versant a des
+            // marches, dont un bout de rive peut n'avoir que quelques pouces.
+            let n = std.f32.max(std.f32.ceil(long / (if seul { 1.0 } else { 8.0 })), 2.0)
             let debut: f32 = 0.0
             let ici = au_dela(pieces, l, voisins, murs, pres, b, i, 0.5 * long / n)
             let k: f32 = 1.0
@@ -374,7 +419,7 @@ fn finir_toits(mut f: Atelier, pieces: [Piece], r: Reglages) {
                     let (ux, uy) = b.sens()
                     let e = Bord { x0: x0 + ux * debut, y0: y0 + uy * debut, x1: x0 + ux * d, y1: y0 + uy * d, sorte: ici.0, autre: ici.1, ..b }
                     if e.sorte == LIBRE {
-                        e.large = debord_de(pieces, murs, e, if e.egout() { r.plan.egout } else { r.plan.saillie() })
+                        e.large = debord_de(pieces, murs, e, if e.egout() && !e.au_haut() { r.plan.egout } else { r.plan.saillie() })
                         plus[l[i].faces[j]] = saillie_de(e.large) + 0.75
                     }
                     // Une arête a deux versants : un seul la porte.
@@ -394,7 +439,8 @@ fn finir_toits(mut f: Atelier, pieces: [Piece], r: Reglages) {
     }
     joindre_bords(mut bords)
 
-    // Le dessous de chaque égout : celui des chevrons ou des arbalétriers qui y finissent. Deux égouts de même hauteur sont alignés.
+    // Le dessous de chaque égout : celui des chevrons ou des arbalétriers qui y finissent, par leur haut au bord haut d'un toit d'un seul
+    // versant. Deux égouts de même hauteur sont alignés.
     for i in 0..bords.len() {
         let b = bords[i]
         if b.sorte != LIBRE { continue }
@@ -403,17 +449,18 @@ fn finir_toits(mut f: Atelier, pieces: [Piece], r: Reglages) {
         let (ux, uy) = b.sens()
         for j in pannes {
             let q = pieces[j]
-            let demi = (if q.fil.z > 0.0 { -0.5 } else { 0.5 }) * q.longueur
+            let demi = (if (q.fil.z > 0.0) != b.au_haut() { -0.5 } else { 0.5 }) * q.longueur
             let (x, y) = ((q.bas.x + q.haut.x) * 0.5 + q.fil.x * demi - b.x0, (q.bas.y + q.haut.y) * 0.5 + q.fil.y * demi - b.y0)
             let s = x * ux + y * uy
-            if std.f32.abs(x * uy - y * ux) < 5.0 && s > -3.0 && s < b.long() + 3.0 && std.f32.abs(q.bas.z - b.dessus.en(b.x0, b.y0)) < 20.0 { bords[i].bas = std.f32.min(bords[i].bas, q.bas.z - 0.35) }
+            let fond = if b.au_haut() { q.dessous_en(b.x0 + ux * s, b.y0 + uy * s) } else { q.bas.z }
+            if std.f32.abs(x * uy - y * ux) < 5.0 && s > -3.0 && s < b.long() + 3.0 && std.f32.abs(fond - b.dessus.en(b.x0, b.y0)) < 20.0 { bords[i].bas = std.f32.min(bords[i].bas, fond - 0.35) }
         }
         bords[i].bas = std.f32.min(bords[i].bas, b.dessus.en(b.x0, b.y0) - 5.5)
     }
     for i in 0..bords.len() {
         for j in 0..bords.len() {
             let (a, b) = (bords[i], bords[j])
-            if a.sorte == LIBRE && b.sorte == LIBRE && a.egout() && b.egout() && std.f32.abs(a.dessus.en(a.x0, a.y0) - b.dessus.en(b.x0, b.y0)) < 0.5 { bords[i].bas = std.f32.min(a.bas, b.bas) }
+            if a.sorte == LIBRE && b.sorte == LIBRE && a.egout() && b.egout() && a.au_haut() == b.au_haut() && std.f32.abs(a.dessus.en(a.x0, a.y0) - b.dessus.en(b.x0, b.y0)) < 0.5 { bords[i].bas = std.f32.min(a.bas, b.bas) }
         }
     }
     for i in 0..bords.len() {
@@ -435,8 +482,9 @@ fn finir_toits(mut f: Atelier, pieces: [Piece], r: Reglages) {
         }
         let pente = b.dessus.raideur()
         let biais = std.f32.sqrt(1.0 + pente * pente)
-        // Un soffite de niveau, ou parallèle au toit s'il descendait alors devant les fenêtres. Le long d'une rive, il suit la pente.
-        let dessous = if !b.egout() { b.dessus.releve(-std.f32.max((EP_TOIT + L4) * biais + 0.45, 5.0)) } else if pente * b.large < 13.0 { de_niveau(b.bas) } else { b.dessus.releve(b.bas - b.dessus.en(b.x0, b.y0)) }
+        // Un soffite de niveau, ou parallèle au toit s'il descendait alors devant les fenêtres, et au bord haut, sous les chevrons qui montent.
+        // Le long d'une rive, il suit la pente.
+        let dessous = if !b.egout() { b.dessus.releve(-std.f32.max((EP_TOIT + L4) * biais + 0.45, 5.0)) } else if pente * b.large < 13.0 && !b.au_haut() { de_niveau(b.bas) } else { b.dessus.releve(b.bas - b.dessus.en(b.x0, b.y0)) }
         f.lot(AUX_CORNICHES)
         f.mettre(AUX_CORNICHES, entre_deux(coins, b.dessus.releve(-0.05), dessous, .Corniche, v3(ux, uy, b.montee()).unitaire()), f.choix.cadre)
     }
@@ -488,7 +536,7 @@ struct Carreau { mur: u32, a: f32, b: f32, z0: f32, z1: f32, beton: bool }
 fn repere_fini(c: Cote, z: f32) -> Plan2 { Plan2 { o: v3(c.x, c.y, z), u: v3(c.ux, c.uy, 0.0), e: v3(-c.uy, c.ux, 0.0) } }
 
 /// Le revêtement : chaque panneau mural est repris au dehors. Les morceaux droits qui se suivent n'en font qu'un.
-fn finir_murs(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, r: Reglages) {
+fn finir_murs(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, r: Reglages, seuls: Vec<SeulVersant>) {
     let matiere = f.choix.mur + 256 * f.choix.pose + 512 * f.choix.base
     let l: Vec<Carreau> = []
     for i in 0..pieces.len() {
@@ -508,9 +556,14 @@ fn finir_murs(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, r: Reglages) {
             if u > 0.999 { t.b = d } else if u < -0.999 { t.a = -d } else if std.f32.abs(q.n[j].z) < 0.999 && std.f32.abs(q.n[j].scalaire(p.e)) < 0.999 { droit = false }
         }
         if droit || t.beton {
-            // Sous un avant-toit, le revêtement s'arrête un peu plus bas que le panneau : le toit descend devant lui.
+            // Sous un avant-toit, le revêtement s'arrête un peu plus bas que le panneau : le toit descend devant lui. Au bord haut d'un toit
+            // d'un seul versant, où le soffite monte, il va un peu plus haut.
             let haut = t.z1 - r.cote(k)
-            if haut > r.plan_de(k).haut_murs() + 0.5 && (k + 1 >= r.niveaux || haut < r.montee(k) - 0.2) { t.z1 -= 1.4 * std.f32.max(r.plan.pente, r.pente_basse) }
+            if haut > r.plan_de(k).haut_murs() + 0.5 && (k + 1 >= r.niveaux || haut < r.montee(k) - 0.2) {
+                let ecart = -1.4 * std.f32.max(r.plan.pente, r.pente_basse)
+                for o in seuls { if o.niveau == k && o.deborde && o.dessus.vers_dehors(c.ux, c.uy) > 0.02 { ecart = 1.4 * o.dessus.raideur() } }
+                t.z1 += ecart
+            }
             if k == 0 { t.z0 -= 0.9 }
             let pris = false
             for o in mut l {
@@ -799,7 +852,7 @@ pub fn luner(a: Ambiance, noeuds: [Noeud], prismes: [Prisme], q: V3, n: V3, mut 
     let l = 0.24 + 0.10 * n.z
     if k > 0.0 {
         c.rayons += 1
-        if !masque(noeuds, prismes, q, LUNE, GRAND) { l += k }
+        if !masque(noeuds, prismes, q, LUNE, GRAND, mut c.ecrans[6]) { l += k }
     }
     a.lune.fois(l)
 }
@@ -811,20 +864,32 @@ pub fn Ambiance.accueillir(mut a: Ambiance, v: Vue, prismes: [Prisme]) {
     for i in 0..prismes.len() {
         if prismes[i].genre.fini() { n += 1.0 }
         if prismes[i].genre == .Gazon { a.finie = true }
+        if prismes[i].genre == .Vitre && a.jours.to_u64() < VITRES_MAX {
+            a.vitres[a.jours.to_u64()] = i.to_u32()
+            a.jours += 1
+        }
     }
+    // La nuit, rien n'entre par les fenêtres ; et avant que la maison soit fermée, le jour entre de partout.
+    if !a.finie || a.nuit.z > 0.07 { a.jours = 0 }
     if n > 0.0 {
-        // Une pièce aux murs blancs se montre claire ; et la neige renvoie plus de jour par les fenêtres.
-        let gain = if v.gain > 1.0 { 1.0 + (v.gain - 1.0) * (1.65 - 0.8 * v.neige) * (1.0 - a.lampe.x / 21000.0) } else { v.gain }
+        // Une pièce aux murs blancs se montre claire ; et la neige renvoie plus de jour par les fenêtres. Le soir, les lampes suffisent.
+        let clair = (3.0 - 1.2 * v.neige) * (1.0 - a.lampe.x / 21000.0)
+        let gain = 1.0 + (v.gain - 1.0) * clair
+        let base = a.pose / v.gain
         // Au sous-sol, la pose d'une pièce éclairée, comme le soir.
-        a.pose = if a.finie && v.allumee == 1 { 2.1 } else { a.pose * gain / v.gain }
+        let sombre = a.finie && v.allumee == 1
+        a.pose = if sombre { 2.1 } else { base * gain }
         if a.finie {
-            a.feu = 2.1 / a.pose
+            // Les lampes se règlent sur la pose des pièces, même quand l'œil est dehors : leur lumière ne change pas quand il entre.
+            a.feu = 2.1 / (if sombre { 2.1 } else { base * (1.0 + 11.0 * clair) })
             a.allumer(prismes)
         }
         // L'œil fait à la pénombre verrait un dehors tout blanc : par la fenêtre, il est ramené vers ce qu'on en voit vraiment.
         if gain > 3.0 { a.voile = std.f32.pow(3.0 / gain, 0.75) }
+        // En entrant, l'œil s'habitue peu à peu (voir `s_habituer`).
+        a.accoutume = borne(std.f32.log2(v.gain) / 3.585, 0.0, 1.0)
     }
-    a.lune = v3(0.040, 0.052, 0.080).fois(std.f32.min(n / 60.0, 1.0) * seuil_doux(0.5, 1.0, a.nuit))
+    a.lune = v3(0.040, 0.052, 0.080).fois(std.f32.min(n / 60.0, 1.0) * seuil_doux(0.5, 1.0, a.nuit.z / 0.076))
 }
 
 /// Sous un soleil bas et roux, un noir virerait au brun. L'œil compare, et le voit toujours noir : plus une matière est sombre, moins la
@@ -938,9 +1003,10 @@ fn clin(p: Prisme, q: V3, n: V3, pas: f32, d: V3, soleil: V3, base: V3) -> (V3, 
     let e = etirer(d, n, v3(0.0, 0.0, 1.0), pas)
     let rang = std.f32.floor(q.z / r).to_i32()
     let k = n.scalaire(soleil)
-    let portee = if k > 0.02 { std.f32.min(0.42 * soleil.z / k, 2.4) } else { 0.0 }
+    let portee = if k > 0.02 { std.f32.min(0.42 * soleil.z / k, 1.5) } else { 0.0 }
     let ombre = if portee > 0.03 { rayures(q.z + portee, r, portee, e) } else { 0.0 }
-    let c = (1.0 - 0.60 * ombre) * (1.0 - 0.40 * rayures(q.z + 0.12, r, 0.26, e))
+    // Plus le soleil rase le mur, moins il l'éclaire, et moins cette ombre y paraît.
+    let c = (1.0 - 0.82 * k / (std.f32.abs(k) + 0.22) * ombre) * (1.0 - 0.40 * rayures(q.z + 0.12, r, 0.26, e))
     // D'une planche à l'autre, et le long du mur, la teinte varie à peine ; un joint d'about tous les 12 pi.
     let net = borne(1.3 - e / r, 0.0, 1.0)
     let x = u + 144.0 * sommet(rang, 17, 5)
@@ -1005,7 +1071,7 @@ fn planches_verticales(p: Prisme, q: V3, n: V3, pas: f32, d: V3, soleil: V3, bas
     let j = std.f32.floor(u / 12.0).to_i32()
     let t = sommet(j, 23, 4)
     let net = borne(1.3 - e / 8.0, 0.0, 1.0)
-    let teinte = base.fois((1.0 - 0.60 * ombre) * (1.0 - 0.34 * traits) * (1.0 + 0.05 * (t - 0.5) * net) * (0.965 + 0.07 * nuance(u * 0.013, q.z * 0.02, n.x * 7.0)))
+    let teinte = base.fois((1.0 - 0.82 * k / (std.f32.abs(k) + 0.22) * ombre) * (1.0 - 0.34 * traits) * (1.0 + 0.05 * (t - 0.5) * net) * (0.965 + 0.07 * nuance(u * 0.013, q.z * 0.02, n.x * 7.0)))
     if (p.reserve[0] & 0xff) == 5 { teinte = veiner(teinte, q.z, u, j, t, pas, net) }
     (n, teinte)
 }
@@ -1088,10 +1154,10 @@ fn habiter(p: Prisme, n: V3) -> V3 {
 
 /// Ce qu'un rebond reçoit d'une vitre : du dedans, le dehors un peu assombri, où l'on ne laisse pas la pelouse verdir le plafond ; du dehors,
 /// un faible reflet.
-pub fn eclairer_par(p: Prisme, a: Ambiance, v: Vue, s: V3) -> V3 {
+pub fn eclairer_par(p: Prisme, a: Ambiance, decor: [f32], v: Vue, s: V3) -> V3 {
     let dehors = v3(p.nx[0].lane(2), p.ny[0].lane(2), p.nz[0].lane(2))
     let sens = s.scalaire(dehors) > 0.0
-    let l = if s.z > 0.0 { ciel(a, v, s, false) } else { diffuse(a, v, v3(0.0, 0.0, -1.0)) }
+    let l = if s.z > 0.0 { ciel_doux(decor, a, v, s) } else { a.diffuse(v3(0.0, 0.0, -1.0)) }
     let g = l.clarte()
     if !sens { l.fois(0.22) } else { l.vers(v3(g, g, g), if s.z > 0.0 { 0.0 } else { 0.7 }).fois(0.78) }
 }
@@ -1110,7 +1176,7 @@ pub fn veiller(v: Vue, a: Ambiance, n: V3) -> V3 {
 }
 
 /// Le dehors, tel qu'une vitre le renvoie : le ciel, la lisière, le terrain, ou une autre partie de la maison.
-fn miroiter(v: Vue, a: Ambiance, noeuds: [Noeud], prismes: [Prisme], o: V3, d: V3, mut c: Compteur) -> V3 {
+fn miroiter(v: Vue, a: Ambiance, decor: [f32], herbier: [u32], noeuds: [Noeud], prismes: [Prisme], o: V3, d: V3, mut c: Compteur) -> V3 {
     let ts = v.au_sol(o, d)
     c.rayons += 1
     let r = plus_proche(noeuds, prismes, o, d, ts)
@@ -1118,15 +1184,14 @@ fn miroiter(v: Vue, a: Ambiance, noeuds: [Noeud], prismes: [Prisme], o: V3, d: V
         let p = prismes[r.i.to_u64()]
         let (m, _b) = normale(p, o.plus(d.fois(r.t)))
         let t = if p.genre.fini() { teinte_finie(p) } else { v3(0.6, 0.48, 0.32) }
-        return t.filtre(diffuse(a, v, m).fois(0.7).plus(a.soleil.fois(0.6 * std.f32.max(m.scalaire(v.soleil), 0.0))))
+        return t.filtre(a.diffuse(m).fois(0.7).plus(a.soleil.fois(0.6 * std.f32.max(m.scalaire(v.soleil), 0.0))))
     }
-    if lisiere(a, v, o, d, ts) is .Some(arbre) { return arbre.0.vers(ciel(a, v, v3(d.x, d.y, 0.02), false), 1.0 - std.f32.exp(-arbre.1 * 0.000075)) }
-    if ts < GRAND { return terrain(v, o.plus(d.fois(ts))).filtre(a.soleil.fois(std.f32.max(v.soleil.z, 0.0)).plus(a.ciel_moyen.fois(0.9))) }
-    ciel(a, v, d, false)
+    let f = paysage(v, a, decor, herbier, o, d, ts, v.pixel * 4.0)
+    f.avant.plus(f.teinte.filtre(a.soleil.fois(std.f32.max(f.normale.scalaire(v.soleil), 0.0) * f.ombre).plus(a.diffuse(f.normale).fois(0.9))))
 }
 
 /// Une vitre touchée à la distance `t` : sa part de reflet grandit quand le regard la rase ; le reste voit ce qui est derrière.
-fn vitrer(v: Vue, a: Ambiance, noeuds: [Noeud], prismes: [Prisme], p: Prisme, t: f32, d: V3, fin: bool, mut c: Compteur) -> Reflet {
+fn vitrer(v: Vue, a: Ambiance, decor: [f32], herbier: [u32], noeuds: [Noeud], prismes: [Prisme], p: Prisme, t: f32, d: V3, mut c: Compteur) -> Reflet {
     let q = v.oeil.plus(d.fois(t))
     let (m, _b) = normale(p, q)
     let dehors = v3(p.nx[0].lane(2), p.ny[0].lane(2), p.nz[0].lane(2))
@@ -1136,7 +1201,7 @@ fn vitrer(v: Vue, a: Ambiance, noeuds: [Noeud], prismes: [Prisme], p: Prisme, t:
     let part = 0.12 + 0.88 * k * k * k * k * k
     // Le soir, trois fenêtres sur quatre sont éclairées.
     let eclairee = hasard(p.reserve[0] >> 16) < 0.75
-    let derriere = Vue { oeil: q.plus(d.fois(0.05)), pixel: v.pixel * (1.0 + t / 150.0), allumee: if !entre { 0 } else if eclairee { PAR_LA_VITRE } else { SANS_LUMIERE }, ..v }
+    let derriere = Vue { oeil: q.plus(d.fois(0.05)), pixel: v.pixel * (1.0 + t / 500.0), allumee: if !entre { 0 } else if eclairee { PAR_LA_VITRE } else { SANS_LUMIERE }, ..v }
     // Du dedans, la pièce qui s'y reflète ne se voit pas à côté du jour.
     if !entre { return Reflet { couleur: v3(0.0, 0.0, 0.0), passe: v3(0.88, 0.91, 0.90).fois((1.0 - part) * a.voile), derriere } }
     // Aucune vitre n'est tout à fait plane ni d'aplomb : un léger bombé, et un rien de biais propre à chacune.
@@ -1147,15 +1212,14 @@ fn vitrer(v: Vue, a: Ambiance, noeuds: [Noeud], prismes: [Prisme], p: Prisme, t:
     let sens = d.moins(b.fois(2.0 * d.scalaire(b)))
     // Vue de haut, une vitre ne renverrait que le sol : son reflet est relevé vers la lisière et le ciel, comme à hauteur d'homme.
     if sens.z < 0.06 { sens.z = 0.06 + (0.06 - sens.z) * 0.22 }
-    let reflet = miroiter(v, a, noeuds, prismes, q.plus(m.fois(0.05)), sens.unitaire(), mut c).fois(part)
+    let reflet = miroiter(v, a, decor, herbier, noeuds, prismes, q.plus(m.fois(0.05)), sens.unitaire(), mut c).fois(part)
     let feu = a.lampe.x / 21000.0
     if p.motif() > 0 {
         // Verre givré d'une porte, hublot d'une porte de garage : rien ne se distingue derrière.
         let corps = if p.motif() == 1 { v3(0.34, 0.37, 0.38) } else { v3(0.035, 0.04, 0.045) }
-        return Reflet { couleur: reflet.plus(corps.filtre(diffuse(a, v, m).plus(a.soleil.fois(0.35 * std.f32.max(m.scalaire(v.soleil), 0.0)))).fois(1.0 - part)).plus(v3(1.0, 0.62, 0.30).fois(if eclairee { feu * 0.14 } else { 0.0 })), passe: v3(0.0, 0.0, 0.0), derriere }
+        return Reflet { couleur: reflet.plus(corps.filtre(a.diffuse(m).plus(a.soleil.fois(0.35 * std.f32.max(m.scalaire(v.soleil), 0.0)))).fois(1.0 - part)).plus(v3(1.0, 0.62, 0.30).fois(if eclairee { feu * 0.14 } else { 0.0 })), passe: v3(0.0, 0.0, 0.0), derriere }
     }
-    // Le soir, les fenêtres d'une maison achevée paraissent dorées à côté du clair de lune. Et avant qu'elle le soit, l'aperçu ne sait pas que
-    // le dedans est sombre en plein jour : on le lui dit.
-    let passe = if a.finie { v3(0.80, 0.84, 0.82).vers(v3(1.45, 1.10, 0.72), feu) } else { v3(0.80, 0.84, 0.82).fois(if fin { 1.0 } else { 0.42 + 0.58 * feu }) }
+    // Le soir, les fenêtres d'une maison achevée paraissent dorées à côté du clair de lune.
+    let passe = if a.finie { v3(0.80, 0.84, 0.82).vers(v3(1.45, 1.10, 0.72), feu) } else { v3(0.80, 0.84, 0.82) }
     Reflet { couleur: reflet, passe: passe.fois(1.0 - part), derriere }
 }

@@ -15,6 +15,10 @@ pub const EP_CHEVETRE: f32 = 3.5
 const LARGE_POUTRE: f32 = 4.5
 /// Entre un mur et une trémie, une poutrelle plus courte que cela n'a pas lieu d'être.
 const RESTE: f32 = 9.5
+/// Une ligne d'appui longe une trémie quand son axe passe à cette distance du bord au plus, du côté plein, et que son mur ou sa poutre ne
+/// déborde pas dans la trémie, à 1/2 po près.
+const LONGE: f32 = 6.5
+const DEBORDE: f32 = 0.5
 
 @derive(Copy)
 pub struct Plancher {
@@ -43,8 +47,9 @@ pub struct Carre { pub x0: f32, pub y0: f32, pub x1: f32, pub y1: f32 }
 @inline fn Carre.tourne(t: Carre, sens: u32) -> (f32, f32, f32, f32) { if sens == 0 { (t.x0, t.x1, t.y0, t.y1) } else { (t.y0, t.y1, t.x0, t.x1) } }
 @inline fn carre_tourne(sens: u32, s0: f32, s1: f32, p0: f32, p1: f32) -> Carre { if sens == 0 { Carre { x0: s0, y0: p0, x1: s1, y1: p1 } } else { Carre { x0: p0, y0: s0, x1: p1, y1: s1 } } }
 
-/// La charpente d'un plancher : poutrelles, appuis à prévoir, chevêtres au bord des trémies.
-pub struct Solivage { pub poutrelles: Vec<Portee>, pub appuis: Vec<Portee>, pub chevetres: Vec<Carre> }
+/// La charpente d'un plancher : poutrelles, appuis à prévoir, et ce qui ferme les bouts des trémies, un chevêtre ou, le long d'une ligne
+/// d'appui, une solive de rive.
+pub struct Solivage { pub poutrelles: Vec<Portee>, pub appuis: Vec<Portee>, pub chevetres: Vec<Carre>, pub rives: Vec<Carre> }
 
 /// Coordonnées (le long, en travers) d'un point selon le sens des poutrelles.
 @inline fn tourner(sens: u32, x: f32, y: f32) -> (f32, f32) { if sens == 0 { (x, y) } else { (y, x) } }
@@ -332,34 +337,118 @@ fn rangs(c: Vec<Cote>, f: Plancher, trous: Vec<Carre>) -> Vec<Rang> {
     out
 }
 
-/// Ce qui reste d'un rang autour des trémies qu'il traverse, chevêtres déduits.
-fn percer(f: Plancher, r: Rang, trous: Vec<Carre>) -> Vec<(f32, f32)> {
-    let l: Vec<(f32, f32)> = [(r.a, r.b)]
-    for t in trous {
-        let (s0, s1, p0, p1) = t.tourne(f.sens)
-        if r.p + f.demi() <= p0 + 0.05 || r.p - f.demi() >= p1 - 0.05 { continue }
-        let reste: Vec<(f32, f32)> = []
+/// Vrai si une trémie, de `p0` à `p1` en travers, coupe ce rang.
+fn Rang.est_coupe(r: Rang, f: Plancher, p0: f32, p1: f32) -> bool { !(r.p + f.demi() <= p0 + 0.05 || r.p - f.demi() >= p1 - 0.05) }
+
+/// Ce qui porte un rang entier, comme si aucune trémie ne le coupait : les murs porteurs et les poutres du dessous, avec leurs demi-épaisseurs,
+/// les coupes, bouts compris, et, parmi elles, les lignes d'appui à prévoir.
+struct Appuis { murs: Vec<f32>, demis: Vec<f32>, coupes: Vec<f32>, lignes: Vec<f32> }
+
+/// Un bord de trémie que longe une ligne d'appui : la trémie, son départ (0) ou son arrivée (1), et la ligne.
+@derive(Copy)
+struct BordPorte { trou: u64, bout: u32, ligne: f32 }
+
+/// Vrai si un appui en `x`, de cette demi-épaisseur, longe le bord `s` d'une trémie : avant lui au départ, après lui à l'arrivée.
+fn Rang.longe(r: Rang, x: f32, demi: f32, s: f32, bout: u32) -> bool {
+    let d = if bout == 0 { s - x } else { x - s }
+    d > demi - DEBORDE - 0.01 && d < LONGE + 0.01 && x > r.a + 12.0 && x < r.b - 12.0
+}
+
+/// Celui des appuis d'un rang qui longe ce bord : un mur ou une poutre d'abord, puis une ligne à prévoir.
+fn Appuis.longe(l: Appuis, r: Rang, s: f32, bout: u32) -> Option<f32> {
+    for i in 0..l.murs.len() { if r.longe(l.murs[i], l.demis[i], s, bout) { return .Some(l.murs[i]) } }
+    for x in l.lignes { if r.longe(x, LARGE_POUTRE * 0.5, s, bout) { return .Some(x) } }
+    .None
+}
+
+/// Les bords de trémie dont une ligne d'appui porte toutes les poutrelles coupées. Un mur plus court que la trémie ne suffit pas.
+fn bords_portes(f: Plancher, trous: Vec<Carre>, l: Vec<Rang>, appuis: Vec<Appuis>) -> Vec<BordPorte> {
+    let out: Vec<BordPorte> = []
+    for i in 0..trous.len() {
+        let (s0, s1, p0, p1) = trous[i].tourne(f.sens)
+        for bout in 0..2u32 {
+            let s = if bout == 0 { s0 } else { s1 }
+            let (coupees, portees): (u32, u32) = (0, 0)
+            let ligne: f32 = 0.0
+            for k in 0..l.len() {
+                let r = l[k]
+                if r.sorte != .Courante || !r.est_coupe(f, p0, p1) { continue }
+                // Ce que toutes les trémies laissent de ce rang, du côté plein de ce bord.
+                let pleins: Vec<(f32, f32)> = [(r.a, r.b)]
+                for t in trous {
+                    let (a0, a1, b0, b1) = t.tourne(f.sens)
+                    if r.est_coupe(f, b0, b1) { pleins = oter(pleins, a0, a1) }
+                }
+                for q in pleins {
+                    if std.f32.abs((if bout == 0 { q.1 } else { q.0 }) - s) > 0.01 || q.1 - q.0 < RESTE { continue }
+                    coupees += 1
+                    if appuis[k].longe(r, s, bout) is .Some(x) {
+                        if (if bout == 0 { x - q.0 } else { q.1 - x }) < RESTE { continue }
+                        portees += 1
+                        ligne = x
+                    }
+                }
+            }
+            if coupees > 0 && portees == coupees { out.push(BordPorte { trou: i, bout, ligne }) }
+        }
+    }
+    out
+}
+
+fn ligne_au_bord(l: Vec<BordPorte>, trou: u64, bout: u32) -> Option<f32> {
+    for q in l { if q.trou == trou && q.bout == bout { return .Some(q.ligne) } }
+    .None
+}
+
+/// Un morceau de rang, d'un appui ou d'un chevêtre à l'autre. `porte` : ceux de ses bouts qui s'appuient sur une ligne, au bord d'une trémie ;
+/// `saillie` : de combien la poutrelle la dépasse alors, pour finir contre la solive de rive.
+@derive(Copy)
+struct Morceau { a: f32, b: f32, porte: [bool; 2], saillie: [f32; 2] }
+
+/// Ce qui reste d'un rang autour des trémies qu'il traverse, chevêtres déduits. Le long d'une ligne d'appui, il finit sur elle.
+fn percer(f: Plancher, r: Rang, trous: Vec<Carre>, bords: Vec<BordPorte>, appuis: Appuis) -> Vec<Morceau> {
+    let l: Vec<Morceau> = [Morceau { a: r.a, b: r.b, porte: [false, false], saillie: [0.0, 0.0] }]
+    for i in 0..trous.len() {
+        let (s0, s1, p0, p1) = trous[i].tourne(f.sens)
+        if !r.est_coupe(f, p0, p1) { continue }
+        let reste: Vec<Morceau> = []
         for q in l {
-            if s1 <= q.0 || s0 >= q.1 {
+            if s1 <= q.a || s0 >= q.b {
                 reste.push(q)
                 continue
             }
-            if s0 - q.0 >= RESTE { reste.push((q.0, s0 - EP_CHEVETRE)) }
-            if q.1 - s1 >= RESTE { reste.push((s1 + EP_CHEVETRE, q.1)) }
+            if s0 - q.a >= RESTE {
+                let v = Morceau { a: q.a, b: s0 - EP_CHEVETRE, porte: [q.porte[0], false], saillie: [q.saillie[0], 0.0] }
+                if ligne_au_bord(bords, i, 0) is .Some(x) {
+                    v.b = if appuis.longe(r, s0, 0) is .Some(y) { y } else { x }
+                    v.porte[1] = true
+                    v.saillie[1] = s0 - EP_RIVE - v.b
+                }
+                reste.push(v)
+            }
+            if q.b - s1 >= RESTE {
+                let v = Morceau { a: s1 + EP_CHEVETRE, b: q.b, porte: [false, q.porte[1]], saillie: [0.0, q.saillie[1]] }
+                if ligne_au_bord(bords, i, 1) is .Some(x) {
+                    v.a = if appuis.longe(r, s1, 1) is .Some(y) { y } else { x }
+                    v.porte[0] = true
+                    v.saillie[0] = v.a - s1 - EP_RIVE
+                }
+                reste.push(v)
+            }
         }
         l = reste
     }
     l
 }
 
-/// Où un rang passe sur les murs porteurs du dessous.
-fn sur_les_murs(f: Plancher, porteurs: Vec<Cloison>, p: f32) -> Vec<f32> {
-    let out: Vec<f32> = []
+/// Où un rang passe sur les murs porteurs du dessous, et leur demi-épaisseur.
+fn sur_les_murs(f: Plancher, porteurs: Vec<Cloison>, p: f32) -> Vec<(f32, f32)> {
+    let out: Vec<(f32, f32)> = []
     for w in porteurs {
         let (a, u) = tourner(f.sens, w.x0, w.y0)
         let (b, v) = tourner(f.sens, w.x1, w.y1)
         if std.f32.abs(v - u) < 6.0 || p < std.f32.min(u, v) - 2.0 || p > std.f32.max(u, v) + 2.0 { continue }
-        out.push(a + (p - u) / (v - u) * (b - a))
+        out.push((a + (p - u) / (v - u) * (b - a), w.prof * 0.5))
     }
     out
 }
@@ -430,36 +519,62 @@ pub fn solivage(c: Vec<Cote>, f: Plancher, trous: Vec<Carre>, porteurs: Vec<Cloi
     // Un appui : `a` et `b` disent où il se trouve le long des poutrelles, `p` le rang qu'il porte.
     let appuis: Vec<Portee> = []
     let avant: Vec<f32> = []
-    for r in rangs(c, f, trous) {
-        let murs = sur_les_murs(f, porteurs, r.p)
-        // Les appuis du rang entier, comme si la trémie n'y était pas : ce qui reste de part et d'autre s'aligne dessus.
-        let entier: Vec<f32> = []
-        let lignes: Vec<f32> = []
-        appuyer(r.a, r.b, f.portee, murs, [], avant, mut entier, mut lignes)
-        for l in percer(f, r, trous) {
-            let coupes = entier.clone()
-            let neufs = lignes.clone()
-            if l.0 != r.a || l.1 != r.b {
+    // Les appuis de chaque rang entier, comme si la trémie n'y était pas : ce qui reste de part et d'autre s'aligne dessus.
+    let rangees = rangs(c, f, trous)
+    let entiers: Vec<Appuis> = []
+    for r in rangees {
+        let e = Appuis { murs: [], demis: [], coupes: [], lignes: [] }
+        for (x, demi) in sur_les_murs(f, porteurs, r.p) {
+            e.murs.push(x)
+            e.demis.push(demi)
+        }
+        appuyer(r.a, r.b, f.portee, e.murs, [], avant, mut e.coupes, mut e.lignes)
+        if e.lignes.len() > 0 { avant = e.lignes.clone() }
+        entiers.push(e)
+    }
+    let bords = bords_portes(f, trous, rangees, entiers)
+    avant.clear()
+    for i in 0..rangees.len() {
+        let r = rangees[i]
+        for l in percer(f, r, trous, bords, entiers[i]) {
+            let coupes = entiers[i].coupes.clone()
+            let neufs = entiers[i].lignes.clone()
+            if l.a != r.a || l.b != r.b {
                 coupes.clear()
                 neufs.clear()
-                appuyer(l.0, l.1, f.portee, murs, lignes, avant, mut coupes, mut neufs)
+                appuyer(l.a, l.b, f.portee, entiers[i].murs, entiers[i].lignes, avant, mut coupes, mut neufs)
+                // Le long d'une trémie, la poutrelle qui porte sur une ligne à prévoir y demande son appui comme les autres.
+                for x in entiers[i].lignes { if l.porte[0] && x == l.a || l.porte[1] && x == l.b { neufs.push(x) } }
+                // Un escalier en L ou en U a deux trémies. Quand l'une longe une ligne à prévoir, la poutrelle que coupe l'autre, et qui passe
+                // au-dessus de cette ligne, y porte aussi : l'appui reste d'un seul tenant.
+                for x in entiers[i].lignes {
+                    let utile = false
+                    for b in bords { if std.f32.abs(b.ligne - x) < 0.5 && x > l.a + 1.0 && x < l.b - 1.0 { utile = true } }
+                    for y in neufs { if y == x { utile = false } }
+                    if utile { neufs.push(x) }
+                }
             }
             for k in 1..coupes.len() {
                 let q = Portee { p: r.p, a: coupes[k - 1], b: coupes[k] }
+                let longe = std.f32.min(q.b, r.t1) - std.f32.max(q.a, r.t0) > 1.0
+                // Au bord d'une cage, elle dépasse son appui jusqu'à la solive de rive.
+                if k == 1 { q.a -= l.saillie[0] }
+                if k + 1 == coupes.len() { q.b += l.saillie[1] }
                 match r.sorte {
                     .Courante => { courantes.push(q) }
                     .Serree => { serrees.push((q, r.contre)) }
-                    .Jumelee => { if std.f32.min(q.b, r.t1) - std.f32.max(q.a, r.t0) > 1.0 { doubles.push(q) } }
+                    .Jumelee => { if longe { doubles.push(q) } }
                 }
             }
             for x in neufs {
                 // Une poutrelle jumelée ne demande un appui que là où elle s'arrête ; celle qui la serre a le même.
                 let utile = r.sorte == .Courante
-                if r.sorte == .Jumelee { for q in doubles { if q.p == r.p && (q.a == x || q.b == x) { utile = true } } }
+                let au_bord = l.porte[0] && x == l.a || l.porte[1] && x == l.b
+                if r.sorte == .Jumelee { for q in doubles { if q.p == r.p && (q.a == x || q.b == x || au_bord && x > q.a - 1.0 && x < q.b + 1.0) { utile = true } } }
                 if utile { appuis.push(Portee { p: r.p, a: x, b: x }) }
             }
         }
-        if lignes.len() > 0 { avant = lignes }
+        if entiers[i].lignes.len() > 0 { avant = entiers[i].lignes.clone() }
     }
     // Une jumelée tient lieu de la poutrelle courante dont elle occupe la place, mais seulement d'un appui à l'autre : au-delà, la
     // courante reprend. L'écart entre deux poutrelles ne dépasse donc jamais l'entraxe (CNB 2020, 9.23.15.5.).
@@ -479,7 +594,7 @@ pub fn solivage(c: Vec<Cote>, f: Plancher, trous: Vec<Carre>, porteurs: Vec<Cloi
     }
     for d in doubles { out.push(d) }
     if doubles.len() > 0 { out.sort_by { a, b => if a.p < b.p { Ordering.Less } else if a.p > b.p { Ordering.Greater } else if a.a < b.a { Ordering.Less } else if a.a > b.a { Ordering.Greater } else { Ordering.Equal } } }
-    Solivage { poutrelles: out, appuis, chevetres: chevetres(c, f, trous) }
+    Solivage { poutrelles: out, appuis, chevetres: fermer(c, f, trous, bords, false), rives: fermer(c, f, trous, bords, true) }
 }
 
 /// Les appuis que le plancher demande vraiment. Une poutrelle couchée au-dessus d'un mur y porte d'un bout à l'autre : elle n'en demande un
@@ -497,14 +612,17 @@ pub fn Solivage.a_prevoir(s: Solivage, f: Plancher, interieur: Vec<Cote>) -> Vec
     out
 }
 
-/// Un chevêtre ferme chaque bout de trémie d'où repartent des poutrelles.
-fn chevetres(c: Vec<Cote>, f: Plancher, trous: Vec<Carre>) -> Vec<Carre> {
+/// Un chevêtre ferme chaque bout de trémie d'où repartent des poutrelles. Là où une ligne d'appui les porte, c'est une solive de rive : elle
+/// tient leurs bouts et le bord du sous-plancher. `rive` : lesquels rendre.
+fn fermer(c: Vec<Cote>, f: Plancher, trous: Vec<Carre>, portes: Vec<BordPorte>, rive: bool) -> Vec<Carre> {
     let out: Vec<Carre> = []
+    let e = if rive { EP_RIVE } else { EP_CHEVETRE }
     let r = sans_rive(c, EP_RIVE)
     for i in 0..trous.len() {
         let (s0, s1, p0, p1) = trous[i].tourne(f.sens)
         for bout in 0..2u32 {
             let s = if bout == 0 { s0 } else { s1 }
+            if (ligne_au_bord(portes, i, bout) is .Some(_)) != rive { continue }
             let milieu = if bout == 0 { s - EP_CHEVETRE * 0.5 } else { s + EP_CHEVETRE * 0.5 }
             // Le bord qui donne sur l'autre trémie du même escalier reste ouvert.
             let bords: Vec<(f32, f32)> = [(p0, p1)]
@@ -523,8 +641,8 @@ fn chevetres(c: Vec<Cote>, f: Plancher, trous: Vec<Carre>) -> Vec<Carre> {
                 if q.1 - q.0 < 3.0 { continue }
                 for l in traverser(r, f.sens, (q.0 + q.1) * 0.5) {
                     if s < l.0 - 0.01 || s > l.1 + 0.01 { continue }
-                    if bout == 0 && s - l.0 >= RESTE { out.push(carre_tourne(f.sens, s - EP_CHEVETRE, s, q.0, q.1)) }
-                    if bout == 1 && l.1 - s >= RESTE { out.push(carre_tourne(f.sens, s, s + EP_CHEVETRE, q.0, q.1)) }
+                    if bout == 0 && s - l.0 >= RESTE { out.push(carre_tourne(f.sens, s - e, s, q.0, q.1)) }
+                    if bout == 1 && l.1 - s >= RESTE { out.push(carre_tourne(f.sens, s, s + e, q.0, q.1)) }
                 }
             }
         }
@@ -718,6 +836,14 @@ pub fn poser_plancher(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, no: u32, d
     }
     for t in s.chevetres {
         let q = bloc(t.x0, t.x1, t.y0, t.y1, zb, zh, .Chevetre, if f.sens == 0 { v3(0.0, 1.0, 0.0) } else { v3(1.0, 0.0, 0.0) }, etape)
+        q.rang = rang
+        out.push(q)
+        rang += 1
+    }
+    for t in s.rives {
+        let q = bloc(t.x0, t.x1, t.y0, t.y1, zb, zh, .Rive, if f.sens == 0 { v3(0.0, 1.0, 0.0) } else { v3(1.0, 0.0, 0.0) }, etape)
+        q.nominal = 0
+        q.surface = 0.0
         q.rang = rang
         out.push(q)
         rang += 1

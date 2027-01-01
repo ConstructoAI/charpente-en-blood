@@ -365,6 +365,9 @@ pub fn Couvert.charpenter_le_versant(o: Couvert, mut out: Vec<Piece>, rang0: u32
     rang
 }
 
+/// Le dessus des panneaux de ce versant.
+pub fn Couvert.dessus_du_versant(o: Couvert) -> Pente { o.t.pente_de(o.egout(), EP_TOIT * o.t.biais) }
+
 /// Couvre le versant de feuilles de 4 × 8 couchées en travers des chevrons, de bas en haut. Leurs joints tombent sur un chevron et se décalent de
 /// 4 pi d'un rang à l'autre. Rend le rang suivant.
 pub fn Couvert.couvrir_le_versant(o: Couvert, mut out: Vec<Piece>, rang0: u32) -> u32 {
@@ -375,7 +378,7 @@ pub fn Couvert.couvrir_le_versant(o: Couvert, mut out: Vec<Piece>, rang0: u32) -
     let (depart, arrivee) = (maison[0].a, maison[maison.len() - 1].b)
     let sommet: f32 = 0.0
     for m in l { sommet = std.f32.max(sommet, m.t) }
-    let dessus = t.pente_de(q, EP_TOIT * t.biais)
+    let dessus = o.dessus_du_versant()
     let pas = 48.0 / t.biais
     // La première feuille va du bord du toit au dernier chevron qu'elle atteint.
     let premier = depart + std.f32.floor((g + 96.0 - depart) / ENTRAXE_FERMES + 0.001) * ENTRAXE_FERMES

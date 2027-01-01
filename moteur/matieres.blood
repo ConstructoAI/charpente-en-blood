@@ -1,0 +1,267 @@
+/// Les matières de la charpente : épinette séchée, panneaux de lamelles, béton coffré, acier peint.
+namespace charpente
+
+@inline(always) @overflow(wrap)
+fn sommet(x: i32, y: i32, z: i32) -> f32 {
+    hasard(x.to_u32() * 374761393 + y.to_u32() * 668265263 + z.to_u32() * 2147483647)
+}
+
+/// Bruit lissé, entre 0 et 1.
+@overflow(wrap)
+fn bruit(p: V3) -> f32 {
+    let x = std.f32.floor(p.x)
+    let y = std.f32.floor(p.y)
+    let z = std.f32.floor(p.z)
+    let i = x.to_i32()
+    let j = y.to_i32()
+    let k = z.to_i32()
+    let u = p.x - x
+    let v = p.y - y
+    let w = p.z - z
+    u = u * u * (3.0 - 2.0 * u)
+    v = v * v * (3.0 - 2.0 * v)
+    w = w * w * (3.0 - 2.0 * w)
+    let a = sommet(i, j, k)
+    let b = sommet(i + 1, j, k)
+    let c = sommet(i, j + 1, k)
+    let d = sommet(i + 1, j + 1, k)
+    let e = sommet(i, j, k + 1)
+    let f = sommet(i + 1, j, k + 1)
+    let g = sommet(i, j + 1, k + 1)
+    let h = sommet(i + 1, j + 1, k + 1)
+    let ab = a + (b - a) * u
+    let cd = c + (d - c) * u
+    let ef = e + (f - e) * u
+    let gh = g + (h - g) * u
+    let bas = ab + (cd - ab) * v
+    let haut = ef + (gh - ef) * v
+    bas + (haut - bas) * w
+}
+
+/// Où commence et où finit une pièce le long d'un axe : les deux faces qui le regardent le mieux.
+@inline
+fn Prisme.portee(p: Prisme, axe: V3) -> (f32, f32) {
+    let x = voies(axe.x)
+    let y = voies(axe.y)
+    let z = voies(axe.z)
+    let a = (p.nx[0] * x + p.ny[0] * y + p.nz[0] * z).to_array()
+    let b = (p.nx[1] * x + p.ny[1] * y + p.nz[1] * z).to_array()
+    let da = p.d[0].to_array()
+    let db = p.d[1].to_array()
+    let haut: f32 = 0.0
+    let bas: f32 = 0.0
+    let fin: f32 = 0.0
+    let debut: f32 = 0.0
+    for i in 0..8u64 {
+        let s = if i < 4 { a[i] } else { b[i - 4] }
+        let d = if i < 4 { da[i] } else { db[i - 4] }
+        if s > haut {
+            haut = s
+            fin = d / s
+        }
+        if s < bas {
+            bas = s
+            debut = d / s
+        }
+    }
+    (debut, fin)
+}
+
+/// Épinette séchée et rabotée : une teinte propre à chaque pièce, un veinage discret, quelques nœuds, des bouts plus foncés.
+@overflow(wrap)
+fn bois(p: Prisme, q: V3, n: V3, bord: f32, pas: f32) -> V3 {
+    let t2 = std.f32.fract(p.teinte * 17.31)
+    let t3 = std.f32.fract(p.teinte * 91.73)
+    // Crème, miel ou un peu rosée ; certaines pièces ont grisé dans la cour.
+    let c = v3(0.745, 0.590, 0.395).vers(v3(0.690, 0.500, 0.295), t2 * 0.75).vers(v3(0.620, 0.525, 0.410), seuil_doux(0.60, 1.0, t3) * 0.55)
+    c = c.fois(0.93 + 0.14 * p.teinte)
+    let long = q.scalaire(p.fil)
+    let e = if std.f32.abs(p.fil.x) > 0.5 { v3(0.0, 1.0, 0.0) } else { v3(1.0, 0.0, 0.0) }
+    let c1 = e.moins(p.fil.fois(e.scalaire(p.fil))).unitaire()
+    let c2 = p.fil.croix(c1)
+    let bout = std.f32.abs(n.scalaire(p.fil)) > 0.75
+    let veine = bruit(v3(long * 0.024 + p.teinte * 700.0, q.scalaire(c1) * 0.33, q.scalaire(c2) * 0.33 + t2 * 90.0))
+    c = c.fois(0.90 + 0.20 * veine)
+    if pas < 1.1 {
+        let (a0, a1) = p.portee(c1)
+        let (b0, b1) = p.portee(c2)
+        let a = q.scalaire(c1) - a0
+        let b = q.scalaire(c2) - b0
+        // Le cœur de l'arbre passe à côté de la pièce, et serpente un peu : d'où les arches sur la face large.
+        let (s, k) = std.f32.sin_cos(long * 0.031 + p.teinte * 40.0)
+        let x = a - (a1 - a0) * (0.15 + 0.7 * t2) - 0.45 * s - 0.25 * k * s
+        let y = b + 0.9 + 3.2 * t3 + 0.55 * k
+        // Un nœud de temps en temps ; le fil le contourne.
+        let m = std.f32.floor(long / 23.0)
+        let h = m.to_i32().to_u32() * 15731 + (p.teinte * 65536.0).to_u32() * 789221
+        let noeud: f32 = 0.0
+        let detour: f32 = 0.0
+        if !bout && hasard(h) < 0.42 {
+            let face_c1 = std.f32.abs(n.scalaire(c1)) > 0.7
+            let l = if face_c1 { b1 - b0 } else { a1 - a0 }
+            let r = std.f32.min(0.20 + 0.42 * hasard(h ^ 0x21), l * 0.24)
+            let dx = (if face_c1 { b } else { a }) - l * (0.18 + 0.64 * hasard(h ^ 0x9f))
+            let dl = (long - (m + 0.15 + 0.7 * hasard(h ^ 0x4d)) * 23.0) / 1.35
+            let d2 = (dx * dx + dl * dl) / (r * r)
+            let flou = pas / r
+            noeud = (1.0 - seuil_doux(1.0 - 0.5 * flou - 0.15, 1.0 + 0.9 * flou + 0.1, std.f32.sqrt(d2))) * borne(1.25 - 0.55 * flou, 0.0, 1.0)
+            detour = 0.55 * std.f32.exp(-d2 * 0.30)
+        }
+        // Les cernes : le bois d'été, plus foncé, finit net. Ils s'effacent quand ils deviennent plus fins qu'un point de l'image.
+        let r = std.f32.sqrt(x * x + y * y + 0.01)
+        let gx = x / r
+        let gy = y / r
+        let g = c1.fois(gx).plus(c2.fois(gy))
+        let coupe = std.f32.sqrt(std.f32.max(1.0 - g.scalaire(n) * g.scalaire(n), 0.0)) + 0.06
+        let serre = 3.4 + 2.2 * t3
+        let detail = borne(1.5 - pas * serre * coupe * 2.6, 0.0, 1.0)
+        if detail > 0.0 {
+            let u = std.f32.fract((r + detour) * serre + veine * 1.6)
+            let ligne = seuil_doux(0.20, 0.86, u) * (1.0 - seuil_doux(0.90, 1.0, u))
+            c = c.filtre(v3(1.0, 1.0, 1.0).vers(v3(0.80, 0.68, 0.53), ligne * (0.45 + 0.5 * t2) * detail))
+        }
+        if pas < 0.16 {
+            let fibre = bruit(v3(long * 0.45, a * 13.0, b * 13.0))
+            c = c.fois(1.0 + (fibre - 0.5) * 0.15 * borne(1.5 - pas * 9.0, 0.0, 1.0))
+        }
+        if noeud > 0.0 { c = c.vers(v3(0.235, 0.125, 0.062).fois(0.8 + 0.5 * hasard(h ^ 0x6b)), noeud * 0.80) }
+    }
+    // Le bois de bout boit la lumière.
+    if bout { c = c.filtre(v3(0.74, 0.62, 0.48)) }
+    // Un trait fin sépare deux pièces jumelées.
+    let trait_bord = std.f32.max(0.05, pas * 0.60)
+    c.fois(1.0 - 0.34 * (1.0 - seuil_doux(0.0, trait_bord, bord)) * borne(0.24 / (pas + 0.02), 0.25, 1.0))
+}
+
+/// Cinq directions de lamelles, la plupart à peu près dans le long du panneau : cosinus, sinus, puis chances d'être sur le dessus.
+const SENS: [[f32; 3]; 5] = [[0.990, 0.139, 1.0], [0.927, -0.375, 0.97], [0.819, 0.574, 0.90], [0.515, -0.857, 0.80], [0.208, 0.978, 0.74]]
+
+/// Panneau de lamelles orientées : de longs copeaux pressés les uns sur les autres. De loin, il n'en reste qu'un fond tacheté.
+@overflow(wrap)
+fn lamelles(p: Prisme, q: V3, n: V3, bord: f32, pas: f32) -> V3 {
+    let u = q.scalaire(n.croix(p.fil))
+    let w = q.scalaire(p.fil)
+    let graine = (p.teinte * 65536.0).to_u32()
+    let c = v3(0.600, 0.425, 0.235).fois(0.93 + 0.14 * p.teinte)
+    let tache = bruit(v3(u * 0.30, w * 0.17, p.teinte * 300.0))
+    let net = borne(1.30 - pas * 1.25, 0.0, 1.0)
+    c = c.fois(1.0 + (tache - 0.5) * (0.34 - 0.14 * net))
+    if net > 0.0 {
+        let mieux: f32 = -1.0
+        let choix: u32 = 0
+        let cote: f32 = 1.0
+        let fil: f32 = 0.0
+        for k in 0..5u64 {
+            let d = SENS[k]
+            let x = (u * d[0] - w * d[1]) / 0.86
+            let rang = std.f32.floor(x)
+            let e = rang.to_i32().to_u32() * 7919 + k.to_u32() * 104729 + graine
+            let y = (w * d[0] + u * d[1]) / 4.7 + hasard(e)
+            let col = std.f32.floor(y)
+            let h = e ^ (col.to_i32().to_u32() * 2654435)
+            let dessus = hasard(h) * d[2]
+            if dessus > mieux {
+                mieux = dessus
+                choix = h
+                let bx = x - rang
+                let by = y - col
+                cote = std.f32.min(std.f32.min(bx, 1.0 - bx) * 0.86, std.f32.min(by, 1.0 - by) * 4.7)
+                fil = x
+            }
+        }
+        let t = hasard(choix ^ 0x35a1)
+        let l = v3(0.430, 0.272, 0.132).vers(v3(0.775, 0.590, 0.360), t * t * 0.55 + t * 0.45).vers(v3(0.66, 0.43, 0.22), hasard(choix ^ 0x77) * 0.4)
+        // Le bord d'un copeau fait un peu d'ombre ; ses fibres suivent sa longueur.
+        l = l.fois(1.0 - 0.34 * (1.0 - seuil_doux(0.0, 0.05 + pas * 0.6, cote)) * borne(1.4 - pas * 2.5, 0.0, 1.0))
+        if pas < 0.10 { l = l.fois(0.94 + 0.12 * hasard((fil * 15.0).to_i32().to_u32() ^ choix)) }
+        c = c.vers(l.fois(0.93 + 0.14 * p.teinte), net * 0.86)
+    }
+    c.fois(1.0 - 0.45 * (1.0 - seuil_doux(0.0, std.f32.max(0.30, pas * 0.4), bord)))
+}
+
+/// Béton : un mur garde la marque des panneaux du coffrage, leurs attaches et des bulles ; une dalle est lissée.
+@overflow(wrap)
+fn beton(q: V3, n: V3, pas: f32) -> V3 {
+    let g = bruit(v3(q.x * 0.035, q.y * 0.035, q.z * 0.045))
+    let m = bruit(v3(q.x * 0.21, q.y * 0.21, q.z * 0.17))
+    let c = v3(0.455, 0.445, 0.425).fois(0.80 + 0.26 * g + 0.16 * m)
+    if n.z > 0.7 { return c.fois(1.04) }
+    let s = if std.f32.abs(n.x) > std.f32.abs(n.y) { q.y } else { q.x }
+    // Un joint tous les 24 po, et une attache tous les 24 po de haut, à 6 po du joint.
+    let j = std.f32.abs(s / 24.0 - std.f32.round(s / 24.0)) * 24.0
+    c = c.fois(1.0 - 0.20 * (1.0 - seuil_doux(0.06, 0.20 + pas * 0.8, j)) * borne(1.3 - pas * 0.45, 0.0, 1.0))
+    // Chaque panneau a laissé sa propre teinte.
+    c = c.fois(0.965 + 0.07 * hasard(std.f32.floor(s / 24.0).to_i32().to_u32() * 7919 + 77))
+    if pas < 1.2 {
+        let a = std.f32.abs(j - 6.0)
+        let b = std.f32.abs(q.z / 24.0 - std.f32.floor(q.z / 24.0) - 0.5) * 24.0
+        let r = std.f32.sqrt(a * a + b * b)
+        c = c.fois(1.0 - 0.45 * (1.0 - seuil_doux(0.30, 0.50 + pas * 0.5, r)) * borne(1.3 - pas, 0.0, 1.0))
+        if pas < 0.30 {
+            let x = s * 0.55
+            let y = q.z * 0.55
+            let h = std.f32.floor(x).to_i32().to_u32() * 73856093 ^ std.f32.floor(y).to_i32().to_u32() * 19349663
+            if hasard(h) < 0.30 {
+                let dx = x - std.f32.floor(x) - 0.25 - 0.5 * hasard(h ^ 0x31)
+                let dy = y - std.f32.floor(y) - 0.25 - 0.5 * hasard(h ^ 0x93)
+                let d = std.f32.sqrt(dx * dx + dy * dy)
+                let r2 = 0.03 + 0.07 * hasard(h ^ 0x5d)
+                c = c.fois(1.0 - 0.50 * (1.0 - seuil_doux(r2 * 0.6, r2 + pas * 0.3, d)))
+            }
+        }
+    }
+    c
+}
+
+/// Couleur propre d'une pièce en un point.
+fn couleur(p: Prisme, q: V3, n: V3, bord: f32, pas: f32) -> V3 {
+    match p.genre {
+        .Colonne => v3(0.300, 0.062, 0.042).fois(0.92 + 0.16 * bruit(v3(q.x * 0.5, q.y * 0.5, q.z * 0.12)))
+        .Dalle | .Fondation => beton(q, n, pas)
+        .PanneauToit | .PanneauMur | .SousPlancher | .Palier => lamelles(p, q, n, bord, pas)
+        .Pied => v3(0.035, 0.036, 0.04)
+        _ => bois(p, q, n, bord, pas)
+    }
+}
+
+/// Couleur moyenne d'une matière, telle qu'un rebond la voit. Une matière de plus s'ajoute ici et dans `couleur`.
+fn renvoi(g: Genre) -> V3 {
+    match g {
+        .Dalle | .Fondation => v3(0.45, 0.44, 0.42)
+        .PanneauToit | .PanneauMur | .SousPlancher | .Palier => v3(0.60, 0.425, 0.235)
+        .Colonne => v3(0.30, 0.062, 0.042)
+        .Pied => v3(0.04, 0.04, 0.04)
+        _ => v3(0.705, 0.540, 0.345)
+    }
+}
+
+/// Ce qu'une matière a de luisant : la part du reflet, puis sa finesse. Rien pour le bois brut.
+@inline
+fn lustre(g: Genre) -> (f32, f32) {
+    match g {
+        .Colonne => (0.55, 60.0)
+        .Pied => (0.40, 40.0)
+        .Dalle => (0.10, 24.0)
+        _ => (0.0, 1.0)
+    }
+}
+
+/// Les arêtes d'une pièce rabotée sont arrondies sur un huitième de pouce : tout près d'un bord, la normale penche vers la face voisine.
+fn adoucir(p: Prisme, q: V3, n: V3, bord: f32) -> V3 {
+    let x = voies(q.x)
+    let y = voies(q.y)
+    let z = voies(q.z)
+    let ma = (p.d[0] - (p.nx[0] * x + p.ny[0] * y + p.nz[0] * z)).abs().to_array()
+    let mb = (p.d[1] - (p.nx[1] * x + p.ny[1] * y + p.nz[1] * z)).abs().to_array()
+    for i in 0..8u64 {
+        let m = if i < 4 { ma[i] } else { mb[i - 4] }
+        if m > bord + 1.0e-4 { continue }
+        let g = i / 4
+        let v = i % 4
+        let w = v3(p.nx[g].lane(v), p.ny[g].lane(v), p.nz[g].lane(v))
+        if w.scalaire(n) > 0.9 { continue }
+        let k = borne(1.0 - bord / 0.13, 0.0, 1.0)
+        return n.plus(w.fois(k * k * 0.85)).unitaire()
+    }
+    n
+}

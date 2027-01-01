@@ -5,6 +5,9 @@ export const OPT=(o={})=>{const d={poteau:92.625,entraxe:16,pente:.5,sorte:1,pro
 export const ESC=(o={})=>{const d={niv:0,x:100,y:100,sens:0,forme:0,gauche:1,large:36,giron:10.25,n:0,avant:0,jour:0,...o};return[d.niv,d.x,d.y,d.sens,d.forme,d.gauche,d.large,d.giron,d.n,d.avant,d.jour]};
 const pi=al(400),pr=al(8192);
 export function escalier(e,o){x.c_escalier(...mettre(5,e),...mettre(4,o),pr,46);const v=[...F(pr,46)],R=i=>({x0:v[i],y0:v[i+1],x1:v[i+2],y1:v[i+3]});return{h:v[0],n:v[1],r:v[2],giron:v[3],large:v[4],nv:v[5],zp:v[6],limons:v[7],mini:v[8],emprise:R(9),palier:R(13),trous:Array.from({length:v[17]},(_,i)=>R(18+i*4)),volees:Array.from({length:v[5]},(_,i)=>{const k=26+i*10;return{o:[v[k],v[k+1]],u:[v[k+2],v[k+3]],e:[v[k+4],v[k+5]],base:v[k+6],n:v[k+7],limon:v[k+8]}})}}
+// La charpente d'un plancher, telle que la page la dessine : poutrelles et appuis (place en travers, départ, arrivée), puis chevêtres.
+const so=al(400000),nb=al(16);
+export function solivage(contour,cloisons,escaliers,o,niv){x.c_poutrelles(...mettre(0,contour),...mettre(3,cloisons),...mettre(5,escaliers),...mettre(4,o),niv,so,90000,nb,3);const[a,b,c]=U(nb,3),v=F(so,(a+b)*3+c*4),t=Array.from({length:a+b},(_,i)=>[v[i*3],v[i*3+1],v[i*3+2]]);return{poutrelles:t.slice(0,a),appuis:t.slice(a),chevetres:Array.from({length:c},(_,i)=>[...v.slice((a+b)*3+i*4,(a+b)*3+i*4+4)])}}
 // Les contours des niveaux mis bout à bout, comme le module les attend, et le nombre de côtés de chacun. Un niveau sans contour propre vaut null.
 export const reunir=(niveaux,toit=null)=>({contour:[...niveaux,toit].flatMap(c=>c??[]),cotes:[0,1,2,3].map(k=>(niveaux[k]??[]).length/2),toit:(toit??[]).length/2});
 // `pignons` : un drapeau par côté de tous les contours ; sans eux, ceux d'usage. `existants` : les côtés adossés à un bâtiment.

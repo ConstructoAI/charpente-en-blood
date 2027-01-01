@@ -39,7 +39,7 @@ Les images et les PDF produits vont dans `essais/images/`.
 
 | Dossier | Contenu |
 |---|---|
-| `page/` | La page : dessin, cotes, fiches, PDF, Excel, plans enregistrés, envoi par lien, mode hors réseau |
+| `page/` | La page : dessin, cotes, fiches, PDF, Excel, DXF, modèles de maisons, plans enregistrés, envoi par lien, mode hors réseau |
 | `moteur/` | Le moteur et son module compilé ; `MOTEUR.md` décrit ses tableaux |
 | `outils/` | Construire, compiler, servir |
 | `essais/` | Essais de la page et du moteur |
@@ -58,7 +58,7 @@ git subtree push --prefix dist origin gh-pages
 
 ## Limites
 
-Les quantités et les dessins sont une aide. Ils ne remplacent ni un plan pour construction ni un calcul de structure. La portée des poutrelles vient de la table du fabricant. Les linteaux, les poteaux, les poutres de bois, les chevrons d'un toit d'un seul versant et les semelles de colonne sont comparés aux tableaux du Code ; aucune charge n'est calculée, et ce qui sort des tableaux porte la mention « à confirmer ». Le plan des fermes est une proposition : l'ingénieur du fabricant le décide. Semelle des murs, armature et drainage du sous-sol ne sont pas dimensionnés. Les limites d'un escalier se vérifient avec la municipalité.
+Les quantités et les dessins sont une aide. Ils ne remplacent ni un plan pour construction ni un calcul de structure. La portée des poutrelles vient de la table du fabricant. Les linteaux, les poteaux, les poutres de bois, les chevrons d'un toit d'un seul versant et les semelles de colonne sont comparés aux tableaux du Code ; aucune charge n'est calculée, et ce qui sort des tableaux porte la mention « à confirmer ». Le plan des fermes est une proposition : l'ingénieur du fabricant le décide. Les semelles des murs extérieurs d'une maison sur dalle, l'armature du béton et le drainage ne sont pas dimensionnés. À côté d'un sous-sol, la dalle d'un garage est dessinée à la hauteur du plancher. Les limites d'un escalier se vérifient avec la municipalité.
 
 Logiciel libre, sous licence Apache 2.0 : voir `LICENSE` et `NOTICE`.
 

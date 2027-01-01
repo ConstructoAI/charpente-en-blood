@@ -16,7 +16,7 @@ await tracer(await ou(.03,.5),await ou(.97,.5));verifier("un mur d'un bout à l'
 await mur("1");await choisir("cl-role",1);verifier("porteur : aucune colonne",await colonnes()===0);const office=/Appui intérieur/.test(await corps());
 await choisir("cl-role",2);verifier("la fiche de la poutre s'ouvre",await p.isVisible("#m-poutre")&&!await p.isVisible("#cl-poteaux")&&!await p.isVisible("#m-ouvertures"));
 verifier("poutre d'usage : trois 2 × 10 sur des colonnes d'acier",/^Poutre de trois 2 × 10\. \d colonnes, acier de 3 po, à .* du bout gauche, à l’axe\. Ses bouts entrent dans les murs [A-Z] et [A-Z], sur des poteaux composés\.$/.test(await note()),await note());
-{const y=(await plan()).niveaux[0].esc.p[1]*336;verifier("l'escalier proposé longe la poutre, à 2 3/4 po, sans la toucher",Math.abs(Math.abs(y-168)-20.75)<.3&&!/passe dans l’escalier/.test(await t("#po-alerte")+await t("#q-etat")),y+" "+await t("#q-etat"))}
+{const y=(await plan()).niveaux[0].esc.p[1]*336;verifier("l'escalier proposé longe la poutre, à sa face, sans la toucher",Math.abs(Math.abs(y-168)-20.25)<.3&&!/passe dans l’escalier/.test(await t("#po-alerte")+await t("#q-etat")),y+" "+await t("#q-etat"))}
 // 39 pi 1 po entre les deux murs, aux 8 pi au plus : quatre colonnes.
 verifier("quatre colonnes sur le plan",await colonnes()===4,String(await colonnes()));
 verifier("le plancher ne cherche plus d'appui",!/Appui intérieur/.test(await corps())&&!office,await corps());

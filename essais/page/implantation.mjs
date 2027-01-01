@@ -40,6 +40,12 @@ verifier("le mur laissé au dessin est marqué, toutes ses distances aussi",["�
 verifier("trémie : deux dimensions et deux distances",RC.a("Trémie de l’escalier du sous-sol :")&&RC.a(/^\S+( \S+)? × 3'-0", à .* de F et à 3'-2" de A\./));
 verifier("escalier en U collé aux murs B et A",RC.a("Escalier vers le 2e étage :")&&RC.a(/à 0'-5 1\/2" de B et à 0'-5 1\/2" de A/));verifier("sa trémie est au 2e étage",E2.a("Trémie de l’escalier du rez-de-chaussée :")&&!dit(E2,"Escalier vers"));
 
+// Une poutre sur colonnes au sous-sol, le long de l'escalier : chaque semelle a ses deux distances, et la poutre ne gêne pas la première marche.
+P=await fiches("semelles",plan(rect(480,336),niveaux(null,null,null,{cloisons:[mur([0,.5,1,.5],0,{p:2,e:4.5,d:157.75,s:-1})],esc:{p:[.3,.4],sens:0,forme:0,gauche:1,large:36,giron:10.25,x:{s:-1,d:96},y:{s:-1,d:121.75}}}),{ss:1}));I=implantations(P);
+{const q=I[0].l.find(q=>/^\d+ semelles de \d+ × \d+ × \d+ po :$/.test(q.t)),d=I[0].l.find(q=>/^centrées à 14'-0" de A et à .*" de D\.$/.test(q.t)),n=parseInt(q?.t),c=(d?.t.match(/\d+'-[^"]*"/g)||[]).slice(1),achat=(await p.locator("#q-achat tr").allTextContents()).find(t=>/^Semelle de colonne/.test(t))||"";
+ verifier("semelles de colonne : à 14 pi de A, et une distance pour chacune",I[0].a("Semelles de colonne")&&n>=3&&c.length===n&&new Set(c).size===n&&achat.replace(/\u00a0/g," ").endsWith(`${n}${n}`));if(!d)console.log("   ",q?.t,I[0].tout.slice(-500));verifier("aucune au rez-de-chaussée",!dit(I[1],"emelle"));
+ verifier("la poutre longe l’escalier sans le gêner",!/34 po libres/.test(await p.textContent("#q-etat")))}
+
 // Une baie en biais : ses ouvertures vont au tableau, et l'équerre se prend sur les vrais coins.
 P=await fiches("baie",plan({a:[0,90,180,225,180,135,180,270],d:[0,1,2,3,2,2,2,3],l0:[588,336,192,59.4,120,59.4,192,336],v:[588,336,null,59.4,120,59.4,192,null]},niveaux({cloisons:[mur([0,.45,1,.45],0,{p:1,e:5.5}),mur([.6,0,.75,.45],63)]})));const RCb=implantations(P)[0];
 verifier("ouvertures en biais au tableau",dit(RCb,"Ouvertures, du coin gauche vu de l’extérieur")&&["D","F"].every(n=>RCb.l.filter(q=>q.t===n).length===2));verifier("diagonales entre les vrais coins",dit(RCb,await pi(Math.hypot(588,336))));verifier("mur en biais : ses deux bouts",RCb.a(/^En biais\. Ses bouts, .*≈ .* de H, à gauche, et ≈ /));

@@ -29,6 +29,9 @@ function enfonce(a,b,e){const A=faces(a),B=faces(b);for(const[p,q]of[[A,coins(b)
  if(k<4)return 0;const r=Math.min(...P.map(f=>f[3]-(f[0]*c[0]+f[1]*c[1]+f[2]*c[2])/k));return r>e?r:0}
 export function recouvrements(A,e=.03){const C=new Map,out=[];A.forEach((q,i)=>{const faits=new Set;for(let X=Math.floor(q.bas[0]/48);X<=Math.floor(q.haut[0]/48);X++)for(let Y=Math.floor(q.bas[1]/48);Y<=Math.floor(q.haut[1]/48);Y++){const c=X*4096+Y;if(!C.has(c))C.set(c,[]);for(const j of C.get(c)){if(faits.has(j)||j===i)continue;faits.add(j);const r=A[j];if([0,1,2].some(k=>Math.min(q.haut[k],r.haut[k])-Math.max(q.bas[k],r.bas[k])<e))continue;const p=enfonce(q,r,e);if(p)out.push({paire:[r,q],p})}C.get(c).push(i)}});return out}
 export const genresDe=t=>t.paire.map(q=>q.genre).sort().join(" ");const dit=t=>t.paire.map(q=>`${q.genre}#${q.mur} [${q.bas.map(v=>v.toFixed(1))} – ${q.haut.map(v=>v.toFixed(1))}]`).sort().join(" × ")+`, de ${t.p.toFixed(2)} po`;
+// Le contour d'un toit d'un seul versant au hasard : des parties [largeur, profondeur] toutes sur la même ligne d'égout, et le drapeau de chaque côté.
+export function enMarches(H){const m=1+(H(2)?0:1+H(3)),parts=[];for(let i=0;i<m;i++){const l=60+4*H(70),t=96+4*H(70);parts.push([l,i&&Math.abs(t-parts[i-1][1])<24?parts[i-1][1]+36:t])}
+ const c=[0,0],marks=[0];let u=0;for(const[l]of parts)u+=l;c.push(u,0);marks.push(1);for(let i=m-1,x1=u;i>=0;i--){c.push(x1,parts[i][1]);marks.push(3);x1-=parts[i][0];c.push(x1,parts[i][1]);marks.push(1)}return{parts,c,marks}}
 
 if(import.meta.url===pathToFileURL(process.argv[1]??"").href){
 const N=+process.argv[2]||300,DE=+process.argv[3]||0;let rates=0;const dire=(...t)=>{rates++;console.log("ÉCART",...t)},pres=(nom,a,b,tol=.01)=>{if(!(Math.abs(a-b)<=tol))dire(nom,a,"au lieu de",b)};
@@ -116,11 +119,10 @@ for(let k=DE;k<DE+Math.ceil(N/2)&&rates<8;k++){const c=auHasard(k),H=c.H,r=reuni
 console.log("sous des toits au hasard :",cas,"maisons,",profils,"murs qui montent au toit,",garnis,"pignons sans ferme,",abaisses,"murs plus bas que le toit")}
 
 // ── Des toits d'un seul versant au hasard ──
-// Le contour : des parties plus ou moins profondes, toutes sur la même ligne d'égout, tourné d'un angle quelconque.
+// Le contour de `enMarches`, tourné d'un angle quelconque.
 {const tourner=(c,a,X=0,Y=0)=>c.flatMap((_,i)=>i%2?[]:[X+c[i]*Math.cos(a)-c[i+1]*Math.sin(a),Y+c[i]*Math.sin(a)+c[i+1]*Math.cos(a)]),fautes=(P,pente)=>recouvrements(P).filter(t=>{const g=genresDe(t);return g!=="Chevron Sabliere"&&!(pente>4/12&&/^(Blocage Chevron|Chevron (Poteau|PetitPoteau|Linteau|Chevetre))$/.test(g))});let cas=0,chevrons=0,refuses=0,abaisses=0;
 for(let k=DE;k<DE+Math.ceil(N/2)&&rates<8;k++){const H=(g=>{g=BigInt(g*15485863+11);return n=>{g=(g*6364136223846793005n+1442695040888963407n)&0xffffffffffffffffn;return Number((g>>33n)%BigInt(n))}})(k);for(let i=0;i<4;i++)H(3);
- const m=1+(H(2)?0:1+H(3)),parts=[];for(let i=0;i<m;i++){const l=60+4*H(70),t=96+4*H(70);parts.push([l,i&&Math.abs(t-parts[i-1][1])<24?parts[i-1][1]+36:t])}
- const c0=[0,0],marks=[0];let u=0;for(const[l]of parts)u+=l;c0.push(u,0);marks.push(1);for(let i=m-1,x1=u;i>=0;i--){c0.push(x1,parts[i][1]);marks.push(3);x1-=parts[i][0];c0.push(x1,parts[i][1]);marks.push(1)}
+ const{parts,c:c0,marks}=enMarches(H);
  // Les côtés entre deux parties sont des rives ; un seul des hauts porte parfois le drapeau.
  const z0=marks.slice(0,c0.length/2);if(H(2)){let vu=false;z0.forEach((v,i)=>{if(v===3){if(vu)z0[i]=H(2);vu=true}})}for(let i=0;i<z0.length;i++)if(z0[i]===1&&H(3)===0)z0[i]=0;
  const angle=[0,Math.PI/2,Math.PI,-Math.PI/2,.3+H(50)/50][H(5)],droit=c=>c.map(v=>Math.abs(v-Math.round(v*8)/8)<1e-6?Math.round(v*8)/8:v),c=droit(tourner(c0,angle,300,300)),niveaux=1+H(2),pente=(1+H(12))/12,rive=4*H(8),egout=4*H(7);

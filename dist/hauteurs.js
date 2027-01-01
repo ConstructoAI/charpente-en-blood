@@ -1,11 +1,12 @@
 // La hauteur propre à un mur : droit, en angle ou en pointe. En pouces, du plancher de son niveau au dessus de la sablière : `g` au bout gauche,
-// `d` au bout droit, puis `c` au sommet, à `s` du bout gauche. Le plan enregistre {g}, {g,d}, {g,d,s,c}, ou {t:1} pour un mur qui suit le toit.
+// `d` au bout droit, puis `c` au sommet, à `s` du bout gauche. Le plan enregistre {g}, {g,d}, {g,d,s,c}, ou {t:1} pour un mur qui suit le toit ;
+// {t:1,a:1} quand la page l'a fait monter d'elle-même, sans qu'on y touche.
 (function(racine){
 'use strict';
 const MIN=12,MAX=480,SABLIERE=3,droit=g=>({g,d:g,s:0,c:0});
 // Ce qui est enregistré, remis dans les bornes ; rien quand cela n'a pas de sens.
 function lire(h){
-  if(h?.t)return{t:1};const v=x=>Number.isFinite(x)?Math.min(MAX,Math.max(MIN,x)):null,g=v(h?.g),d=v(h?.d),c=v(h?.c);
+  if(h?.t)return h.a?{t:1,a:1}:{t:1};const v=x=>Number.isFinite(x)?Math.min(MAX,Math.max(MIN,x)):null,g=v(h?.g),d=v(h?.d),c=v(h?.c);
   return g==null?null:d==null?{g}:c==null||!(h.s>0)?{g,d}:{g,d,s:Math.min(4800,h.s),c}}
 // Le profil d'un mur de longueur `L` ; rien s'il garde la hauteur du niveau. `toit` : le profil qui suit le toit.
 function resoudre(h,L,niveau,toit){

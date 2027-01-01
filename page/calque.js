@@ -110,6 +110,8 @@ const reserve={
   async garder(cle,{toile:c,...v}){const image=await new Promise(ok=>c.toBlob(ok,'image/png'));if(image)await agir('readwrite',s=>s.put({...v,image},cle))},
   async lire(cle){const v=await agir('readonly',s=>s.get(cle));if(!v?.image)return null;const u=URL.createObjectURL(v.image);try{const i=new Image();i.src=u;await i.decode();const c=toile(i.naturalWidth,i.naturalHeight);c.getContext('2d').drawImage(i,0,0);const{image,...r}=v;return{...r,toile:c}}finally{URL.revokeObjectURL(u)}},
   cles:()=>agir('readonly',s=>s.getAllKeys()),
+  // Les photos d'un plan, niveau par niveau, données aussi à sa copie.
+  async copier(de,vers){for(const c of await reserve.cles())if(String(c).startsWith(de+'/')){const v=await agir('readonly',s=>s.get(c));if(v)await agir('readwrite',s=>s.put(v,vers+String(c).slice(de.length)))}},
   oter:cles=>agir('readwrite',s=>{for(const c of cles)s.delete(c)}),
 };
 

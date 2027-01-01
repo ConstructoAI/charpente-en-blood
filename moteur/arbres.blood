@@ -1,0 +1,268 @@
+/// Les arbres : neuf silhouettes poussent branche par branche au chargement, puis sont plantées autour du terrain.
+namespace charpente
+
+// ── L'herbier : les silhouettes, chacune avec ses réductions ────────────────────────────────
+
+const LARGE_ARBRE: u64 = 128
+const HAUT_ARBRE: u64 = 256
+/// Trois conifères, puis un érable, un hêtre et un bouleau : branches nues d'abord, feuillage ensuite.
+const ESSENCES: u64 = 9
+const ERABLE: u64 = 3
+const HETRE: u64 = 5
+const BOULEAU: u64 = 7
+/// Début de chaque réduction d'une silhouette, et sa taille totale.
+const DEBUTS_ARBRE: [u64; 6] = [0, 32768, 40960, 43008, 43520, 43648]
+const PAR_ESSENCE: u64 = 43680
+pub const HERBIER: u64 = PAR_ESSENCE * ESSENCES
+
+/// Une feuille de dessin, deux fois plus fine que la silhouette finale : profondeur, normale et jour reçu de chaque point.
+struct Toile {
+    fond: Vec<f32>
+    nx: Vec<f32>
+    ny: Vec<f32>
+    jour: Vec<f32>
+    /// Largeur d'un pouce rapportée à sa hauteur : un arbre large est dessiné serré, puis étiré.
+    serre: f32
+    graine: u32
+}
+
+const TL: i32 = 256
+const TH: i32 = 512
+
+fn toile(serre: f32, graine: u32) -> Toile {
+    let n = (TL * TH).to_u64()
+    Toile { fond: Vec.filled(n, -GRAND), nx: Vec.filled(n, 0.0f32), ny: Vec.filled(n, 0.0f32), jour: Vec.filled(n, 0.0f32), serre, graine }
+}
+
+/// Le prochain nombre au hasard, de 0 à 1.
+@inline @overflow(wrap)
+fn Toile.de(mut t: Toile) -> f32 {
+    t.graine += 1
+    hasard(t.graine)
+}
+
+/// Pose une touffe ronde, aux bords rongés, devant ce qui s'y trouve déjà. `n` : orientation générale ; `part` : ce qu'elle pèse.
+@overflow(wrap)
+fn Toile.touffe(mut t: Toile, c: V3, r: f32, n: V3, part: f32, jour: f32, ronge: f32) {
+    let rx = r * t.serre
+    let x0 = std.num.max((c.x - rx).to_i32(), 0)
+    let x1 = std.num.min((c.x + rx).to_i32() + 1, TL - 1)
+    let y0 = std.num.max((c.y - r).to_i32(), 0)
+    let y1 = std.num.min((c.y + r).to_i32() + 1, TH - 1)
+    for y in y0..(y1 + 1) {
+        for x in x0..(x1 + 1) {
+            let dx = (x.to_f32() + 0.5 - c.x) / rx
+            let dy = (y.to_f32() + 0.5 - c.y) / r
+            let d = dx * dx + dy * dy
+            if d > 1.0 { continue }
+            t.graine += 1
+            if d * ronge > hasard(t.graine) { continue }
+            let dz = std.f32.sqrt(1.0 - d)
+            let i = (y * TL + x).to_u64()
+            let p = c.z + dz * r
+            if p <= t.fond[i] { continue }
+            let m = v3(dx, dy, dz).fois(1.0 - part).plus(n.fois(part)).unitaire()
+            t.fond[i] = p
+            t.nx[i] = m.x
+            t.ny[i] = m.y
+            t.jour[i] = jour
+        }
+    }
+}
+
+/// Un conifère : des étages de branches qui retombent, de plus en plus longues vers le bas. Les hauteurs se mesurent du sol.
+fn conifere(mut t: Toile, port: f32, retombe: f32, clair: f32) {
+    let haut: f32 = 498.0
+    for i in 0..480u32 {
+        let y = i.to_f32()
+        t.touffe(v3(128.0, y, 0.0), 1.0 + 3.2 * (1.0 - y / haut), v3(0.0, 0.0, 1.0), 0.3, 0.25, 0.0)
+    }
+    let y = haut
+    while y > 26.0 {
+        let k = 1.0 - y / haut
+        let nb = 5 + (k * 6.0).to_u32()
+        let portee = (5.0 + 112.0 * std.f32.pow(k, 0.80) * port) * (0.72 + 0.45 * t.de())
+        for _b in 0..nb {
+            let (s, c) = std.f32.sin_cos(t.de() * std.f32.TAU)
+            if t.de() < clair { continue }
+            let l = portee * (0.55 + 0.55 * t.de())
+            let n = std.num.max((l / 3.4).to_u32(), 2)
+            let leve = 0.10 + 0.16 * t.de()
+            for j in 0..n {
+                let q = (j.to_f32() + 0.6) / n.to_f32()
+                // La branche plie sous son poids, puis son bout se redresse.
+                let chute = l * (retombe * q - leve * q * q * q)
+                let r = (3.0 + 4.6 * (1.0 - q)) * (0.62 + 0.55 * k) * (0.75 + 0.5 * t.de())
+                let p = v3(128.0 + c * l * q, y - chute + (t.de() - 0.5) * 3.0, s * l * q)
+                t.touffe(p, r, v3(c * 0.55, 0.62, s * 0.55), 0.55, 0.16 + 0.84 * q * q, 0.95)
+            }
+        }
+        y -= (3.2 + 8.0 * k) * (0.7 + 0.6 * t.de())
+    }
+}
+
+/// Une branche et ses rameaux. `rang` : divisions qui restent ; `fleche` : chances que la première branche continue le tronc.
+fn pousser(mut b: Toile, p0: V3, d0: V3, long: f32, r: f32, rang: u32, fleche: f32, ouvre: f32) {
+    let p = p0
+    let d = d0
+    let n = std.num.max((long / 1.3).to_u32(), 1)
+    for i in 0..n {
+        let k = i.to_f32() / n.to_f32()
+        // Le bois cherche la lumière, avec des détours.
+        d = d.plus(v3((b.de() - 0.5) * 0.11, 0.010 + (b.de() - 0.5) * 0.06, (b.de() - 0.5) * 0.11)).unitaire()
+        p = v3(p.x + d.x * 1.3 * b.serre, p.y + d.y * 1.3, p.z + d.z * 1.3)
+        let e = r * (1.0 - 0.28 * k)
+        b.touffe(p, std.f32.max(e, 0.62), v3(0.0, 0.0, 1.0), 0.0, borne(e / 7.0, 0.0, 1.0), 0.0)
+    }
+    if rang == 0 { return }
+    let nb: u32 = if b.de() < 0.5 { 3 } else { 2 }
+    let depart = b.de() * std.f32.TAU
+    for i in 0..nb {
+        let axe = i == 0 && b.de() < fleche
+        let o = if axe { 0.14 } else { ouvre * (0.75 + 0.6 * b.de()) }
+        let (s, c) = std.f32.sin_cos(depart + (i.to_f32() + 0.5 * b.de()) * std.f32.TAU / nb.to_f32())
+        let g = d.croix(v3(0.31, 0.11, 0.94)).unitaire()
+        let h = d.croix(g)
+        let e = d.plus(g.fois(c * o)).plus(h.fois(s * o)).unitaire()
+        pousser(mut b, p, e, long * (if axe { 0.90 } else { 0.79 }) * (0.82 + 0.28 * b.de()), r * (if axe { 0.78 } else { 0.64 }), rang - 1, fleche, ouvre * 1.06)
+    }
+}
+
+/// Une couronne de feuilles : quelques grosses masses et beaucoup de petites, chacune faite de touffes, où la lumière accroche le dessus et se
+/// perd entre elles.
+fn couronne(mut f: Toile, cy: f32, rx: f32, ry: f32, masses: u32, rayon: f32, pleine: f32) {
+    let (t1, t2, t3) = (f.de() * std.f32.TAU, f.de() * std.f32.TAU, f.de() * std.f32.TAU)
+    for _i in 0..masses {
+        let u = 1.0 - 2.0 * f.de()
+        let (s, c) = std.f32.sin_cos(f.de() * std.f32.TAU)
+        let e = std.f32.sqrt(1.0 - u * u)
+        let g = v3(c * e, u, s * e)
+        let k = 0.38 + 0.62 * std.f32.sqrt(f.de())
+        // Le bas de la couronne est plus étroit que son milieu.
+        let taille = if u < 0.0 { 1.0 + 0.25 * u } else { 1.0 - 0.18 * u }
+        // Aucun arbre n'est une boule : des creux et des avancées au hasard.
+        let bosse = 0.90 + 0.17 * std.f32.sin(g.x * 4.3 + t1) * std.f32.cos(g.y * 3.1 + t2) + 0.13 * std.f32.sin(g.y * 7.7 + g.x * 2.0 + t3)
+        let m = v3(g.x * rx * k * taille * bosse, cy + g.y * ry * k * (0.5 + 0.5 * bosse), g.z * rx * k * taille)
+        let gros = f.de()
+        let r = rayon * (0.36 + 0.94 * gros * gros)
+        let nb = (r * r * 0.26 * pleine).to_u32() + 8
+        for _j in 0..nb {
+            let w = 1.0 - 2.0 * f.de()
+            let (s2, c2) = std.f32.sin_cos(f.de() * std.f32.TAU)
+            let e2 = std.f32.sqrt(1.0 - w * w)
+            let h = v3(c2 * e2, w, s2 * e2)
+            if h.z < -0.45 { continue }
+            let q = m.plus(v3(h.x, h.y * 0.88, h.z).fois(r * (0.50 + 0.60 * f.de())))
+            let haut = borne(0.5 + 0.5 * (0.80 * h.y + 0.25 * h.z), 0.0, 1.0)
+            let n = h.fois(0.52).plus(g.fois(0.38)).plus(v3((f.de() - 0.5) * 0.9, 0.10 + (f.de() - 0.5) * 0.9, 0.12)).unitaire()
+            let p = v3(128.0 + q.x * f.serre, q.y, q.z)
+            f.touffe(p, 2.0 + 3.6 * f.de(), n, 0.70, borne((0.30 + 0.70 * haut) * (0.42 + 0.58 * k) * (0.62 + 0.72 * f.de()), 0.05, 1.0), 1.0)
+        }
+    }
+}
+
+/// Réduit la toile de moitié et la range dans l'herbier, puis toutes ses réductions.
+fn Toile.ranger(t: Toile, essence: u64, mut herbier: [u32]) {
+    let o = essence * PAR_ESSENCE
+    for y in 0..HAUT_ARBRE {
+        for x in 0..LARGE_ARBRE {
+            let s: [f32; 4] = [0.0; 4]
+            for j in 0..2u64 {
+                for i in 0..2u64 {
+                    let k = (y * 2 + j) * (LARGE_ARBRE * 2) + x * 2 + i
+                    if t.fond[k] <= -GRAND { continue }
+                    s[0] += 0.25
+                    s[1] += t.nx[k] * 0.25
+                    s[2] += t.ny[k] * 0.25
+                    s[3] += t.jour[k] * 0.25
+                }
+            }
+            herbier[o + y * LARGE_ARBRE + x] = plier(s)
+        }
+    }
+    for l in 1..6u64 {
+        let w = LARGE_ARBRE >> l
+        let h = HAUT_ARBRE >> l
+        let a = o + DEBUTS_ARBRE[l - 1]
+        for y in 0..h {
+            for x in 0..w {
+                let s: [f32; 4] = [0.0; 4]
+                for j in 0..2u64 {
+                    for i in 0..2u64 {
+                        let q = deplier(herbier[a + (y * 2 + j) * w * 2 + x * 2 + i])
+                        for k in 0..4u64 { s[k] += q[k] * 0.25 }
+                    }
+                }
+                herbier[o + DEBUTS_ARBRE[l] + y * w + x] = plier(s)
+            }
+        }
+    }
+}
+
+/// Quatre nombres dans 32 bits : la part couverte, puis la normale et le jour, déjà multipliés par elle.
+@inline
+fn plier(s: [f32; 4]) -> u32 {
+    (s[0] * 255.0 + 0.5).to_u32() | ((s[1] * 127.0 + 128.0).to_u32() << 8) | ((s[2] * 127.0 + 128.0).to_u32() << 16) | ((s[3] * 255.0 + 0.5).to_u32() << 24)
+}
+
+@inline(always)
+fn deplier(u: u32) -> [f32; 4] {
+    [
+        (u & 255).to_f32() * 0.003921569, ((u >> 8) & 255).to_f32() * 0.007874016 - 1.007874, ((u >> 16) & 255).to_f32() * 0.007874016 - 1.007874,
+        (u >> 24).to_f32() * 0.003921569,
+    ]
+}
+
+/// Dessine tout l'herbier. À faire une fois.
+pub fn dessiner_herbier(mut herbier: [u32]) {
+    for i in 0..3u32 {
+        let t = toile(1.0, 1000 * (i + 1))
+        if i == 0 { conifere(mut t, 0.62, 0.34, 0.06) } else if i == 1 { conifere(mut t, 0.92, 0.22, 0.10) } else { conifere(mut t, 0.80, 0.42, 0.26) }
+        t.ranger(i.to_u64(), mut herbier)
+    }
+    // Largeur d'une silhouette rapportée à sa hauteur : 0,5 divisé par le premier nombre de sa toile.
+    let b = toile(0.62, 71)
+    let f = toile(0.62, 171)
+    pousser(mut b, v3(128.0, 0.0, 0.0), v3(0.02, 1.0, 0.0), 138.0, 8.5, 7, 0.30, 0.46)
+    couronne(mut f, 318.0, 176.0, 176.0, 150, 38.0, 0.85)
+    b.ranger(ERABLE, mut herbier)
+    f.ranger(ERABLE + 1, mut herbier)
+    b = toile(0.74, 1207)
+    f = toile(0.74, 1307)
+    pousser(mut b, v3(128.0, 0.0, 0.0), v3(-0.02, 1.0, 0.0), 106.0, 8.0, 7, 0.75, 0.50)
+    couronne(mut f, 306.0, 144.0, 192.0, 132, 36.0, 0.85)
+    b.ranger(HETRE, mut herbier)
+    f.ranger(HETRE + 1, mut herbier)
+    b = toile(0.95, 9)
+    f = toile(0.95, 209)
+    pousser(mut b, v3(128.0, 0.0, 0.0), v3(-0.03, 1.0, 0.0), 103.0, 5.6, 7, 0.95, 0.36)
+    couronne(mut f, 312.0, 98.0, 178.0, 84, 33.0, 0.80)
+    b.ranger(BOULEAU, mut herbier)
+    f.ranger(BOULEAU + 1, mut herbier)
+}
+
+/// Ce que montre une silhouette en (u, v), de 0 à 1, à partir de la gauche et du sol ; `maille` : points de la silhouette par point d'image.
+@inline
+fn cueillir(herbier: [u32], essence: u64, u: f32, v: f32, maille: f32) -> [f32; 4] {
+    let l = std.num.min(reduction(maille), 5)
+    let w = LARGE_ARBRE >> l
+    let h = HAUT_ARBRE >> l
+    let x = borne(u * w.to_f32() - 0.5, 0.0, (w - 1).to_f32() - 0.001)
+    let y = borne(v * h.to_f32() - 0.5, 0.0, (h - 1).to_f32() - 0.001)
+    let i = x.to_u64()
+    let j = y.to_u64()
+    let kx = x - i.to_f32()
+    let ky = y - j.to_f32()
+    let o = essence * PAR_ESSENCE + DEBUTS_ARBRE[l] + j * w + i
+    let a = deplier(herbier[o])
+    let b = deplier(herbier[o + 1])
+    let c = deplier(herbier[o + w])
+    let d = deplier(herbier[o + w + 1])
+    let r: [f32; 4] = [0.0; 4]
+    for k in 0..4u64 {
+        let p = a[k] + (b[k] - a[k]) * kx
+        let q = c[k] + (d[k] - c[k]) * kx
+        r[k] = p + (q - p) * ky
+    }
+    r
+}

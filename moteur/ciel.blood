@@ -1,0 +1,426 @@
+/// Le ciel : l'atmosphère selon la hauteur du soleil, des nuages de beau temps, les étoiles. Tout y vient de deux tables du décor, l'une
+/// tissée une fois pour toutes, l'autre repeinte quand le soleil change de hauteur.
+namespace charpente
+
+// ── Le décor : les tables, bout à bout dans un seul tampon ──────────────────────────────────
+
+/// Un relief fractal de 256 × 256 nombres, autour de 0,5, qui se répète sans couture ; puis ses réductions, de moitié en moitié.
+const COTE_RELIEF: u64 = 256
+const DEBUTS: [u64; 8] = [4096, 69632, 86016, 90112, 91136, 91392, 91456, 91472]
+/// La table du ciel : pour 32 hauteurs et 9 directions autour du soleil, la part des molécules et celle des poussières.
+const CIEL: u64 = 91476
+const HAUTEURS: u64 = 32
+const TOURS: u64 = 9
+/// Nombres par direction : la part des molécules, puis celle des poussières, et une place libre après chacune.
+const PAR_DIRECTION: u64 = 8
+
+/// Tisse la partie du décor qui ne change jamais.
+pub fn planter(mut decor: [f32]) {
+    tisser(mut decor)
+    let n = COTE_RELIEF * COTE_RELIEF
+    let o = DEBUTS[0]
+    for i in 0..n { decor[o + i] = 0.0 }
+    // Sept échelles, chacune deux fois plus fine et deux fois plus faible que la précédente.
+    let force: f32 = 1.0
+    for e in 0..7u32 {
+        ajouter_echelle(mut decor, 4 << e, force)
+        force *= 0.5
+    }
+    // Ramené à une moyenne de 0,5 et un écart type de 1/6.
+    let s: f32 = 0.0
+    let c: f32 = 0.0
+    for i in 0..n {
+        s += decor[o + i]
+        c += decor[o + i] * decor[o + i]
+    }
+    let m = s / n.to_f32()
+    let k = 1.0 / (6.0 * std.f32.sqrt(c / n.to_f32() - m * m))
+    for i in 0..n { decor[o + i] = 0.5 + (decor[o + i] - m) * k }
+    for l in 1..8u64 {
+        let w = COTE_RELIEF >> l
+        let a = DEBUTS[l - 1]
+        for y in 0..w {
+            for x in 0..w {
+                let i = a + (y * 2 * w * 2) + x * 2
+                decor[DEBUTS[l] + y * w + x] = (decor[i] + decor[i + 1] + decor[i + w * 2] + decor[i + w * 2 + 1]) * 0.25
+            }
+        }
+    }
+}
+
+/// Ajoute au relief un bruit de `mailles` mailles de côté : chaque nœud porte une pente au hasard.
+@overflow(wrap)
+fn ajouter_echelle(mut decor: [f32], mailles: u32, force: f32) {
+    let pas = mailles.to_f32() / COTE_RELIEF.to_f32()
+    let pentes: Vec<(f32, f32)> = []
+    for i in 0..(mailles * mailles) {
+        let (s, c) = std.f32.sin_cos(hasard(i * 7919 + mailles * 104729) * std.f32.TAU)
+        pentes.push((c, s))
+    }
+    let o = DEBUTS[0]
+    for y in 0..COTE_RELIEF {
+        let fy = (y.to_f32() + 0.5) * pas
+        let j = fy.to_u32()
+        let w = fy - j.to_f32()
+        let kw = w * w * w * (w * (w * 6.0 - 15.0) + 10.0)
+        let j0 = (j % mailles) * mailles
+        let j1 = ((j + 1) % mailles) * mailles
+        for x in 0..COTE_RELIEF {
+            let fx = (x.to_f32() + 0.5) * pas
+            let i = fx.to_u32()
+            let u = fx - i.to_f32()
+            let ku = u * u * u * (u * (u * 6.0 - 15.0) + 10.0)
+            let i0 = i % mailles
+            let i1 = (i + 1) % mailles
+            let a = pentes[(j0 + i0).to_u64()]
+            let b = pentes[(j0 + i1).to_u64()]
+            let c = pentes[(j1 + i0).to_u64()]
+            let d = pentes[(j1 + i1).to_u64()]
+            let na = a.0 * u + a.1 * w
+            let nb = b.0 * (u - 1.0) + b.1 * w
+            let nc = c.0 * u + c.1 * (w - 1.0)
+            let nd = d.0 * (u - 1.0) + d.1 * (w - 1.0)
+            let h = na + (nb - na) * ku
+            let g = nc + (nd - nc) * ku
+            decor[o + y * COTE_RELIEF + x] += (h + (g - h) * kw) * force
+        }
+    }
+}
+
+/// Le relief au point (x, y), une unité par tuile, à une réduction de 0 à 7.
+@inline(never) @overflow(wrap)
+pub fn relief(decor: [f32], x: f32, y: f32, niveau: u64) -> f32 {
+    let c = COTE_RELIEF >> niveau
+    let u = x * c.to_f32()
+    let w = y * c.to_f32()
+    let fu = std.f32.floor(u)
+    let fw = std.f32.floor(w)
+    let m = c.to_u32() - 1
+    let i = fu.to_i32().to_u32()
+    let j = fw.to_i32().to_u32()
+    let o = DEBUTS[niveau]
+    let l0 = o + ((j & m) * (m + 1)).to_u64()
+    let l1 = o + (((j + 1) & m) * (m + 1)).to_u64()
+    let i0 = (i & m).to_u64()
+    let i1 = ((i + 1) & m).to_u64()
+    let ku = u - fu
+    let a = decor[l0 + i0]
+    let b = decor[l1 + i0]
+    let h = a + (decor[l0 + i1] - a) * ku
+    let g = b + (decor[l1 + i1] - b) * ku
+    h + (g - h) * (w - fw)
+}
+
+/// Réduction qui convient quand un point de l'image couvre `t` mailles du relief.
+@inline
+pub fn reduction(t: f32) -> u64 { std.num.clamp((std.f32.max(t, 1.0).to_bits() >> 23).to_i32() - 127, 0, 7).to_u64() }
+
+// ── L'atmosphère ────────────────────────────────────────────────────────────────────────────
+
+/// Rayon de la Terre et épaisseur d'air utile, en kilomètres.
+const TERRE: f32 = 6360.0
+const PLAFOND: f32 = 60.0
+/// Ce que les molécules diffusent et ce que l'ozone absorbe par kilomètre, en rouge, vert et bleu. Les poussières ne choisissent pas.
+const MOLECULES: V3 = V3 { x: 0.0058, y: 0.0135, z: 0.0331 }
+const OZONE: V3 = V3 { x: 0.00065, y: 0.00188, z: 0.000085 }
+const POUSSIERES: f32 = 0.0075
+/// Le soleil au-dessus de l'air, pour une photo réglée sur la lumière du jour.
+const SOLEIL_HAUT: V3 = V3 { x: 3.60, y: 3.80, z: 4.35 }
+
+/// Molécules, poussières et ozone sur le chemin de la lumière, d'une altitude jusqu'au dehors ; `mu` est le sinus de la hauteur.
+fn chemin_dans_l_air(h: f32, mu: f32) -> V3 {
+    let r = TERRE + h
+    // Le chemin rencontre la Terre : il y fait nuit.
+    if mu < 0.0 && r * std.f32.sqrt(1.0 - mu * mu) < TERRE { return v3(1.0e5, 1.0e5, 1.0e5) }
+    let b = r * mu
+    let haut = TERRE + PLAFOND
+    let long = std.f32.sqrt(std.f32.max(b * b + (haut - r) * (haut + r), 0.0)) - b
+    let s = v3(0.0, 0.0, 0.0)
+    for i in 0..12u32 {
+        let k = (i.to_f32() + 0.5) / 12.0
+        let t = long * k * k
+        s = s.plus(densites(altitude(r, b, t)).fois(long * k / 6.0))
+    }
+    s
+}
+
+/// Altitude après `t` kilomètres, en partant du rayon `r` ; `b` = `r` fois le sinus de la hauteur. Calculée sans perdre de chiffres.
+@inline(always)
+fn altitude(r: f32, b: f32, t: f32) -> f32 {
+    let d = t * t + 2.0 * b * t
+    r - TERRE + d / (std.f32.sqrt(r * r + d) + r)
+}
+
+@inline
+fn densites(h: f32) -> V3 {
+    v3(std.f32.exp(-h / 8.0), std.f32.exp(-h / 1.2), std.f32.max(1.0 - std.f32.abs(h - 25.0) / 15.0, 0.0))
+}
+
+/// Ce qu'il reste de chaque couleur après un tel chemin.
+@inline
+fn restant(s: V3) -> V3 {
+    let p = s.y * POUSSIERES * 1.1
+    v3(
+        std.f32.exp(-(s.x * MOLECULES.x + s.z * OZONE.x + p)),
+        std.f32.exp(-(s.x * MOLECULES.y + s.z * OZONE.y + p)),
+        std.f32.exp(-(s.x * MOLECULES.z + s.z * OZONE.z + p)),
+    )
+}
+
+/// Repeint la table du ciel pour une hauteur du soleil. À refaire chaque fois qu'elle change.
+pub fn peindre(v: Vue, mut decor: [f32]) {
+    let sz = v.soleil.z
+    let sx = std.f32.sqrt(std.f32.max(1.0 - sz * sz, 0.0))
+    let r = TERRE + 0.2
+    let haut = TERRE + PLAFOND
+    for j in 0..TOURS {
+        // Demi-angle autour du soleil, par son sinus.
+        let w = j.to_f32() / (TOURS - 1).to_f32()
+        let cote = 1.0 - 2.0 * w * w
+        for i in 0..HAUTEURS {
+            let k = i.to_f32() / (HAUTEURS - 1).to_f32()
+            let dz = std.f32.max(k * k, 0.0004)
+            let dx = std.f32.sqrt(1.0 - dz * dz)
+            let b = r * dz
+            let long = std.f32.sqrt(b * b + (haut - r) * (haut + r)) - b
+            let passe = v3(0.0, 0.0, 0.0)
+            let air = v3(0.0, 0.0, 0.0)
+            let poudre = v3(0.0, 0.0, 0.0)
+            for n in 0..14u32 {
+                let q = (n.to_f32() + 0.5) / 14.0
+                let t = long * q * q
+                let h = altitude(r, b, t)
+                let ici = densites(h).fois(long * q / 7.0)
+                let milieu = passe.plus(ici.fois(0.5))
+                // Hauteur du soleil vue de ce point : la Terre est ronde.
+                let mu = (dx * t * cote * sx + (r + dz * t) * sz) / (TERRE + h)
+                let s = chemin_dans_l_air(h, mu)
+                let direct = restant(milieu.plus(s))
+                // La lumière déjà diffusée ailleurs arrive de partout, plus blanche ; au crépuscule elle dure plus longtemps.
+                let ailleurs = restant(milieu.plus(chemin_dans_l_air(h + 6.0, std.f32.max(mu, 0.0) + 0.12).fois(0.6))).fois(0.42 * seuil_doux(-0.16, 0.10, mu))
+                air = air.plus(direct.plus(ailleurs).fois(ici.x))
+                poudre = poudre.plus(direct.plus(ailleurs.fois(0.5)).fois(ici.y))
+                passe = passe.plus(ici)
+            }
+            let c = air.filtre(MOLECULES).filtre(SOLEIL_HAUT).fois(0.1875 * 1.85)
+            let p = poudre.filtre(SOLEIL_HAUT).fois(POUSSIERES * 1.60)
+            let o = CIEL + (j * HAUTEURS + i) * PAR_DIRECTION
+            let x: [f32; 8] = [c.x, c.y, c.z, 0.0, p.x, p.y, p.z, 0.0]
+            for m in 0..PAR_DIRECTION { decor[o + m] = x[m] }
+        }
+    }
+}
+
+/// Couleur de l'air dans une direction au-dessus de l'horizon, sans nuages ni étoiles.
+@overflow(wrap)
+pub fn air(decor: [f32], a: Ambiance, v: Vue, d: V3) -> V3 {
+    let plat = std.f32.sqrt(d.x * d.x + d.y * d.y) + 1.0e-5
+    let cote = borne((d.x * a.cap.x + d.y * a.cap.y) / plat, -1.0, 1.0)
+    let fi = std.f32.sqrt(borne(d.z, 0.0, 1.0)) * 30.999
+    let fj = std.f32.sqrt(0.5 - 0.5 * cote) * 7.999
+    let i = fi.to_u32()
+    let j = fj.to_u32()
+    let ki = fi - i.to_f32()
+    let kj = fj - j.to_f32()
+    let o = CIEL + (j * 32 + i).to_u64() * PAR_DIRECTION
+    let c = std.f32.min(d.scalaire(v.soleil), 1.0)
+    // Les molécules diffusent un peu partout, les poussières surtout droit devant.
+    let pa = voies(1.0 + c * c)
+    let g = 1.5776 - 1.52 * c
+    let pp = voies(0.1056 / (g * std.f32.sqrt(g)))
+    let s = voies(0.0)
+    for k in 0..4u64 {
+        let q = o + (k & 1) * PAR_DIRECTION + (k >> 1) * (HAUTEURS * PAR_DIRECTION)
+        let w = (if k & 1 == 0 { 1.0 - ki } else { ki }) * (if k < 2 { 1.0 - kj } else { kj })
+        s = s + (lire4(decor, q) * pa + lire4(decor, q + 4) * pp) * voies(w)
+    }
+    let r = s.to_array()
+    v3(r[0], r[1], r[2]).plus(a.nuit)
+}
+
+/// Les couleurs du moment.
+@derive(Copy)
+pub struct Ambiance {
+    /// Le soleil au sol, puis la lampe de chantier.
+    pub soleil: V3
+    pub lampe: V3
+    /// La lumière du ciel sur une face : sa moyenne, puis ce qu'elle gagne quand la face se tourne vers le haut, ou vers le soleil.
+    pub moyen: V3
+    pub gagne: V3
+    pub penche: V3
+    /// La nuit, une lueur reste dans l'air.
+    pub nuit: V3
+    /// Direction du soleil, à plat.
+    pub cap: V3
+    /// Le point du soleil et celui de la lampe d'où vient la lumière de cet échantillon.
+    pub rayon: V3
+    pub ampoule: V3
+    /// Ce que le ciel gagne au-dessus d'un sol enneigé.
+    pub reflet: f32
+    /// Part des étoiles, de 0 à 1.
+    pub etoiles: f32
+    /// Pose de l'appareil, et ses réglages de blanc.
+    pub pose: f32
+    pub blanc: V3
+    /// Centre et rayon de la clairière ; vrai si l'œil est à pied près de la maison.
+    pub cx: f32
+    pub cy: f32
+    pub clairiere: f32
+    pub dedans: bool
+    /// Part des feuilles encore aux arbres, et avancement de l'automne.
+    pub feuilles: f32
+    pub automne: f32
+    /// Ce que l'orée renvoie, en moyenne.
+    pub bois: V3
+    /// Pour l'aperçu : ce que le bois voisin renvoie, à découvert.
+    pub bois_clair: V3
+    /// Maison finie (voir `finition`) : le clair de lune, si elle est achevée, et ses plafonniers allumés.
+    pub lune: V3
+    pub finie: bool
+    pub lampes: [V3; 48]
+    pub forces: [f32; 48]
+    pub nombre: u32
+    /// Ses vitres, par où le jour entre dans les pièces.
+    pub vitres: [u32; 96]
+    pub jours: u32
+    /// Le point de chaque plafonnier d'où vient la lumière de cet échantillon, mesuré de son centre.
+    pub place: V3
+    /// De combien ces lampes brillent pour que la pose leur laisse toujours la même clarté.
+    pub feu: f32
+    /// Ce qu'on retire au dehors, vu d'une pièce par la fenêtre.
+    pub voile: f32
+    /// À quel point l'œil s'est habitué à la pièce où il vient d'entrer, de 0 à 1.
+    pub accoutume: f32
+}
+
+/// Mesure la lumière de la scène dans la table du ciel, puis règle l'appareil comme le ferait un photographe.
+pub fn ambiance(v: Vue, decor: [f32]) -> Ambiance {
+    let e = v.elevation
+    let jour = seuil_doux(-9.0, 6.0, e)
+    let plat = std.f32.sqrt(v.soleil.x * v.soleil.x + v.soleil.y * v.soleil.y) + 1.0e-5
+    let a = Ambiance {
+        soleil: restant(chemin_dans_l_air(0.2, std.f32.max(v.soleil.z, 0.0))).filtre(SOLEIL_HAUT).fois(seuil_doux(-1.2, 1.0, e)),
+        lampe: v3(0.0, 0.0, 0.0), moyen: v3(0.0, 0.0, 0.0), gagne: v3(0.0, 0.0, 0.0), penche: v3(0.0, 0.0, 0.0),
+        nuit: v3(0.030, 0.043, 0.076).fois(1.0 - jour), cap: v3(v.soleil.x / plat, v.soleil.y / plat, 0.0),
+        rayon: v.soleil, ampoule: v.lampe,
+        reflet: 1.0, etoiles: 1.0 - seuil_doux(-11.0, -3.0, e), pose: 1.0, blanc: v3(1.0, 1.0, 1.0),
+        cx: v.longueur * 0.5, cy: v.profondeur * 0.5,
+        // Assez grande pour que l'œil y reste dans toutes les vues de la page.
+        clairiere: 300.0 + 2.8 * std.f32.sqrt(v.longueur * v.longueur + v.profondeur * v.profondeur),
+        dedans: false, feuilles: v.feuilles, automne: v.automne, bois: v3(0.0, 0.0, 0.0), bois_clair: v3(0.0, 0.0, 0.0),
+        lune: v3(0.0, 0.0, 0.0), finie: false, lampes: [v3(0.0, 0.0, 0.0); 48], forces: [0.0; 48], nombre: 0, vitres: [0; 96], jours: 0,
+        place: v3(0.0, 0.0, 0.0), feu: 0.0, voile: 1.0, accoutume: 0.0,
+    }
+    let ox = v.oeil.x - a.cx
+    let oy = v.oeil.y - a.cy
+    let ecart = std.f32.sqrt(ox * ox + oy * oy)
+    a.dedans = ecart < a.clairiere * 0.42 || (v.oeil.z - v.sol < 125.0 && ecart < a.clairiere * 0.62)
+    // La demi-sphère du ciel, en 8 hauteurs et 8 directions ; l'autre moitié est le reflet du sol.
+    let haut = v3(0.0, 0.0, 0.0)
+    let vers = v3(0.0, 0.0, 0.0)
+    // La neige renvoie vers le ciel une lumière qui en redescend.
+    a.reflet = 1.0 + 0.35 * v.neige
+    let tout = v3(0.0, 0.0, 0.0)
+    for i in 0..8u32 {
+        let z = (i.to_f32() + 0.5) / 8.0
+        let r = std.f32.sqrt(1.0 - z * z)
+        for j in 0..8u32 {
+            let (s, c) = std.f32.sin_cos((j.to_f32() + 0.5) * std.f32.PI / 4.0)
+            let d = v3(a.cap.x * r * c - a.cap.y * r * s, a.cap.y * r * c + a.cap.x * r * s, z)
+            // Quelques nuages blancs éclaircissent le ciel.
+            let l = air(decor, a, v, d).vers(a.soleil.fois(0.20), 0.16 * std.f32.min(z * 4.0, 1.0)).fois((seuil_doux(0.02, 0.24, z) * 0.85 + 0.15) * a.reflet)
+            haut = haut.plus(l.fois(z / 32.0))
+            vers = vers.plus(l.fois(r * c / 32.0))
+            tout = tout.plus(l.fois(1.0 / 64.0))
+        }
+    }
+    a.bois = v3(0.035, 0.050, 0.028).vers(v3(0.10, 0.10, 0.11), v.neige).filtre(haut.fois(0.6).plus(a.soleil.fois(0.35)))
+    let sol = v3(0.20, 0.17, 0.12).vers(v3(0.13, 0.15, 0.07), v.vert).vers(v3(0.82, 0.83, 0.845), v.neige)
+    let bas = haut.plus(a.soleil.fois(std.f32.max(v.soleil.z, 0.0))).filtre(sol)
+    a.moyen = haut.plus(bas).fois(0.5)
+    a.gagne = haut.moins(bas).fois(0.5)
+    a.penche = vers.fois(0.55)
+    // Le soleil entre par les murs ouverts, frappe le bois, et rebondit quelques fois.
+    a.bois_clair = v3(1.0, 0.80, 0.50).filtre(a.soleil.fois(0.055 * std.f32.sqrt(1.0 - v.soleil.z * v.soleil.z) + 0.012).plus(a.moyen.fois(0.12)))
+    let feu = if v.allumee != 0 { 1.0 } else { 1.0 - seuil_doux(-4.0, 3.5, e) }
+    a.lampe = v3(1.0, 0.66, 0.34).fois(feu * 21000.0)
+    // Pose automatique : le même gris moyen, de midi à la nuit. Au sous-sol, l'œil s'habitue à la lampe, pas au ciel.
+    let recue = a.soleil.fois(0.32 + 0.34 * std.f32.max(v.soleil.z, 0.0)).plus(haut.fois(0.85))
+    let clarte = if v.allumee != 0 { 1.35 } else { recue.clarte() + 0.55 * feu }
+    a.pose = v.gain * (1.20 - 0.22 * v.neige) / (clarte + 0.01)
+    // L'appareil corrige en partie la couleur de la lumière : un soir reste doré, l'ombre sur la neige reste bleue.
+    let c = recue.fois(1.0 / (recue.clarte() + 1.0e-6)).vers(v3(1.0, 1.0, 1.0), feu)
+    let b = v3(std.f32.pow(c.x + 0.02, -0.55), std.f32.pow(c.y + 0.02, -0.55), std.f32.pow(c.z + 0.02, -0.55))
+    a.blanc = b.fois(1.0 / b.clarte())
+    a
+}
+
+/// Lumière moyenne du ciel et du sol sur une face, sans calculer ce qui la masque.
+@inline
+pub fn Ambiance.diffuse(a: Ambiance, n: V3) -> V3 {
+    let p = a.moyen.plus(a.gagne.fois(n.z)).plus(a.penche.fois(n.x * a.cap.x + n.y * a.cap.y))
+    v3(std.f32.max(p.x, 0.0), std.f32.max(p.y, 0.0), std.f32.max(p.z, 0.0))
+}
+
+// ── Nuages, soleil, étoiles ─────────────────────────────────────────────────────────────────
+
+/// Le ciel entier, tel que l'œil le voit. `pixel` : ouverture d'un point de l'image.
+pub fn ciel(decor: [f32], a: Ambiance, v: Vue, d: V3, pixel: f32) -> V3 {
+    // Les vues du chantier ne montrent que le bas du ciel : son bleu y descend un peu plus vite que dans la nature.
+    let c = air(decor, a, v, v3(d.x, d.y, borne(d.z * (1.0 + 1.3 * std.f32.exp(-d.z * 5.0)), 0.0, 1.0))).filtre(v3(0.94, 1.0, 1.10))
+        .fois(1.0 + 0.9 * seuil_doux(0.06, 0.50, d.z) * seuil_doux(0.05, 0.30, v.soleil.z))
+    if a.etoiles > 0.0 { c = c.plus(etoiles(d).fois(a.etoiles)) }
+    let s = d.scalaire(v.soleil)
+    // Le disque, vu à travers l'air ; son éclat déborde grâce au halo de l'objectif.
+    if s > 0.99997 { c = c.plus(a.soleil.fois(60.0)) }
+    if d.z < 0.012 { return c }
+    // Une couche vers 1 500 m ; `x` et `y` en tuiles du relief.
+    let inv = 1.0 / (d.z + 0.05)
+    let x = d.x * inv * 0.105 + 0.31
+    let y = d.y * inv * 0.105 + 0.62
+    let t = pixel * inv * inv * 0.105 * 256.0
+    let n0 = reduction(t)
+    let n = relief(decor, x, y, n0) * 0.62 + relief(decor, x * 3.13 + 0.2, y * 3.13, reduction(t * 3.13)) * 0.26
+        + relief(decor, x * 9.7, y * 9.7 + 0.4, reduction(t * 9.7)) * 0.12
+    let couvert = seuil_doux(0.545, 0.665, n) * seuil_doux(0.012, 0.11, d.z)
+    if couvert > 0.004 {
+        // Un pas vers le soleil dit si le nuage se fait de l'ombre.
+        let px = x + a.cap.x * 0.028
+        let py = y + a.cap.y * 0.028
+        let m = relief(decor, px, py, n0) * 0.68 + relief(decor, px * 3.13 + 0.2, py * 3.13, reduction(t * 3.13)) * 0.32
+        let epais = borne((n - 0.545) * 5.0, 0.0, 1.0)
+        let ombre = 0.30 + 0.70 * std.f32.exp(-std.f32.max(m - 0.50, 0.0) * 6.0 - epais * 0.45)
+        let devant = std.f32.max(s, 0.0)
+        let eclat = 0.62 + 0.40 * devant * devant * devant * devant
+        let blanc = a.soleil.fois(eclat * ombre + 0.05).plus(a.moyen.plus(a.gagne).fois(0.80 - 0.25 * epais))
+        // L'œil attend des nuages blancs : il leur pardonne peu de couleur.
+        blanc = blanc.vers(v3(1.0 / a.blanc.x, 1.0 / a.blanc.y, 1.0 / a.blanc.z).fois(blanc.filtre(a.blanc).clarte()), 0.55)
+        c = c.vers(blanc, couvert * (0.90 - 0.35 * (1.0 - epais)) * (1.0 - 0.7 * a.etoiles))
+    }
+    c
+}
+
+@overflow(wrap)
+fn etoiles(d: V3) -> V3 {
+    if d.z <= 0.0 { return v3(0.0, 0.0, 0.0) }
+    let u = angle(d.x, d.y) * 1194.0
+    let w = angle(std.f32.sqrt(1.0 - d.z * d.z), d.z) * 1320.0
+    let cu = std.f32.floor(u)
+    let cw = std.f32.floor(w)
+    let n = cu.to_i32().to_u32() * 73856093 ^ cw.to_i32().to_u32() * 19349663
+    let r = hasard(n)
+    if r < 0.975 { return v3(0.0, 0.0, 0.0) }
+    let du = u - cu - 0.2 - 0.6 * hasard(n ^ 0x55)
+    let dw = w - cw - 0.2 - 0.6 * hasard(n ^ 0xaa)
+    let k = borne(1.0 - (du * du + dw * dw) * 30.0, 0.0, 1.0)
+    // Peu d'étoiles brillantes, beaucoup de faibles ; certaines un peu dorées.
+    let m = (r - 0.975) * 40.0
+    v3(0.85, 0.92, 1.0).vers(v3(1.0, 0.86, 0.70), hasard(n ^ 0x3b) * hasard(n ^ 0x3b)).fois(k * k * m * m * m * 2.6 * seuil_doux(0.0, 0.25, d.z))
+}
+
+/// Le ciel tel que le reçoit une surface : sans disque ni détail, l'horizon caché par la forêt.
+pub fn ciel_doux(decor: [f32], a: Ambiance, v: Vue, d: V3) -> V3 {
+    if d.z <= 0.01 { return a.bois }
+    let c = air(decor, a, v, d).vers(a.soleil.fois(0.20), 0.16 * std.f32.min(d.z * 4.0, 1.0)).fois(a.reflet)
+    a.bois.vers(c, seuil_doux(0.06, 0.24, d.z))
+}
