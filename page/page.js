@@ -1809,7 +1809,7 @@ function mesures(){
 }
 function commandeFormules(){
  const b=Formules.bordereau(formules,mesures()),pignon=b.groupes.some(g=>g.code==='3.08.01');
- return{groupes:b.groupes.map(g=>({titre:g.titre,lignes:g.lignes.map(l=>({nom:l.nom,note:[l.doute?`${nf(l.q)} ${l.u} si la réponse est oui`:'',l.plus,regles?l.regle:''].filter(Boolean).join(' ; '),t:l.doute?null:l.q,u:l.u,net:l.u,total:l.doute?'à confirmer':nf(l.q),...(l.doute?{doute:1}:{})}))}))
+ return{groupes:b.groupes.map(g=>({titre:g.titre,lignes:g.lignes.map(l=>({nom:l.nom,note:[l.ouverte?`${nf(l.q)} ${l.u} si la réponse est oui`:'',l.plus,regles?l.regle:''].filter(Boolean).join(' ; '),t:l.ouverte?null:l.q,u:l.u,net:l.u,total:l.ouverte?'à confirmer':nf(l.q),...(l.doute||l.ouverte?{doute:1}:{})}))}))
   // Ce que les formules ne comptent pas vient du plan : sans cela, la commande l'oublierait sans le dire.
   .concat(commande({K:ordre(),toit:true,tout:true,nom:''}).map(g=>({titre:'Ajouté du plan : '+g.titre[0].toLowerCase()+g.titre.slice(1),lignes:g.lignes.filter(l=>l.hf).map(l=>({...l,...(pignon&&l.nom.startsWith('Ferme de pignon')?{doute:1}:{}),note:[l.note,pignon&&l.nom.startsWith('Ferme de pignon')?'ou les murs pignon de 3.08.01, charpentés sur place : l’un ou l’autre':'',l.p?`perte de ${l.p} % comprise`:''].filter(Boolean).join(' ; '),u:l.u||'un',net:l.u||'un',total:nf(l.t,l.d)}))})).filter(g=>g.lignes.length)),questions:b.questions,colonnes:['Unité','Quantité'],perte:`Formules de métré du ${formules.date}, pertes comprises.${plusieurs()?' Tout le bâtiment.':''}`};
 }
