@@ -11,18 +11,26 @@ const boite=r=>({o:[r.x0,r.y0],u:[1,0],a:0,b:r.x1-r.x0,e:r.y1-r.y0});
 
 // Ce qu'il faut savoir de la maison pour y marcher.
 // `niveaux` : { k : {z, contour, murs, esc, venu} }, avec murs = [{o, u, l, e, portes:[[a, b]], contour}] ; `esc` part du niveau, `venu` y arrive.
-// Un escalier : {k, K, z, r, giron, large, zPalier, palier, volees:[{o, u, e, base, n}], trous}. `sol` : la hauteur du terrain.
-function monde(niveaux,sol){
-  const M={niv:niveaux,sol,ordre:Object.keys(niveaux).map(Number)},X=niveaux[0].contour.map(p=>p[0]),Y=niveaux[0].contour.map(p=>p[1]);
+// Un escalier : {k, K, z, r, giron, large, zPalier, palier, volees:[{o, u, e, base, n}], trous}. `sol` : la hauteur du terrain. `plates` : les terrasses du
+// rez-de-chaussée, {o, u, a, b, prof, z, esc:{cote, coins}}, mesurées le long du mur et vers le dehors.
+function monde(niveaux,sol,plates=[]){
+  const M={niv:niveaux,sol,plates:plates.map(T=>{const sd=p=>placeSur(T,...p),E=T.esc?.coins.map(sd);return{...T,esc:E&&{cote:T.esc.cote,s0:Math.min(...E.map(p=>p[0])),s1:Math.max(...E.map(p=>p[0])),d0:Math.min(...E.map(p=>p[1])),d1:Math.max(...E.map(p=>p[1]))}}}),ordre:Object.keys(niveaux).map(Number)},X=niveaux[0].contour.map(p=>p[0]),Y=niveaux[0].contour.map(p=>p[1]);
   M.cadre=[Math.min(...X),Math.min(...Y),Math.max(...X),Math.max(...Y)];
   for(const k of M.ordre){const N=niveaux[k];N.k=k;N.blocs=[];
     for(const m of N.murs){let s=0;for(const[a,b]of[...m.portes].sort((p,q)=>p[0]-q[0])){if(a>s)N.blocs.push({o:m.o,u:m.u,e:m.e,a:s,b:a});s=Math.max(s,b)}if(s<m.l)N.blocs.push({o:m.o,u:m.u,e:m.e,a:s,b:m.l})}
     // Le dessous d'un escalier, là où la tête n'y passe pas ; et le vide d'une trémie, pour qui marche à l'étage.
     if(N.esc){const E=N.esc;for(const v of E.volees){const a=v.base?0:E.giron,b=Math.min((v.n-1)*E.giron+.75,((76+12)/E.r-v.base-.5)*E.giron);if(b>a+1)N.blocs.push({...boite(volee(E,v,a,b,0)),esc:E})}if(E.palier&&E.zPalier<88)N.blocs.push({...boite(E.palier),esc:E})}
     if(N.venu)for(const t of N.venu.trous)N.blocs.push({...boite(t),esc:N.venu,trou:true})}
+  // On ne monte sur une terrasse, et on n'en descend, que par son escalier ou sa porte, à moins qu'elle soit presque au sol.
+  for(const T of M.plates)if(T.z-sol>12){const E=T.esc,dehors_=[T.u[1],-T.u[0]],P=(s,d)=>[T.o[0]+T.u[0]*s+dehors_[0]*d,T.o[1]+T.u[1]*s+dehors_[1]*d],bord=(o,u,l,v)=>{for(const[a,b]of v?[[0,v[0]],[v[1],l]]:[[0,l]])if(b>a+1)niveaux[0].blocs.push({o,u,e:2,a,b})};
+    bord(P(T.a,T.prof),T.u,T.b-T.a,E?.cote===1&&[E.s0-T.a,E.s1-T.a]);for(const[c,s]of[[2,T.a],[3,T.b]])bord(P(s,0),dehors_,T.prof,E?.cote===c&&[E.d0,E.d1])}
   for(const k of M.ordre){const E=niveaux[k].esc;if(E)E.zones=zones(E)}
   return M}
 
+// Un point, le long du mur d'une terrasse et vers le dehors ; puis la hauteur qu'elle donne aux pieds, ou rien.
+function placeSur(T,x,y){const a=x-T.o[0],b=y-T.o[1];return[a*T.u[0]+b*T.u[1],a*T.u[1]-b*T.u[0]]}
+function surPlate(M,x,y){let h=null;for(const T of M.plates){const[s,d]=placeSur(T,x,y),E=T.esc;if(s>=T.a&&s<=T.b&&d>=0&&d<=T.prof)h=Math.max(h??T.z,T.z);
+  else if(E&&s>=E.s0&&s<=E.s1&&d>=E.d0&&d<=E.d1){const t=E.cote===1?(d-E.d0)/(E.d1-E.d0):E.cote===2?(E.s1-s)/(E.s1-E.s0):(s-E.s0)/(E.s1-E.s0);h=Math.max(h??M.sol,T.z+(M.sol-T.z)*borne(t,0,1))}}return h}
 // Le rectangle d'une volée, de `a` à `b` pouces de sa première contremarche, `r` pouces en dedans de ses côtés.
 function volee(E,v,a,b,r){const p=(s,t)=>[v.o[0]+v.u[0]*s+v.e[0]*t,v.o[1]+v.u[1]*s+v.e[1]*t],q=p(a,r),w=p(b,E.large-r);return{x0:Math.min(q[0],w[0]),y0:Math.min(q[1],w[1]),x1:Math.max(q[0],w[0]),y1:Math.max(q[1],w[1])}}
 // Où l'on peut mettre les pieds dans un escalier : ses volées et son palier, en dedans de leurs côtés.
@@ -44,7 +52,7 @@ function degager(N,x,y,sans){
   return[x,y]}
 
 // Le niveau du sol sous les pieds, hors d'un escalier. Dehors, on monte au plancher en approchant d'une porte.
-function plancher(M,e){const N=M.niv[e.k];if(e.k||dedans(N.contour,e.x,e.y))return N.z;let h=M.sol;
+function plancher(M,e){const N=M.niv[e.k];if(e.k||dedans(N.contour,e.x,e.y))return N.z;let h=Math.max(M.sol,surPlate(M,e.x,e.y)??M.sol);
   for(const m of N.murs)if(m.contour)for(const[a,b]of m.portes){const[s,t]=local(m,e.x,e.y),d=Math.hypot(Math.max(a-s,s-b,0),Math.max(-t,0));if(t<m.e&&d<SEUIL)h=Math.max(h,M.sol+(N.z-M.sol)*borne((1-d/SEUIL)*1.25,0,1))}
   return h}
 const pieds=(M,e)=>e.esc?e.esc.z+monter(e.esc,e.x,e.y):plancher(M,e);
