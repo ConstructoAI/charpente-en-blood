@@ -129,14 +129,14 @@ fn lire_escaliers(l: [f32]) -> Vec<Escalier> {
 /// sous-sol, hauteur et épaisseur du béton, partie hors du sol ; longueur des poteaux du deuxième, puis du troisième niveau ;
 /// enfin, si le tableau compte 28 nombres : côtés du contour propre à chaque niveau, pente des toits bas, côtés du contour du toit principal,
 /// recul des fermes maîtresses de croupe, épaisseur des murs du contour (3,5 : des 2 × 4 ; tout autre nombre : des 2 × 6). Au-delà, des
-/// enregistrements de cinq nombres : voir `regler_poutres`.
+/// enregistrements de cinq nombres : voir `regler_poutres` et `lire_conduit`.
 fn lire_reglages(o: [f32]) -> Reglages {
     let plus = o.len() >= 28
     Reglages {
         nombres: if plus { [o[20].to_u32(), o[21].to_u32(), o[22].to_u32(), o[23].to_u32()] } else { [0, 0, 0, 0] },
         pente_basse: if plus { o[24] } else { 0.0 }, nombre_toit: if plus { o[25].to_u32() } else { 0 }, recul: if plus { o[26] } else { 0.0 },
         plan: Plan { poteau: o[0], entraxe: o[1], pente: o[2], egout: o[7], rive: o[8], ep: if plus && o[27] == L4 { L4 } else { L6 } },
-        f: Plancher { sorte: o[3].to_u32(), prof: o[4], entraxe: o[5], sens: o[11].to_u32(), portee: o[6] },
+        f: Plancher { sorte: o[3].to_u32(), prof: o[4], entraxe: o[5], sens: o[11].to_u32(), portee: o[6], conduit: lire_conduit(o) },
         etages: o[9].to_u32(), niveaux: o[10].to_u32(), sens: [o[11].to_u32(), o[12].to_u32(), o[13].to_u32()],
         sous_sol: o[14] > 0.5, beton: o[15], ep_beton: o[16], hors_sol: o[17], poteaux: [o[0], o[18], o[19]],
     }
@@ -152,7 +152,7 @@ pub fn c_charges(contour: [f32], pignons: [u32], baies: [f32], cloisons: [f32], 
     let niv = lire_niveaux(contour, pignons, r)
     let l = lire_cloisons(cloisons)
     regler_poutres(mut l, options, [niv[0].c.len().to_u32(), niv[1].c.len().to_u32(), niv[2].c.len().to_u32(), niv[3].c.len().to_u32()])
-    let m = batir(contour, pignons, lire_baies(baies), l, lire_escaliers(escaliers), r, lire_saisies(options))
+    let m = batir_en_sections(contour, pignons, lire_baies(baies), l, lire_escaliers(escaliers), r, lire_saisies(options), lire_coupes(options))
     let n: u64 = 0
     for q in m.charges {
         if (n + 1) * 10 <= sortie.len() {
@@ -166,7 +166,8 @@ pub fn c_charges(contour: [f32], pignons: [u32], baies: [f32], cloisons: [f32], 
 
 /// Bâtit la maison, puis ses terrasses. `infos` reçoit : largeur, profondeur, faîte, terrain, sous-sol, plus grand débord du toit ; puis, pour
 /// chacun des quatre niveaux, son plancher, sa lampe (x, y), son cœur (x, y, dégagement) ; puis le début et la fin de chaque étape. S'il a
-/// 97 places, viennent enfin les terrasses, des zéros s'il n'y en a pas : début et fin de leur pose, leur boîte (x0, y0, x1, y1), leur dessus.
+/// 97 places, viennent ensuite les terrasses, des zéros s'il n'y en a pas : début et fin de leur pose, leur boîte (x0, y0, x1, y1), leur dessus.
+/// S'il en a davantage : le nombre de joints des murs préfabriqués, puis le mur et la place de chacun.
 @export("c_batir")
 pub fn c_batir(
     contour: [f32], pignons: [u32], baies: [f32], cloisons: [f32], escaliers: [f32], options: [f32], mut pieces: [Piece], mut infos: [f32],
@@ -176,7 +177,7 @@ pub fn c_batir(
     let l = lire_cloisons(cloisons)
     regler_poutres(mut l, options, [niv[0].c.len().to_u32(), niv[1].c.len().to_u32(), niv[2].c.len().to_u32(), niv[3].c.len().to_u32()])
     let e = lire_escaliers(escaliers)
-    let m = batir(contour, pignons, lire_baies(baies), l, e, r, lire_saisies(options))
+    let m = batir_en_sections(contour, pignons, lire_baies(baies), l, e, r, lire_saisies(options), lire_coupes(options))
     let n = std.num.min(m.pieces.len(), pieces.len())
     let haut: f32 = 0.0
     for i in 0..n {
@@ -213,6 +214,14 @@ pub fn c_batir(
             for i in 0..2u64 { infos[90 + i] = TEMPS_TERRASSE[i] }
             for i in 0..5u64 { infos[92 + i] = b[i] }
         } else { infos[5] = std.f32.max(infos[5], std.f32.max(std.f32.max(-b[0], -b[1]), std.f32.max(b[2] - x, b[3] - y))) }
+    }
+    if infos.len() > 97 {
+        infos[97] = m.joints.len().to_f32()
+        for i in 0..m.joints.len() {
+            if 100 + i * 2 > infos.len() { break }
+            infos[98 + i * 2] = m.joints[i].mur.to_f32()
+            infos[99 + i * 2] = m.joints[i].s
+        }
     }
     (m.pieces.len() + dehors.len()).to_u32()
 }
@@ -334,7 +343,8 @@ pub fn c_achat(pieces: [Piece], nominal: u32, partie: u32, de: u32, a: u32, mut 
 }
 
 /// Le plancher d'un niveau : les poutrelles, une par portée, puis les appuis à prévoir, trois nombres chacun (en travers, départ,
-/// arrivée) ; enfin les chevêtres, quatre nombres chacun (rectangle vu de dessus).
+/// arrivée) ; enfin les chevêtres, quatre nombres chacun (rectangle vu de dessus). Si `nombres` a quatre places : ensuite, pour chaque poutrelle,
+/// le milieu de son ouverture pour les conduits, mesuré comme son départ, ou -1.
 @export("c_poutrelles")
 pub fn c_poutrelles(contour: [f32], cloisons: [f32], escaliers: [f32], options: [f32], niveau: u32, mut sortie: [f32], mut nombres: [u32]) {
     let rien: Vec<u32> = []
@@ -367,6 +377,15 @@ pub fn c_poutrelles(contour: [f32], cloisons: [f32], escaliers: [f32], options: 
         n += 1
     }
     nombres[2] = n
+    if nombres.len() < 4 { return }
+    n = 0
+    for q in s.conduits {
+        if k >= sortie.len() { break }
+        sortie[k] = if q is .Some(x) { x } else { -1.0 }
+        k += 1
+        n += 1
+    }
+    nombres[3] = n
 }
 
 /// L'escalier calculé : hauteur, contremarches, hauteur de chacune, giron, largeur, volées, hauteur du palier, limons par volée,

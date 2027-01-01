@@ -6,7 +6,8 @@ const CLE='charpente-projets';let P={},S={},courant=null,col=null,lieu='appareil
 const lire=c=>{try{return JSON.parse(localStorage.getItem(c))}catch{return null}};
 const garder=()=>{try{localStorage.setItem(CLE,JSON.stringify({courant,P,S}))}catch{}};
 const neuf=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const jour=()=>new Intl.DateTimeFormat('fr-CA',{day:'numeric',month:'long'}).format(new Date());
+// Une date en toutes lettres : le premier du mois s'écrit « 1er ». `an` : avec l'année ; `heure` : avec l'heure.
+const ditJour=(d=new Date(),{an=false,heure=false}={})=>new Intl.DateTimeFormat('fr-CA',{day:'numeric',month:'long',...(an?{year:'numeric'}:{})}).format(d).replace(/^1(?=\s)/,'1er')+(heure?` à ${d.getHours()} h ${String(d.getMinutes()).padStart(2,'0')}`:''),jour=()=>ditJour();
 // Un nom libre : « Plan du 31 décembre », puis « … (2) ».
 function libre(n){const pris=new Set(Object.values(P).map(p=>p.nom));let k=n,i=2;while(pris.has(k))k=`${n} (${i++})`;return k}
 
@@ -34,7 +35,7 @@ async function brancher(){
 const api={
   ouvrir(cb){avertir=cb;const d=lire(CLE);if(d){P=d.P||{};S=d.S||{};courant=P[d.courant]?d.courant:null}brancher()},
   get courant(){return courant&&P[courant]?{id:courant,...P[courant]}:null},
-  get lieu(){return lieu},
+  get lieu(){return lieu},ditJour,
   liste:()=>Object.entries(P).map(([id,p])=>({id,...p})).sort((a,b)=>b.maj-a.maj),
   // Enregistre le plan ouvert ; en crée un au premier contour.
   sauver(plan,aire){const t=JSON.stringify(plan);if(!courant||!P[courant]){if(!plan.forme)return;courant=neuf();P[courant]={nom:libre('Plan du '+jour()),maj:0,plan:null,aire:0}}

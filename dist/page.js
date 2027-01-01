@@ -12,11 +12,12 @@ const auj=new Date(),jourAuj=borne(longs.slice(0,auj.getMonth()).reduce((a,b)=>a
 // Les niveaux : 0 pour le rez-de-chaussée, 1 et 2 pour les étages, 3 pour le sous-sol. Chacun garde ses ouvertures, ses murs
 // intérieurs, l'escalier qui en part, le sens de ses poutrelles et la hauteur de ses murs. Ses murs portent les lettres du rez-de-chaussée :
 // `rec` dit de combien chacun recule par rapport au niveau du dessous (ou du rez-de-chaussée, pour le sous-sol), en pouces, ou sur quel mur il
-// s'aligne ({s: lettre}) ; `exi`, lesquels existent déjà ; `pig`, lesquels portent le pignon d'un toit bas ; `hauts`, la hauteur propre à certains.
+// s'aligne ({s: lettre}) ; `exi`, lesquels existent déjà ; `pig`, lesquels portent le pignon d'un toit bas ; `hauts`, la hauteur propre à certains ;
+// `joints`, où l'on a coupé ceux qui partent de l'usine.
 const SS=3,NIVEAU=['rez-de-chaussée','2e étage','3e étage','sous-sol'],COURT=['RDC','2e','3e','Sous-sol'];
-const niveauVide=()=>({baies:null,cloisons:null,esc:null,sens:null,H:8,rec:null,exi:null,pig:null,hauts:null,sansEsc:0});
-let etat={o:'plan',vue:'contour',niv:0,forme:null,pig:null,niveaux:[0,1,2,3].map(niveauVide),bat:{n:1,ss:0,et:1,beton:96,ep:8,hors:12,chauffe:1,murs:5.5},sol:{t:0,prof:11.875,ep:16,portee:20},perte:{bois:10,panneaux:10,enveloppe:10},corniche:{egout:16,rive:16},infos:{client:'',adresse:'',no:''},reponses:{trappes:null,canexel:null},ville:'',croupe:0,finition:[0,0,0,1,0,0],mur:0,liste:'plan',partie:'tout',E:16,S:6,Sb:null,av:80,h:14.6,j:jourAuj,cad:0,tour:.62,site:.1};
-const PLAN=['forme','pig','niveaux','bat','sol','E','S','Sb','perte','corniche','infos','reponses','ville','croupe','finition'],DEFAUT=JSON.stringify(Object.fromEntries(PLAN.map(c=>[c,etat[c]])));
+const niveauVide=()=>({baies:null,cloisons:null,esc:null,sens:null,H:8,rec:null,exi:null,pig:null,hauts:null,joints:null,sansEsc:0});
+let etat={o:'plan',vue:'contour',niv:0,forme:null,pig:null,niveaux:[0,1,2,3].map(niveauVide),bat:{n:1,ss:0,et:1,beton:96,ep:8,hors:12,chauffe:1,murs:5.5,usine:0,long:Sections.LONG,haut:Sections.HAUT},sol:{t:0,prof:11.875,ep:16,portee:20,conduit:24},perte:{bois:10,panneaux:10,enveloppe:10},corniche:{egout:16,rive:16},infos:{client:'',adresse:'',no:''},reponses:{trappes:null,canexel:null},ville:'',neige:null,croupe:0,finition:[0,0,0,1,0,0],mur:0,liste:'plan',partie:'tout',E:16,S:6,Sb:null,av:80,h:14.6,j:jourAuj,cad:0,tour:.62,site:.1};
+const PLAN=['forme','pig','niveaux','bat','sol','E','S','Sb','perte','corniche','infos','reponses','ville','neige','croupe','finition'],DEFAUT=JSON.stringify(Object.fromEntries(PLAN.map(c=>[c,etat[c]])));
 const EXEMPLE={d:[0,1,2,3],l0:[384,288,384,288],v:[384,288,384,288]};
 const ici=()=>etat.niveaux[etat.niv];
 // Remplace un niveau par une copie modifiée : l'historique des plans garde l'ancien intact.
@@ -58,7 +59,7 @@ for(const [id,r] of Object.entries(rubans)){
 }
 // Les étapes du chantier, dans l'ordre, avec leur début et leur fin sur la réglette (de 0 à 1).
 const NOM_ETAPES=['poutrelles','sous-plancher','lisses','murs','sablières','cloisons','escalier'];
-const etapes=()=>bati?[...bati.ordre.flatMap(k=>NOM_ETAPES.map((nom,e)=>({k,e,i:k*7+e,nom:nom+(bati.ordre.length>1?', '+NIVEAU[k]:'')}))),{e:7,i:28,nom:'toit'},{e:8,i:29,nom:'panneaux'}].map(e=>({...e,d:bati.infos[30+e.i*2],f:bati.infos[31+e.i*2]})).filter(e=>e.f>e.d):[];
+const etapes=()=>bati?[...bati.ordre.flatMap(k=>NOM_ETAPES.map((nom,e)=>({k,e,i:k*7+e,nom:nom+(bati.ordre.length>1?', '+NIVEAU[k]:'')}))),{e:7,i:28,nom:'toit'},{e:8,i:29,nom:'panneaux'},...(bati.ter.some(T=>T.batie)?[{e:9,i:30,nom:bati.ter.length>1?'terrasses':bati.ter[0].nom.toLowerCase()}]:[])].map(e=>({...e,d:bati.infos[30+e.i*2],f:bati.infos[31+e.i*2]})).filter(e=>e.f>e.d):[];
 function marques(){const E=etapes(),fin=[...E.filter(e=>e.e===7).map(e=>[(e.d+e.f)*50,e.nom]),[112.5,'finition']];
  if(bati.ordre.length<2)return[...E.filter(e=>[0,3,5].includes(e.e)).map(e=>[(e.d+e.f)*50,e.e?e.nom:'plancher']),...fin];
  return[...bati.ordre.flatMap(k=>{const l=E.filter(e=>e.k===k),d=l[0]?.d,f=l[l.length-1]?.f;return f-d>.08?[[(d+f)*50,COURT[k]]]:[]}),...fin]}
@@ -67,14 +68,14 @@ function montrer(){
  if(bati)rubans.av.g=marques();$('av').previousElementSibling.innerHTML=reperes(rubans.av);
  for(const [id,r] of Object.entries(rubans)){const v=r.lire?r.lire():etat[id];$(id).value=v;$('o-'+id).textContent=r.dit(v);$(id).setAttribute('aria-valuetext',r.dit(v))}
  const presse=(g,v)=>{for(const b of $(g).children)b.setAttribute('aria-pressed',+b.dataset.x===v)},b=etat.bat,k=etat.niv,t=sorteDe(k);
- presse('b-n',b.n);presse('b-ss',b.ss?1:0);presse('b-chauffe',b.chauffe);presse('b-murs',b.murs);presse('b-beton',b.beton);presse('b-ep',b.ep);presse('b-et',b.et);$('d-beton').hidden=!b.ss;$('l-et').hidden=!(b.n>1&&!etat.sol.t);
+ presse('b-n',b.n);presse('b-ss',b.ss?1:0);presse('b-chauffe',b.chauffe);presse('b-murs',b.murs);presse('b-usine',b.usine);ditUsine();presse('b-beton',b.beton);presse('b-ep',b.ep);presse('b-et',b.et);$('d-beton').hidden=!b.ss;$('l-et').hidden=!(b.n>1&&!etat.sol.t);
  {const g=etat.forme&&b.chauffe?garages():[],f=g.filter(({p})=>p.froid),seul=f.find(({k})=>bati.niv[k].P.pieces.every(p=>p.garage||p.gaine));$('l-garage').hidden=!g.length;$('n-garage').hidden=!f.length;if(g.length)presse('b-garage',!f.length?1:f.length<g.length?-1:0);
   if(f.length)$('n-garage').textContent=seul&&toutesPieces().some(({p})=>!p.garage)||seul&&bati.ordre.length<2?`Aucun mur intérieur ne sépare ce garage du logement : tout le ${NIVEAU[seul.k]} compte comme non chauffé.`:'Son isolant et son pare-vapeur sortent des quantités ; les murs et le plancher qui le séparent du logement s’isolent.'}
  {const L=[1,2].map(i=>(bati?.toit[i]||0)>.05);$('d-croupe').hidden=!L.some(v=>v);$('t-croupe').textContent=L[0]&&L[1]?'Croupes et noues en':L[1]?'Noues en':'Croupes en';presse('r-croupe',etat.croupe<0?-1:0);presse('r-recul',Math.max(0,etat.croupe));$('l-recul').hidden=etat.croupe<0||!bati?.dispo.some(f=>f.sorte===Fermes.CROUPE)}
  {const v=etat.forme&&bati&&!fautes.length?versants():undefined;$('l-toit').hidden=$('n-toit').hidden=v===undefined;if(v!==undefined){presse('b-toit',v);for(const b of $('b-toit').children)if(b.dataset.x==='3')b.hidden=!finsDe(bati.der).length;else if(b.dataset.x==='1')b.hidden=!hautsDe().length;$('n-toit').textContent=insecable(v===1?`Le toit monte vers ${versLe().length>1?'les murs':'le mur'} ${liste(versLe())}, et les murs montent jusqu’à lui.${hautsDe().length>1?' Touchez 1 encore pour tourner la pente.':''}`:v===3?'Touchez 3 encore pour mettre la croupe à un autre bout. Pour un seul mur, touchez-le sur le plan.':v?'Pour changer un seul bout, touchez son mur sur le plan : versant ou pignon.':'Toit fait mur par mur.')}}
- $('ville').value=etat.ville;presse('E',etat.E);presse('H',POTEAU[ici().H]?ici().H:0);$('l-H').hidden=k===SS;$('m-H').hidden=k===SS||!!POTEAU[ici().H];$('v-H').textContent=ditH(k);$('t-H').textContent='Hauteur des murs'+a_(', '+NIVEAU[k]);
+ $('ville').value=etat.ville;reglerNeige();presse('E',etat.E);presse('H',POTEAU[ici().H]?ici().H:0);$('l-H').hidden=k===SS;$('m-H').hidden=k===SS||!!POTEAU[ici().H];$('v-H').textContent=ditH(k);$('t-H').textContent='Hauteur des murs'+a_(', '+NIVEAU[k]);
  presse('s-t',sorteDe(0));$('s-t').firstElementChild.hidden=!!b.ss;$('t-s-t').textContent='Plancher'+a_(' du rez-de-chaussée');
- presse('s-prof',etat.sol.prof);presse('s-ep',etat.sol.ep);$('s-detail').hidden=!planchers().length;$('l-sens').hidden=!t;$('t-sens').textContent='Poutrelles parallèles au mur'+a_(', '+NIVEAU[k]);$('r-Sb').hidden=!(bati?.toits.length>1);if(t&&formes[k]){const g=$('s-sens'),L=D.reperes(formes[k]);[0,1].forEach(i=>g.children[i].textContent=L[i]!=null?D.lettre(L[i]):i?'↕':'↔');if(bati)presse('s-sens',bati.sens)}
+ presse('s-prof',etat.sol.prof);presse('s-ep',etat.sol.ep);presse('s-conduit',etat.sol.conduit);$('l-conduit').hidden=!planchers().some(k=>sorteDe(k)===1);$('s-detail').hidden=!planchers().length;$('l-sens').hidden=!t;$('t-sens').textContent='Poutrelles parallèles au mur'+a_(', '+NIVEAU[k]);$('r-Sb').hidden=!(bati?.toits.length>1);if(t&&formes[k]){const g=$('s-sens'),L=D.reperes(formes[k]);[0,1].forEach(i=>g.children[i].textContent=L[i]!=null?D.lettre(L[i]):i?'↕':'↔');if(bati)presse('s-sens',bati.sens)}
  choixNiveaux('n-plan',!!etat.forme&&plusieurs());lieux();direSoleil();scene.classList.toggle('visite',etat.cad===1);
  for(const b of $('vues').children)b.setAttribute('aria-pressed',+b.dataset.v===etat.cad);
  for(const b of $('etapes').children)b.setAttribute('aria-pressed',+b.dataset.av===etat.av);$('finition').hidden=etat.av<=100;for(const g of $('finition').querySelectorAll('[data-fini]'))for(const b of g.children)b.setAttribute('aria-pressed',+b.dataset.x===etat.finition[g.dataset.fini]);
@@ -189,7 +190,7 @@ function lever(N,toits,S,G,O){
  for(const b of baies){b.sous=sousSabliere(N,b,k!==SS);b.tete=teteDe(k,null,b);b.toit=toitDevant(N,b.i,b.a,b.a+b.l,toits)}for(let i=0;i<n;i++)verifier(baies.filter(b=>b.i===i),...plages[i],k!==SS);
  for(const b of baies)if(enterre(b))b.hors='Ce bout de mur est enterré sous la dalle du rez-de-chaussée : rien ne s’y ouvre. Elle n’est pas comptée.';
  if(ct.length)x.c_utiles(mem.k,ct.length,mem.t,bonnes.length*3);const ut=ct.length?F(mem.t,bonnes.length*3).slice():[];
- Z.forEach((z,j)=>{z.src=q.cloisons[j];z.k=j;z.i=z.ok?n+bonnes.indexOf(z):null;if(!z.ok)return;const u=z.i-n;plages[z.i]=[ut[u*3],ut[u*3+1]];if(z.poutre){z.pt=Poutres.lire(z.src.pt);z.dit=Poutres.dire(z.pt)}const l=(z.poutre?[]:z.src.portes||[]).map((p,w)=>{
+ Z.forEach((z,j)=>{z.src=q.cloisons[j];z.k=j;z.i=z.ok?n+bonnes.indexOf(z):null;if(z.poutre){z.pt=Poutres.lire(z.src.pt);z.dit=Poutres.dire(z.pt)}if(!z.ok)return;const u=z.i-n;plages[z.i]=[ut[u*3],ut[u*3+1]];const l=(z.poutre?[]:z.src.portes||[]).map((p,w)=>{
    // Une porte garde sa distance au bout de mur d'où on l'a mesurée : `a` au départ du mur, `z` à l'autre bout.
    const t=SORTES[p.t]?p.t:'battante',a=p.z!=null?z.L-p.z-p.l:p.a,b={c:j,j:w,i:z.i,t,a,l:p.l,n:p.n!==undefined?p.n:SORTES[t].n.find(n=>Math.abs(brute(t,n)-p.l)<.01)??null,o:p.o??sensPorte(z,a,p.l),su:p.o!=null,bas:p.bas||0,haut:p.haut};
    b.sous=sousSabliere(N,b,z.porteur);b.tete=teteDe(k,z,b);return b});verifier(l,...plages[z.i],z.porteur);portes.push(...l);
@@ -257,6 +258,7 @@ function replacerEsc(){for(const k of ordre()){const E=bati?.niv[k]?.esc;if(!fau
 // Une cote déjà connue vient de changer au clavier : le mur bouge, et ce qui est dans la maison reste où il était.
 let coteChangee=false;
 function calculer(){
+ Normes.saisir(etat.ville===Normes.AUTRE?etat.neige:null);
  const f=etat.forme||EXEMPLE,neuf=D.resoudre(f);
  if(!neuf.erreurs.length){const A=coteChangee&&etat.forme&&bati?.f===etat.forme?bati.niv[0].r:null,o=A&&Etirer.suivre(A,neuf);coteChangee=false;if(o){resolu=A;formes=Object.fromEntries(bati.ordre.map(k=>[k,bati.niv[k].r]));transposer({...o,f,r:neuf})}}
  resolu=neuf;if(!ordre().includes(etat.niv))etat.niv=0;
@@ -295,13 +297,19 @@ function calculer(){
   for(const k of K)niv[k].saisis.forEach((p,i)=>{if(p)o.push(256*k+i,p.g,p.d,p.s,p.c)});
   // Puis les poutres sur colonnes : 65 536 + numéro du mur, hauteur, écart permis entre colonnes, sorte de colonne, 0.
   for(const k of K)for(const z of niv[k].Z)if(z.ok&&z.poutre)o.push(65536+256*k+z.i,z.pt.h,z.pt.o,z.pt.c,0);
-  O[1]=o.length;F(mem.o,o.length).set(o);
+  // Les murs préfabriqués : la longueur d'une section, puis les joints saisis, quatre à la fois. Un mur qui en a, ou qui n'en veut aucun, garde les siens.
+  if(usine()){o.push(197632,etat.bat.long,0,0,0);for(const k of K)niv[k].tous.forEach((M,l)=>{const J=enSections(M,k)&&jointsDits(M,k,l);if(J)for(let i=0;i<Math.max(1,J.length);i+=4)o.push(196608+256*k+M.i,...[0,1,2,3].map(j=>J[i+j]||0))})}
+  // Et l'ouverture des poutrelles ajourées pour les conduits : 262 144, sa largeur, 0, 0, 0.
+  o.push(262144,etat.sol.conduit,0,0,0);
+  terrasser(K,niv,o,S,G);O[1]=o.length;F(mem.o,o.length).set(o);
   for(const k of K){const e=etat.niveaux[k].esc,h=dessus(k);if(etat.forme&&e&&h!=null){niv[k].esc=situer(k,e,niv[k].Z);niv[h].venu=niv[k].esc}}
   const st=K.flatMap(k=>niv[k].st),bt=Float32Array.from(K.flatMap(k=>niv[k].bt)),ct=Float32Array.from(K.flatMap(k=>niv[k].ct)),et=Float32Array.from(K.flatMap(k=>niv[k].esc?nombresEsc(k,niv[k].esc.src,niv[k].esc.x,niv[k].esc.y):[]));
   F(mem.b,bt.length).set(bt);F(mem.k,ct.length).set(ct);F(mem.s,et.length).set(et);
-  const batir=()=>x.c_batir(...S,...G,mem.b,bt.length,mem.k,ct.length,mem.s,et.length,...O,mem.p,CP,mem.i,90);
+  const batir=()=>x.c_batir(...S,...G,mem.b,bt.length,mem.k,ct.length,mem.s,et.length,...O,mem.p,CP,mem.i,usine()?INFOS:97);
   let np=batir();if(np>CP){x.blood_free(mem.p,mem.tp*CP);CP=np+2000;mem.p=reserver(mem.tp*CP);np=batir()}
-  pieces=np;const infos=F(mem.i,90).slice();
+  pieces=np;const infos=F(mem.i,97).slice(),ter=mesurerTer(K,niv,S,G,O,bt.length);
+  // Les joints que le module a faits, mur par mur, du bout gauche.
+  for(const k of K)niv[k].joints={};if(usine()){const v=F(mem.i,INFOS),n=Math.min(v[97],(INFOS-98)>>1);for(let i=0;i<n;i++){const no=v[98+i*2];(niv[no>>8].joints[no&255]||=[]).push(v[99+i*2])}}
   // Le bord de chaque toit, ses lignes et ses mesures, puis les fermes.
   for(const T of toits){T.bords=D.decaler(T.pts,T.sortes.map(s=>s===2?0:-(s?(o[8]<4?0:o[8]):o[7])));T.lignes=[];
    const nl=x.c_toiture(...S,...G,...O,T.i,mem.a,300,mem.t,6);for(let q=0;q<nl;q++){const v=F(mem.a+q*mem.ta,6),s=U(mem.a+q*mem.ta+24,1)[0];T.lignes.push([v[0],v[1],v[3],v[4],s])}}
@@ -309,13 +317,13 @@ function calculer(){
   x.c_enveloppe(...S,...G,mem.b,bt.length,...O,mem.t,40+12*nt);const e=[...F(mem.t,40+12*nt)];
   for(const k of M){const v=e.slice(k*10,k*10+10);niv[k].E={tour:v[0],tourInt:v[1],aire:v[2],dedans:v[3],vides:v[4],beton:v[5],volume:v[6],dehors:v[7],neuf:v[8],neufInt:v[9]}}
   for(const T of toits){const v=e.slice(40+T.i*12,52+T.i*12);Object.assign(T,{aire:v[1],soffite:v[2],triangles:v[3],plafond:v[4],mesures:v.slice(5,11),chevrons:v[11]})}
-  for(const k of K){const N=niv[k];N.sens=o[11+k]??0;if(!sorteDe(k))continue;const[c,n]=seul(sousPlancher(k,niv));x.c_poutrelles(c,n,mem.k,ct.length,mem.s,et.length,...O,k,mem.q,90000,mem.t,3);const[a,b,h]=U(mem.t,3),v=F(mem.q,(a+b)*3+h*4),t=Array.from({length:a+b},(_,i)=>[v[i*3],v[i*3+1],v[i*3+2]]);
+  for(const k of K){const N=niv[k];N.sens=o[11+k]??0;if(!sorteDe(k))continue;const[c,n]=seul(sousPlancher(k,niv));x.c_poutrelles(c,n,mem.k,ct.length,mem.s,et.length,...O,k,mem.q,90000,mem.t,4);const[a,b,h,w]=U(mem.t,4),v=F(mem.q,(a+b)*3+h*4+w),t=Array.from({length:a+b},(_,i)=>{const o=i<w?v[(a+b)*3+h*4+i]:-1;return[v[i*3],v[i*3+1],v[i*3+2],o===-1?null:o]});
    N.poutrelles=t.slice(0,a);N.appuis=t.slice(a);N.chevetres=Array.from({length:h},(_,i)=>{const j=(a+b)*3+i*4;return{x0:v[j],y0:v[j+1],x1:v[j+2],y1:v[j+3]}})}
   // Où le module a mis les colonnes de chaque poutre, le long d'elle, et jusqu'où elle entre dans ses murs.
   for(const k of K)for(const z of niv[k].Z)if(z.ok&&z.poutre){const p=elevation(z.i,k,niv[k]);z.colonnes=Poutres.colonnes(p);z.va=Poutres.etendue(p,z.L);z.fut=Poutres.colonne(z.pt,z.colonnes[0]?.n)}
   for(const k of K)if(niv[k].esc)niv[k].esc.defauts=defauts(niv[k].esc,niv);
   // `n` compte les lettres du rez-de-chaussée ; chaque niveau a aussi son propre nombre de murs.
-  bati={cle:++cleBati,f:etat.forme,n:resolu.L.length,contour,drapeaux:d,bt,st,ct,et,o,infos,niv,ordre:K,der,toits,dispo,modeles,toit:[0,1,2,3,4,5].map(i=>toits.reduce((s,T)=>s+T.mesures[i],0)),aire:niv[0].aire,total:K.reduce((s,k)=>s+niv[k].aire,0),pareils:K.every(k=>niv[k].r.pareil),
+  bati={cle:++cleBati,f:etat.forme,n:resolu.L.length,contour,drapeaux:d,bt,st,ct,et,o,infos,ter,niv,ordre:K,der,toits,dispo,modeles,toit:[0,1,2,3,4,5].map(i=>toits.reduce((s,T)=>s+T.mesures[i],0)),aire:niv[0].aire,total:K.reduce((s,k)=>s+niv[k].aire,0),pareils:K.every(k=>niv[k].r.pareil),
    // Ce qui suit est celui du niveau affiché.
    get ici(){return this.niv[etat.niv]||this.niv[0]},get Z(){return this.ici.Z},get baies(){return this.ici.baies},get portes(){return this.ici.portes},get plages(){return this.ici.plages},get tous(){return this.ici.tous},get L(){return this.ici.L},get sens(){return this.ici.sens},get poutrelles(){return this.ici.poutrelles},get appuis(){return this.ici.appuis}};
   // Les charges concentrées, du toit au sol, puis les semelles des colonnes.
@@ -323,7 +331,7 @@ function calculer(){
   bati.charges=Charges.lire(F(mem.q,nc_*Charges.NB).slice(),nc_);bati.semelles=Charges.semelles(bati.charges,voisinsDe,(c,e)=>solivesSur(c,e).max);charge_=null;
   trouverPieces();sale=true;montrer();
  }
- const a=!!etat.forme&&!!bati;$('b-cotes').hidden=$('s-murs').hidden=$('s-quantites').hidden=!a;$('b-bref').hidden=!!etat.forme;
+ const a=!!etat.forme&&!!bati;$('b-cotes').hidden=$('s-murs').hidden=$('s-quantites').hidden=!a;$('b-bref').hidden=!!etat.forme;document.body.toggleAttribute('data-barre',a);
  if(a){etat.mur=borne(etat.mur,0,bati.tous.length-1);if(bati.tous[etat.mur].absent)etat.mur=bati.ici.r.part[etat.mur]?.m??premier();cotes();fiche();quantites();selonLeCode();ficheCharges()}
  escalier_();dessiner();statut();
 }
@@ -338,11 +346,13 @@ function statut(){
  $('posees').textContent='';const s=$('stat');s.className='';
  if(!x){if(etat.forme&&!scene.dataset.panne)s.textContent='Le calcul se charge…';return}
  const m=mode();
- if(charge_&&bati&&etat.forme&&!fautes.length)s.textContent=ditCharge(charge_);
+ if(ruban&&bati&&etat.forme&&!fautes.length)s.textContent=ditRuban();
+ else if(charge_&&bati&&etat.forme&&!fautes.length)s.textContent=ditCharge(charge_);
  else if(vise_)s.textContent=`Sur la photo, touchez le coin ${Calque.lieu(forme_().pts,vise_.i[vise_.de.length])} de la maison.`;
  else if(!etat.forme)s.textContent=ouvert?'Continuez le contour, ou fermez la forme.':photo_()?'Tracez le contour de la maison par-dessus la photo.':'Exemple en 3D : une maison de 32 × 24 pi.';
  else if(fautes.length){s.className='faux';const e=fautes[0];s.textContent=e.type==='fermeture'?`Le contour ne ferme pas : écart de ${D.pieds(Math.abs(e.sp-e.sm))}.`:phrase(e)}
  else if(pieceElue())s.textContent='Donnez un nom à cette pièce, ou touchez-en une autre.';
+ else if(terElue()&&(m==='contour'||m==='cloisons'))s.textContent=`${terElue().nom} ${terElue().no} : touchez une mesure. Ses réglages sont dans la fiche, plus bas.`;
  else if(baieElue())s.textContent=`${nomBaie(baieElue())} du mur ${D.lettre(baieElue().m)} : touchez la mesure à changer.`;
  else if(m==='cloisons')s.textContent=pose?`Touchez le mur où va ${pose==='libre'?'l’ouverture':'la porte'}.`:elue()?`Faites glisser ${sansPorte(elue())?'l’ouverture':'la porte'}, ou touchez une distance.`:manie!=null&&etat.mur===bati.n+manie?'Tirez un bout pour l’étirer, le milieu pour le déplacer.':bati.Z.length?'Touchez un mur pour le déplacer, une pièce pour la nommer, ou tracez un autre mur.':'Tracez un mur intérieur, d’un bord à l’autre.';
  else if(m==='poutrelles')s.textContent=`${nf(bati.poutrelles.length)} poutrelles${ditDoubles([etat.niv])}. La plus longue : ${D.pieds(Math.max(0,...bati.poutrelles.map(p=>p[2]-p[1])))}.`;
@@ -375,6 +385,8 @@ $('t-plan').onclick=()=>{grand=!grand;dessiner()};
 addEventListener('scroll',()=>{if(defile++)return;requestAnimationFrame(()=>{defile=0;const avant=creuse,e=reduit();replier();if(creuse===avant&&reduit()===e)return;clearTimeout(bientot);bientot=setTimeout(()=>{bientot=0;dessiner()},photo_()?0:90)})},{passive:true});
 // Le clavier et les cartes ramènent au dessin, en haut de la page ; une fois fermés, on revient où l'on était.
 function monterAuPlan(){if(large.matches)return;if(document.body.dataset.clavier==null)revenirA=scrollY;scrollTo({top:0})}
+// La barre du bas mène à une partie de la page : le plan revient à l'écran, réduit, et la partie se place dessous.
+Barre.monter(()=>{onglet('plan');if(grand){grand=false;dessiner()}else replier()});
 // Un signe double ne commence jamais une ligne.
 const insecable=t=>t.replace(/ ([:;?!»])/g,'\u00a0$1').replace(/« /g,'«\u00a0');
 // Une mesure ne se coupe pas en bout de ligne : 92 5/8 po, 4 × 8.
@@ -386,7 +398,7 @@ const chemin=(P,ferme)=>P.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixe
 function dessiner(){
  replier();const petit=reduit();
  const w=svg.clientWidth||360,h=svg.clientHeight||340,m=mode(),photo=photo_();svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.replaceChildren();
- svg.dataset.geste=vise_||petit||etat.forme&&m!=='cloisons'?'lire':'tracer';svg.dataset.mode=m;svg.toggleAttribute('data-loupe',!petit&&loupes.plan.k>1);$('z-plan').hidden=!etat.forme&&!photo;$('z-plan').lastElementChild.hidden=loupes.plan.k===1;
+ svg.dataset.geste=ruban?'mesurer':vise_||petit||etat.forme&&m!=='cloisons'?'lire':'tracer';svg.dataset.mode=m;svg.toggleAttribute('data-loupe',!petit&&loupes.plan.k>1);$('z-plan').hidden=!etat.forme&&!photo;$('z-plan').lastElementChild.hidden=loupes.plan.k===1;{const b=$('z-plan').firstElementChild;b.hidden=!etat.forme||!!vise_||w<360&&ordre().length>3;b.setAttribute('aria-pressed',!!ruban)}
  $('invite').hidden=!!etat.forme||traits.length>0||!!photo;
  const out=$('outils');
  if(etat.forme&&!resolu)return;
@@ -404,15 +416,22 @@ function dessiner(){
  // Le niveau affiché ; ses murs gardent les lettres du rez-de-chaussée. Quand il n'a pas la même forme, le contour de l'autre paraît dessous.
  const niv_=etat.niv,r=forme_(),n=r.pts.length,vise=i=>cible?.cote===i||cible?.recul===i,textes=r.L.map((v,i)=>petit||m==='escalier'?'':cible?.cote===r.cote[i]&&k.touche?D.plan(saisie()):(r.etat[i]==='est'?'≈ ':'')+D.plan(v)),
   autre=niv_?formes[appuiDe(niv_)]:[formes[1],formes[SS]].sort(()=>m==='poutrelles'?-1:0).find(f=>f&&!f.pareil),fond=autre&&autre!==r&&!(autre.pareil&&r.pareil)?autre.pts:null;
- const bas=petit||document.body.dataset.clavier!=null?0:out.offsetHeight+16,vide=petit?35:46;G=D.mettre(r,textes,w,h,{petit,fixe:etire?.G,mg:petit&&plusieurs()?$('n-plan').offsetWidth-16:0,mb:bas?bas+(m==='escalier'?44:32):vide,bas,mt:bas&&(plusieurs()||r.nus?.some(Boolean))?58:vide,obstacles:petit?[[w-58,0,w,54],...(plusieurs()?[[0,0,$('n-plan').offsetWidth+12,h]]:[])]:bas?[[w-140,0,w,50],...(photo?[[w-54,50,w,104]]:[]),...(plusieurs()?[[0,0,$('n-plan').offsetWidth+12,50]]:[])]:[],loupe:petit?null:loupes.plan,avec:fond||[],mur:niv_===SS?5.5:epDe(niv_)});const{X,Y,E,ep}=G,d=chemin(E,true),seg=i=>[E[i],E[(i+1)%n]],pt=p=>[X(p[0]),Y(p[1])];
+ const bas=petit||document.body.dataset.clavier!=null?0:out.offsetHeight+16,vide=petit?35:46;G=D.mettre(r,textes,w,h,{petit,fixe:etire?.G,mg:petit&&plusieurs()?$('n-plan').offsetWidth-16:0,mb:bas?bas+(m==='escalier'?44:32):vide,bas,mt:bas&&(plusieurs()||r.nus?.some(Boolean))?58:vide,obstacles:petit?[[w-58,0,w,54],...(plusieurs()?[[0,0,$('n-plan').offsetWidth+12,h]]:[])]:bas?[[w-(loupes.plan.k>1?182:140),0,w,50],...(photo?[[w-54,50,w,104]]:[]),...(plusieurs()?[[0,0,$('n-plan').offsetWidth+12,50]]:[])]:[],loupe:petit?null:loupes.plan,avec:[...(fond||[]),...coinsTer()],mur:niv_===SS?5.5:epDe(niv_)});const{X,Y,E,ep}=G,d=chemin(E,true),seg=i=>[E[i],E[(i+1)%n]],pt=p=>[X(p[0]),Y(p[1])],
+  // Le cadre à l'écran de quelques points du plan, donnés en pouces : x, y, x, y…
+  boite_=(...v)=>{const x=v.filter((_,i)=>i%2===0).map(X),y=v.filter((_,i)=>i%2).map(Y);return[Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)]};
  if(photo?.vu&&['contour','cloisons','escalier'].includes(m)){if(!etire?.garde&&!resolu.erreurs.length&&!r.erreurs.length&&photo.n===n){const de=photo.tires?.get(cleForme(r));if(de&&de!==photo.de){photo.de=de;garderPhoto(niv_)}photo.M=Calque.caler(photo.de,photo.i.map(i=>r.pts[i]))||photo.M}const M=photo.M,z=G.z;placerPhoto(M&&[M[0]*z,-M[1]*z,M[2]*z,-M[3]*z,X(M[4]),Y(M[5])])}else placerPhoto(null);
  const faux=resolu.erreurs.length+r.erreurs.length>0,pret=!fautes.length&&!!bati,cl=el('clipPath',{id:'dedans'});cl.append(el('path',{d}));if(fond)svg.append(el('path',{class:'fond',d:D.horsDe(fond,r.pts).map(s=>chemin(s.map(pt))).join('')}));svg.append(cl,el('path',{class:'sol',d}));
- if(pret&&(m==='contour'||m==='cloisons'))teinterPieces(pt);
+ if(pret)tracerTer(m,pt);if(pret&&(m==='contour'||m==='cloisons'))teinterPieces(pt);
  if(pret){
-  if(m==='poutrelles'){const V=(a,p)=>bati.sens?[X(p),Y(a)]:[X(a),Y(p)],J=jumelees(niv_);
+  if(m==='poutrelles'){const V=(a,p)=>bati.sens?[X(p),Y(a)]:[X(a),Y(p)],J=jumelees(niv_),Q=etudeDe(niv_),cases=Q.bandes.map(b=>boite_(...b.cadre));
+   for(const a of Q.appuis)if(a.sorte!=='prevoir')svg.append(el('path',{class:'fond',d:chemin(Planchers.coins(a).map(pt),true)}));
+   for(const b of cases)svg.append(el('rect',{class:'conduit',x:b[0],y:b[1],width:b[2]-b[0],height:b[3]-b[1]}));
    for(const q of bati.poutrelles){const[p,a,b]=q,u=V(a,p),v=V(b,p);svg.append(el('line',{class:J.has(q)?'poutrelle jumelee':'poutrelle',x1:u[0],y1:u[1],x2:v[0],y2:v[1]}))}
    for(const h of bati.ici.chevetres)svg.append(el('rect',{class:'chevetre',x:X(h.x0),y:Y(h.y1),width:(h.x1-h.x0)*G.z,height:(h.y1-h.y0)*G.z}));
    for(const l of lignesAppui()){const u=V(l[0],l[1]-bati.o[5]/2),v=V(l[0],l[2]+bati.o[5]/2);svg.append(el('line',{class:'appui',x1:u[0],y1:u[1],x2:v[0],y2:v[1]}))}
+   // Le mot va où il ne couvre ni une lettre, ni un mur, ni une trémie, ni un appui.
+   const dit=petit?null:Planchers.mot(cases,[[`Conduits, ${etat.sol.conduit} po`,72,12],['Conduits',42,12]],[...G.places.flatMap(m=>{const l=m.texte?m.texte.length*8.4:0,x=m.col?m.tx-l/2:m.tx;return[[m.gx-G.R,m.gy-G.R,m.gx+G.R,m.gy+G.R],...(l?[[x,m.ty-15,x+l,m.ty+4]]:[])]}),...(bati.ici.venu?.trous||[]).map(t=>boite_(t.x0,t.y0,t.x1,t.y1)),...bati.Z.filter(z=>z.ok).map(z=>boite_(...z.coins.flat())),...lignesAppui().map(l=>boite_(...(bati.sens?[l[1],l[0]-3,l[2],l[0]+3]:[l[0]-3,l[1],l[0]+3,l[2]])))]);
+   if(dit)svg.append(el('text',{class:'dit-conduit',x:dit.x,y:dit.y+4,...(dit.v?{transform:`rotate(-90 ${dit.x} ${dit.y})`}:{})},dit.t));
    const c=!niv_&&partiel()?D.coeurHors(r.pts,formes[SS].pts):null;if(c)svg.append(el('text',{class:'dit-dalle',x:X(c.p[0]),y:Y(c.p[1])+4},c.d*G.z>44?'Dalle sur le sol':'Dalle'))}
   // Le toit attend qu'on lâche le mur qu'on tire.
   else if((m==='contour'||m==='toit')&&!etire?.garde)for(const T of bati.toits){if(T.niveau!==niv_)continue;svg.append(el('path',{class:'corniche',d:chemin(T.bords.map(pt),true)}));for(const [x0,y0,x1,y1,s] of T.lignes)svg.append(el('line',{class:'toit',x1:X(x0),y1:Y(y0),x2:X(x1),y2:Y(y1),'stroke-dasharray':s===2?'2 4':'7 4'}));
@@ -423,7 +442,7 @@ function dessiner(){
  svg.append(el('path',{class:faux?'mur faux':'mur',d:trace_(),'stroke-width':ep*2,'clip-path':'url(#dedans)'}));
  for(let i=0;i<n;i++)if(nu(i)){const[p,q]=seg(i),o=G.dehors(i),t=ep/2,L={x1:p[0]+o[0]*t,y1:p[1]-o[1]*t,x2:q[0]+o[0]*t,y2:q[1]-o[1]*t};svg.append(el('line',{class:'existant',...L,'stroke-width':ep}),el('line',{class:'hachure',...L,'stroke-width':ep,'stroke-dasharray':'2 5'}))}
  // Le mur choisi, en orange.
- for(const choisi of(etire?.coin||[etat.mur]).map(l=>r.cote.indexOf(l)))if(choisi>=0&&m!=='poutrelles'&&m!=='escalier'&&m!=='toit'){const[p,q]=seg(choisi),o=G.dehors(choisi),t=nu(choisi)?-ep/2:ep/2;svg.append(el('line',{class:'choisi',x1:p[0]-o[0]*t,y1:p[1]+o[1]*t,x2:q[0]-o[0]*t,y2:q[1]+o[1]*t,'stroke-width':ep}))}
+ for(const choisi of(etire?.coin||[etat.mur]).map(l=>r.cote.indexOf(l)))if(choisi>=0&&!terElue()&&m!=='poutrelles'&&m!=='escalier'&&m!=='toit'){const[p,q]=seg(choisi),o=G.dehors(choisi),t=nu(choisi)?-ep/2:ep/2;svg.append(el('line',{class:'choisi',x1:p[0]-o[0]*t,y1:p[1]+o[1]*t,x2:q[0]-o[0]*t,y2:q[1]+o[1]*t,'stroke-width':ep}))}
  // Escaliers : celui qui arrive du dessous, par sa trémie, puis celui qui monte.
  if(pret){if(bati.ici.venu)tracerEsc(bati.ici.venu,X,Y,'vide');if(bati.ici.esc&&m!=='poutrelles'&&m!=='toit')tracerEsc(bati.ici.esc,X,Y,m==='escalier'?'actif':'monte')}
  // Murs intérieurs.
@@ -436,11 +455,12 @@ function dessiner(){
  // Ouvertures : une trouée dans le mur, avec un vitrage pour les fenêtres.
  if(pret)for(const b of[...bati.baies,...bati.portes]){if(b.hors)continue;const q=trouee(b,ep/G.z),a=pt([(q[0][0]+q[3][0])/2,(q[0][1]+q[3][1])/2]),e=pt([(q[1][0]+q[2][0])/2,(q[1][1]+q[2][1])/2]),L={x1:a[0],y1:a[1],x2:e[0],y2:e[1]};
   svg.append(el('line',{class:'trou',...L,'stroke-width':(b.c!=null?Math.max(bati.Z[b.c].e*G.z,4.5):ep)+1.5}));if(b.bas>0&&b.c==null)svg.append(el('line',{class:'vitre',...L,'stroke-width':2}))}
+ if(pret&&usine()&&(m==='contour'||m==='cloisons'))tracerJoints(pt);
  if(pret&&m==='cloisons'&&!pose)prisesBaies(pt);
  if(pret&&m!=='toit')for(const b of bati.portes)tracerPorte(b,pt,m!=='poutrelles'&&m!=='escalier');
  if(pret&&m==='toit')tracerFermes(pt,w,h-bas);
  if(m!=='cloisons'&&m!=='escalier')for(let i=0;i<n;i++){const[p,q]=seg(i);svg.append(el('line',{class:'prise',x1:p[0],y1:p[1],x2:q[0],y2:q[1],'data-mur':r.cote[i],...(m==='contour'&&pret?{style:'cursor:'+tendu(q[0]-p[0],q[1]-p[1])}:{})}))}
- if(pret&&m==='contour'){prisesBaies(pt);if(!petit&&!propre_(niv_))coins(r)}
+ if(pret&&m==='contour'){const tire=!petit&&!propre_(niv_);if(tire)coins(r);prisesBaies(pt,tire)}
  G.places.forEach((m,i)=>{const g=el('g',{'data-mur':m.i,style:'cursor:pointer'});pastille(g,m.gx,m.gy,m.nom,vise(m.i),G.R);
   if(m.texte)g.append(el('text',{class:etire?.change?.includes(m.i)?'tire':cible?.cote===m.i&&k.touche?'sai':r.etat[i],x:m.tx,y:m.ty,'text-anchor':m.col?'middle':'start'},m.texte));svg.append(g)});
  if(pret&&!etire?.garde)tracerCharges(m,pt);
@@ -454,8 +474,9 @@ function dessiner(){
    g.append(el('line',{class:'jauge',x1:p[0],y1:p[1],x2:q[0],y2:q[1]}),el('rect',{class:vu?'cote vise':'cote',x:x-l/2,y:y-13,width:l,height:26,rx:5}),el('text',{x,y:y+6,'text-anchor':'middle'},t));svg.append(g)}
   if(elue()&&m==='cloisons')jaugesPorte(elue(),pt,w,h-bas);else{const b=etire?.b||baieElue();if(b&&!b.hors)jaugesPorte(b,pt,w,h-bas)}
   if(!petit)poignees(m,pt)}
- if(pret&&(m==='contour'||m==='cloisons'))tracerNoms(m,pt);
+ if(pret)numerosTer(pt,w,h-bas,petit,(m==='contour'||m==='cloisons')&&!etire);if(pret&&(m==='contour'||m==='cloisons'))tracerNoms(m,pt);
  if(traits.length&&!pose)doigt(4,1);
+ tracerRuban();
 }
 // Les charges concentrées : une case barrée là où des poteaux, des blocs ou une colonne en descendent une ; en pointillé, sa semelle.
 function tracerCharges(m,pt){
@@ -483,10 +504,11 @@ function tracerPorte(b,pt,vif){
  // Assez grand pour le doigt, même quand la porte est petite sur le plan.
  if(vif){const r=Math.max(b.l,44/G.z)/2,c=a+b.l/2;ligne('prise',c-r,c+r)}
  svg.append(g)}
-// Une fenêtre ou une porte du contour se touche sur au moins 44 points, au ras de son mur. Entre deux ouvertures serrées, chacune garde sa moitié.
-function prisesBaies(pt){
+// Une fenêtre ou une porte du contour se touche sur au moins 44 points, au ras de son mur. Entre deux ouvertures serrées, chacune garde sa moitié ; près
+// d'un coin qui se tire, elle passe devant lui, mais s'arrête avant son milieu : le coin se prend encore.
+function prisesBaies(pt,tire){
  const e=G.ep/G.z;for(const[j,b]of bati.baies.entries()){if(b.hors)continue;const[ux,uy,x0,y0]=axe(b.i),c=b.a+b.l/2,r=Math.max(b.l,44/G.z)/2,V=bati.baies.filter(q=>q.i===b.i&&q!==b&&!q.hors),P=s=>pt([x0+ux*s-uy*e/2,y0+uy*s+ux*e/2]),
-   p=P(Math.max(c-r,...V.filter(q=>q.a<b.a).map(q=>(q.a+q.l+b.a)/2))),q=P(Math.min(c+r,...V.filter(q=>q.a>b.a).map(q=>(b.a+b.l+q.a)/2)));svg.append(el('line',{class:'prise baie',x1:p[0],y1:p[1],x2:q[0],y2:q[1],'data-baie':j}))}
+   p=P(Math.max(c-r,...(tire?[3/G.z]:[]),...V.filter(q=>q.a<b.a).map(q=>(q.a+q.l+b.a)/2))),q=P(Math.min(c+r,...(tire?[bati.ici.long(b.i)-3/G.z]:[]),...V.filter(q=>q.a>b.a).map(q=>(b.a+b.l+q.a)/2)));svg.append(el('line',{class:'prise baie',x1:p[0],y1:p[1],x2:q[0],y2:q[1],'data-baie':j}))}
  const o=baieElue();if(o&&!o.hors)svg.append(el('path',{class:'cadre',d:chemin(trouee(o,e).map(pt),true)}))}
 // Les distances d'une porte choisie jusqu'aux bouts de son mur, du côté opposé à son vantail ; dans le contour, celle du coin gauche, en dedans.
 // Chacune se touche pour entrer une valeur.
@@ -526,9 +548,39 @@ function placeNumero(z,N=bati.ici,r=11/G.z){
  return[z.x0+z.u[0]*s+z.m[0]*t,z.y0+z.u[1]*s+z.m[1]*t]}
 // Appuis des poutrelles, réunis en lignes : place le long des poutrelles, premier et dernier rang.
 function lignesAppui(N=bati.ici){const r=[];for(const[p,a]of N.appuis){const l=r.find(l=>Math.abs(l[0]-a)<.5&&p-l[2]<bati.o[5]+.5);if(l)l[2]=p;else r.push([a,p,p])}return r}
+// Ce qu'un plancher montre en plus de ses poutrelles : ce qui le porte au niveau du dessous, ses portées, et les bandes de ses ouvertures pour les conduits.
+const etudeDe=k=>{const N=bati.niv[k],j=dessous(k),B=bati.niv[j],C=polyDe(k===0&&partiel()?SS:k);return Planchers.etudier({rangs:N.poutrelles,sens:N.sens,ep:etat.sol.ep,contour:C,trous:N.venu?.trous,lignes:lignesAppui(N),large:etat.sol.conduit,
+ murs:(B?.Z||[]).filter(z=>z.ok&&(z.porteur||z.poutre)).map(z=>({no:z.k+1,poutre:!!z.poutre,e:z.e,a:[z.x0,z.y0],b:[z.x1,z.y1],colonnes:(z.colonnes||[]).map(c=>[z.x0+z.u[0]*c.s,z.y0+z.u[1]*c.s])})),
+ facades:k&&B?polyDe(j).flatMap((p,i,P)=>morceaux(p,P[(i+1)%P.length],C).map(([a,b])=>({nom:D.lettre(B.c.noms[i]),a,b}))):[],
+ prevus:appuisDe(k).filter(a=>a.vide>18).map(a=>{const[p,q]=[a.v0,a.v1].map(s=>[a.p[0]+a.u[0]*s-a.u[1]*2.75,a.p[1]+a.u[1]*s+a.u[0]*2.75]);return{a:p,b:q}})})};
 // Direction et départ du i-ième mur du module, puis l'emprise d'une ouverture : quatre coins.
 const axe=(i,N=bati.ici)=>{if(i>=N.n){const z=N.Z.find(z=>z.i===i),q=z.coins;return[...z.u,...q[0]]}const c=N.contour,m=N.n,j=(i+1)%m,l=Math.hypot(c[j*2]-c[i*2],c[j*2+1]-c[i*2+1]);return[(c[j*2]-c[i*2])/l,(c[j*2+1]-c[i*2+1])/l,c[i*2],c[i*2+1]]};
 const trouee=(b,e,N=bati.ici)=>{const[ux,uy,x0,y0]=axe(b.i,N),t=b.c!=null?N.Z[b.c].e:e,p=(s,d)=>[x0+ux*s-uy*d,y0+uy*s+ux*d];return[p(b.a,-.2),p(b.a+b.l,-.2),p(b.a+b.l,t+.2),p(b.a,t+.2)]};
+// ── Ruban ── Deux points du plan et la distance de l'un à l'autre : on les touche, ou l'on glisse du premier au second. Ils s'accrochent aux coins, aux bords des
+// ouvertures, aux colonnes et aux faces des murs, à leur vraie épaisseur. Tant qu'il sert, rien d'autre ne se touche sur le plan.
+let ruban=null;
+function sortirRuban(oui){fermerClavier();ruban=oui?{}:null;dessiner();statut()}
+function reperesRuban(){
+ const N=bati.ici,e=epDe(etat.niv),points=[],lignes=[],bord=q=>q.forEach((a,i)=>{points.push(a);lignes.push([a,q[(i+1)%q.length]])}),boite=b=>bord([[b.x0,b.y0],[b.x1,b.y0],[b.x1,b.y1],[b.x0,b.y1]]),C=polyDe(etat.niv);
+ bord(C);bord(D.decaler(C,e));for(const z of bati.Z)if(z.ok){bord(z.coins);for(const c of z.colonnes||[])points.push([z.x0+z.u[0]*c.s,z.y0+z.u[1]*c.s])}
+ for(const b of[...bati.baies,...bati.portes]){if(b.hors)continue;const[ux,uy,x0,y0]=axe(b.i),t=b.c!=null?bati.Z[b.c].e:e;for(const s of[b.a,b.a+b.l])for(const v of[0,t])points.push([x0+ux*s-uy*v,y0+uy*s+ux*v])}
+ if(N.esc)boite(N.esc.emprise);for(const b of N.venu?.trous||[])boite(b);return{points,lignes}}
+const auRuban=(e,depuis)=>Ruban.accrocher(enPouces(point(e)),{...(ruban.R||=reperesRuban()),r:(e.pointerType==='mouse'?10:18)/G.z,depuis}).p;
+function ditRuban(){const{a,b}=ruban||{};if(!b)return a?'Touchez le second point.':'Touchez deux points : un coin, un mur, une ouverture.';const r=v=>D.pieds(Math.round(Math.abs(v)*16)/16),x=b[0]-a[0],y=b[1]-a[1];
+ return insecable(r(Math.hypot(x,y))+(Math.min(Math.abs(x),Math.abs(y))>.5?` en biais : ${r(x)} sur ${r(y)}.`:' entre les deux points.'))}
+function tracerRuban(){
+ svg.querySelector('g.metre')?.remove();if(!ruban||!etat.forme||!bati||fautes.length)return;if(ruban.niv!==etat.niv||ruban.bati!==bati)ruban={niv:etat.niv,bati};
+ const{a,b}=ruban;if(!a)return;const g=el('g',{class:'metre'}),P=p=>[G.X(p[0]),G.Y(p[1])],p=P(a),trait=(u,v)=>g.append(el('line',{x1:u[0],y1:u[1],x2:v[0],y2:v[1]})),point_=q=>g.append(el('circle',{cx:q[0],cy:q[1],r:4.5}));
+ if(b){const q=P(b),l=Math.hypot(q[0]-p[0],q[1]-p[1])||1,n=[-(q[1]-p[1])/l,(q[0]-p[0])/l],t=D.plan(Math.round(Ruban.long(a,b)*16)/16),L=t.length*8.2+14,w=svg.clientWidth,h=svg.clientHeight,plat=Math.abs(n[1])*L+Math.abs(n[0])*26,d=l>plat+26?0:(Math.abs(n[0])*L+Math.abs(n[1])*26)/2+9,c=n[1]>0||Math.abs(n[1])<.01&&n[0]<0?-1:1;
+  trait(p,q);for(const u of[p,q])trait([u[0]-n[0]*9,u[1]-n[1]*9],[u[0]+n[0]*9,u[1]+n[1]*9]);
+  const x=borne((p[0]+q[0])/2+n[0]*d*c,L/2+4,w-L/2-4),y=borne((p[1]+q[1])/2+n[1]*d*c,17,h-17);g.append(el('rect',{x:x-L/2,y:y-13,width:L,height:26,rx:5}),el('text',{x,y:y+6,'text-anchor':'middle'},t))}
+ point_(p);if(b)point_(P(b));svg.append(g)}
+{const pret=()=>ruban&&etat.forme&&bati&&!fautes.length,voir_=()=>{tracerRuban();statut()};
+ svg.addEventListener('pointerdown',e=>{if(!pret())return;e.preventDefault();e.stopImmediatePropagation();if(e.button||ruban.id!=null)return;tracerRuban();svg.setPointerCapture(e.pointerId);ruban.id=e.pointerId;ruban.p=point(e);
+  ruban.suite=!!ruban.a&&!ruban.b;if(ruban.suite)ruban.b=auRuban(e,ruban.a);else{ruban.a=auRuban(e);ruban.b=null}voir_()},true);
+ svg.addEventListener('pointermove',e=>{if(!pret())return;e.stopImmediatePropagation();if(ruban.id!==e.pointerId)return;const p=point(e);if(!ruban.b&&Math.hypot(p[0]-ruban.p[0],p[1]-ruban.p[1])<8)return;ruban.b=auRuban(e,ruban.a);voir_()},true);
+ for(const n of['pointerup','pointercancel'])svg.addEventListener(n,e=>{if(!pret())return;e.stopImmediatePropagation();if(ruban.id===e.pointerId){ruban.id=null;if(ruban.b&&Ruban.long(ruban.a,ruban.b)<.5)ruban.b=null;voir_()}},true);
+ svg.addEventListener('click',e=>{if(pret()){e.preventDefault();e.stopImmediatePropagation()}},true)}
 // ── Ce qui se tire ── Des points aux coins du contour, et une poignée à deux pointes sur ce qu'on a choisi, tournée dans le sens où elle se tire.
 const tendu=(x,y)=>Math.abs(x)>4*Math.abs(y)?'ns-resize':Math.abs(y)>4*Math.abs(x)?'ew-resize':'move';
 function coins(r){const n=r.pts.length,E=G.E,l=E.map((p,i)=>Math.hypot(E[(i+1)%n][0]-p[0],E[(i+1)%n][1]-p[1]));
@@ -536,20 +588,20 @@ function coins(r){const n=r.pts.length,E=G.E,l=E.map((p,i)=>Math.hypot(E[(i+1)%n
 function poignee(p,u,d,zone=22){const g=el('g',{class:'poignee',style:'cursor:'+tendu(u[1],u[0])}),a=(s,t=0)=>(p[0]+u[0]*s-u[1]*t).toFixed(1)+' '+(p[1]+u[1]*s+u[0]*t).toFixed(1);
  // Seul le rond invisible, posé par-dessus, se touche : la lettre du mur reste le seul groupe qui porte son numéro.
  g.append(el('circle',{class:'rond',cx:p[0],cy:p[1],r:11}),el('path',{d:`M${a(-7)}L${a(7)}`+[1,-1].map(s=>`M${a(3.4*s,3.4)}L${a(7*s)}L${a(3.4*s,-3.4)}`).join('')}),el('circle',{class:'zone',cx:p[0],cy:p[1],r:zone,...d}));svg.append(g)}
-// Le mur du contour choisi se tire par le milieu, à l'écart de ses ouvertures. Un mur intérieur qu'on vient de toucher se déplace par le milieu et s'étire par
+// Le mur du contour choisi se tire par le milieu, à l'écart de ses ouvertures : ce qui se touche de la poignée s'arrête à leur bord. Un mur intérieur qu'on vient de toucher se déplace par le milieu et s'étire par
 // ses bouts ; celui qu'on vient de tracer n'a pas de poignée, pour qu'on puisse partir de lui.
 function poignees(m,pt){
- if(pose||etire?.b)return;const e=G.ep/G.z;
+ if(pose||etire?.b||terElue())return;const e=G.ep/G.z;
  if(m==='contour'){const i=bati.ici.rang[etat.mur];if(i==null||baieElue()||etire?.d.coin!=null)return;const[ux,uy,x0,y0]=axe(i),L=bati.ici.long(i),O=bati.baies.filter(b=>b.i===i&&!b.hors).sort((a,b)=>a.a-b.a),J=[];let g=0;for(const b of[...O,{a:L,l:0}]){J.push([g,b.a]);g=b.a+b.l}
-  const s=J.map(([a,b])=>{const r=Math.min((b-a)/2,13/G.z),s=borne(L/2,a+r,b-r);return{s,c:Math.abs(s-L/2)+((b-a)*G.z<24?1e4-(b-a):0)}}).reduce((a,b)=>b.c<a.c?b:a).s;
-  return poignee(pt([x0+ux*s-uy*e/2,y0+uy*s+ux*e/2]),[uy,ux],{'data-mur':etat.mur,'data-tenue':1})}
+  const{s,d}=J.map(([a,b])=>{const r=Math.min((b-a)/2,13/G.z),s=borne(L/2,a+r,b-r);return{s,d:Math.min(s-a,b-s)*G.z,c:Math.abs(s-L/2)+((b-a)*G.z<24?1e4-(b-a):0)}}).reduce((a,b)=>b.c<a.c?b:a);
+  return poignee(pt([x0+ux*s-uy*e/2,y0+uy*s+ux*e/2]),[uy,ux],{'data-mur':etat.mur,'data-tenue':1},borne(d,9,22))}
  const k_=etat.mur-bati.n,z=m==='cloisons'&&manie===k_&&!elue()?bati.Z[k_]:null;if(!z?.ok)return;const l=z.L*G.z,P=s=>pt([z.x0+z.u[0]*s,z.y0+z.u[1]*s]),u=[z.u[0],-z.u[1]],n=[z.m[0],-z.m[1]];
  // Le milieu, ou la place libre de porte la plus proche de lui.
  const O=bati.portes.filter(b=>b.c===k_&&!b.hors),s=[.5,.42,.58,.34,.66].map(f=>f*z.L).find(s=>O.every(b=>s<b.a-10/G.z||s>b.a+b.l+10/G.z))??z.L/2;
  if(l>=78){poignee(P(0),u,{'data-cl':k_,'data-prend':0},20);poignee(P(z.L),u,{'data-cl':k_,'data-prend':1},20)}poignee(P(s),n,{'data-cl':k_,'data-prend':'m'},l<78?22:20)}
 function pastille(g,cx,cy,l,vise,R=15){const p=el('g',{class:vise?'lettre vise':'lettre'});p.append(el('rect',{x:cx-R,y:cy-R,width:2*R,height:2*R}),el('text',{x:cx,y:cy+R*.42,'text-anchor':'middle',style:`font-size:${R*1.2}px`},l));g.append(p)}
 const point=e=>{const b=svg.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]},trace=()=>svg.dataset.geste==='tracer';
-svg.addEventListener('pointerdown',e=>{if(pince.plan||!trace()||e.button||etat.forme&&fautes.length||!pose&&etat.forme&&e.target.closest('[data-porte]:not([data-champ]),[data-prend]'))return;e.preventDefault();svg.setPointerCapture(e.pointerId);actif=e.pointerId;appui={p:point(e),l:e.target.matches('line.prise'),c:e.target.closest('[data-porte],[data-baie],[data-cl],[data-mur]')?.dataset,q:e.target.closest('.charge')?.charge};if(etat.forme)traits=[];traits.push([point(e)]);ouvert=null;dessiner()});
+svg.addEventListener('pointerdown',e=>{if(pince.plan||!trace()||e.button||etat.forme&&fautes.length||!pose&&etat.forme&&e.target.closest('[data-porte]:not([data-champ]),[data-prend]'))return;e.preventDefault();svg.setPointerCapture(e.pointerId);actif=e.pointerId;appui={p:point(e),l:e.target.matches('line.prise'),c:e.target.closest('[data-porte],[data-baie],[data-cl],[data-mur],[data-ter]')?.dataset,q:e.target.closest('.charge')?.charge};if(etat.forme)traits=[];traits.push([point(e)]);ouvert=null;dessiner()});
 svg.addEventListener('pointermove',e=>{if(e.pointerId!==actif)return;const t=traits[traits.length-1];for(const c of(e.getCoalescedEvents?.()||[]).concat(e))t.push(point(c));demande||=requestAnimationFrame(()=>{demande=0;dessiner()})});
 let demande=0;
 const lacher=e=>{if(e.pointerId!==actif)return;actif=null;
@@ -683,7 +735,7 @@ function poserEtirer(t,bon){
 let pas=[0,0,0],regard=0,main_=false;const grandEcran=matchMedia('(min-width:960px)');
 const niveauVu=()=>etat.cad===1&&visite?niveauVisite():etat.cad===1||etat.niv!==SS?etat.niv:0,siteVu=()=>etat.cad===1?regard:etat.cad===2?1.18:etat.site;
 // L'œil et les axes de l'image comme le moteur les place, avant tout déplacement.
-function camera(){const b=scene.getBoundingClientRect();F(mem.i,90).set(bati.infos);x.c_vue(mem.v,b.width,b.height,0,1,mem.i,90,etat.j,etat.h,etat.cad,niveauVu(),etat.tour,siteVu(),1,0,0);const f=[...F(mem.v+16,12)];return{o:f.slice(0,3),d:f.slice(3,6),h:f.slice(6,9),a:f.slice(9,12),l:b.width,t:b.height}}
+function camera(){const b=scene.getBoundingClientRect();F(mem.i,97).set(bati.infos);x.c_vue(mem.v,b.width,b.height,0,1,mem.i,97,etat.j,etat.h,etat.cad,niveauVu(),etat.tour,siteVu(),1,0,0);const f=[...F(mem.v+16,12)];return{o:f.slice(0,3),d:f.slice(3,6),h:f.slice(6,9),a:f.slice(9,12),l:b.width,t:b.height}}
 // Le point saisi suit le doigt : dans le plan de l'image dehors, à plat vu de dessus. En visite, on marche ; `geste` retient ce qui est déjà fait.
 function deplacer(de,dx,dy,geste){if(!bati)return;
  if(etat.cad===1){const g=geste||{},a=dx-(g.dx||0),b=dy-(g.dy||0),e=230/scene.clientWidth;g.dx=dx;g.dy=dy;marcher(b*e*1.6,-a*e);return}
@@ -706,10 +758,14 @@ function monde(){
    ...N.c.noms.map((l,i)=>{const[ux,uy,x0,y0]=axe(i,N),e=epDe(k),d=N.existants[l]?-e:0;return{o:[x0-uy*d,y0+ux*d],u:[ux,uy],l:N.L[i],e,contour:!N.existants[l],portes:k||N.existants[l]?[]:passe(N.baies.filter(b=>b.i===i))}}),
    ...N.Z.filter(z=>z.ok).flatMap(z=>{const[ux,uy,x0,y0]=axe(z.i,N),m={u:[ux,uy],e:z.e};return z.poutre?z.colonnes.map(({s})=>({...m,o:[x0+ux*(s-2.75),y0+uy*(s-2.75)],l:5.5,portes:[]})):[{...m,o:[x0,y0],l:z.L,portes:passe(N.portes.filter(b=>b.i===z.i))}]})]}}
  for(const k of bati.ordre){const E=bati.niv[k].esc,K=dessus(k);if(E&&K!=null)niv[k].esc=niv[K].venu={k,K,z:niv[k].z,h:E.h,r:E.r,giron:E.giron,large:E.large,zPalier:E.zPalier,palier:E.palier,volees:E.volees,trous:E.trous}}
- const M=Visite.monde(niv,bati.infos[3]);monde_={cle:bati.cle,M};return M}
+ const M=Visite.monde(niv,bati.infos[3],bati.ter.filter(T=>T.batie&&!T.k).map(T=>({o:[T.ox,T.oy],u:[T.ux,T.uy],a:T.a,b:T.b,prof:T.prof,z:T.dessus,esc:T.esc&&{cote:T.esc.cote,coins:T.esc.coins}})));monde_={cle:bati.cle,M};return M}
 const niveauVisite=()=>{const E=visite.esc;return E?visite.z-E.z<E.h/2?E.k:E.K:visite.k},auDehors=()=>!!visite&&Visite.dehors(monde(),visite);
 // Le visiteur arrive : dans le niveau affiché, ou par dehors. Une maison qui change sous ses pieds le garde où il est, hors des murs.
-function visiter(k=etat.niv){const M=monde(),v=k==='dehors'?Visite.arriver(M):Visite.entrer(M,k,[bati.infos[9+6*k],bati.infos[10+6*k]]);visite={...v,cle:bati.cle};etat.tour=v.tour;regard=k==='dehors'?-.06:.06;but=null;elan=0;gain_=jourDe();sale=true;if(k!=='dehors')aller(k);else if(etat.niv)aller(0);lieux()}
+// Au rez-de-chaussée, on entre par la porte d'entrée, et jamais dans la pièce où s'ouvre une porte de garage.
+function seuil(M,k){if(k)return null;const N=bati.niv[0],au=(b,t)=>{const[ux,uy,x0,y0]=axe(b.i,N),s=b.a+b.l/2;return[x0+ux*s-uy*t,y0+uy*s+ux*t]},B=N.baies.filter(b=>!b.hors&&!b.bas),G=B.filter(b=>b.t==='garage').map(b=>au(b,40));
+ const voit=(p,q)=>{const d=[q[0]-p[0],q[1]-p[1]],l=Math.hypot(...d)||1;return Visite.libre(M,0,p[0],p[1],d[0]/l,d[1]/l,l)>=l-4};
+ return B.filter(b=>b.t!=='garage').map(b=>({b,p:au(b,44)})).filter(({p})=>!G.some(g=>voit(p,g))).sort((a,b)=>(a.b.l>60)-(b.b.l>60)||a.p[1]-b.p[1])[0]?.p}
+function visiter(k=etat.niv){const M=monde(),v=k==='dehors'?Visite.arriver(M):Visite.entrer(M,k,seuil(M,k)||[bati.infos[9+6*k],bati.infos[10+6*k]]);visite={...v,cle:bati.cle};etat.tour=v.tour;regard=k==='dehors'?-.06:.06;but=null;elan=0;gain_=jourDe();sale=true;if(k!=='dehors')aller(k);else if(etat.niv)aller(0);lieux()}
 // Dans un cadre tout en hauteur, l'angle se resserre : sans cela, le plafond et le plancher s'étirent.
 const loupeVisite=()=>{const r=scene.clientWidth/Math.max(1,scene.clientHeight);return Math.max(1,Math.sqrt(Math.min(r>1?.74:.74/r,1.15/r)/.85))};
 // Place l'œil avant chaque image.
@@ -787,11 +843,12 @@ for(const n of['plan','vue']){
  v.addEventListener('touchstart',e=>{if(e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false});
  v.addEventListener('wheel',e=>{if(n==='vue'&&etat.cad===1&&(grandEcran.matches||plein())){e.preventDefault();elan=borne(elan-e.deltaY*.28,-140,140);but=null;return}if(!e.ctrlKey&&!e.metaKey&&!(n==='vue'&&grandEcran.matches)||n==='plan'&&!etat.forme&&!photo_())return;e.preventDefault();zoomer(n,Math.exp(-borne(e.deltaY,-60,60)*.011),lieu(e))},{passive:false});
  v.addEventListener('dblclick',e=>{if(n==='vue'&&etat.cad===1||e.target.closest('button,[data-mur],[data-cl],[data-esc],[data-ejauge],[data-porte],[data-baie]')||n==='plan'&&(!etat.forme||trace()||vise_))return;loupes[n].k>1?cadrer(n):zoomer(n,2.5,lieu(e))});
- $('z-'+n).onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.z==='p'){agrandir(!plein());return}if(b.dataset.z==='m'){main_=!main_;b.setAttribute('aria-pressed',main_);scene.classList.toggle('deplacer',main_);if(x)dire3D();return}b.dataset.z==='0'?cadrer(n):zoomer(n,b.dataset.z==='+'?1.5:1/1.5)};
+ $('z-'+n).onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.z==='r'){sortirRuban(!ruban);return}if(b.dataset.z==='p'){agrandir(!plein());return}if(b.dataset.z==='m'){main_=!main_;b.setAttribute('aria-pressed',main_);scene.classList.toggle('deplacer',main_);if(x)dire3D();return}b.dataset.z==='0'?cadrer(n):zoomer(n,b.dataset.z==='+'?1.5:1/1.5)};
 }
 // Ce qu'on touche sur le plan : une lettre ou un mur ouvre sa cote, une porte ou une fenêtre sa carte, un numéro choisit le mur intérieur, une
 // distance s'édite.
 function toucher(d){
+ if(d.ter!=null)return d.champ?clavier({ter:+d.ter,champ:d.champ,vu:1}):choisirTer(+d.ter);if(d.mur!=null||d.cl!=null)ter_=null;
  if(d.baie!=null)return d.champ?clavier({baie:+d.baie,champ:d.champ,carte:1}):carteBaie(+d.baie);
  if(d.porte!=null)return d.champ?clavier({cl:+d.c,porte:+d.porte,champ:d.champ,carte:1}):carte(+d.c,+d.porte);
  if(d.ejauge)return clavier({esc:1,axe:d.ejauge,s:+d.s});
@@ -804,7 +861,7 @@ function toucher(d){
 function essayer(forcer){
  if(!traits.length){ouvert=null;dessiner();statut();return}
  const r=D.redresser(traits.flat(),forcer);
- if(r.ferme){const i=D.avale(traits.flat(),r.pts);tenirPhoto(r.pts);adopter(D.forme(r.pts));if(i>=0)annoncer(`Le mur ${D.lettre(i)} semblait avoir un petit décroché : il a été redressé. Pour l’ajouter, allez à « Forme du mur », dans la fiche du mur ${D.lettre(i)}.`,'Y aller',()=>{fermerClavier();etat.mur=i;fiche();dessiner();$('s-murs').scrollIntoView({behavior:'smooth'})})}else{ouvert=r.pts.length>1?r.pts:null;if(!ouvert)traits=[];dessiner();statut();
+ if(r.ferme){const i=D.avale(traits.flat(),r.pts);tenirPhoto(r.pts);adopter(D.forme(r.pts));if(i>=0)annoncer(`Le mur ${D.lettre(i)} semblait avoir un petit décroché : il a été redressé. Pour l’ajouter, allez à « Forme du mur », dans la fiche du mur ${D.lettre(i)}.`,'Y aller',()=>{fermerClavier();etat.mur=i;fiche();dessiner();Barre.mener($('m-titre').parentNode)})}else{ouvert=r.pts.length>1?r.pts:null;if(!ouvert)traits=[];dessiner();statut();
   if(forcer)$('stat').textContent='La forme n’est pas reconnue : il faut au moins trois murs qui ne se croisent pas.'}
 }
 const vider=()=>etat.niveaux=etat.niveaux.map(q=>({...niveauVide(),H:q.H}));
@@ -820,7 +877,7 @@ $('outils').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=
  else if(a==='annuler'){traits.pop();essayer(false)}else if(a==='fermer')essayer(true);
  else if(a==='modele')adopter(D.forme(MODELES[b.dataset.n].map(p=>[p[0]*60,p[1]*60])));
  else if(a==='retour'){JSON.parse(ancien).forEach((v,i)=>etat[DESSIN[i]]=v);ancien=null;traits=[];ouvert=null;calculer();memoriser()}};
-svg.addEventListener('click',e=>{if(trace()||performance.now()-muet<350)return;if(vise_)return toucherPhoto(point(e));const q=e.target.closest('.charge')?.charge;if(q)return choisirCharge(q);if(charge_)choisirCharge();const f=e.target.closest('[data-ferme]');if(f){modele_=modele_===f.dataset.ferme?null:f.dataset.ferme;dessiner();statut();return}const m=e.target.closest('[data-porte],[data-baie],[data-mur],[data-cl],[data-ejauge],[data-monte]');if(m&&etat.forme)toucher(m.dataset);else if(baieElue()){fermerClavier();statut()}});
+svg.addEventListener('click',e=>{if(trace()||performance.now()-muet<350)return;if(vise_)return toucherPhoto(point(e));const q=e.target.closest('.charge')?.charge;if(q)return choisirCharge(q);if(charge_)choisirCharge();const f=e.target.closest('[data-ferme]');if(f){modele_=modele_===f.dataset.ferme?null:f.dataset.ferme;dessiner();statut();return}const m=e.target.closest('[data-porte],[data-baie],[data-mur],[data-cl],[data-ejauge],[data-monte],[data-ter]');if(m&&etat.forme)toucher(m.dataset);else if(baieElue()){fermerClavier();statut()}});
 
 // ── Photo d'un plan ── Sous le dessin, une photo par niveau : on trace par-dessus. `de` : des points de la photo ; `i` : les coins du contour qui
 // leur correspondent, sur `n` ; `M` : sa place en pouces, la dernière connue ; `T` : sa place à l'écran. Elle reste sur l'appareil, avec son plan.
@@ -908,6 +965,9 @@ function viser(c){
  if(c.baie!=null){const b=bati.baies[c.baie];return{v:c.champ==='h'?b.tete-b.bas:b[c.champ],nom:D.lettre(b.m),pouces:c.champ!=='a',titre:`${nomBaie(b)} du mur ${D.lettre(b.m)}, ${MESURES[c.champ]}`}}
  if(c.esc){const o=bati.ici.esc.dist.find(o=>o.axe===c.axe&&o.s===c.s);return{v:Math.max(0,o.v),nom:'E',titre:`Escalier, distance libre jusqu’${/^\d/.test(o.nom)?'au mur ':'à '}${o.nom}`}}
  if(c.haut){const M=bati.tous[etat.mur];return{v:actuel(M)[c.haut],nom:M.nom,titre:`${M.z?'Mur intérieur':'Mur'} ${M.nom}, ${{g:Hauteurs.plat(actuel(M))?'hauteur':'hauteur à gauche',d:'hauteur à droite',c:'hauteur au sommet',s:'distance du bout gauche au sommet'}[c.haut]}`}}
+ if(c.joint!=null){const M=bati.tous[etat.mur],S=sectionsDe(M).sections;return{v:jointsDe(M)[c.joint],nom:M.nom,titre:`Joint ${S[c.joint].nom} et ${S[c.joint+1].nom}, distance du ${M.z?'bout '+boutGauche(M.z):'coin gauche'}`}}
+ if(c.camion)return{v:etat.bat[c.camion],nom:c.camion==='long'?'L':'H',titre:`Section de mur, ${c.camion==='long'?'longueur':'hauteur'} au plus`};
+ if(c.ter!=null){const T=bati.ici.T[c.ter];return{v:Math.max(0,valeurTer(T,c.champ)),nom:T.no,pouces:c.champ==='bas',titre:`${T.nom} ${T.no}, ${c.champ==='le'?'largeur de l’escalier':c.champ==='pe'?dOuEsc(T):MESURES_TER[c.champ]}`}}
  if(c.H)return{v:hautMur(etat.niv),nom:'H',titre:`Hauteur des murs${a_(', '+NIVEAU[etat.niv])}, du plancher au dessus de la sablière`};
  const z=bati.Z[c.cl],nom=String(c.cl+1);
  if(c.porte!=null){const p=porteDe(c.cl,c.porte),bout=c.champ==='a'||c.champ==='z';return{v:Math.max(0,c.champ==='h'?p.tete-p.bas:c.champ==='z'?z.L-p.a-p.l:p[c.champ]),nom,pouces:!bout,titre:`${sansPorte(p)?'Ouverture':'Porte'} du mur ${nom}, ${!bout?MESURES[c.champ]:c.carte?'distance '+versBout(z,c.champ==='a'?0:1):`distance du bout ${boutGauche(z)}`}`}}
@@ -918,12 +978,12 @@ function viser(c){
 // Sur un écran large, le dessin et le clavier ont chacun leur colonne : rien à cacher, rien à faire défiler.
 const large=matchMedia('(min-width:960px)');
 const boutGauche=z=>z.u[0]>.5?'gauche':'du bas';
-function clavier(c,suite){
+function clavier(c,suite){ruban=null;
  if(cible){const avant=JSON.stringify(cible);valider();cible=null;if(avant!==JSON.stringify(c)){calculer();memoriser();geste++}}
  if(!suite)passes.clear();
  cible=c;$('carte').hidden=true;pose=null;choisie=!c.carte?null:c.baie!=null?{baie:c.baie}:{c:c.cl,j:c.porte};const mur=c.cote!=null,recul=c.recul!=null,o=viser(c),t=D.decouper(o.v);if(mur||recul||c.champ==='d'||c.esc)loupes.plan={k:1,x:0,y:0};
  k=o.pouces?{pi:'0',po:String(t.pi*12+t.po),fr:t.fr,act:'po',frais:true,touche:false,pouces:true}:{pi:String(t.pi),po:String(t.po),fr:t.fr,act:'pi',frais:true,touche:false};
- k.sens=o.sens||1;if(mur||recul)etat.mur=c.cote??c.recul;const plan=mur||recul||c.champ==='d'||!!c.esc||!!c.carte;
+ k.sens=o.sens||1;if(mur||recul){etat.mur=c.cote??c.recul;ter_=null}const plan=mur||recul||c.champ==='d'||!!c.esc||!!c.carte||!!c.vu;
  const etait=document.body.dataset.clavier!=null;$('clavier').hidden=false;$('k-titre').textContent=o.titre||'';$('k-titre').hidden=mur;$('k-angles').hidden=!(mur&&oblique(c.cote));$('k-recul').hidden=!recul;if(recul)choixRecul(c.recul);
  if(plan){if(!large.matches){if(!etait)monterAuPlan();document.body.style.setProperty('--k',$('clavier').offsetHeight+'px');document.body.dataset.clavier=''}onglet('plan')}
  $('k-lettre').textContent=o.nom;$('k-lettre').classList.toggle('bleue',c.cl!=null||!!c.esc||!!c.haut&&!!bati.tous[etat.mur].z);$('clavier').setAttribute('aria-label',mur?'Cote du mur '+o.nom:o.titre);
@@ -944,16 +1004,19 @@ function suivante(){if(cible?.cote==null)return null;const f={...etat.forme,v:et
  for(let i=1;i<n;i++){const j=(cible.cote+i)%n;if(r.etat[j]==='est'&&!passes.has(j))return j}return null}
 function chiffre(c){k.touche=true;if(k.act==='fr'){k.act='po';k.frais=true}if(k.frais){k[k.act]='';if(k.act==='pi'){k.po='';k.fr=0}else if(k.pouces||cible.champ==='l'&&+k.pi===0)k.fr=0;k.frais=false}
  if(k[k.act].length<(k.act==='pi'||k.pouces?3:2))k[k.act]=(k[k.act]+c).replace(/^0+(?=\d)/,'');affiche()}
-function choisir(a){k.act=a;k.frais=true;affiche()}
+function choisir(a){k.act=a;k.frais=true;k.suite=k.pied=null;affiche()}
 function valider(){
  if(!cible||!k.touche)return;const v=saisie(),c=cible;
  if(c.cote!=null){if(v>0){etat.forme.v[c.cote]=v;coteChangee=true}return}
  if(c.recul!=null){reculer(etat.niv,c.recul,v*k.sens);return}
  if(c.haut){if(v>=(c.haut==='s'?1:Hauteurs.MIN))hausser(p=>Hauteurs.plat(p)?{g:v}:{g:p.g,d:p.d,...(p.s?{s:p.s,c:p.c}:{}),[c.haut]:v});return}
+ if(c.joint!=null){deplacerJoint(c.joint,v);return}
+ if(c.camion){const[a,b]=Sections.BORNES[c.camion];if(v>=a&&v<=b)etat.bat={...etat.bat,[c.camion]:v};else annoncer(`Une section a de ${D.pieds(a)} à ${D.pieds(b)} de ${c.camion==='long'?'long':'haut'} : rien n’a changé.`);return}
+ if(c.ter!=null){let bon;changerTer(c.ter,q=>bon=Terrasses.saisir(q,c.champ,v));if(!bon){const[a,b]=Terrasses.BORNES[c.champ];annoncer(`Rien n’a changé : cette mesure va de ${D.pieds(Math.max(0,a))} à ${D.pieds(b)}.`)}return}
  if(c.H){if(v>=48&&v<=288)poser(etat.niv,{H:+(Object.keys(POTEAU).find(h=>Math.abs(POTEAU[h]+4.5-v)<.05)||v)});return}
  if(c.esc){poser(etat.niv,{esc:{...ici().esc,p:partDe(bati.ici.esc.c),[c.axe]:{s:c.s,d:v},auto:0}});return}
  if((c.baie!=null||c.porte!=null)&&k.pouces)douter(c,v);
- if(c.baie!=null){const o=bati.baies[c.baie],q=mesurer(o,c.champ,v);if(q){manuel();poser(etat.niv,{baies:ici().baies.map((b,i)=>i===c.baie?{...sure(b),...q}:b)})}return}
+ if(c.baie!=null){const o=bati.baies[c.baie],q=mesurer(o,c.champ,v);if(q){if(c.champ==='l'&&!o.hors)glisserBaie(o,q);manuel();poser(etat.niv,{baies:ici().baies.map((b,i)=>i===c.baie?{...sure(b),...q}:b)})}return}
  if(c.porte!=null){reglerPorte(c.cl,c.porte,c.champ,v);return}
  if(c.champ==='o'){if(v>=24&&v<=360)changer(c.cl,q=>q.pt=Poutres.lire({...Poutres.lire(q.pt),o:v}));return}
  changer(c.cl,q=>{if(c.champ==='l'){if(v>=12)q.l=v}else{q.d=v;q.s=c.s}});
@@ -962,6 +1025,10 @@ function valider(){
 function douter(c,v){if(!['l','h'].includes(c.champ)||v!==Math.round(v)||v<3||v>20)return;const n=etat.niv;
  annoncer(`${v} po de ${c.champ==='l'?'large':'haut'}${v<12?' : trop peu, rien n’a changé':''}. Vouliez-vous dire ${v} pi ?`,`Mettre ${v} pi`,()=>{if(etat.niv!==n||!(c.baie!=null?bati.baies[c.baie]:porteDe(c.cl,c.porte)))return;
   if(c.porte!=null)reglerPorte(c.cl,c.porte,c.champ,v*12);else{const q=mesurer(bati.baies[c.baie],c.champ,v*12);if(q){manuel();poser(n,{baies:ici().baies.map((b,i)=>i===c.baie?{...sure(b),...q}:b)})}}calculer();memoriser()})}
+// Une ouverture du contour qui s'élargit garde son bord gauche. Si elle n'y tient plus, elle glisse juste assez, et la page le dit.
+function glisserBaie(o,q){
+ const L=bati.baies.filter(b=>b.i===o.i).map(b=>b===o?{...b,l:q.l}:{...b}),n=bati.baies.filter(b=>b.i===o.i).indexOf(o);verifier(L,...bati.plages[o.i],etat.niv!==SS);if(!L[n].hors)return;
+ const s=jambage(q.l,etat.niv!==SS)-3,P=places(o.i,q.l+2*s,o).map(([a,b])=>[a+s,b+s]);if(!P.length)return;q.a=proche(P,Math.round(o.a+(o.l-q.l)/2));annoncer(`${nomBaie(o)} de ${D.pieds(q.l)} : elle ne tenait plus à sa place. Elle est maintenant à ${D.pieds(q.a)} du coin gauche.`)}
 // Ce que change une mesure d'ouverture, ou rien si elle n'a pas de sens. Une fenêtre garde son linteau quand sa hauteur change,
 // et sa hauteur quand son appui bouge ; une porte part toujours du plancher.
 function mesurer(o,champ,v){
@@ -983,16 +1050,36 @@ function touche(t){
   return j!=null?clavier({cote:j},true):c.carte?rouvrir(c):fermerClavier()}
 }
 function fermerClavier(){if(cible){valider();cible=null;calculer();memoriser();geste++}choisie=pose=null;if(avantCarte){loupes.plan=avantCarte;avantCarte=null}delete document.body.dataset.clavier;$('clavier').hidden=$('carte').hidden=true;if(etat.forme&&resolu)cotes();if(revenirA){scrollTo({top:revenirA});revenirA=0}dessiner()}
-$('k-touches').onclick=e=>{const b=e.target.closest('button');if(b)touche(b.dataset.k||b.textContent)};
-$('k-fractions').onclick=e=>{const b=e.target.closest('button');if(b){k.fr=+b.dataset.f;k.touche=true;affiche()}};
+$('k-touches').onclick=e=>{const b=e.target.closest('button');k.suite=k.pied=null;if(b)touche(b.dataset.k||b.textContent)};
+$('k-fractions').onclick=e=>{const b=e.target.closest('button');if(b){k.fr=+b.dataset.f;k.suite=null;k.touche=true;affiche()}};
 for(const b of document.querySelectorAll('.case'))b.onclick=()=>choisir(b.dataset.c);
 // Le clavier ouvert depuis la carte d'une porte y revient.
 const rouvrir=c=>c.baie!=null?carteBaie(c.baie):carte(c.cl,c.porte);
 const quitter=()=>{const c=cible;fermerClavier();if(c?.carte)rouvrir(c)};
 $('k-fermer').onclick=quitter;
 $('k-angles').onclick=e=>{const b=e.target.closest('button');if(!b||cible?.cote==null)return;const i=cible.cote,a=D.angles(etat.forme).slice(),t=b.dataset.a?+b.dataset.a:borne(Math.round(angleDe(i))+ +b.dataset.g,1,89);a[i]=D.incliner(a[i],t);if(k.touche&&saisie()>0)etat.forme.v[i]=saisie();etat.forme={...etat.forme,a};const c=cible;cible=null;calculer();memoriser();clavier(c,true)};
-addEventListener('keydown',e=>{if(e.key==='Escape'&&etire?.bouge){muet=performance.now();laisserEtirer();return}if(e.key==='Escape'&&(!$('carte').hidden||pose)){fermerClavier();statut();return}if($('clavier').hidden||e.ctrlKey||e.metaKey)return;
- const t=/^\d$/.test(e.key)?e.key:{Backspace:'efface',Enter:'suite',Tab:'pipo',Delete:'vider'}[e.key];if(e.key==='Escape'){quitter();return}if(t){e.preventDefault();touche(t)}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&ruban){sortirRuban(false);return}if(e.key==='Escape'&&etire?.bouge){muet=performance.now();laisserEtirer();return}if(e.key==='Escape'&&(!$('carte').hidden||pose)){fermerClavier();statut();return}if($('clavier').hidden||e.ctrlKey||e.metaKey)return;
+ // Échap ferme sans rien garder de ce qui vient d'être tapé. Dans un champ de texte, les chiffres vont au champ.
+ if(e.key==='Escape'){k.touche=false;quitter();return}if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='range')return;
+ if(ecrire_(e.key)){e.preventDefault();affiche();return}const t=/^\d$/.test(e.key)?e.key:{Backspace:'efface',Enter:'suite',Tab:'pipo',Delete:'vider'}[e.key];if(t){e.preventDefault();touche(t)}});
+// Au clavier de l'ordinateur, une cote s'écrit comme sur un plan : 12'6, 12-6 1/2, 12 pi 6 ou 12,5. `k.suite` garde ce qui vient après l'espace,
+// la barre ou la virgule : une fraction de pouce, ou les décimales de l'unité choisie. Une mesure en pouces accepte aussi les pieds, 3'6 pour 42 po :
+// `k.pied` garde alors les pouces de ces pieds, et `k.reste` les chiffres qui suivent.
+function ecrire_(t){
+ const po=k.act!=='pi',mettre=(v,fr)=>{if(v!=null)k.po=String(v);k.fr=fr;k.touche=true};if(t.length>1&&t!=='Backspace')return false;
+ if(t==='Backspace'){if(k.suite!=null){if(k.suite[0]==='.'&&!po)k.po='';k.suite=null;k.fr=0;k.touche=true;return true}
+  if(k.pied!=null){if(k.reste){k.reste=k.reste.slice(0,-1);mettre(k.pied+ +k.reste,k.fr)}else{mettre(k.pied/12,k.fr);k.pied=null}return true}return false}
+ if(/^['’′\-\sp]$/i.test(t)){
+  if(k.pouces){if(/^['’′-]$/.test(t)&&k.pied==null&&k.suite==null&&!k.frais&&+k.po>0){k.pied=+k.po*12;k.reste='';mettre(k.pied,0)}else if(t===' '&&!k.frais&&k.po!=='')k.suite=''}
+  else if(!po){k.act='po';k.frais=true;k.suite=null}else if(!k.frais&&k.po!==''&&/^[\s-]$/.test(t))k.suite='';return true}
+ if(/^["″”io]$/i.test(t))return true;
+ if(t==='/'){if(k.suite==null&&po&&!k.frais&&+k.po>0&&k.pied==null){k.suite=k.po+'/';k.po='';mettre(null,0)}else if(k.suite&&/^\d+$/.test(k.suite))k.suite+='/';return true}
+ if(t==='.'||t===','){if(!k.frais&&k.suite==null)k.suite='.';return true}
+ if(!/^\d$/.test(t))return false;
+ if(k.suite!=null){k.suite+=t;const f=/^(\d{1,2})\/(2|4|8|16)$/.exec(k.suite);
+  if(f){if(+f[1]<+f[2])mettre(null,f[1]*16/f[2])}else if(k.suite[0]==='.'){const v=Math.min(po?15:191,Math.round(('0'+k.suite)*(po?16:192)));po?mettre(null,v):mettre(v>>4,v&15)}return true}
+ if(k.pied!=null){if(k.reste.length<2){k.reste+=t;mettre(k.pied+ +k.reste,k.fr)}return true}
+ return false}
 
 // ── Le même mur, d'un niveau à l'autre ──
 // Parmi les murs du rez-de-chaussée réunis sous la lettre `l`, celui qui a bougé par rapport au niveau du dessous, sinon `l` lui-même.
@@ -1012,6 +1099,7 @@ function reculer(k,l,v){
  else{const d=(typeof v==='object'?D.alignements(resolu,i,true).find(o=>o.i===v.s)?.d??r[i]:v+a[i])-r[i];for(const j of groupe(k,l))rec[j]=r[j]-a[j]+d;if(typeof v==='object')rec[i]=v}
  pignonsUsage();poser(k,{rec:rec.some(v=>v)?rec:null});let perdues=0;
  for(const j of suite){const L=etat.niveaux[j].baies,A=bati?.niv[j]?.r,B=D.etager(resolu,reculs(j));if(!L||!A||B.erreurs.length)continue;const N=reporter(L,A,B);perdues+=L.length-N.length;poser(j,{baies:N})}
+ for(const j of suite){const L=etat.niveaux[j].terrasses,A=bati?.niv[j]?.r,B=D.etager(resolu,reculs(j));if(L&&A&&!B.erreurs.length)poser(j,{terrasses:reporter(L,A,B)})}
  if(!resolu.erreurs.length){calculer();replacerEsc()}
  if(perdues)annoncer(`${perdues>1?`${perdues} ouvertures étaient`:'Une ouverture était'} sur un mur qui n’existe plus à ce niveau : ${perdues>1?'elles sont retirées':'elle est retirée'}. « Annuler » les ramène.`.replace('les ramène',perdues>1?'les ramène':'la ramène'))}
 // Les boutons du clavier : en retrait ou qui dépasse, aligné, ou sur la ligne d'un autre mur du rez-de-chaussée.
@@ -1034,16 +1122,16 @@ const NOMS={1:'Lisse basse',2:'Poteau',3:'Poteau de huisserie',4:'Petit poteau',
 let vueElev=null;
 function fiche(){
  if(!bati)return;remplirCarte();const k=etat.niv,M=bati.tous[etat.mur],l=etat.mur,n=bati.n,z=M.z,beton=k===SS&&!z;
- $('m-titre').textContent=(z?`${z.poutre?'Poutre':'Mur intérieur'} ${M.nom}`:beton?`Mur de béton ${M.nom}`:`Mur ${M.nom}`)+`, ${D.pieds(Math.max(0,M.L))}`;$('m-niveau').textContent=NIVEAU[k];$('m-niveau').hidden=!plusieurs();
- $('lettres').innerHTML=bati.tous.map((t,j)=>t.absent?'':`<button data-i="${j}"${t.z?' class="interieur"':''} aria-pressed="${j===l}" aria-label="Mur ${t.nom}">${t.nom}</button>`).join('');
- const i=M.i,s=$('elev'),plage=bati.plages[i];$('ajouts').querySelectorAll('button').forEach(b=>b.hidden=!!SORTES[b.dataset.t]!==!!z||b.dataset.t==='garage'&&(k===1||k===2));$('m-coupe').hidden=beton||!!M.existant||!!z?.poutre;$('m-ouvertures').hidden=!!M.existant||!!z?.poutre;
+ $('m-titre').textContent=(z?`${z.poutre?'Poutre':'Mur intérieur'} ${M.nom}`:beton?`Mur de béton ${M.nom}`:`Mur ${M.nom}`)+`, ${D.pieds(Math.max(0,M.L))}`;$('m-niveau').textContent=NIVEAU[k];$('m-niveau').hidden=!plusieurs();Barre.mur(M.nom,!!z,z?.poutre?'de la poutre':'du mur');
+ $('lettres').innerHTML=bati.tous.map((t,j)=>t.absent?'':`<button data-i="${j}"${t.z?' class="interieur"':''} aria-pressed="${j===l&&!terElue()}" aria-label="Mur ${t.nom}">${t.nom}</button>`).join('')+bati.ici.T.map(T=>`<button data-ter="${T.j}" class="terrasse" aria-pressed="${T===terElue()}" aria-label="${T.nom} ${T.no}">${T.no}</button>`).join('');if(ficheTer())return;
+ const i=M.i,s=$('elev'),plage=bati.plages[i];$('ajouts').querySelectorAll('button').forEach(b=>{b.hidden=!!SORTES[b.dataset.t]!==!!z||b.dataset.t==='garage'&&(k===1||k===2)||b.dataset.t==='terrasse'&&k===SS;if(b.dataset.t==='terrasse')b.textContent=k?'+ Balcon':'+ Terrasse'});$('m-coupe').hidden=beton||!!M.existant||!!z?.poutre;$('m-ouvertures').hidden=!!M.existant||!!z?.poutre;
  const pos=!z&&!M.existant&&!!bati.ici.possibles[i];{const v=i==null?0:bati.ici.pignons[i],h=!z&&!M.existant&&k===bati.der&&!fautes.length&&hautsDe().some(g=>g.L.includes(l)),t=!z&&!M.existant&&bati.ici.seul;$('m-toit').hidden=!(pos||h||t);
   for(const b of $('pignon').children){const x_=+b.dataset.x;b.setAttribute('aria-pressed',x_===v);b.hidden=x_===1?!pos&&v!==1:x_===3?!h&&v!==3:false}
   const dit=t?v===3?'Un seul versant, qui monte vers ce mur.':v?'Rive d’un toit d’un seul versant : ce mur est en angle.':'Le bas d’un toit d’un seul versant.':'';$('n-pignon').hidden=!dit||$('m-toit').hidden;$('n-pignon').textContent=insecable(dit)}
  $('m-recul').hidden=!!z||!propre_(k);if(!z&&propre_(k)){$('t-recul').textContent=`par rapport au ${NIVEAU[appuiDe(k)]}`;$('v-recul').textContent=ditRecul(k,l).replace(/^./,c=>c.toUpperCase())}
  {const h=i!=null&&!beton&&!M.existant&&!z?.poutre&&angles_();$('m-haut').hidden=!h;if(h)ficheHaut(M)}
  const sans=!z&&k&&!M.existant&&!fautes.length?appuisDe(k).find(a=>a.m===l):null,vide=sans?.vide>18;$('m-appui').textContent=insecable(sans?.exi>18&&!vide?`Ce mur porterait sur le mur existant du ${NIVEAU[dessous(k)]}, avec le bout du plancher et le toit : appui neuf à prévoir, ou mur existant à faire vérifier par un ingénieur.`:vide?`Rien ne porte ce mur sur ${D.pieds(Math.round(sans.vide/6)*6)} : il faut dessous une poutre ou un mur porteur.`:sans?`Ce mur dépasse le ${NIVEAU[dessous(k)]} : le porte-à-faux est à faire calculer.`:'');$('m-appuyer').hidden=!vide;
- $('m-existe').hidden=!!z;if(!z)for(const b of $('existant').children)b.setAttribute('aria-pressed',+b.dataset.x===(M.existant?1:0));
+ ficheSections(M,k);$('m-existe').hidden=!!z;if(!z)for(const b of $('existant').children)b.setAttribute('aria-pressed',+b.dataset.x===(M.existant?1:0));
  const forme=!z&&!k&&!fautes.length;$('m-cloison').hidden=!z;$('m-forme').hidden=!forme;if(forme)for(const b of $('formes').children)b.hidden=!remanie(b.dataset.f,l);
  if(z){const c=z.src;for(const b of $('cl-role').children)b.setAttribute('aria-pressed',+b.dataset.x===(z.poutre?2:z.porteur?1:0));$('cl-poteaux').hidden=z.poutre;$('cl-isole').hidden=z.poutre||!etat.bat.chauffe||k===SS;$('n-iso').hidden=$('cl-isole').hidden||!c.iso;for(const b of $('cl-iso').children)b.setAttribute('aria-pressed',+b.dataset.x===(c.iso?1:0));$('m-poutre').hidden=!z.poutre;$('cl-retirer').textContent=z.poutre?'Retirer cette poutre':'Retirer ce mur';if(z.poutre)fichePoutre(z);for(const b of $('cl-prof').children)b.setAttribute('aria-pressed',+b.dataset.x===z.e);
   const lib=z.dist.filter(o=>o.nom&&z.ok),court=!(z.colle[0]&&z.colle[1]);$('cl-cotes').innerHTML=lib.map(o=>`<button data-s="${o.s}"><small>libre jusqu’à ${o.nom}${c.d!=null&&c.s===o.s?', saisie':''}</small>${D.pieds(o.v)}</button>`).join('')+(court&&z.ok?`<button data-champ="l"><small>longueur${c.l!=null?', saisie':''}</small>${D.pieds(z.L)}</button>`:'');
@@ -1059,6 +1147,8 @@ function fiche(){
  const liste_=(z?bati.portes:bati.baies).map((b,j)=>({...b,q:j})).filter(b=>b.i===i).sort((a,b)=>a.a-b.a);
  for(const b of liste_){const g=el('g',{'data-b':b.q,style:'cursor:ew-resize;touch-action:pan-y'});g.append(el('rect',{x:X(b.a),y:Y(b.tete),width:b.l*e,height:Math.max(0,b.tete-b.bas)*e,fill:b.hors?'#d0261c40':'#1d4c9c26',stroke:b.hors?'#d0261c':'var(--bleu)','stroke-width':1.5}));
   if(b.l*e>34)g.append(el('text',{x:X(b.a+b.l/2),y:Y((b.tete+b.bas)/2)+5,'text-anchor':'middle'},D.pouces(b.l).replace(' po','')));s.append(g)}
+ // Les joints, et le nom de chaque section au-dessus d'elle.
+ sectionsDe(M,k)?.sections.forEach((q,j,S)=>{if(S.length<2)return;if(j)s.append(el('line',{class:'joint',x1:X(q.de),y1:1,x2:X(q.de),y2:Y(pied)+7}));s.append(el('text',{class:'section',x:X((q.de+q.a)/2),y:11,'text-anchor':'middle'},q.nom))});
  const y=(haut-pied)*e+30;s.append(el('path',{d:`M${X(0)} ${y-5}v10M${X(L)} ${y-5}v10M${X(0)} ${y}H${X(L)}`,stroke:'var(--encre)','stroke-width':1.3,fill:'none'}),el('text',{x:X(L/2),y:y+18,'text-anchor':'middle'},D.plan(L)));
  $('m-note').textContent=(fautes.length?'Dernière forme valide. ':'')+(z?.poutre?`${vueDe(M)}.`:`${vueDe(M)}, ouvertures brutes. Faites glisser une ouverture pour la déplacer.`)+(z?.porteur&&sorteDe(k)&&!soutenu(z,k)?' Sous le plancher, un mur porteur demande son propre appui : il n’est pas compté.':'');
  $('baies').innerHTML=liste_.map(b=>`<div class="baie${z?' reglable':''}"><b>${nomBaie(b)}${b.p&&!b.hors?'<small class="confirmer"> proposée</small>':''}</b>${z?`<button data-o="${b.q}">Régler</button>`:''}<button data-x="${b.q}" aria-label="Retirer cette ouverture">×</button><div${b.bas>0&&!beton?'':' class="trois"'}><button data-l="${b.q}"><small>largeur brute</small>${D.pouces(b.l)}</button><button data-h="${b.q}"><small>hauteur brute</small>${D.pouces(b.tete-b.bas)}</button>${b.bas>0&&!beton?`<button data-s="${b.q}"><small>appui, du plancher</small>${D.pouces(b.bas)}</button>`:''}<button data-p="${b.q}"><small>${z?'du bout '+boutGauche(z):'du coin gauche'}</small>${D.pieds(b.a)}</button></div>${avisBaie(b,k,z)}</div>`).join('')||'<p class="note" style="padding:8px 0">Aucune ouverture dans ce mur.</p>';
@@ -1083,7 +1173,7 @@ function ficheHaut(M){
  $('h-cotes').innerHTML=(forme===2?[['g','à gauche'],['c','au sommet'],['d','à droite'],['s','du bout gauche au sommet']]:forme?[['g','à gauche'],['d','à droite']]:[['g',h?'hauteur':auto?'hauteur, celle du toit':'hauteur, celle du niveau']]).map(([c,t])=>`<button data-h="${c}"><small>${t}</small>${D.pieds(Math.round(p[c]*16)/16)}</button>`).join('');
  const P=Hauteurs.pentes(p,L).map(Math.abs),un=P.length<2||Math.abs(P[0]-P[1])<.02;
  $('h-note').textContent=insecable((h?.t||auto?'Ce mur suit le toit. ':'')+'Hauteurs prises du plancher au dessus de la sablière.'+(forme?` Pente de ${liste((un?P.slice(0,1):P).map(v=>nf(v,v%1>.02&&v%1<.98?2:0)+'/12'))} : ${liste((un?P.slice(0,1):P).map(v=>D.pouces(Math.round(v/12*etat.E*16)/16)))} de plus d’un poteau au suivant.`:''));
- $('h-toit').hidden=!t||h?.t||auto||Hauteurs.pareils(t,niv,L)&&!h||Hauteurs.pareils(t,p,L);$('h-niveau').hidden=!h;$('h-alerte').textContent=insecable(avisHaut(N,M))}
+ $('h-toit').hidden=!t||h?.t||auto||Hauteurs.pareils(t,niv,L)&&!h||Hauteurs.pareils(t,p,L);if(!$('h-toit').hidden)$('h-note').textContent+=insecable(' « Suivre le toit » monte le dessus du mur jusqu’au dessous du toit, à la même pente.');$('h-niveau').hidden=!h;$('h-alerte').textContent=insecable(avisHaut(N,M))}
 // Un mur à hauteur propre s'arrête plus bas que ce qui passe au-dessus, ou le dépasse.
 function avisHaut(N,M){
  if(N.refus[M.i])return`Ce mur ne se bâtit pas ainsi : ${Hauteurs.dire(N.refus[M.i],v=>D.pieds(Math.round(v*16)/16))}, il ne reste plus 3 po de poteau au plus bas. Il est compté à la hauteur du niveau.`;
@@ -1202,8 +1292,10 @@ function porteeSeule(T){const N=bati.niv[T.niveau],ep=epDe(T.niveau);let libre=0
  return{libre,appuis}}
 // Ce que le Code en dit : la charge de neige, la portée permise à un 2 × 10 aux 24 po, et si le toit leur en demande trop.
 function jugerSeule(T){const q=porteeSeule(T),S=Normes.neige(etat.ville),m=Normes.chevron({S,entraxe:24});return{...q,S,m,trop:!m||q.libre>m+.01}}
+// La municipalité dont les charges de neige servent, comme on l'écrit ; rien tant qu'il en manque une.
+const nomVille=()=>{const v=Normes.VILLES.get(etat.ville);return v?v.nom||'la municipalité saisie':''};
 function constats(K=partie().K){
- const r=[],dire=(g,t,a)=>r.push({g,t,a}),E=etat.E,ville=etat.ville;if(!bati||!etat.forme)return r;
+ const r=[],dire=(g,t,a)=>r.push({g,t,a}),E=etat.E,ville=nomVille();if(!bati||!etat.forme)return r;
  const sous=n=>['un plafond','un plancher','deux planchers','trois planchers'][n],numeros=l=>`Mur${l.length>1?'s':''} porteur${l.length>1?'s':''} ${liste(l.map(z=>String(z.k+1)))}`;
  for(const k of K){const N=bati.niv[k],du=plusieurs()?` du ${NIVEAU[k]}`:'',P=polyDe(k),Z=N.Z.filter(z=>z.ok&&z.porteur);
   if(k!==SS){const n=Math.max(0,...P.map((p,i)=>{if(N.existants[N.c.noms[i]])return 0;const q=P[(i+1)%P.length],l=Math.hypot(q[0]-p[0],q[1]-p[1])||1,u=[(q[0]-p[0])/l,(q[1]-p[1])/l];return etagesSur(k,[(p[0]+q[0])/2-u[1]*12,(p[1]+q[1])/2+u[0]*12])})),g=gros(),m=Normes.poteaux({e:g,etages:n}),h=Normes.hautPoteaux({e:g,etages:n});
@@ -1269,7 +1361,7 @@ function constats(K=partie().K){
   if(chaud&&froids.length&&T.some(({p})=>!p.froid))dire(1,`Entre le logement et ${dit} : murs isolés comme ceux du dehors, RSI 4,31 au moins (5,11 à partir de 6000 degrés-jours), et planchers à RSI 5,20.${froids.some(({k,p})=>p.faces.some(f=>f.z>=0&&bati.niv[k].Z[f.z].e===3.5&&bati.niv[k].P.pieces.some(o=>!o.froid&&o.faces.some(v=>v.z===f.z))))?' Un mur de 2 × 4 rempli d’isolant n’y suffit pas à lui seul.':''}`,'tableau 9.36.2.6.-A');
   if(chaud&&tiede.length&&loge.length)dire(1,'Garage chauffé : RSI 3,5 au moins aux murs qui le séparent du logement, et 5,2 aux plafonds et aux planchers. Un garage sans chauffage se règle dans Construction.','9.36.2.6. 6)');
   const sans=T.filter(({k,p})=>chambre_(p)&&K.includes(k)&&!Pieces.dehors(p,bati.niv[k]).length);if(sans.length)dire(1,`${liste(sans.map(({k,p})=>p.nom+ou(k)))} : aucune fenêtre dessinée. Le Code veut du jour dans toutes les chambres, et une fenêtre ou une porte par où sortir, sauf si l’étage a sa propre issue.`,'9.7.2.3. et 9.9.10.1.')}
- if(Normes.seisme(ville))dire(1,`${ville} est en zone sismique forte : les panneaux de contreventement des murs sont à faire vérifier.`,'9.23.13.');
+ if(Normes.seisme(etat.ville))dire(1,`${ville} est en zone sismique forte : les panneaux de contreventement des murs sont à faire vérifier.`,'9.23.13.');
  return r.sort((p,q)=>q.g-p.g)}
 // ── Conformité ── Les règles sont dans conformite.js ; ici, ce que la page sait de la maison, en mesures simples, pour la partie `P` du bâtiment.
 const TOUTE=()=>({K:ordre(),toit:true,tout:true});
@@ -1300,7 +1392,7 @@ function dossier({K,toit,tout}=TOUTE()){
  let murs=0,perce=0;for(const k of K){const N=bati.niv[k];for(const p of N.P.pieces){if(p.froid||p.garage&&!b.chauffe)continue;for(const f of p.faces)if(f.z<0)murs+=(f.a-f.de)*(k===SS?b.hors:hauteurDedans(k));for(const o of Pieces.dehors(p,N))if(o.t!=='garage')perce+=o.l*(o.tete-o.bas)}}
  const office=K.flatMap(k=>{const q=bati.semelles.filter(s=>s.k===k&&s.C.some(c=>c.origine===Charges.OFFICE));if(!q.length)return[];const e=q.reduce((m,s)=>s.ecart>m.ecart?s:m),c=e.C.find(c=>c.origine===Charges.OFFICE);return[{k,ou:MOTS.appui(k),libre:e.ecart-3,max:Normes.poutre({plis:3,hauteur:9.25,solives:solivesSur(c,Charges.fin(c)).demi,planchers:e.planchers})||0,article:tableauPoutre(e.planchers)}]}),
   attenant=G.length>0&&loge.length>0&&logement,plafond=bati.toits.reduce((s,T)=>s+T.plafond,0)-(b.chauffe?bati.ordre.reduce((s,k)=>s+(froideur(k)?.comble||0),0):0);
- return{tout,logement,chauffe:!!b.chauffe,etages:b.n,partiel:SSk&&partiel(),existant:niveaux.some(n=>n.existant),aire:bati.aire*144,ville:etat.ville,sa:v?.Sa??0,dj:Conformite.degres(etat.ville),E:etat.E,gros:gros(),niveaux,facades,murs,perce,office,
+ return{tout,logement,chauffe:!!b.chauffe,etages:b.n,partiel:SSk&&partiel(),existant:niveaux.some(n=>n.existant),aire:bati.aire*144,ville:nomVille(),autre:etat.ville===Normes.AUTRE,sa:v?.Sa??0,dj:Conformite.degres(etat.ville),E:etat.E,gros:gros(),niveaux,facades,murs,perce,office,
   sol:{prof:FR_PROF[etat.sol.prof],ep:etat.sol.ep,portee:etat.sol.portee,ajouree:sorteDe(planchers()[0]??0)===1},
   garage:G.length?{attenant,aire:G.reduce((s,{p})=>s+p.aire,0),haut:Math.min(...G.map(({k})=>hauteurDedans(k))),portes:G.flatMap(({k,p})=>bati.niv[k].portes.filter(o=>!o.hors).flatMap(o=>{const c=Pieces.deChaque(bati.niv[k].P,o),q=c.find(o=>o&&o!==p);return c.includes(p)&&q&&!q.garage?[{nom:q.nom||'',chambre:chambre_(q)}]:[]}))}:null,
   poutres:poutresDe(K).map(o=>{const q=poutreSelon(o.k,o.z);return{nom:`Poutre ${o.z.k+1}${plusieurs()?` du ${NIVEAU[o.k]}`:''}`,dit:o.z.dit,libre:q.libre,max:q.max,article:tableauPoutre(q.n)}}),
@@ -1317,14 +1409,21 @@ const conformite=(P=TOUTE())=>!bati||!etat.forme?[]:Conformite.relever({...dossi
  referer=p=>insecable(p.article)+(p.fiche?` · <span class="fiche">fiche GCR ${p.fiche}</span>`:''),uni=t=>insecable(mesure_(t)).replace(/(\d) (?=(mm|m|m²|kPa|MPa|%)(?![\wà-ÿ²]))/g,'$1\u00a0');
 // Les mêmes points pour les PDF, avec ce qui se vérifie au chantier.
 function codeDe(P){const v=Normes.VILLES.get(etat.ville),L=conformite(P).map(p=>({...p,quoi:uni(p.quoi),plan:uni(p.plan),exige:uni(p.exige),dit:uni(p.dit)}));return{liste:L,bilan:Conformite.bilan(L),etapes:L.length?Conformite.chantier(dossier(P)).map(e=>({...e,lignes:e.lignes.map(l=>({...l,dit:uni(l.dit)}))})):[],
- neige:uni(v?`Neige à ${v.nom} : Ss ${nf(v.Ss,1)} kPa, Sr ${nf(v.Sr,1)} kPa, soit ${nf(Normes.neige(v.nom),1)} kPa sur le toit avant les accumulations.`:'Municipalité à choisir : les linteaux sont jugés pour 3 kPa de neige, la colonne la plus sévère du Code.')}}
+ neige:uni(v?`${neigeA(v)}, soit ${nf(Normes.neige(etat.ville),1)} kPa sur le toit avant les accumulations.`:(etat.ville?'Charges de neige à saisir':'Municipalité à choisir')+' : les linteaux sont jugés pour 3 kPa de neige, la colonne la plus sévère du Code.')}}
+// Les charges de neige d'une municipalité, celles du tableau ou celles qu'on a saisies. Une valeur hors des bornes reste à l'écran, mais ne sert pas.
+const kpa=v=>nf(v,Math.abs(v*10-Math.round(v*10))<1e-6?1:2),neigeA=v=>`Neige${v.nom?` à ${v.nom}`:''}${v.saisie?', charges saisies':''} : Ss ${kpa(v.Ss)} kPa, Sr ${kpa(v.Sr)} kPa`,BORNES_NEIGE={Ss:[1,12],Sr:[0,2]},
+ lireNeige=(c,t)=>{const v=/\d/.test(t)?parseFloat(t.replace(',','.').replace(/[^\d.]/g,'')):NaN,[a,b]=BORNES_NEIGE[c];return v>=a&&v<=b?Math.round(v*100)/100:null};
+function reglerNeige(){const n=etat.neige,A=document.activeElement;$('m-neige').hidden=etat.ville!==Normes.AUTRE;if($('n-ville')!==A)$('n-ville').value=n?.nom||'';
+ for(const[i,c]of[['n-ss','Ss'],['n-sr','Sr']])if($(i)!==A&&(n?.[c]!=null||!$(i).value||lireNeige(c,$(i).value)!=null))$(i).value=n?.[c]!=null?String(n[c]).replace('.',','):'';
+ const faux=[['n-ss','Ss'],['n-sr','Sr']].filter(([i,c])=>$(i).value.trim()&&lireNeige(c,$(i).value)==null),m=$('n-neige');for(const i of['n-ss','n-sr'])$(i).setAttribute('aria-invalid',faux.some(([j])=>j===i));m.classList.toggle('faux',!!faux.length);
+ m.textContent=faux.length?insecable(faux.map(([,c])=>`${c} se donne en kPa, de ${BORNES_NEIGE[c].join(' à ')}.`).join(' ')):'Ces deux charges se demandent au service des permis de la municipalité, ou à Environnement et Changement climatique Canada.'}
 let points_=[];
 function selonLeCode(){const P=points_=conformite(),v=Normes.VILLES.get(etat.ville),n=P.filter(p=>p.etat==='ok').length,dire=t=>html_(uni(t)),li=p=>`<li${p.etat==='faux'?' class="faux"':p.etat==='ok'?' class="suit"':''}>${p.quoi?`<b>${dire(p.quoi)}</b>`+dire(p.dit.slice(p.quoi.length)):dire(p.dit)} <small>${referer(p)}</small>${p.corrige?`<button class="bouton" data-corrige="${html_(p.id)}">Corriger : ${insecable(mesure_(p.corrige.dit))}</button>`:''}</li>`;
  $('code-titre').textContent=insecable('Conformité : '+Conformite.bilan(P));$('code').classList.toggle('grave',P.some(p=>p.etat==='faux'));
  const parSujet=e=>Conformite.groupes(P.filter(p=>p.etat===e)).map(g=>`<h4>${g.titre}</h4><ul>${g.points.map(li).join('')}</ul>`).join(''),F=P.filter(p=>p.etat==='faux');
  $('code-liste').innerHTML=(F.length?`<ul>${F.map(li).join('')}</ul>`:'')+parSujet('voir');$('code-respecte').hidden=!n;$('code-combien').textContent=`Ce qui est respecté : ${n} point${n>1?'s':''}`;
  $('code-ok').innerHTML=parSujet('ok');
- $('code-neige').textContent=uni(v?`Neige à ${v.nom} : Ss ${nf(v.Ss,1)} kPa, Sr ${nf(v.Sr,1)} kPa. Soit ${nf(Normes.neige(v.nom),1)} kPa sur le toit, avant les accumulations.`:'Sans municipalité, les linteaux sont jugés pour 3 kPa de neige, la colonne la plus sévère du Code.')}
+ $('code-neige').textContent=uni(v?`${neigeA(v)}. Soit ${nf(Normes.neige(etat.ville),1)} kPa sur le toit, avant les accumulations.`:etat.ville?'En attendant les deux charges de neige, les linteaux sont jugés pour 3 kPa, la colonne la plus sévère du Code.':'Sans municipalité, les linteaux sont jugés pour 3 kPa de neige, la colonne la plus sévère du Code.')}
 // Un point se corrige d'un seul réglage, et seulement quand on le demande : « Annuler » ramène le plan d'avant.
 const CORRIGER={E:c=>{etat.E=c.v},beton:c=>{etat.bat={...etat.bat,beton:c.v}},ep:c=>{etat.bat={...etat.bat,ep:c.v}},pente:c=>{if(etat.S===c.de)etat.S=c.v;if(etat.Sb===c.de)etat.Sb=c.v},large:c=>{const E=bati.niv[c.k].esc;poser(c.k,{esc:{...E.src,p:partDe(E.c),large:c.v,auto:0}})}};
 $('code').onclick=e=>{const c=points_.find(p=>p.id===e.target.closest('[data-corrige]')?.dataset.corrige)?.corrige;if(!c)return;if(choisie||cible)fermerClavier();CORRIGER[c.cle](c);montrer();calculer();memoriser();annoncer(`Corrigé : ${c.dit}.`,'Annuler',()=>revenir(passe,futur))};
@@ -1340,6 +1439,73 @@ function elevation(i,k=etat.niv,N=bati.niv[k]){const c=angles_()?9:7,np=x.c_elev
 const largeurDe=(q,M)=>q[0]===5&&q[4]-q[3]>5?10:q[0]===16||(M.z?M.z.e:etat.bat.murs)===3.5?4:6;
 function coupe(p,M){const g=new Map(),O=[7,1,2,3,5,28,6,4,16];for(const q of p){const c=q[0]+'|'+largeurDe(q,M)+'|'+Math.round(q[6]*16);const o=g.get(c)||{g:q[0],w:largeurDe(q,M),l:q[6],n:0};o.n++;g.set(c,o)}
  return[...g.values()].sort((a,b)=>O.indexOf(a.g)-O.indexOf(b.g)||b.l-a.l).map(o=>({nom:o.g===28?'Linteau composite, à confirmer':`${NOMS[o.g]} 2 × ${o.w}`,n:o.n,l:o.l,long:o.l>=96?D.pieds(o.l):D.pouces(o.l)}))}
+// ── Murs préfabriqués ── Un mur monté en usine part en sections, à la longueur et à la hauteur du camion. Le moteur choisit les joints, ou prend ceux
+// qu'on a saisis. `INFOS` : la place, en nombres, de ce que le moteur rend avec la maison, joints compris.
+const INFOS=2048,usine=()=>!!etat.bat.usine,enSections=(M,k)=>usine()&&M?.i!=null&&!M.existant&&!M.z?.poutre&&(k!==SS||!!M.z),rond16=v=>D.pieds(Math.round(v*16)/16);
+// Les joints saisis d'un mur, ou rien quand le moteur les choisit ; puis ceux qui sont faits, du bout gauche.
+const jointsDits=(M,k=etat.niv,l=etat.mur)=>(M.z?M.z.src.j:etat.niveaux[k].joints?.[l])??null,jointsDe=(M,k=etat.niv)=>bati.niv[k].joints[M.i]||[];
+const ouverturesDe=(M,N)=>[...N.baies,...N.portes].filter(b=>b.i===M.i&&!b.hors).sort((a,b)=>a.a-b.a);
+// Une feuille en pente, au-dessus de la sablière : le module n'en dit pas la place le long du mur, elle se lit sur le solide, tranche par tranche.
+function feuilleEnPente(R,o,[ux,uy,x0,y0],sol){
+ const S=[0,3].flatMap(i=>[1,4].map(j=>(R[o+32+i]-x0)*ux+(R[o+32+j]-y0)*uy)),a=Math.min(...S),b=Math.max(...S),n=48;let aire=0;
+ for(let j=0;j<n;j++){const s=a+(b-a)*(j+.5)/n;let h=R[o+37],l=R[o+34];for(let f=o;f<o+24;f+=3){const z=(R[o+24+(f-o)/3]-R[f]*(x0+ux*s)-R[f+1]*(y0+uy*s))/R[f+2];if(R[f+2]>.01)h=Math.min(h,z);else if(R[f+2]<-.01)l=Math.max(l,z)}aire+=Math.max(0,h-l)*(b-a)/n}
+ return[a,b,aire,R[o+34]-sol,R[o+37]-sol]}
+// Les sections d'un mur, avec leurs pièces ; rien quand il se monte sur place. Le calcul se garde avec la maison.
+function sectionsDe(M,k=etat.niv){
+ if(!enSections(M,k))return null;const N=bati.niv[k],C=N.sections||=new Map();if(C.has(M.i))return C.get(M.i);
+ // Les panneaux de chaque mur, tels que le module les a posés : départ, arrivée, surface, pied et tête. Ceux qui commencent plus haut que le bois du mur
+ // tiennent à la ferme de pignon, et ne partent pas avec lui.
+ if(!bati.feuilles){const pas=mem.tp/4,R=F(mem.p,pieces*pas),E=U(mem.p,pieces*pas),L=bati.feuilles=new Map();for(let o=0;o<pieces*pas;o+=pas)if(E[o+41]===10&&bati.niv[E[o+45]>>8]){const no=E[o+45],n=no>>8;if(!L.has(no))L.set(no,[]);L.get(no).push(R[o+47]>R[o+46]?[R[o+46],R[o+47],(R[o+47]-R[o+46])*(R[o+49]-R[o+48]),R[o+48],R[o+49]]:feuilleEnPente(R,o,axe(no&255,bati.niv[n]),bati.infos[6+6*n]))}}
+ const Q=elevation(M.i,k),cime=Math.max(...Q.flatMap(q=>[q[4],q[8]])),S=Sections.decouper({nom:M.nom,interieur:!!M.z,pieces:Q,panneaux:(bati.feuilles.get(256*k+M.i)||[]).filter(f=>f[3]<cime-1),joints:N.joints[M.i],ouvertures:ouverturesDe(M,N),large:M.z?M.z.e:epDe(k)});C.set(M.i,S);return S}
+const toutesSections=(K=bati.ordre)=>K.flatMap(k=>bati.niv[k].tous.flatMap(M=>(sectionsDe(M,k)?.sections||[]).map(s=>({s,M,k,d:Sections.defauts(s,etat.bat)}))));
+// Ce qui ne passe pas dans le camion, en une phrase.
+function horsCamion(L){const dit=(c,mot)=>{const l=L.filter(o=>o.d.includes(c)).map(o=>o.nom);return l.length?[`${liste(l)} ${l.length>1?'ont':'a'} plus de ${D.pieds(etat.bat[c])} de ${mot}`]:[]},T=[...dit('long','long'),...dit('haut','haut')];return T.length?`Transport : ${T.join(' ; ')}.`:''}
+const transport=K=>usine()?horsCamion(toutesSections(K).filter(o=>o.d.length).map(o=>({d:o.d,nom:o.s.nom+(plusieurs()?` (${COURT[o.k]})`:'')}))):'';
+function ditUsine(){
+ const b=etat.bat;$('m-usine').hidden=$('n-usine').hidden=!b.usine;$('m-etiquettes').hidden=true;if(!b.usine)return;for(const c of['long','haut'])$('b-'+c).lastElementChild.textContent=D.pieds(b[c]);
+ const L=etat.forme&&bati?toutesSections():[];$('m-etiquettes').hidden=!L.length||$('f-pdf').hidden;const lourde=L.reduce((m,o)=>o.s.poids>(m?.s.poids||0)?o:m,null);
+ $('n-usine').textContent=insecable(lourde?`${L.length} section${L.length>1?'s':''} de mur à transporter ; la plus lourde, ${lourde.s.nom}${plusieurs()?` (${COURT[lourde.k]})`:''}, pèse environ ${nf(lourde.s.poids)} lb. Les joints se règlent dans la fiche de chaque mur.`:'Les murs plus longs se coupent en sections, hors des ouvertures.')}
+function ficheSections(M,k){
+ const S=sectionsDe(M,k)?.sections,vu=!!S?.length;$('m-sections').hidden=!vu;if(!vu)return;const J=jointsDe(M,k),f=S.map(s=>Sections.defauts(s,etat.bat)),dits=jointsDits(M,k),perdus=(dits||[]).filter(s=>!J.some(j=>Math.abs(j-s)<.1)),td=(trop,v)=>`<td${trop?' class="trop"':''}>${v}</td>`;
+ // La hauteur se dit une fois, dans le titre, quand toutes les sections ont la même.
+ const H=[...new Set(S.map(s=>rond16(s.haut)))],une=H.length<2;$('se-titre').textContent='Sections'+(une?`, ${H[0]} de haut`:'');$('se-hauteur').hidden=une;
+ $('se-liste').innerHTML=S.map((s,i)=>`<tr><th scope="row">${s.nom}</th>${td(f[i].includes('long'),rond16(s.long))}${une?'':td(f[i].includes('haut'),rond16(s.haut))}<td>${nf(s.poids)} lb</td></tr>`).join('');
+ $('se-joints').innerHTML=J.map((s,j)=>S[j+1]?`<div class="baie"><b>Joint ${S[j].nom} et ${S[j+1].nom}</b><button data-x="${j}" aria-label="Retirer ce joint">×</button><div><button data-j="${j}"><small>du ${M.z?'bout '+boutGauche(M.z):'coin gauche'}</small>${rond16(s)}</button></div></div>`:'').join('');
+ $('se-auto').hidden=!dits;$('se-alerte').textContent=insecable([horsCamion(S.map((s,i)=>({nom:s.nom,d:f[i]}))),perdus.length?`Pas de joint à ${liste(perdus.map(rond16))} : ${perdus.length>1?'ils tombent':'il tombe'} dans une ouverture, contre une poutre, ou trop près d’un coin.`:''].filter(Boolean).join(' '));
+ $('se-note').textContent=insecable('Poids approximatif, panneaux compris. Le rang du haut de la sablière se pose au chantier, par-dessus les joints.')}
+// Le mur tel que `Sections` le regarde pour savoir où couper.
+const coupable=M=>{const S=sectionsDe(M).sections;return{g:S[0].de,d:S.at(-1).a,L:M.L,ouvertures:ouverturesDe(M,bati.ici),porteur:!M.z||M.z.porteur,poches:Sections.poches(elevation(M.i,etat.niv),etat.E)}},
+ ditPoches=mur=>mur.poches.length?'dans une ouverture ni contre une poutre':'dans une ouverture';
+function poserJoints(M,J){const l=J&&[...J].sort((a,b)=>a-b);if(M.z)changer(M.z.k,q=>{if(l)q.j=l;else delete q.j});else{const k=etat.niv,v=Array.from({length:resolu.L.length},(_,i)=>etat.niveaux[k].joints?.[i]??null);v[etat.mur]=l;poser(k,{joints:v.some(Boolean)?v:null})}}
+// Un joint saisi se fait là où on l'a dit, sauf dans une ouverture, contre une poutre ou à moins de 2 pi d'un coin ou d'un autre joint : la page propose
+// alors la place voisine.
+function deplacerJoint(j,v){
+ const l=etat.mur,n=etat.niv,M=bati.tous[l],mur=coupable(M),autres=jointsDe(M).filter((_,i)=>i!==j);
+ if(Sections.possible(v,mur)&&autres.every(a=>Math.abs(a-v)>=24-.01)){poserJoints(M,[...autres,v]);return}
+ const p=Sections.proche(Sections.places(mur,etat.E,autres),v);
+ annoncer(`Pas de joint à ${D.pieds(v)} : il en faut 2 pi entre un joint et un coin ou un autre joint, et rien ${ditPoches(mur)}.`,p!=null?`Mettre à ${D.pieds(p)}`:'',()=>{if(etat.niv!==n||etat.mur!==l)return;poserJoints(bati.tous[l],[...autres,p]);calculer();memoriser()})}
+$('m-sections').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.j!=null){clavier({joint:+b.dataset.j});return}if(cible||choisie)fermerClavier();const M=bati.tous[etat.mur],J=jointsDe(M);
+ if(b.dataset.x!=null)poserJoints(M,J.filter((_,j)=>j!==+b.dataset.x));else if(b.id==='se-auto')poserJoints(M,null);
+ else{const mur=coupable(M),P=Sections.places(mur,etat.E,J),v=[...sectionsDe(M).sections].sort((a,b)=>b.long-a.long).map(s=>Sections.proche(P.filter(p=>p>s.de&&p<s.a),(s.de+s.a)/2)).find(v=>v!=null);
+  if(v==null){annoncer(`Pas de place pour un joint de plus dans le mur ${M.nom} : il faut 2 pi entre deux joints, et rien ${ditPoches(mur)}.`);return}poserJoints(M,[...J,v])}
+ calculer();memoriser()};
+$('m-usine').onclick=e=>{const b=e.target.closest('button');if(b)clavier({camion:b.id.slice(2)})};
+// Sur le plan, un trait en travers du mur à chaque joint.
+function tracerJoints(pt){const N=bati.ici;for(const M of N.tous){if(M.i==null||!N.joints?.[M.i])continue;const[ux,uy,x0,y0]=axe(M.i,N),e=Math.max(M.z?M.z.e:epDe(etat.niv),(M.z?3:G.ep)/G.z),d=3/G.z,p=(s,t)=>pt([x0+ux*s-uy*t,y0+uy*s+ux*t]);
+ for(const s of N.joints[M.i])if(s<(N.long?.(M.i)??M.L)){const a=p(s,-d),b=p(s,e+d);svg.append(el('line',{class:'joint',x1:a[0],y1:a[1],x2:b[0],y2:b[1]}))}}}
+// Le plan des sections d'un niveau, pour les fiches : où va chacune, ce qu'elle mesure et ce qu'elle pèse, et le bois à poser par-dessus les joints, mur par mur, de gauche à droite.
+function planSections(k){
+ const N=bati.niv[k],joints=[],marques=[],L=[],haute=[];
+ for(const M of N.tous){const S=sectionsDe(M,k);if(!S?.sections.length)continue;const[ux,uy,x0,y0]=axe(M.i,N),e=M.z?M.z.e:epDe(k),p=(s,t)=>[x0+ux*s-uy*t,y0+uy*s+ux*t];
+  for(const s of jointsDe(M,k))joints.push([p(s,-2),p(s,e+2)]);
+  for(const s of S.sections){marques.push({nom:s.nom,c:p((s.de+s.a)/2,e/2),u:[ux,uy],n:[uy,-ux],l:s.long,e,interieur:!!M.z});L.push({nom:s.nom,long:rond16(s.long),haut:rond16(s.haut),lb:s.poids,poids:`${nf(s.poids)} lb`,n:s.ouvertures.length,trop:Sections.defauts(s,etat.bat)})}
+  if(S.haute.length)haute.push({mur:M.nom,interieur:!!M.z,bois:`2 × ${largeurDe(S.haute[0],M)}`,l:[...S.haute].sort((a,b)=>a[1]-b[1]).map(q=>q[6])})}
+ return L.length?{joints,marques,liste:L,poids:nf(L.reduce((s,o)=>s+o.lb,0)),camion:`${D.pieds(etat.bat.long)} de long et ${D.pieds(etat.bat.haut)} de haut`,haute:haute.map(o=>({...o,dit:o.l.map(rond16)}))}:null}
+// Une section, comme un mur à part : ses pièces et ses ouvertures se mesurent de son bout gauche.
+function murDeSection(m,M,s,de){const bouts=s.deborde.map((v,i)=>v>.1&&`${D.pouces(Math.round(v*16)/16)} ${['à gauche','à droite','au bas','en haut'][i]}`).filter(Boolean),coin=`${s.de>.1?`à ${rond16(s.de)} du`:'au'} ${M.z?'bout '+boutGauche(M.z):'coin gauche'}`;
+ return{...m,titre:(s.n>1?`Section ${s.nom}`:(M.z?'Mur intérieur ':'Mur ')+s.nom)+de,cote:`${rond16(s.long)} × ${rond16(s.haut)}, environ ${nf(s.poids)} lb`,long:rond16(s.long),L:s.long,pieces:s.pieces,ouvertures:s.ouvertures,coupe:coupe(s.pieces,M),
+  reperes:[s.n>1?`Section ${s.i+1} de ${s.n} du mur ${M.nom}, ${coin}.`:s.de>.1?`Son bois commence ${coin}.`:'',m.reperes,bouts.length?`Les panneaux dépassent le bois de ${liste(bouts)}.`:'','La sablière n’a ici que son rang du bas : celui du haut se pose au chantier.'].filter(Boolean).join(' ')}}
+
 // ── Forme d'un mur ── Un décroché s'ajoute ou se retire sans redessiner : ouvertures, murs intérieurs et escaliers gardent leur place.
 const remanie=(quoi,i)=>quoi==='lisser'?D.lisser(etat.forme,resolu,i):D.couper(etat.forme,resolu,i,quoi);
 function remanier(o){pignonsUsage();transposer(o);etat.forme=o.f;etat.mur=o.cote;calculer();replacerEsc();memoriser()}
@@ -1357,12 +1523,15 @@ function transposer(o){
   ancre=w=>w&&typeof w==='object'?{s:o.carte[w.s][0]?.m??0}:w||null;
  // Un mur coupé perd aussi sa hauteur propre.
  const haut_=v=>{const p=Array(o.f.v.length).fill(null);o.carte.forEach((l,i)=>{if(l.length===1&&v[i])p[l[0].m]=v[i]});return p.some(Boolean)?p:null};
- const A=formes;etat.niveaux=etat.niveaux.map((q,k)=>({...q,rec:aligner_(q.rec,k),exi:etendre(q.exi),pig:q.pig&&pignon_(q.pig),hauts:q.hauts&&haut_(q.hauts)}));resolu=b;
- etat.niveaux=etat.niveaux.map((q,k)=>({...q,baies:q.baies&&(A[k]&&!A[k].pareil?reporter(q.baies,A[k],D.etager(b,reculs(k)),(i,c)=>{const p=a.pts[i],e=a.pts[(i+1)%a.pts.length],s=((c[0]-p[0])*(e[0]-p[0])+(c[1]-p[1])*(e[1]-p[1]))/a.L[i],l=o.carte[i];return(l.find(t=>s>=t.de&&s<=t.a)||l[0])?.m},d):q.baies.map(baie).filter(Boolean)),cloisons:q.cloisons&&q.cloisons.map(c=>({...c,f:c.f.map((v,i)=>part(v,i%2))})),esc:q.esc&&{...q.esc,p:q.esc.p.map(part)},...porterNoms(q.pieces,k,part)}));
+ // Les joints d'un mur suivent leurs morceaux. Le moteur laisse de côté ceux qui tombent mal, et la page le dit.
+ const joints_=v=>{const p=Array(o.f.v.length).fill(null);v.forEach((J,i)=>{if(J)for(const q of o.carte[i])(p[q.m]||=[]).push(...J.filter(s=>s>=q.de&&s<=q.a).map(s=>s-q.de+q.dec))});return p};
+ const A=formes;etat.niveaux=etat.niveaux.map((q,k)=>({...q,...(q.joints?{joints:joints_(q.joints)}:{}),rec:aligner_(q.rec,k),exi:etendre(q.exi),pig:q.pig&&pignon_(q.pig),hauts:q.hauts&&haut_(q.hauts)}));resolu=b;
+ const suivre=(L,k)=>A[k]&&!A[k].pareil?reporter(L,A[k],D.etager(b,reculs(k)),(i,c)=>{const p=a.pts[i],e=a.pts[(i+1)%a.pts.length],s=((c[0]-p[0])*(e[0]-p[0])+(c[1]-p[1])*(e[1]-p[1]))/a.L[i],l=o.carte[i];return(l.find(t=>s>=t.de&&s<=t.a)||l[0])?.m},d):L.map(baie).filter(Boolean);
+ etat.niveaux=etat.niveaux.map((q,k)=>({...q,baies:q.baies&&suivre(q.baies,k),...(q.terrasses?{terrasses:suivre(q.terrasses,k)}:{}),cloisons:q.cloisons&&q.cloisons.map(c=>({...c,f:c.f.map((v,i)=>part(v,i%2))})),esc:q.esc&&{...q.esc,p:q.esc.p.map(part)},...porterNoms(q.pieces,k,part)}));
  if(etat.pig)etat.pig=pignon_(etat.pig)}
 $('formes').onclick=e=>{const b=e.target.closest('button');if(!b)return;fermerClavier();const o=remanie(b.dataset.f,etat.mur);if(!o)return;remanier(o);if(b.dataset.f!=='lisser')clavier({cote:o.cote})};
 let grosElev=1;$('z-elev').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=$('elev').parentNode,m=(c.scrollLeft+c.clientWidth/2)/c.scrollWidth;grosElev=borne(grosElev*(b.dataset.z==='+'?1.6:1/1.6),1,7);if(grosElev<1.05)grosElev=1;$('elev').style.width=grosElev*100+'%';fiche();c.scrollLeft=m*c.scrollWidth-c.clientWidth/2};
-$('lettres').onclick=e=>{const b=e.target.closest('button');if(b){etat.mur=+b.dataset.i;manie=etat.mur>=bati.n?etat.mur-bati.n:null;etat.vue=etat.mur>=bati.n?'cloisons':etat.vue==='cloisons'?'contour':etat.vue;fiche();dessiner();statut();memoriser()}};
+$('lettres').onclick=e=>{const b=e.target.closest('button');if(b?.dataset.ter!=null)return choisirTer(+b.dataset.ter);if(b){ter_=null;etat.mur=+b.dataset.i;manie=etat.mur>=bati.n?etat.mur-bati.n:null;etat.vue=etat.mur>=bati.n?'cloisons':etat.vue==='cloisons'?'contour':etat.vue;fiche();dessiner();statut();memoriser()}};
 for(const[g,c]of[['cl-role','p'],['cl-prof','e']])$(g).onclick=e=>{const b=e.target.closest('button');if(!b)return;let va=0;changer(etat.mur-bati.n,q=>{const neuf=c==='p'&&(q.p||0)!==+b.dataset.x;q[c]=+b.dataset.x;if(q.p===2)q.pt=Poutres.lire(q.pt);if(neuf)va=suivreToit(q,etat.niv===bati.der&&bati.ici.seul)});calculer();memoriser();
  const M=bati.tous[etat.mur],p=va>0&&bati.ici.profils[M.i];if(p)annoncer(`Le mur ${M.nom} monte jusqu’aux chevrons : ${Hauteurs.dire(p,v=>D.pieds(Math.round(v*16)/16))}. Une autre hauteur se saisit dans sa fiche.`);else if(va<0&&!M.z.poutre)annoncer(`Le mur ${M.nom} ne porte plus : il revient à la hauteur du niveau.`)};
 $('cl-cotes').onclick=e=>{const b=e.target.closest('button');if(b)clavier(b.dataset.s?{cl:etat.mur-bati.n,champ:'d',s:+b.dataset.s}:{cl:etat.mur-bati.n,champ:'l'})};
@@ -1398,7 +1567,7 @@ let pente_=null;
 function penteSeule(oui){
  // Les murs porteurs déjà tracés montent jusqu'aux chevrons, ou en redescendent.
  const k=bati.der,C=etat.niveaux[k].cloisons,l=[],dit=[];if(C)poser(k,{cloisons:C.map((q,i)=>{const c={...q};if(suivreToit(c,oui)>0)l.push(String(i+1));return c})});
- if(oui&&etat.S>3){const T=hautsDe()[0];pente_=etat.S;etat.S=3;dit.push(`Pente ramenée de ${pente_}/12 à 3/12 : sur ${D.pieds(Math.round(T.p))}, un seul versant monterait de ${D.pieds(Math.round(T.p*pente_/12))}. Réglez-la au besoin.`)}
+ if(oui&&etat.S>3){const H=hautsDe(),T=H.find(g=>g.L.some(l=>etat.pig?.[l]===3))||H[0];pente_=etat.S;etat.S=3;dit.push(`Pente ramenée de ${pente_}/12 à 3/12 : sur ${D.pieds(Math.round(T.p))}, un seul versant monterait de ${D.pieds(Math.round(T.p*pente_/12))}. Réglez-la au besoin.`)}
  else if(!oui&&pente_&&etat.S===3){etat.S=pente_;pente_=null}
  if(l.length)dit.push(`${l.length>1?`Les murs porteurs ${liste(l)} montent`:`Le mur porteur ${l[0]} monte`} jusqu’aux chevrons.`);if(dit.length)annoncer(dit.join(' '))}
 $('b-toit').onclick=e=>{const b=e.target.closest('button');if(!b||!bati)return;const v=+b.dataset.x,k=bati.der,bas=new Set(bati.toits.filter(T=>T.bas).map(T=>T.niveau));
@@ -1423,7 +1592,7 @@ function porterPlancher(k,poutre){const b=dessous(k),N=bati.niv[k],e=etat.sol.ep
 const appuyer=poutre=>{const k=etat.niv,b=dessous(k),a=appuisDe(k).find(a=>a.m===etat.mur);if(!a)return;const[mx,my]=D.cadreDe(resolu),e=epDe(k)/2,q=s=>[a.p[0]+a.u[0]*s-a.u[1]*e,a.p[1]+a.u[1]*s+a.u[0]*e],t=Math.atan2(a.u[1],a.u[0])*180/Math.PI,g=Math.round(((t%180)+180)%180*10)/10%180,sens=Math.cos(g*Math.PI/180)*a.u[0]+Math.sin(g*Math.PI/180)*a.u[1]>0,[u,v]=sens?[q(a.v0),q(a.v1)]:[q(a.v1),q(a.v0)];
  poser(b,{cloisons:[...(etat.niveaux[b].cloisons||[]),{f:[u[0]/mx,u[1]/my,v[0]/mx,v[1]/my],g,c:[1,1],...(poutre?{e:4.5,p:2,pt:Poutres.lire({})}:{e:5.5,p:1})}]});calculer();memoriser();annoncer(`${poutre?'Poutre':'Mur porteur'} ${etat.niveaux[b].cloisons.length} ${poutre?'ajoutée':'ajouté'} au ${NIVEAU[b]}, sous le mur ${D.lettre(a.m)}. ${poutre?'Ses plis et ses colonnes restent à confirmer':'Ses portes restent à placer'}.`,'Voir',()=>{fermerClavier();etat.niv=b;etat.mur=bati.n+etat.niveaux[b].cloisons.length-1;etat.vue='cloisons';montrer();cotes();fiche();escalier_();dessiner();statut();memoriser()})};
 $('b-appui').onclick=()=>appuyer(false);$('b-poutre').onclick=()=>appuyer(true);
-$('ajouts').onclick=e=>{const b=e.target.closest('button');if(!b)return;const M=bati.tous[etat.mur],i=M.i;if(i==null)return;if(M.z)return ajouterPorte(M.z.k,null,b.dataset.t);manuel();const[g,d]=bati.plages[i];
+$('ajouts').onclick=e=>{const b=e.target.closest('button');if(!b)return;const M=bati.tous[etat.mur],i=M.i;if(i==null)return;if(M.z)return ajouterPorte(M.z.k,null,b.dataset.t);if(b.dataset.t==='terrasse')return ajouterTer();manuel();const[g,d]=bati.plages[i];
  const t=b.dataset.t==='fenetre'&&etat.niv===SS?[36,etat.bat.beton-24]:TYPES[b.dataset.t],sorte=b.dataset.t==='garage'?{t:'garage'}:{};let l=t[0];if(b.dataset.t==='fenetre'&&d-g<48)l=d-g>=36?36:24;
  // La plus grande place libre, sinon à gauche, signalée.
  const pris=[...[...bati.baies,...bati.portes].filter(q=>q.i===i&&!q.hors),...bati.ici.enterres[i].map(([a,b])=>({a,l:b-a}))].sort((p,q)=>p.a-q.a);const porte_=etat.niv!==SS,jl=jambage(l,porte_);let a=null,u=g+jl-3,mieux=0;for(const q of[...pris,{a:d+6,l:0,bout:1}]){const e=q.bout?3+jl:jl+jambage(q.l,porte_),libre=q.a-e-u;if(libre>=l&&libre>mieux){mieux=libre;a=borne(Math.round(u+(libre-l)/2),u,u+libre-l)}u=q.a+q.l+e}
@@ -1439,6 +1608,117 @@ $('baies').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.data
  s.addEventListener('pointermove',e=>{if(!gl)return;const[g,d]=bati.plages[vueElev.i],b=gl.lire(),v=Math.round(borne(gl.a+(e.clientX-gl.x)*gl.f,g,Math.max(g,d-b.l)));if(v!==b.a){gl.ecrire(v);calculer()}});
  for(const f of['pointerup','pointercancel'])s.addEventListener(f,()=>{if(gl){gl=null;memoriser()}})}
 
+// ── Terrasses ── Galeries, terrasses et balcons de bois traité ; ce qui se calcule est dans terrasses.js. Chacune tient à un mur du contour, comme une
+// ouverture, et le plan n'en garde que ce qu'on a choisi. `ter_` : celle que montre la fiche, tant que son mur et son niveau restent ceux de la fiche.
+let ter_=null;
+const terElue=()=>ter_&&ter_.k===etat.niv&&ter_.mur===etat.mur&&bati?.ici.T?.[ter_.j]||null;
+// Donne au module les terrasses de chaque niveau, avec ce que la page propose pour ce qui n'est pas saisi, à la suite des réglages `o`.
+function terrasser(K,niv,o,S,G){
+ const base=o.slice(),neige=Math.min(3,Normes.neige(etat.ville)),portee=(h,entraxe)=>Normes.solive({S:neige,h,entraxe});let n=0,no=0;
+ for(const k of K){const N=niv[k];N.T=[];if(k!==SS&&etat.forme)for(const[j,q]of(etat.niveaux[k].terrasses||[]).entries()){
+  const i=N.rang[q.m],T={j,k,i,src:q,no:'T'+ ++no,nom:k?'Balcon':'Terrasse',batie:0,signes:1};N.T.push(T);if(i==null||N.existants[q.m]){T.perdue=i==null?'absent':'existant';continue}if(n>=Terrasses.MAX)continue;
+  const essai=v=>{const l=[...base,...Terrasses.nombres(0,256*k+i,v)];F(mem.o,l.length).set(l);return Terrasses.lireModule(F(mem.q,Math.min(110000,x.c_terrasses(...S,...G,mem.o,l.length,mem.q,110000))))[0]};
+  T.v=Terrasses.regler(q,{essai,portee,etage:k>0});T.rang=n++;o.push(...Terrasses.nombres(T.rang,256*k+i,T.v))}}}
+// Ce que le module en fait, une fois la maison connue : ses mesures, ses pièces et ce qui la gêne.
+function mesurerTer(K,niv,S,G,O,nb){
+ const L=K.flatMap(k=>niv[k].T),M=L.filter(T=>T.rang!=null);if(M.length)for(const r of Terrasses.lireModule(F(mem.q,Math.min(110000,x.c_terrasses(...S,...G,...O,mem.q,110000,mem.b,nb)))))Object.assign(M.find(T=>T.rang===r.rang),r);
+ return L}
+// Celles que montre le plan : au niveau affiché et, en clair, dessous. Comme le toit, elles attendent qu'on lâche le mur qu'on tire.
+const tersVues=()=>etat.niv===SS||['mur','coin','recul'].includes(etire?.quoi)?[]:(bati?.ter||[]).filter(T=>T.batie&&T.k<=etat.niv),coinsTer=()=>tersVues().flatMap(T=>[...T.coins,...(T.esc?.coins||[])]);
+function tracerTer(m,pt){
+ for(const T of tersVues()){const la=T.k===etat.niv,g=el('g',{class:'terrasse'+(!la?' dessous':T===terElue()?' choisie':''),...(la?{'data-ter':T.j}:{})}),P=(s,d)=>pt([T.ox+T.ux*s+T.uy*d,T.oy+T.uy*s-T.ux*d]),
+   ligne=(c,s0,d0,s1,d1)=>{const p=P(s0,d0),q=P(s1,d1);g.append(el('line',{class:c,x1:p[0],y1:p[1],x2:q[0],y2:q[1]}))},E=T.E;
+  g.append(el('path',{class:'plate',d:chemin(T.coins.map(pt),true)}));
+  if(m==='poutrelles'&&la){for(const e of[...(E[Terrasses.SOLIVE]||[]),...(E[Terrasses.RIVE]||[]),...(E[Terrasses.LAMBOURDE]||[])])ligne('solive',e.s0,e.d0,e.s1,e.d1);for(const e of E[Terrasses.POUTRE]||[])ligne('portant',e.s0,e.d0,e.s1,e.d1);
+   for(const e of E[Terrasses.APPUI]||[]){const p=P(e.s0,e.d0);g.append(el('circle',{class:'pieu',cx:p[0],cy:p[1],r:Math.max(3,(T.pilier?5:2.75)*G.z)}))}}
+  else{const pas=T.prof/T.rangs;if(pas*G.z>=2.4)for(let i=1;i<T.rangs;i++)ligne('planche',T.a,i*pas,T.b,i*pas)}
+  if(T.esc){g.append(el('path',{class:'plate',d:chemin([T.esc.coins[0],T.esc.coins[1],T.esc.coins[2],T.esc.coins[3]].map(pt),true)}));for(const e of E[Terrasses.NEZ]||[])ligne('nez',e.s0,e.d0,e.s1,e.d1)}
+  svg.append(g)}}
+// Le numéro de chaque terrasse, dans sa plate-forme, et les mesures de celle qu'on a choisie : elles évitent les lettres et les cotes des murs.
+function numerosTer(pt,w,h,petit,cotes_){
+ const pris=G.places.flatMap(m=>{const R=G.R,l=m.texte?m.texte.length*7.7+4:0;return[[m.gx-R,m.gy-R,m.gx+R,m.gy+R],...(l?[m.col?[m.tx-l/2,m.ty-15,m.tx+l/2,m.ty+4]:[m.tx,m.ty-15,m.tx+l,m.ty+4]]:[])]}),
+  commun=B=>pris.reduce((s,q)=>s+Math.max(0,Math.min(B[2],q[2])-Math.max(B[0],q[0])+3)*Math.max(0,Math.min(B[3],q[3])-Math.max(B[1],q[1])+3),0),
+  // La place la moins encombrée d'une étiquette de `l` par `t`, parmi des points donnés dans l'ordre où on les préfère.
+  placer=(L,l,t)=>{let m=null;L.forEach((p,i)=>{const c=[borne(p[0],l/2+3,w-l/2-3),borne(p[1],t/2+3,h-t/2-3)],B=[c[0]-l/2,c[1]-t/2,c[0]+l/2,c[1]+t/2],n=commun(B)+i*6;if(!m||n<m.n)m={n,c,B}});pris.push(m.B);return m.c};
+ for(const T of tersVues()){if(T.k!==etat.niv)continue;const elu_=T===terElue();if(petit&&!elu_)continue;const P=(s,d)=>pt([T.ox+T.ux*s+T.uy*d,T.oy+T.uy*s-T.ux*d]),s_=f=>T.a+(T.b-T.a)*f;
+  const c=placer([.5,.16,.84,.32,.68].flatMap(f=>[.66,.45,.84].map(g=>P(s_(f),T.prof*g))),24,22),g=el('g',{class:'numero ter'+(elu_?' elu':''),'data-ter':T.j,style:'cursor:pointer'});g.append(el('rect',{x:c[0]-12,y:c[1]-11,width:24,height:22}),el('text',{x:c[0],y:c[1]+4.8,'text-anchor':'middle'},T.no));
+  if(elu_&&cotes_&&!petit){const o=17/G.z,gauche=T.esc?.cote===3?T.a-o:T.b+o;
+   for(const[champ,p,q,v]of[['p',P(gauche,0),P(gauche,T.prof),T.src.p],['l',P(T.a,T.prof+o),P(T.b,T.prof+o),T.src.l],...(T.src.a>6?[['a',P(0,o*1.5),P(T.a,o*1.5),T.src.a]]:[])]){
+    const vu=cible?.ter===T.j&&cible.champ===champ,t=D.plan(vu&&k.touche?saisie():v),l=t.length*7.7+12,u=placer([.5,.3,.7,.12,.88].map(f=>[p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f]),l,26),b=el('g',{'data-ter':T.j,'data-champ':champ,style:'cursor:pointer'});
+    b.append(el('line',{class:'jauge',x1:p[0],y1:p[1],x2:q[0],y2:q[1]}),el('rect',{class:vu?'cote vise':'cote',x:u[0]-l/2,y:u[1]-13,width:l,height:26,rx:5}),el('text',{x:u[0],y:u[1]+6,'text-anchor':'middle'},t));svg.append(b)}}
+  svg.append(g)}}
+function choisirTer(j){const T=bati?.ici.T?.[j];if(!T)return;if(choisie||cible)fermerClavier();manie=null;etat.mur=T.src.m;ter_={k:etat.niv,mur:etat.mur,j};fiche();dessiner();statut();memoriser()}
+// Modifie une copie de la terrasse `j` du niveau affiché : l'historique des plans garde l'ancienne.
+const changerTer=(j,f)=>poser(etat.niv,{terrasses:ici().terrasses.map((q,i)=>{if(i!==j)return q;const n={...q};f(n);return n})});
+// Une terrasse neuve : devant la porte la plus large du mur, sinon au milieu, à côté de celles qui y sont déjà. 12 pi sur 10 au rez-de-chaussée, 8 sur 5 à un étage.
+function ajouterTer(){
+ const k=etat.niv,M=bati.tous[etat.mur],L=M.L,porte=bati.baies.filter(b=>b.i===M.i&&!b.hors&&!b.bas&&b.t!=='garage').sort((a,b)=>b.l-a.l)[0],c=porte?porte.a+porte.l/2:L/2,p=k?60:120,pris=bati.ici.T.filter(T=>T.i===M.i&&T.batie).map(T=>[T.src.a,T.src.a+T.src.l]).sort((a,b)=>a[0]-b[0]);
+ if(bati.ter.length>=Terrasses.MAX){annoncer(`Un plan compte ${Terrasses.MAX} terrasses au plus.`);return}
+ const libres=[];let u=0;for(const[a,b]of[...pris,[L,L]]){if(a-u>=48)libres.push([u,a]);u=Math.max(u,b)}
+ const[g,d]=libres.sort((p,q)=>Math.abs(borne(c,...p)-c)-Math.abs(borne(c,...q)-c)||q[1]-q[0]-p[1]+p[0])[0]||[0,L],l=Math.min(k?96:144,d-g),a=Math.round(borne(c-l/2,g,d-l)*16)/16,T=ici().terrasses||[];
+ poser(k,{terrasses:[...T,{m:etat.mur,a,l,p}]});ter_={k,mur:etat.mur,j:T.length};calculer();memoriser()}
+const MESURES_TER={l:'largeur',p:'profondeur',a:'distance du coin gauche',bas:'du plancher au platelage',le:'largeur',pe:'place',o:'écart des appuis, au plus'},
+ valeurTer=(T,c)=>({a:T.src.a,l:T.src.l,p:T.src.p,bas:T.v?.bas??T.src.bas??1.5,le:T.v?.large??42,pe:T.v?.place??0,o:T.v?.ecart??96})[c],
+ // D'où se mesure la place de l'escalier.
+ dOuEsc=T=>T.v?.esc===1?'du bout gauche à l’escalier':'du mur à l’escalier';
+// Le bois d'une terrasse : pièces identiques réunies, avec leur longueur de coupe.
+const NOMS_TER={50:'Lambourde',51:'Solive',52:'Solive de rive',53:'Entretoise',54:'Pli de poutre',55:'Poteau',58:'Planche du platelage',59:'Poteau du garde-corps',60:'Lisse du garde-corps',61:'Main courante',62:'Barreau',63:'Limon',64:'Planche de marche'};
+function boisTer(T){if(!T.batie)return[];const n=x.c_bois(mem.p,pieces,Terrasses.PREMIERE+T.rang,Terrasses.PREMIERE+T.rang+1,mem.t,4000),v=F(mem.t,Math.min(4000,n*5)).slice();
+ return Array.from({length:v.length/5},(_,i)=>{const[g,e,w,l,q]=v.subarray(i*5,i*5+5);return{g,e,w,l,n:q,nom:`${NOMS_TER[g]} ${g===58?'5/4':nf(e)} × ${nf(w)}`}}).filter(o=>NOMS_TER[o.g]).sort((a,b)=>a.g-b.g||b.l-a.l)}
+// La terrasse choisie : son plan de charpente, ses réglages, ce qui la gêne, puis sa liste de coupe. Rend faux si la fiche est celle d'un mur.
+function ficheTer(){
+ const T=terElue(),s=$('elev');$('s-murs').toggleAttribute('data-ter',!!T);if(!T)return false;vueElev=null;const q=T.src,v=T.v||{},A=avisTer(T),dit=g=>insecable(A.filter(a=>a.g===g).map(ditAvis).join(' '));
+ $('m-titre').textContent=`${T.nom} ${T.no}, ${D.pieds(q.l)} × ${D.pieds(q.p)}`;$('t-alerte').textContent=dit(2);$('t-avis').textContent=dit(1);$('t-retirer').textContent=`Retirer ${T.k?'ce balcon':'cette terrasse'}`;
+ const presse=(c,w)=>{for(const b of $('t-'+c).children)b.setAttribute('aria-pressed',b.dataset.x===String(w??''))},bouton=c=>`<button data-h="${c}"><small>${c==='le'?'largeur de l’escalier':c==='pe'?dOuEsc(T):MESURES_TER[c]}${c==='pe'&&q.pe==null||c==='bas'&&q.bas==null?', proposée':''}</small>${(c==='bas'?D.pouces:D.pieds)(valeurTer(T,c))}</button>`;
+ $('t-cotes').innerHTML=['l','p','a','bas'].map(bouton).join('');$('t-marches').innerHTML=v.esc?['le','pe'].map(bouton).join(''):'';$('t-marches').hidden=!v.esc;presse('esc',v.esc??q.esc??0);presse('g',q.g);presse('ap',q.ap||0);presse('s',q.s);presse('e',q.e||16);presse('au',q.au||0);presse('pl',q.pl||0);
+ s.replaceChildren();s.toggleAttribute('hidden',!T.batie);$('z-elev').hidden=!T.batie;$('m-coupe').hidden=!T.batie;$('coupe').innerHTML='';$('m-note').textContent=$('t-note').textContent='';if(!T.batie)return true;
+ dessinTer(s,T);$('m-note').textContent=`Charpente vue de dessus, la maison en haut. Mur ${D.lettre(q.m)}.`;$('t-note').textContent=insecable(ditTer(T));
+ $('coupe').innerHTML=boisTer(T).map(o=>`<tr><th scope="row">${o.nom}</th><td>${o.n}</td><td>${o.l>=96?D.pieds(o.l):D.pouces(o.l)}</td></tr>`).join('')+`<tr><th scope="row">${T.pilier?'Pilier de béton de 10 po':'Pieu vissé'}</th><td>${T.appuis}</td><td class="confirmer">à confirmer</td></tr>`;return true}
+// Ce que la page a retenu, en clair, et ce qui reste à confirmer.
+const ditPlis=n=>['','un pli de','deux','trois','quatre'][n];
+function ditTer(T){const v=T.v,P=T.E[Terrasses.POUTRE]||[],E=T.esc,pi=w=>D.pieds(Math.round(w)),po=w=>D.pouces(Math.round(w*16)/16);
+ return[`Platelage à ${po(T.hauteur)} du sol.`,`Solives ${Terrasses.nomSolive(v.hs)} aux ${v.ep} po, portée de ${pi(T.portee)}${T.src.s?'':', grosseur proposée'}.`,
+  `${P.length>1?`${P.length} poutres`:'Poutre'} de ${ditPlis(v.plis)} ${Terrasses.nomSolive(v.hp)}, sur ${T.appuis} ${T.pilier?'piliers de béton':'pieux vissés'} aux ${pi(T.ecart)} au plus.`,
+  T.hgarde?`Garde-corps de ${nf(T.hgarde)} po.`:'Pas de garde-corps.',...(E?[E.n>1?`Escalier de ${nf(E.n)} contremarches de ${po(E.r)}, giron de ${po(E.g)}.`:'Une seule marche à monter : pas d’escalier à bâtir.']:[]),
+  'À confirmer : la poutre, les appuis et leur profondeur sous le gel'+(T.seule?'':', l’attache de la lambourde')+', et le bois traité incisé, qui porte moins que les tableaux du Code.'+(T.src.pl?' Platelage composite : l’entraxe des solives suit son fabricant, souvent 12 ou 16 po.':'')].join(' ')}
+// Ce qui gêne une terrasse, avec l'article du Code ; et la même chose, nommée, pour les documents.
+const avisTer=T=>Terrasses.avis(T,{po:D.pouces,pi:w=>D.pieds(Math.round(w*16)/16)}),ditAvis=a=>a.t.replace(/\.$/,'')+(a.a?` (${a.a})`:'')+'.',
+ alertesTer=()=>{const p=partie();return(p.tout||p.ter.length?bati.ter:[]).flatMap(T=>avisTer(T).filter(a=>a.g===2).map(a=>{const t=ditAvis(a),n=`${T.nom} ${T.no}`;return/^(Cette terrasse|Ce balcon) /.test(t)?t.replace(/^(Cette terrasse|Ce balcon)/,n):`${n} : ${t[0].toLowerCase()}${t.slice(1)}`}))},
+ terB=()=>(bati?.ter||[]).filter(T=>T.batie),nomTers=L=>L.every(T=>T.k)?L.length>1?'Balcons':'Balcon':L.length>1?'Terrasses':'Terrasse';
+// Ce qui s'achète pour une terrasse : son bois traité, par section et par longueur du commerce, avec son usage ; ses appuis et ses attaches.
+const USAGES_TER={50:'lambourde',51:'solives',52:'rives',53:'entretoises',54:'poutres',55:'poteaux',58:'platelage',59:'poteaux du garde-corps',60:'lisses',61:'main courante',62:'barreaux',63:'limons',64:'marches'};
+function achatTer(T,{piece,tel,manque}){
+ const P=etat.perte.bois,n=x.c_achat_bois(mem.p,pieces,Terrasses.PREMIERE+T.rang,Terrasses.PREMIERE+T.rang+1,mem.t,400),A=F(mem.t,Math.min(400,n*10)).slice(),B=boisTer(T),L=[];
+ for(let i=0;i<A.length;i+=10){const[e,w,,,...N]=A.subarray(i,i+10),comp=T.src.pl&&e===1.25,nom=comp?'Planche composite de 5 1/2 po':`${e===1.25?'5/4':nf(e)} × ${nf(w)}`,usage=liste([...new Set(B.filter(o=>o.e===e&&o.w===w).map(o=>USAGES_TER[o.g]))])+(comp?' ; longueurs et attaches selon le fabricant':'');
+  // Peu de planches, de quelques longueurs : la perte se compte par section, et s'ajoute à la plus longue, qui peut remplacer les autres.
+  let dit=usage;const o=()=>{const r={note:dit,...(comp&&dit?{doute:1}:{})};dit='';return r},l=N.slice(0,5).map((q,j)=>({q,t:`${nom} × ${8+2*j} pi`})).filter(o=>o.q),plus=avecPerte(l.reduce((s,o)=>s+o.q,0),P)-l.reduce((s,o)=>s+o.q,0);
+  l.forEach((q,i)=>{const r=tel(q.t,q.q,'',o());L.push(i<l.length-1?r:{...r,plus,t:q.q+plus,total:nf(q.q+plus)})});if(N[5])L.push(piece(`${nom} de plus de 16 pi`,N[5],P,{note:[dit,'longueur à confirmer'].filter(Boolean).join(' ; '),doute:1}))}
+ const acier=(nom,n,note)=>n?[tel(nom,n,'',{r:4,note,doute:1})]:[],b=Terrasses.nomSolive(T.v.hs);
+ return[...L,...acier(T.pilier?'Pilier de béton de 10 po':'Pieu vissé',T.appuis,'capacité et profondeur sous le gel à confirmer'),...acier(`Étrier à solive ${b}`,T.simples,'galvanisé, pour bois traité ; modèle à confirmer'),...acier(`Étrier à solive double ${b}`,T.doubles,'galvanisé, pour bois traité ; modèle à confirmer'),
+  ...(T.seule?[]:[{...manque('Boulons de la lambourde et solin au-dessus',`sur ${D.pieds(Math.round((T.b-T.a)*16)/16)} ; nombre et disposition à confirmer`),r:4}]),...(T.hgarde?[{...manque('Boulons des poteaux du garde-corps',`${T.poteaux} poteaux`),r:4}]:[]),
+  {...manque('Vis ou attaches du platelage','galvanisées ou en acier inoxydable, selon le produit'),r:4},...(T.dalle?acier(`Dalle de 4 po au pied de l’escalier, ${D.pieds(T.dalle)} × ${D.pieds(T.fond)}`,1,'béton, ou pierres sur un lit compacté'):[])].map(l=>({hf:1,...l}))}
+const pmpTer=T=>boisTer(T).reduce((s,o)=>s+o.n*o.l/12*o.e*o.w/12,0);
+// Ses quantités nettes, pour le tableau : `r` et `groupe` en écrivent les rangées.
+function quantiteTer(T,r,groupe){const B=boisTer(T),s=(nom,...g)=>{const l=B.filter(o=>g.includes(o.g));if(!l.length)return'';const a=l.reduce(([a,b,c],o)=>[a+o.n,b+o.n*o.l/12,c+o.n*o.l/12*o.e*o.w/12],[0,0,0]);return r(nom,nf(a[0]),nf(a[1]),nf(a[2]))};
+ return groupe(`${T.nom} ${T.no}, ${D.pieds(T.src.l)} × ${D.pieds(T.src.p)}`)+s(`Platelage<small>${nf(T.aire/144)} pi²${T.src.pl?', composite':''}</small>`,58)+s('Lambourde et solives',50,51)+s('Rives et entretoises',52,53)+s('Plis des poutres',54)+s('Poteaux 6 × 6',55)+s(`Garde-corps<small>${nf(T.garde/12,1)} pi, ${nf(T.poteaux)} poteaux, ${nf(T.barreaux)} barreaux</small>`,59,60,61,62)+s('Limons et marches',63,64)+r(T.pilier?'Piliers de béton':'Pieux vissés',nf(T.appuis))+`<tr class="somme"><th scope="row">Total</th><td></td><td></td><td>${nf(pmpTer(T))}</td></tr>`}
+// Le plan de charpente, la maison en haut : lambourde, solives, poutres, appuis et escalier, avec les mesures principales.
+const TEINTES_TER={[1]:'#c9964f',[2]:'#c4883f',[3]:'#e2b878',[4]:'#a66d35',[7]:'#b98a4e'};
+function dessinTer(s,T){
+ const w=Math.max(300,s.clientWidth||350),E=T.E,bouts=[...Object.values(E).flat().flatMap(e=>[[e.s0,e.d0],[e.s1,e.d1]]),[T.a,0],[T.b,T.prof]],g=Math.min(...bouts.map(p=>p[0])),d=Math.max(...bouts.map(p=>p[0])),b=Math.max(...bouts.map(p=>p[1])),haut=34,e=Math.min((w-96)/(d-g),330/b),X=v=>48+(w-96-(d-g)*e)/2+(v-g)*e,Y=v=>haut+v*e,h=haut+b*e+44;
+ s.setAttribute('viewBox',`0 0 ${w} ${h}`);s.setAttribute('aria-label',`Plan de charpente, ${T.nom.toLowerCase()} ${T.no}`);const trait=(c,x1,y1,x2,y2,o)=>s.append(el('line',{x1,y1,x2,y2,stroke:c,...o}));
+ const m0=Math.max(0,T.a-24),m1=Math.min(bati.ici.long(T.i),T.b+24);s.append(el('rect',{x:X(m0),y:Y(0)-9,width:(m1-m0)*e,height:8,fill:'var(--doux)'}));
+ const ep=Math.max(1.6,1.5*e);for(const k of[7,3,2,1])for(const q of E[k]||[])trait(TEINTES_TER[k],X(q.s0),Y(q.d0),X(q.s1),Y(q.d1),{'stroke-width':k===7?ep*.8:ep});
+ for(const q of E[4]||[])trait(TEINTES_TER[4],X(q.s0),Y(q.d0),X(q.s1),Y(q.d1),{'stroke-width':Math.max(3.5,1.5*q.n*e),'stroke-opacity':.85});
+ for(const q of E[5]||[])s.append(el('circle',{cx:X(q.s0),cy:Y(q.d0),r:Math.max(4,(T.pilier?5:2.5)*e),fill:'var(--carte)',stroke:'var(--encre)','stroke-width':1.8}));
+ const N=E[8]||[];for(const q of N)trait('var(--encre)',X(q.s0),Y(q.d0),X(q.s1),Y(q.d1),{'stroke-width':1.2});
+ if(N.length>1)for(const i of[0,1]){const q=N.at(-1),x=i?q.s1:q.s0,y=i?q.d1:q.d0,c=T.esc.cote;trait('var(--encre)',X(c===1?x:c===2?T.a:T.b),Y(c===1?T.prof:y),X(x),Y(y),{'stroke-width':1.2})}
+ const cote_=(x1,y1,x2,y2,t,o)=>{const v=x1===x2;s.append(el('path',{d:v?`M${x1-5} ${y1}h10M${x1-5} ${y2}h10M${x1} ${y1}V${y2}`:`M${x1} ${y1-5}v10M${x2} ${y1-5}v10M${x1} ${y1}H${x2}`,stroke:'var(--encre)','stroke-width':1.3,fill:'none'}),el('text',{x:(x1+x2)/2+(v?-7:0),y:(y1+y2)/2+(v?0:o),'text-anchor':'middle',...(v?{transform:`rotate(-90 ${x1-7} ${(y1+y2)/2})`}:{})},t))};
+ cote_(X(T.a),h-26,X(T.b),h-26,D.plan(T.b-T.a),18);cote_(X(g)-16,Y(0),X(g)-16,Y(T.prof),D.plan(T.prof),0);if(T.a>.5&&X(0)>=0)cote_(X(0),12,X(T.a),12,D.plan(T.a),-2)}
+$('t-cotes').onclick=$('t-marches').onclick=e=>{const b=e.target.closest('button');if(b&&ter_)clavier({ter:ter_.j,champ:b.dataset.h})};
+for(const c of['esc','g','ap','s','e','au','pl'])$('t-'+c).onclick=e=>{const b=e.target.closest('button');if(!b||!terElue())return;if(cible)fermerClavier();const v=b.dataset.x;
+ // « Auto », et les réponses d'usage, ne s'enregistrent pas. Sur un autre bord, l'escalier reprend la place proposée.
+ changerTer(ter_.j,q=>{if(c==='esc'&&+v!==terElue().v?.esc)delete q.pe;if(v===''||['ap','au','pl'].includes(c)&&v==='0')delete q[c];else q[c]=+v});calculer();memoriser()};
+$('t-retirer').onclick=()=>{const T=terElue();if(!T)return;if(cible)fermerClavier();const l=ici().terrasses.filter((_,i)=>i!==T.j);ter_=null;poser(etat.niv,{terrasses:l.length?l:undefined});calculer();memoriser();annoncer(`${T.nom} ${T.no} ${T.k?'retiré':'retirée'}.${bati.ter.length>T.no.slice(1)-1?' Les suivantes changent de numéro.':''}`,'Annuler',()=>revenir(passe,futur))};
 // ── Portes et ouvertures intérieures ──
 // Elles se posent d'un toucher sur le mur, se glissent le long de lui et se règlent dans une carte, au bas de l'écran.
 const porteDe=(c,j)=>bati?.portes.find(b=>b.c===c&&b.j===j),elue=()=>choisie?porteDe(choisie.c,choisie.j):undefined,LIBRE=6;
@@ -1559,8 +1839,10 @@ $('o-piece').onclick=e=>{const b=e.target.closest('button'),p=pieceElue();if(!b|
  if(n==='+'){autre_=true;remplirPiece();$('o-nom').focus();$('o-nom').select();return}
  if(n&&p.e&&Pieces.racineDe(p.nom)===n){autre_=false;remplirPiece();return}nommer(p,n&&Pieces.libre(n,autresNoms(p)))};
 $('o-piece').onkeydown=e=>{if(e.target.id!=='o-nom')return;e.stopPropagation();if(e.key==='Enter')nomLibre();else if(e.key==='Escape'){autre_=false;remplirPiece()}};
+// Tant qu'un mur se déplace sous le doigt, le plan montre une maison provisoire : ses pièces ne sont trouvées qu'au lâcher, et rien d'elles ne s'écrit d'ici là.
+const piecesPerimees=()=>bati.ici.Z!==(bati.niv[etat.niv]||bati.niv[0]).Z;
 // Sur le plan : la pièce choisie et les pièces non chauffées se teintent.
-function teinterPieces(pt){const q=pieceElue();for(const p of bati.ici.P.pieces){const c=p===q?'elue_':p.froid&&etat.bat.chauffe?'froide':'';if(c)svg.append(el('path',{class:c,d:p.t.map(t=>chemin([[t.a0,t.y0],[t.b0,t.y0],[t.b1,t.y1],[t.a1,t.y1]].map(pt),true)).join('')}));if(p===q)svg.append(el('path',{class:'bord_',d:p.faces.map(({s})=>chemin([pt([s[0],s[1]]),pt([s[2],s[3]])])).join('')}))}}
+function teinterPieces(pt){if(piecesPerimees())return;const q=pieceElue();for(const p of bati.ici.P.pieces){const c=p===q?'elue_':p.froid&&etat.bat.chauffe?'froide':'';if(c)svg.append(el('path',{class:c,d:p.t.map(t=>chemin([[t.a0,t.y0],[t.b0,t.y0],[t.b1,t.y1],[t.a1,t.y1]].map(pt),true)).join('')}));if(p===q)svg.append(el('path',{class:'bord_',d:p.faces.map(({s})=>chemin([pt([s[0],s[1]]),pt([s[2],s[3]])])).join('')}))}}
 // Le nom et la superficie, au plus près du cœur de chaque pièce, sans couvrir une cote, une lettre, une porte ni l'escalier. Trop petite, elle ne montre que son nom, ou rien.
 // Pendant qu'un doigt trace, ils ne bougent pas.
 const largeurNom=(t,s)=>Pdf.largeur(t,s,true)*.76,couperNom=t=>{let r=[t],l=largeurNom(t,1);for(const{0:c,index:i}of t.matchAll(/ |-(?=.)/g)){const q=[t.slice(0,i+(c===' '?0:1)),t.slice(i+1)],w=Math.max(...q.map(v=>largeurNom(v,1)));if(w<l){l=w;r=q}}return r};
@@ -1572,7 +1854,7 @@ const placerNoms=(L,X,Y,s,larg,pris,doux=[])=>L.flatMap(p=>{const V=ecritures(p,
  const[w,h]=T[r.i];let y=r.y-h/2;return[{x:r.x,y:r.y,w,h,lignes:V[r.i].map(([t,s,c])=>{y+=s*1.06;return{t,s,c,y:y-s*.24}})}]});
 const boiteDe=P=>[0,1].map(k=>Math.min(...P.map(p=>p[k]))).concat([0,1].map(k=>Math.max(...P.map(p=>p[k])))),boiteR=(b,f=p=>p)=>boiteDe([f([b.x0,b.y0]),f([b.x1,b.y1])]),poutresEn=(N,pt)=>N.Z.filter(z=>z.ok&&z.poutre).map(z=>boiteDe(z.coins.map(pt))),nommees=k=>{const L=bati.niv[k].P.pieces.filter(p=>!p.gaine);return L.some(p=>p.nom)?L:[]};
 let noms_=null;
-function tracerNoms(m,pt){
+function tracerNoms(m,pt){if(piecesPerimees()){noms_=null;return}
  const L=bati.ici.P.pieces.filter(p=>!p.gaine),nommee=L.some(p=>p.e||p.nom);if(!svg.clientWidth||!nommee&&(m==='contour'||L.length<2)){noms_=null;return}const cle=[bati.cle,m,G.z,G.X(0),G.Y(0)].join();
  if(traits.length&&noms_?.cle===cle){svg.append(noms_.g);return}
  const b=svg.getBoundingClientRect(),B=e=>{const q=e.getBBox();return[q.x,q.y,q.x+q.width,q.y+q.height]},lire=s=>[...svg.querySelectorAll(s)].map(B),
@@ -1609,7 +1891,9 @@ const metre=(...P)=>{const s=new Float64Array(180);for(const[de,a]of P){x.c_metr
 const contourDe=k=>[256*k,256*k+bati.niv[k].n],dedansDe=k=>[256*k+bati.niv[k].n,256*k+256],plancherDe=k=>[P_+k,P_+k+1],escalierDe=k=>[E_+k,E_+k+1],TOIT=[TOUT,TOUT];
 // Les murs intérieurs d'un niveau sans ses poutres, par numéros qui se suivent ; puis les poutres de quelques niveaux.
 const mursDe=k=>{const r=[];for(const z of bati.niv[k].Z)if(z.ok&&!z.poutre){const a=256*k+z.i,d=r.at(-1);if(d?.[1]===a)d[1]++;else r.push([a,a+1])}return r},poutresDe=K=>K.flatMap(k=>bati.niv[k].Z.filter(z=>z.ok&&z.poutre).map(z=>({k,z})));
-const nomPoutrelle=k=>`Poutrelle ${sorteDe(k)===1?'ajourée':'en I'} de ${FR_PROF[etat.sol.prof]} po`,
+// Ce que la commande dit de l'ouverture pour les conduits : toutes les poutrelles de cette longueur l'ont, quelques-unes, ou aucune.
+const ditConduit=({k,n,w})=>{const c=etat.sol.conduit;return!c||sorteDe(k)!==1?'':!w?' ; sans ouverture pour les conduits':` ; ${w<n?`${w} avec `:''}ouverture centrale de ${c} × ${D.pouces(etat.sol.prof-3)} pour les conduits`};
+const nomPoutrelle=k=>sorteDe(k)===1?`Poutrelle ajourée de ${FR_PROF[etat.sol.prof]} po, en 2 × 4`:`Poutrelle en I de ${FR_PROF[etat.sol.prof]} po`,
  // Contre le bâtiment existant, une lambourde tient lieu de solive de rive : sa longueur en pieds, et le nombre de murs.
  lambourde=fl=>fl.reduce(([l,n],k)=>{const N=sousPlancher(k);return[l+N.E.tour-N.E.neuf,n+N.c.noms.filter(c=>N.existants[c]).length]},[0,0]),
  // La hauteur d'une colonne sous la poutre d'office, de la dalle au dessous de la poutre, en pouces.
@@ -1650,14 +1934,14 @@ function appuisDe(k){
 const avisAppuis=K=>K.flatMap(k=>{const A=appuisDe(k),V=A.filter(a=>a.vide>18),H=A.filter(a=>a.dehors>18),X=A.filter(a=>a.exi>18),mur=l=>`${l.length>1?'Les murs':'Le mur'} ${liste(l.map(a=>D.lettre(a.m)))} du ${NIVEAU[k]}`;
  return[...(V.length?[`${mur(V)} ${V.length>1?'n’ont':'n’a'} pas de mur dessous : poutre ou mur porteur à confirmer.`]:[]),...(H.length?[`${mur(H)} ${H.length>1?'dépassent':'dépasse'} le ${NIVEAU[dessous(k)]} : porte-à-faux à faire calculer.`]:[]),...(X.length?[`${mur(X)} ${X.length>1?'porteraient':'porterait'} sur le mur existant du ${NIVEAU[dessous(k)]}, avec le bout du plancher et le toit : appui neuf à prévoir, ou mur existant à faire vérifier par un ingénieur.`]:[])]});
 // La partie du bâtiment choisie : tout, un niveau, ou le toit seul.
-const partie=()=>{const p=plusieurs()?etat.partie:'tout';return p==='tout'||!(p==='toit'||ordre().includes(+p))?{K:ordre(),toit:true,tout:true,nom:''}:p==='toit'?{K:[],toit:true,nom:'toit'}:{K:[+p],toit:false,nom:NIVEAU[+p]}};
-const parties=()=>[['tout','Tout'],...ordre().map(k=>[String(k),COURT[k]]),['toit','Toit']];
+const partie=()=>{const L=terB(),p=plusieurs()||L.length?etat.partie:'tout';return p==='terrasse'&&L.length?{K:[],toit:false,ter:L,nom:nomTers(L).toLowerCase()}:p==='tout'||!(p==='toit'||ordre().includes(+p))?{K:ordre(),toit:true,tout:true,ter:L,nom:''}:p==='toit'?{K:[],toit:true,ter:[],nom:'toit'}:{K:[+p],toit:false,ter:[],nom:NIVEAU[+p]}};
+const parties=()=>[['tout','Tout'],...ordre().map(k=>[String(k),COURT[k]]),['toit','Toit'],...(terB().length?[['terrasse',nomTers(terB())]]:[])];
 for(const g of['q-partie','i-partie'])$(g).onclick=e=>{const b=e.target.closest('button');if(!b)return;etat.partie=b.dataset.x;quantites();memoriser()};
 // Le module n'a pas su finir un toit bas contre le mur de l'étage.
 const SANS_APPUI='avec ces pignons, il ne peut pas s’appuyer partout contre le mur de l’étage. Un versant y descend : changez un pignon, ou faites dessiner ce raccord.';
 function quantites(){
- if(!bati)return;const{K,toit,tout,nom}=partie(),hors=K.filter(k=>k!==SS),fl=K.filter(sorteDe),q=metre(...K.flatMap(k=>[contourDe(k),dedansDe(k),plancherDe(k),escalierDe(k)]),...(toit?[TOIT]:[])),ext=metre(...hors.map(contourDe)),int=metre(...K.flatMap(mursDe)),PO=poutresDe(K),planch=metre(...fl.map(plancherDe)),est=estimees();
- for(const g of['q-partie','i-partie']){const h=$(g),l=parties(),c=l.map(p=>p[0]).join();h.parentNode.hidden=!plusieurs();if(h.dataset.l!==c){h.dataset.l=c;h.innerHTML=l.map(([v,t])=>`<button data-x="${v}">${t}</button>`).join('')}const v=tout?'tout':nom==='toit'?'toit':String(K[0]);for(const b of h.children)b.setAttribute('aria-pressed',b.dataset.x===v)}
+ if(!bati)return;const{K,toit,tout,ter,nom}=partie(),hors=K.filter(k=>k!==SS),fl=K.filter(sorteDe),q=metre(...K.flatMap(k=>[contourDe(k),dedansDe(k),plancherDe(k),escalierDe(k)]),...(toit?[TOIT]:[])),ext=metre(...hors.map(contourDe)),int=metre(...K.flatMap(mursDe)),PO=poutresDe(K),planch=metre(...fl.map(plancherDe)),est=estimees();
+ for(const g of['q-partie','i-partie']){const h=$(g),l=parties(),c=l.join();h.parentNode.hidden=!plusieurs()&&!terB().length;if(h.dataset.l!==c){h.dataset.l=c;h.innerHTML=l.map(([v,t])=>`<button data-x="${v}">${t}</button>`).join('')}const v=tout?'tout':nom==='toit'?'toit':ter.length?'terrasse':String(K[0]);for(const b of h.children)b.setAttribute('aria-pressed',b.dataset.x===v)}
  // Les poteaux qui arrivent précoupés, par longueur : ceux d'un mur à hauteur propre se coupent au chantier.
  const haut=new Map();for(const k of hors){const n=metre(contourDe(k))(2)[0]-tailles(contourDe(k));if(precoupe(k)&&n)haut.set(precoupe(k),(haut.get(precoupe(k))||0)+n)}
  const ditHaut=!haut.size?'':`<small>${[...haut.values()].reduce((a,b)=>a+b)===ext(2)[0]?`précoupés, ${[...haut.keys()].join(' et ')} po`:'dont '+liste([...haut].map(([h,n],i)=>`${nf(n)}${i?'':n>1?' précoupés':' précoupé'} de ${h} po`))}</small>`;
@@ -1683,18 +1967,25 @@ function quantites(){
   +(toit?groupe('Toit')+(tout&&!fautes.length?`<tr><th scope="row">Hauteur du sol au ${bati.dispo.length?'faîte':'haut du toit'}<small>terrain à ${D.pouces(-terrain())} sous le plancher</small></th><td colspan="3">${D.pieds(Math.round((sommet()-terrain())*16)/16)}</td></tr>`:'')+(q(8)[0]?r(`Fermes <small>pente ${etat.S}/12${bas?`, ${bas.pente}/12 au toit bas`:''}${detailFermes(bati.dispo)}</small>`,nf(q(8)[0])):'')
    +[[`Chevrons ${seul_()?'2 × 10':'2 × 8'}`,12],['Arêtiers 2 × 10',13],['Noues 2 × 10',14],['Faîtière 2 × 10',15],['Traverses de rive 2 × 4',30],['Chevrons de rive 2 × 4',31]].map(([n,i])=>l3(n,i,c_)).join('')
    +[['Faîte',0],['Arêtiers',1],['Noues',2],['Égouts',3],['Rives de pignon',4],['Solins contre un mur',5]].filter(([,i])=>T[i]>.05).map(([n,i])=>r(`Ligne : ${n.toLowerCase()}`,'',nf(T[i],1))).join(''):'')
+  +ter.map(T=>quantiteTer(T,r,groupe)).join('')
   +(q(9)[3]||q(10)[3]?groupe('Panneaux')+(q(9)[3]?pan('Toit, 5/8 po',9):'')+(q(10)[3]?pan('Murs, 7/16 po',10,debout?', feuilles debout, chutes comprises':''):''):'');
- $('g-pmp').textContent=nf(pmp);$('g-fermes').textContent=nf(q(8)[0]);$('g-feuilles').textContent=nf(feuilles(9)+feuilles(10)+feuilles(18));$('g-ou').textContent=fl.length?'feuilles de 4 × 8 au toit, aux murs et au plancher':'feuilles de 4 × 8 au toit et aux murs';
+ const S_=!K.length&&ter.length?[[ter.reduce((s,T)=>s+pmpTer(T),0),'PMP de bois traité'],[ter.reduce((s,T)=>s+T.appuis,0),ter.every(T=>T.pilier)?'piliers de béton':ter.some(T=>T.pilier)?'appuis':'pieux vissés'],[ter.reduce((s,T)=>s+T.aire/144,0),'pi² de platelage']]:[[pmp,'PMP de bois dans les murs'],[q(8)[0],'fermes de toit aux 24 po'],[feuilles(9)+feuilles(10)+feuilles(18),fl.length?'feuilles de 4 × 8 au toit, aux murs et au plancher':'feuilles de 4 × 8 au toit et aux murs']];
+ ['g-pmp','g-fermes','g-feuilles'].forEach((g,i)=>{$(g).textContent=nf(S_[i][0]);$(g).nextElementSibling.textContent=S_[i][1]});
  const G=parPiece(),c5=(n,l,s='')=>`<tr${s}><th scope="row">${n}</th>${SURFACES.map(c=>`<td>${nf(l[c])}</td>`).join('')}</tr>`;$('q-pieces').hidden=!G.length;if(G.length)$('q-pieces-note').textContent=notePieces();
  $('q-par-piece').innerHTML=G.map(g=>(G.length>1?`<tr class="groupe"><th scope="colgroup" colspan="5">${g.titre}</th></tr>`:'')+g.lignes.map(l=>c5(html_(l.nom),l)+`<tr class="suite"><td colspan="5">${mesure_(l.dit)}</td></tr>`).join('')+c5('Total',g.total,' class="somme"')).join('');
  lister();
 }
-// Garder les ouvertures proposées : elles deviennent celles du plan.
-$('q-garder').onclick=e=>{if(!e.target.closest('button'))return;for(const k of proposees(partie().K))garder(k);if(!etat.pig)etat.pig=pignonsDe(bati.der);calculer();memoriser()};
+// Garder les ouvertures proposées : elles deviennent celles du plan. Ou les retirer toutes, sans toucher à celles qu'on a posées soi-même.
+$('q-garder').onclick=e=>{const b=e.target.closest('button');if(!b)return;const K=proposees(partie().K),non=b.dataset.x==='0',n=K.reduce((s,k)=>s+bati.niv[k].baies.filter(b=>b.p).length,0);
+ for(const k of K)non?poser(k,{baies:(etat.niveaux[k].baies||bati.niv[k].baies).filter(b=>!b.p)}):garder(k);if(!etat.pig)etat.pig=pignonsDe(bati.der);calculer();memoriser();
+ if(non)annoncer(n>1?`Les ${n} ouvertures proposées sont retirées.`:'L’ouverture proposée est retirée.','Annuler',()=>revenir(passe,futur))};
 // `p` : proposées encore ; une seule qu'on change ne dit rien des autres.
 const garder=(k,p)=>poser(k,{baies:etat.niveaux[k].baies&&!p?etat.niveaux[k].baies.map(sure):bati.niv[k].baies.map(b=>({m:b.m,a:b.a,l:b.l,bas:b.bas,...(p?{p:1}:{})}))});
+// Les ouvertures qui ne tiennent pas où on les a mises ne sont ni bâties ni comptées : chaque document les nomme.
+const refusees=(K=partie().K)=>!etat.forme||!bati?[]:K.flatMap(k=>{const N=bati.niv[k];return[...N.baies,...N.portes].filter(b=>b.hors).map(b=>`${nomBaie(b).replace(/^./,c=>c.toLowerCase())}${b.n?'':` de ${D.pieds(b.l)}`}, mur ${b.c!=null?b.c+1:D.lettre(N.c.noms[b.i])}${plusieurs()?' du '+NIVEAU[k]:''}`)}),
+ ditRefus=L=>L.length?`${L.length>1?`${L.length} ouvertures ne tiennent pas à leur place et ne sont pas comptées`:'Une ouverture ne tient pas à sa place et n’est pas comptée'} : ${liste(L)}.`:'';
 // Ce qui reste provisoire, en clair, pour les documents.
-const alertes=()=>{const est=estimees(),pr=proposees(partie().K),L=conformite();return[...(L.some(p=>p.etat==='faux')?[`Conformité au Code : ${Conformite.bilan(L)}.`]:[]),...(est.length?[`Provisoire : ${liste(est)} ${est.length>1?'sont encore estimés':'est encore estimé'} d’après le dessin.`]:[]),...(pr.length?[`Portes et fenêtres proposées par la page, à confirmer${plusieurs()?` : ${liste(pr.map(k=>NIVEAU[k]))}`:''}.`]:[])]};
+const alertes=()=>{const est=estimees(),pr=proposees(partie().K),L=conformite(),refus=ditRefus(refusees());return[...(refus?[refus]:[]),...alertesTer(),...(t=>t?[t]:[])(transport(partie().K)),...(L.some(p=>p.etat==='faux')?[`Conformité au Code : ${Conformite.bilan(L)}.`]:[]),...(est.length?[`Provisoire : ${liste(est)} ${est.length>1?'sont encore estimés':'est encore estimé'} d’après le dessin.`]:[]),...(pr.length?[`Portes et fenêtres proposées par la page, à confirmer${plusieurs()?` : ${liste(pr.map(k=>NIVEAU[k]))}`:''}.`]:[])]};
 // Combien de fermes de chaque sorte, sauf les régulières, qui vont de soi.
 const detailFermes=(F,sortes=[3,4,1,2,7,8,5,6])=>{const n=Fermes.SORTES.map((_,i)=>F.filter(f=>f.sorte===i).length),l=sortes.filter(i=>n[i]).map(i=>`${n[i]} ${(n[i]>1?Fermes.SORTES[i].plusieurs:Fermes.SORTES[i].nom).toLowerCase().replace(/^fermes? (?!de (?!pignon|noue))/,'')}`);return l.length?`, dont ${liste(l)}`:''};
 // La liste à commander, telle qu'affichée : pièces du plan, ou formules de métré.
@@ -1732,7 +2023,7 @@ function longues(quoi,m,plages){const r=new Map(),T=mem.tp/4,u=U(mem.p,pieces*T)
 // La commande : ce qui s'achète, net puis avec la perte, pour la partie choisie. Sert au tableau, au texte copié et au PDF.
 // `hf` marque ce que les formules de métré ne comptent pas.
 function commande(quoi=partie()){
- const{K,toit}=quoi,hors=K.filter(k=>k!==SS),fl=K.filter(sorteDe),der=bati.der,P=etat.perte,chaud=!!etat.bat.chauffe,G=[],T=bati.toit,V=bati.niv[SS]?.E,V0=bati.niv[0].E;
+ const{K,toit,ter=[]}=quoi,hors=K.filter(k=>k!==SS),fl=K.filter(sorteDe),der=bati.der,P=etat.perte,chaud=!!etat.bat.chauffe,G=[],T=bati.toit,V=bati.niv[SS]?.E,V0=bati.niv[0].E;
  const groupe=(titre,r,lignes)=>{if(lignes.length)G.push({titre,lignes:lignes.map(l=>({r,...l}))})};
  const piece=(nom,n,p,o={})=>ligne(nom,n,avecPerte(n,p),'',{p,...o}),mesure=(nom,v,u,o={},d=0)=>ligne(nom,v,avecPerte(v,P.enveloppe,d),u,{p:P.enveloppe,...o},d),tel=(nom,v,u,o,d)=>ligne(nom,v,v,u,o,d),manque=(nom,note)=>ligne(nom,null,null,'',{note,doute:1});
  // Au-delà de 16 pi, une planche par pièce, de la longueur qu'il faut. Si le plan ne dit pas laquelle, elle reste à confirmer.
@@ -1756,8 +2047,8 @@ function commande(quoi=partie()){
   groupe(PO.length>1?'Poutres et colonnes':'Poutre et colonnes',2,[...[...plis].sort().map(([c,n])=>{const[m,h,l]=c.split('|');return m==='1'?mesure(`LVL 1 3/4 × ${h} po`,n,'pi',{r:2,p:P.bois,note:'longueurs et clouage à confirmer avec le fabricant'}):+l>192?piece(`${h} de plus de 16 pi`,n,P.bois,{r:0,note:'une colonne de plus, ou du bois d’ingénierie',doute:1}):piece(`${h} × ${l/12} pi`,n,P.bois,{r:0,note:'plis d’une poutre, joints au-dessus des colonnes'})}),
    ...[...col].sort().map(([c,n])=>{const[s,h,f,m]=c.split('|');return s==='2'?piece(`2 × 6 × ${Math.max(96,Math.ceil(h/24-.01)*24)/12} pi`,n*m,P.bois,{r:0,note:`${n>1?`${n} colonnes`:'une colonne'} de ${f}, de ${D.pieds(+h)} ; capacité à confirmer`,doute:1}):tel(`Colonne ${s==='0'?'d’':'de '}${f}, ${hautPouces(+h)}`,n,'',{r:s==='0'?4:0,note:s==='0'?'avec ses plaques ; capacité à confirmer':'à séparer du béton ; capacité à confirmer',doute:1})}),
    ...(attaches?[tel('Attache d’acier galvanisé de 0,91 mm',attaches,'',{r:0,note:'relie la sablière que la poutre coupe (9.23.11.4.) ; longueur à confirmer',doute:1})]:[])].map(l=>({...l,hf:1})))}
- if(fl.length){const q=metre(...fl.map(plancherDe)),par=new Map();for(const k of fl){const J=jumelees(k);for(const p of bati.niv[k].poutrelles){const[,a,b]=p,l=b-a,i=sorteDe(k)===2,c=`${sorteDe(k)}|${i?Math.ceil(l/24-.001)*24:Math.round(l*16)/16}`,o=par.get(c)||{k,n:0,m:0,j:0,c:+c.split('|')[1]};o.n++;o.j+=J.has(p);o.m=Math.max(o.m,l);par.set(c,o)}}
-  groupe(fl.length>1?'Planchers':'Plancher',2,[...[...par.values()].sort((a,b)=>sorteDe(a.k)-sorteDe(b.k)||b.c-a.c).map(o=>tel(`${nomPoutrelle(o.k)}, ${D.pieds(o.c)}`,o.n,'',{hf:1,note:(sorteDe(o.k)===2?`longueur nette de ${D.pieds(o.m)} au plus`:'longueur hors tout')+(o.j?`, dont ${o.j} jumelée${o.j>1?'s':''} à la cage d’escalier`:'')})),piece(`Solive de rive 1 1/8 × ${FR_PROF[etat.sol.prof]} po`,Math.ceil((q(19)[1]-lambourde(fl)[0])/12-.01),P.bois,{note:'longueurs de 12 pi'}),...bois(2,fl.map(plancherDe),{r:1,note:'lisse d’assise : bois traité, ou membrane dessous'}),...bois(5,fl.map(plancherDe),{r:0,note:'blocs debout sous les charges concentrées'}),...(fl.includes(0)?[mesure('Joint de mousse sous la lisse d’assise',sousPlancher(0).E.neuf,'pi',{r:6})]:[]),
+ if(fl.length){const q=metre(...fl.map(plancherDe)),par=new Map();for(const k of fl){const J=jumelees(k);for(const p of bati.niv[k].poutrelles){const[,a,b]=p,l=b-a,i=sorteDe(k)===2,c=`${sorteDe(k)}|${i?Math.ceil(l/24-.001)*24:Math.round(l*16)/16}`,o=par.get(c)||{k,n:0,m:0,j:0,w:0,c:+c.split('|')[1]};o.n++;o.j+=J.has(p);o.w+=p[3]!=null;o.m=Math.max(o.m,l);par.set(c,o)}}
+  groupe(fl.length>1?'Planchers':'Plancher',2,[...[...par.values()].sort((a,b)=>sorteDe(a.k)-sorteDe(b.k)||b.c-a.c).map(o=>tel(`${nomPoutrelle(o.k)}, ${D.pieds(o.c)}`,o.n,'',{hf:1,note:(sorteDe(o.k)===2?`longueur nette de ${D.pieds(o.m)} au plus`:'longueur hors tout')+(o.j?`, dont ${o.j} jumelée${o.j>1?'s':''} à la cage d’escalier`:'')+ditConduit(o)})),piece(`Solive de rive 1 1/8 × ${FR_PROF[etat.sol.prof]} po`,Math.ceil((q(19)[1]-lambourde(fl)[0])/12-.01),P.bois,{note:'longueurs de 12 pi'}),...bois(2,fl.map(plancherDe),{r:1,note:'lisse d’assise : bois traité, ou membrane dessous'}),...bois(5,fl.map(plancherDe),{r:0,note:'blocs debout sous les charges concentrées'}),...(fl.includes(0)?[mesure('Joint de mousse sous la lisse d’assise',sousPlancher(0).E.neuf,'pi',{r:6})]:[]),
    ...(q(28)[0]?[tel(`Chevêtre double, 3 1/2 × ${FR_PROF[etat.sol.prof]} po`,q(28)[1],'pi',{hf:1,note:'deux plis, avec leurs étriers, à confirmer avec le fabricant',doute:1},1)]:[]),...[fl.reduce((s,k)=>s+cales(k),0)].filter(n=>n).map(n=>tel(`Cale 2 × 4 de ${D.pouces(etat.sol.ep)}, sous les cloisons parallèles aux poutrelles`,n,'',{r:0,hf:1,note:'aux 4 pi au plus, selon le détail du fabricant'})),...(fl.includes(0)&&!etat.bat.ss?pieds_(SS):[]),...[fl.flatMap(k=>bati.niv[k].Z.filter(z=>z.ok&&z.porteur&&!soutenu(z,k))).reduce((s,z)=>s+z.L/12,0)].filter(l=>l>.5).map(l=>tel('Appui sous les murs porteurs',l,'pi',{hf:1,note:'poutre, mur ou poutrelles conçues pour cette charge, à confirmer',doute:1},1)),...(q(21)[0]?[tel('Appui intérieur',q(21)[1],'pi',{hf:1,note:'poutre ou mur porteur, '+conf,doute:1})]:[]),...(q(29)[0]?[tel(`Colonne d’acier, ${hautPouces(colonneOffice())}`,q(29)[0],'',{r:4,hf:1,note:'capacité et semelle à confirmer',doute:1})]:[]),...[lambourde(fl)[0]].filter(l=>l>.5).map(l=>tel('Lambourde contre le bâtiment existant',l,'pi',{hf:1,note:'section, ancrages et étriers à confirmer',doute:1},1)),piece('Sous-plancher 23/32 po, 4\u00a0×\u00a08',Math.ceil(q(18)[3]/32),P.panneaux,{r:3,note:etat.sol.ep>20?'rainure et languette, marque 1F24':'rainure et languette'})])}
  const E=K.map(k=>bati.niv[k].esc).filter(Boolean);
  if(E.length){const q=metre(...E.map(e=>escalierDe(e.k))),large=somme(E,e=>[e.large,e.n]);
@@ -1779,7 +2070,7 @@ function commande(quoi=partie()){
  if(toit){const au=D.pieds,A=Fermes.attaches(bati.dispo),juge=bati.toits.filter(T=>T.sortes.includes(3)).map(jugerSeule).find(q=>q.trop),etrier=(t,n)=>n?[tel(`Étrier à ferme, ${t}`,n,'',{r:2,hf:1,note:'modèle à confirmer avec le fabricant des fermes',doute:1})]:[],
    fermes=bati.modeles.map(f=>{const R=bati.toits[f.toit];return tel(`${Fermes.SORTES[f.sorte].nom} ${f.repere}${R.bas?' du toit bas':''}, ${f.sorte===Fermes.FAITIER?'longueur':'portée'} de ${au(f.portee)}`,f.n,'',{r:2,hf:1,note:[`pente ${Fermes.pente(f)}`,f.plat>1?`dessus plat de ${au(f.plat)}`:'',f.sorte===Fermes.NOUE?'sans corniche':etat.corniche.egout?`corniche de ${etat.corniche.egout} po`:'sans corniche',f.sorte===Fermes.PIGNON&&etat.corniche.rive>=4?'abaissée de 1 1/2 po':'',f.plis>1?`${f.plis} plis, à confirmer`:''].filter(Boolean).join(', '),...(f.plis>1?{doute:1}:{})})});
   groupe('Toit',0,[...fermes,...etrier('empannon sur ferme maîtresse',A.empannon),...etrier('empannon faîtier',A.faitier),...etrier('ferme sur ferme maîtresse',A.ferme),...(A.lien>1?[ligne('2 × 4 continu sous les fermes de noue',A.lien/12,avecPerte(A.lien/12,P.bois),'pi',{p:P.bois,r:0,hf:1,note:'ou selon le fabricant des fermes'},1)]:[]),...bois(1,[TOIT],{hf:1,note:conf,doute:1}).map(l=>juge&&l.nom.startsWith('2 × 10 ')?{...l,note:l.note.replace(conf,juge.m?'portée trop longue selon le Code : un mur porteur dessous, ou des fermes d’un seul versant':'neige au-delà des tableaux du Code : à faire calculer')}:l)])}
- const pan=metre(...hors.map(contourDe),...(toit?[TOIT]:[])),lp=[[10,'Panneau mural 7/16 po, 4\u00a0×\u00a08'],[9,'Panneau de toit 5/8 po, 4\u00a0×\u00a08']].filter(([i])=>pan(i)[3]);groupe('Panneaux',3,lp.map(([i,n])=>{const s=Math.ceil(pan(i)[3]/32),f=i===10?feuillesMur(hors):0;return f?ligne(n,f,Math.max(f,avecPerte(s,P.panneaux)),'',{p:P.panneaux,surface:s,note:'posées debout, avec une rangée de plus au-delà de 8 pi ; chutes comprises'}):piece(n,s,P.panneaux)}));
+ const pan=metre(...hors.map(contourDe),...(toit?[TOIT]:[])),lp=[[10,'Panneau mural 7/16 po, 4\u00a0×\u00a08'],[9,'Panneau de toit 5/8 po, 4\u00a0×\u00a08']].filter(([i])=>pan(i)[3]);groupe('Panneaux',3,lp.map(([i,n])=>{const s=Math.ceil(pan(i)[3]/32),f=i===10?feuillesMur(hors):0;return f?ligne(n,f,Math.max(f,avecPerte(s,P.panneaux)),'',{p:P.panneaux,surface:s,note:'posés debout, avec une rangée de plus au-delà de 8 pi ; chutes comprises'}):piece(n,s,P.panneaux)}));
  const ou=new Map(),dans_=new Map(),dims=b=>D.pouces(b.l).replace(' po','')+'\u00a0×\u00a0'+D.pouces(b.tete-b.bas).replace(/ /g,'\u00a0');
  for(const k of K){for(const b of bati.niv[k].baies)if(!b.hors){const c=(k===SS&&b.bas>0?'Fenêtre de sous-sol':nomBaie(b))+'|'+dims(b)+(b.p?'|1':'');ou.set(c,(ou.get(c)||0)+1)}
   // Les portes intérieures, par sorte et par grandeur. Une ouverture sans porte ne se commande pas.
@@ -1804,15 +2095,16 @@ function commande(quoi=partie()){
  if(S.pf>.5)L.push(mesure('Soffite sous le porte-à-faux',S.pf,'pi²',{hf:1}));
  if(toit)L.push(mesure('Bardeaux',surfToit,'pi²'),mesure('Bande de départ',T[3],'pi'),...(T[0]+T[1]>.05?[mesure('Faîtière et arêtiers en bardeaux',T[0]+T[1],'pi')]:[]),...(T[2]>.05?[mesure('Membrane de noue',T[2],'pi')]:[]),...(T[5]>.05?[mesure('Solin, toit contre un mur',T[5],'pi',{hf:1,note:'solins à gradins et membrane, à confirmer',doute:1})]:[]),mesure('Larmier, égouts et rives',T[3]+T[4],'pi'),mesure('Fascia, égouts et rives',T[3]+T[4],'pi'),...(soffite>.5?[mesure('Soffite',soffite,'pi²')]:[]));
  groupe('Enveloppe et finition',6,L);
+ for(const T of ter)groupe(`${T.nom} ${T.no}`,1,achatTer(T,{piece,tel,manque}));
  const dalle=K.includes(SS)||K.includes(0)&&(!sorteDe(0)||partiel());
- groupe(RAYONS[7],7,[...(K.includes(0)&&sorteDe(0)&&!etat.bat.ss?[manque('Fondation du rez-de-chaussée','murs, pieux ou vide sanitaire')]:[]),...(dalle?[manque(K.includes(0)&&partiel()?'Excavation, remblai compacté, coffrage, armature et drain':'Excavation, coffrage, armature et drain','')]:[]),...(K.some(k=>bati.niv[k].c.noms.some(l=>bati.niv[k].existants[l]))?[manque('Raccord au bâtiment existant','ancrages, passage à percer et finition')]:[]),...(E.length?[manque('Mains courantes et garde-corps','')]:[]),...(gros()===4&&hors.some(k=>metre(contourDe(k))(5)[0])?[manque('Fourrures de 1/2 po entre les deux 2 × 10 des linteaux','pour remplir un mur en 2 × 4')]:[]),manque('Clous, vis, étriers, attaches de sablière et connecteurs',''),...(toit?[manque(bati.dispo.length?'Contreventement des fermes, ventilation du comble':'Ventilation et isolant du toit, entre les chevrons','')]:[])]);
+ groupe(RAYONS[7],7,[...(K.includes(0)&&sorteDe(0)&&!etat.bat.ss?[manque('Fondation du rez-de-chaussée','murs, pieux ou vide sanitaire')]:[]),...(dalle?[manque(K.includes(0)&&partiel()?'Excavation, remblai compacté, coffrage, armature et drain':'Excavation, coffrage, armature et drain','')]:[]),...(K.some(k=>bati.niv[k].c.noms.some(l=>bati.niv[k].existants[l]))?[manque('Raccord au bâtiment existant','ancrages, passage à percer et finition')]:[]),...(K.includes(SS)&&etat.bat.chauffe?[manque('Ossature ou fourrures devant les murs de béton','pour porter l’isolant et le gypse, déjà comptés')]:[]),...(E.length?[manque('Mains courantes et garde-corps','')]:[]),...(gros()===4&&hors.some(k=>metre(contourDe(k))(5)[0])?[manque('Fourrures de 1/2 po entre les deux 2 × 10 des linteaux','pour remplir un mur en 2 × 4')]:[]),...(K.length||toit?[manque('Clous, vis, étriers, attaches de sablière et connecteurs','')]:[]),...(toit?[manque(bati.dispo.length?'Contreventement des fermes, ventilation du comble':'Ventilation et isolant du toit, entre les chevrons','')]:[])]);
  return G;
 }
 // La même commande, regroupée par article : une seule ligne par article, et la perte appliquée au total.
 function parArticle(quoi=partie()){
  const R=RAYONS.map(()=>new Map()),ordre_=n=>{const m=/^2 × (\d+)(?: × (\d+) pi)?/.exec(n);return m?+m[1]*1000+(m[2]?100+ +m[2]:/précoupé/.test(n)?0:/plus de/.test(n)?900:50):0};
  for(const g of commande(quoi))for(const l of g.lignes){if(l.dit)continue;const c=l.nom+'|'+l.u+(l.r===5?l.note:''),o=R[l.r].get(c);if(!o)R[l.r].set(c,{...l,ou:[g.titre],notes:l.note?[l.note]:[]});else{if(o.propre){o.notes=[];o.propre=0}if(l.propre)l.note='';o.n+=l.n;if(o.plus||l.plus)o.plus=(o.plus||0)+(l.plus||0);o.doute||=l.doute;if(!o.ou.includes(g.titre))o.ou.push(g.titre);if(l.note&&!o.notes.includes(l.note))o.notes.push(l.note)}}
- return R.map((m,r)=>({titre:RAYONS[r],lignes:[...m.values()].sort((a,b)=>ordre_(a.nom)-ordre_(b.nom)).map(l=>ligne(l.nom,l.n,l.n==null?null:l.surface?Math.max(l.n,avecPerte(l.surface,l.p)):Math.max(l.p?avecPerte(l.n,l.p,l.d):l.n,l.n+(l.plus||0)),l.u,{p:l.p,r,doute:l.doute,note:[...(r<2?[liste(l.ou).toLowerCase()]:[]),...l.notes].join(' ; ')},l.d))})).filter(g=>g.lignes.length)}
+ return R.map((m,r)=>({titre:RAYONS[r],lignes:[...m.values()].sort((a,b)=>ordre_(a.nom)-ordre_(b.nom)).map(l=>ligne(l.nom,l.n,l.n==null?null:l.surface?Math.max(l.n,avecPerte(l.surface,l.p)):Math.max(l.p?avecPerte(l.n,l.p,l.d):l.n,l.n+(l.plus||0)),l.u,{p:l.p,r,doute:l.doute,note:[...(r<2?[liste(l.ou).toLowerCase().replace(/ t(\d)/g,' T$1')]:[]),...l.notes].join(' ; ')},l.d))})).filter(g=>g.lignes.length)}
 // Les mesures du plan que demandent les formules, en pieds et en pieds carrés. Elles portent sur tout le bâtiment.
 // Les murs du contour par hauteur, quand ils n'ont pas tous celle du niveau : longueur, coins et plus grande hauteur, en pieds.
 function mursParHauteur(N,k){if(!N.profils.some((p,i)=>p&&i<N.n))return null;const m=new Map();
@@ -1829,9 +2121,9 @@ function mesures(){
 }
 function commandeFormules(){
  const b=Formules.bordereau(formules,mesures()),pignon=b.groupes.some(g=>g.code==='3.08.01');
- return{groupes:b.groupes.map(g=>({titre:g.titre,lignes:g.lignes.map(l=>({nom:l.nom,note:[l.plus,regles?l.regle:''].filter(Boolean).join(' ; '),t:l.q,u:l.u,net:l.u,total:nf(l.q),...(l.doute?{doute:1}:{})}))}))
+ return{groupes:b.groupes.map(g=>({titre:g.titre,lignes:g.lignes.map(l=>({nom:l.nom,note:[l.ouverte?`${nf(l.q)} ${l.u} si la réponse est oui`:'',l.plus,regles?l.regle:''].filter(Boolean).join(' ; '),t:l.ouverte?null:l.q,u:l.u,net:l.u,total:l.ouverte?'à confirmer':nf(l.q),...(l.doute||l.ouverte?{doute:1}:{})}))}))
   // Ce que les formules ne comptent pas vient du plan : sans cela, la commande l'oublierait sans le dire.
-  .concat(commande({K:ordre(),toit:true,tout:true,nom:''}).map(g=>({titre:'Ajouté du plan : '+g.titre[0].toLowerCase()+g.titre.slice(1),lignes:g.lignes.filter(l=>l.hf).map(l=>({...l,...(pignon&&l.nom.startsWith('Ferme de pignon')?{doute:1}:{}),note:[l.note,pignon&&l.nom.startsWith('Ferme de pignon')?'ou les murs pignon de 3.08.01, charpentés sur place : l’un ou l’autre':'',l.p?`perte de ${l.p} % comprise`:''].filter(Boolean).join(' ; '),u:l.u||'un',net:l.u||'un',total:nf(l.t,l.d)}))})).filter(g=>g.lignes.length)),questions:b.questions,colonnes:['Unité','Quantité'],perte:`Formules de métré du ${formules.date}, pertes comprises.${plusieurs()?' Tout le bâtiment.':''}`};
+  .concat(commande({K:ordre(),toit:true,tout:true,ter:terB(),nom:''}).map(g=>({titre:'Ajouté du plan : '+g.titre[0].toLowerCase()+g.titre.slice(1),lignes:g.lignes.filter(l=>l.hf).map(l=>({...l,...(pignon&&l.nom.startsWith('Ferme de pignon')?{doute:1}:{}),note:[l.note,pignon&&l.nom.startsWith('Ferme de pignon')?'ou les murs pignon de 3.08.01, charpentés sur place : l’un ou l’autre':'',l.p?`perte de ${l.p} % comprise`:''].filter(Boolean).join(' ; '),u:l.u||'un',net:l.u||'un',total:nf(l.t,l.d)}))})).filter(g=>g.lignes.length)),questions:b.questions,colonnes:['Unité','Quantité'],perte:`Formules de métré du ${formules.date}, pertes comprises.${plusieurs()?' Tout le bâtiment.':''}`};
 }
 const dit=t=>{if(etat.o==='maison'&&t)annoncer(t);const s=$('c-etat');s.textContent=insecable(t);clearTimeout(dit.z);if(t)dit.z=setTimeout(()=>s.textContent='',7000)};
 const texteCommande=()=>{const L=liste_a_commander(),p=partie();return[`Commande : ${nomPlan()}${p.nom&&!parFormules()?`, ${p.nom}`:''}`,`${resume()}. ${L.perte}`,...alertes(),...(L.questions.length?['',`Questions ouvertes : ${L.questions.map(q=>q.texte).join(' ; ')}.`]:[]),...L.groupes.flatMap(g=>['',g.titre.toUpperCase(),...g.lignes.map(l=>`- ${l.nom}${l.note?` (${l.note})`:''} : ${l.total}${parFormules()?' '+l.net:''}`)])].join('\n').replace(/\u202f/g,' ')};
@@ -1841,15 +2133,22 @@ const dit_corniche=()=>{const{egout:e,rive:r}=etat.corniche,g=bati.toits.some(T=
 // Le niveau du terrain, et le point le plus haut de la charpente, en pouces du plancher du rez-de-chaussée.
 const terrain=()=>sorteDe(0)?-(.71875+etat.sol.prof+1.5+(etat.bat.ss?etat.bat.hors:8)):-9;
 function sommet(){const pas=mem.tp/4,R=F(mem.p,pieces*pas),E=U(mem.p,pieces*pas);let z=-1e9;for(let o=0;o<pieces*pas;o+=pas)if(E[o+41]<32&&E[o+41]!==11)z=Math.max(z,R[o+37]);return z}
-// ── Coupe du bâtiment ── Un plan vertical, dans la ferme la plus haute et la plus proche du milieu, ou dans un chevron. Les pièces y sont tranchées telles
+// ── Coupe du bâtiment ── Un plan vertical, dans une des plus hautes fermes, la plus proche du milieu qui évite les ouvertures, ou dans un chevron. Les pièces y sont tranchées telles
 // que le module les a posées, et les hauteurs se lisent sur elles.
 function coupeDe(){
  const T=bati.toits.at(-1),pas=mem.tp/4,R=F(mem.p,pieces*pas),E=U(mem.p,pieces*pas);if(!T||!pieces)return null;
  const c=[0,1].map(a=>(Math.min(...T.pts.map(p=>p[a]))+Math.max(...T.pts.map(p=>p[a])))/2),L=bati.dispo.filter(f=>f.toit===T.i);let P,u,quoi='une ferme';
  const loin=(p,u)=>Math.abs((p[0]-c[0])*-u[1]+(p[1]-c[1])*u[0]),droite=u=>u[0]<-1e-6||Math.abs(u[0])<1e-6&&u[1]<0?[-u[0],-u[1]]:u,H=[],sablieres={},hauts={};let bas=1e9,faite=-1e9,dalle=1e9;
- if(L.length){const h=Math.max(...L.map(f=>f.cime)),f=L.filter(f=>f.cime>h-1).map(f=>{const l=Math.hypot(f.b[0]-f.a[0],f.b[1]-f.a[1]),u=[(f.b[0]-f.a[0])/l,(f.b[1]-f.a[1])/l];return{P:f.a,u,d:loin(f.a,u)}}).sort((a,b)=>a.d-b.d)[0];P=f.P;u=f.u}
+ // Une coupe qui tombe dans une porte ou une fenêtre ne montre pas le mur, et un mur pris de long la remplit. Éviter une ouverture du contour vaut
+ // vingt pieds d'écart avec le milieu ; une porte intérieure, cinq.
+ const gene=(p,u)=>{const f=(x,y)=>(y-p[1])*u[0]-(x-p[0])*u[1];let s=0;for(const k of bati.ordre){const N=bati.niv[k];
+   for(const b of[...N.baies,...N.portes])if(!b.hors){const[a,c,x0,y0]=axe(b.i,N),g=b.a-3,d=b.a+b.l+3;if(f(x0+a*g,y0+c*g)>0!==f(x0+a*d,y0+c*d)>0)s+=b.c==null?240:60}
+   for(const z of N.Z)if(z.ok&&!z.poutre){const a=f(z.x0,z.y0),c=f(z.x1,z.y1);if(Math.abs(a-c)<1&&Math.abs(a)<z.e/2+.75)s+=240}
+   // Un mur du contour aussi : sous une ferme de pignon, la coupe ne montrerait que lui.
+   polyDe(k).forEach((q,i,C)=>{const a=f(...q),c=f(...C[(i+1)%C.length]);if(Math.abs(a-c)<1&&Math.abs(a)<epDe(k)+1)s+=240})}return s};
+ if(L.length){const h=Math.max(...L.map(f=>f.cime)),f=L.filter(f=>f.cime>h-1).map(f=>{const l=Math.hypot(f.b[0]-f.a[0],f.b[1]-f.a[1]),u=[(f.b[0]-f.a[0])/l,(f.b[1]-f.a[1])/l];return{P:f.a,u,d:loin(f.a,u)+gene(f.a,u)}}).sort((a,b)=>a.d-b.d)[0];P=f.P;u=f.u}
  for(let i=0,d=1e9;i<pieces;i++){const o=i*pas,g=E[o+41],m=E[o+45],z=R[o+37];if(g>=32||g===11)continue;
-  if(!L.length&&g===12){const l=Math.hypot(R[o+38],R[o+39]),w=[R[o+38]/l,R[o+39]/l],p=[0,1].map(a=>(R[o+32+a]+R[o+35+a])/2),v=loin(p,w);if(v<d){d=v;P=p;u=w;quoi='un chevron'}}
+  if(!L.length&&g===12){const l=Math.hypot(R[o+38],R[o+39]),w=[R[o+38]/l,R[o+39]/l],p=[0,1].map(a=>(R[o+32+a]+R[o+35+a])/2),v=loin(p,w)+gene(p,w);if(v<d){d=v;P=p;u=w;quoi='un chevron'}}
   bas=Math.min(bas,R[o+34]);faite=Math.max(faite,z);if(g===0)dalle=Math.min(dalle,z);if(g===18&&z>1)hauts[Math.round(z*4)]=z;
   if(g===7&&bati.niv[m>>8]&&m>>8!==SS&&(m&255)<bati.niv[m>>8].n){const q=sablieres[m>>8]||={};q[m]=Math.max(q[m]??-1e9,z)}}
  if(!P)return null;u=droite(u);const v=[-u[1],u[0]];// Un tiers de pouce à côté du milieu : les joints des panneaux tombent juste là.
@@ -1869,28 +2168,37 @@ function coupeDe(){
   uniques=(L,f)=>liste([...new Set(L.map(f))]),pieds=[filante&&`sous les murs de béton, au moins ${filante.l} po de large et ${filante.ep} po d’épais`,portees.length&&`sous les murs porteurs, ${uniques(portees,f=>`${f.l} × ${f.ep} po`)}`,colonnes.length&&`sous les colonnes, ${uniques(colonnes,s=>`${s.c} × ${s.c} × ${s.ep} po`)}`].filter(Boolean).join(' ; ');
  return{...tranche,coupe:sols.coupe,semelles:[...sols.bords,...semelles],haut:L.length?'faîte':'haut du toit',hauteurs:H.filter((h,i)=>!i||h.z-H[i-1].z>.4),sol,murs:X,note:`Elle passe dans ${quoi}${face?`, à ${D.pieds(Math.round((face.d+.35)*16)/16)} du mur ${D.lettre(N0.c.noms[face.i])}, vers lequel on regarde`:''}.`,
   compose:[['Toit',`${L.length?'Fermes':'Chevrons 2 × 10'} aux 24 po${L.length?', membrures à titre d’exemple':''}, pente de ${T.pente}/12, panneau de 5/8 po et bardeaux. ${dit_corniche()}`],['Murs',`Poteaux 2 × ${gros()} aux ${etat.E} po, sablière double, panneau de 7/16 po, pare-air, fourrures 1 × 3 et revêtement${chaud?' ; isolant, pare-vapeur et gypse du côté chaud':''}.`],
-   ...(fl.length?[[fl.length>1?'Planchers':'Plancher',`${[...new Set(fl.map(nomPoutrelle))].join(' et ')} aux ${D.pouces(etat.sol.ep)}, sous-plancher de 23/32 po.`]]:[]),
+   ...(fl.length?[[fl.length>1?'Planchers':'Plancher',`${[...new Set(fl.map(nomPoutrelle))].join(' et ')}, aux ${D.pouces(etat.sol.ep)}, sous-plancher de 23/32 po.`]]:[]),
    ...(ss_?[['Sous-sol',`Murs de béton de ${etat.bat.ep} po, ${D.pieds(etat.bat.beton)} de haut, à ${etat.bat.hors} po hors du sol ; dalle de 4 po sur ${chaud?'isolant et pare-vapeur':'pare-vapeur'}.`]]:[]),...(sur_dalle?[['Dalle',partiel()?`Hors du sous-sol, dalle de 4 po sur ${chaud?'isolant et pare-vapeur':'pare-vapeur'} ; mur de fondation et semelle à confirmer.`:`Dalle de 4 po sur ${chaud?'isolant et pare-vapeur':'pare-vapeur'}, bord épaissi ou semelle.`]]:[]),
    ...(pieds?[['Semelles',`${pieds[0].toUpperCase()+pieds.slice(1)} : les plus petites du Code pour un sol ordinaire, sans nappe d’eau proche (9.15.3.4. et 9.15.3.8.).`]]:[]),
    ['À confirmer',`${!filante?'Semelles, armature':partiel()?'Semelles hors du sous-sol, armature':'Armature'}, drain, profondeur à l’abri du gel${chaud?', résistance thermique de chaque isolant':''} et ventilation du comble.`]]}}
+// Ce que la fiche d'un plancher ajoute : ses appuis nommés, ses portées, l'ouverture pour les conduits et une poutrelle de face.
+function fichePlancher(k){
+ const Q=etudeDe(k),pas=mem.tp/4,S=sorteDe(k)===1?etat.sol.conduit:0,nos=s=>[...new Set(Q.appuis.filter(a=>a.sorte===s).map(a=>s==='facade'?a.nom:a.no))].sort((a,b)=>a>b?1:-1).map(String),noms=(s,un,des)=>{const L=nos(s);return L.length?[`${L.length>1?des:un} ${liste(L)}`]:[]},
+  dits=[...noms('mur','le mur porteur','les murs porteurs'),...noms('poutre','la poutre','les poutres'),...noms('facade','le mur','les murs')];
+ return{...Q,prof:etat.sol.prof,large:S,conduit:S&&Q.bandes.length?insecable(Planchers.phrase(S,etat.sol.prof)):'',portent:dits.length?`Entre leurs bouts, les poutrelles portent sur ${liste(dits)} du ${NIVEAU[dessous(k)]}.`:'',type:sorteDe(k)===1?Planchers.deFace(Q,F(mem.p,pieces*pas),U(mem.p,pieces*pas),pieces,pas,P_+k):null}}
 // Données des fiches de chantier, telles que calculées pour l'écran, pour la partie choisie.
 function donnees(){
  const r=resolu,A=liste_a_commander(),{K,toit}=partie(),mots={sai:'saisie',ded:'déduite',est:'estimée'},bas=bati.toits.find(T=>T.bas&&T.pente!==etat.S),hauts=[...new Set(bati.ordre.filter(k=>k!==SS).map(ditH))];
- return{entreprise:entreprise(),infos:etat.infos,nom:nomPlan(),date:new Intl.DateTimeFormat('fr-CA',{day:'numeric',month:'long',year:'numeric'}).format(new Date()),resume:resume(),
+ return{entreprise:entreprise(),infos:etat.infos,nom:nomPlan(),date:Projets.ditJour(new Date(),{an:true}),resume:resume(),
   cotes:r.L.map((v,i)=>({nom:D.lettre(i),cote:D.pieds(v),etat:mots[r.etat[i]]})),
   sousCommande:plusieurs()&&bati.pareils?`${nf(bati.aire)} pi² par niveau`:resume(),
-  reglages:[...(plusieurs()?[resume()+'.']:[]),`Murs du contour de ${liste(hauts.map((h,i)=>i<hauts.length-1&&hauts.every(h=>/^\d+ pi$/.test(h))?h.replace(' pi',''):h))} en 2 × ${gros()}, poteaux aux ${etat.E} po, sablière double.`,...(etat.bat.ss?[`Sous-sol : murs de béton de ${D.pieds(etat.bat.beton)} sur ${etat.bat.ep} po, dalle de 4 po, ${etat.bat.hors} po hors du sol.`]:[]),`Toit de pente ${etat.S}/12${bas?`, ${bas.pente}/12 au toit bas`:''}, ${seul_()&&!bati.dispo.length?'chevrons 2 × 10':'fermes'} aux 24 po.`,dit_corniche()],
+  reglages:[...(plusieurs()?[resume()+'.']:[]),`Murs du contour de ${liste(hauts.map((h,i)=>i<hauts.length-1&&hauts.every(h=>/^\d+ pi$/.test(h))?h.replace(' pi',''):h))} en 2 × ${gros()}, poteaux aux ${etat.E} po, sablière double.`,...(usine()?[`Murs montés en usine, en sections d’au plus ${D.pieds(etat.bat.long)} de long et ${D.pieds(etat.bat.haut)} de haut.`]:[]),...(etat.bat.ss?[`Sous-sol : murs de béton de ${D.pieds(etat.bat.beton)} sur ${etat.bat.ep} po, dalle de 4 po, ${etat.bat.hors} po hors du sol.`]:[]),`Toit de pente ${etat.S}/12${bas?`, ${bas.pente}/12 au toit bas`:''}, ${seul_()&&!bati.dispo.length?'chevrons 2 × 10':'fermes'} aux 24 po.`,dit_corniche()],
   alertes:alertes(),
-  niveaux:(K.length?K:[...new Set(bati.toits.map(T=>T.niveau).reverse())]).map(k=>{const N=bati.niv[k],de=a_(' du '+NIVEAU[k]),E=N.esc,r=N.r,textes=r.L.map((v,i)=>(r.etat[i]==='est'?'≈ ':'')+D.plan(v));return{titre:a_(NIVEAU[k]),nomPlan:K.length?'':'Plan du toit',sous:plusieurs()?nf(N.aire)+' pi²':resume(),ecarts:[...(k?r.cote.filter(l=>ecart(k,deplace(k,l))).map(l=>`Mur ${D.lettre(l)} ${ditRecul(k,l)}, par rapport au ${NIVEAU[appuiDe(k)]}.`):[]),...r.cote.filter(l=>r.nus[l]).map(l=>`Mur ${D.lettre(l)} existant : rien à bâtir.`),...avisAppuis([k])],beton:k===SS,semelleTexte:k===SS?ditFilante():'',betonTexte:`${D.pieds(etat.bat.beton)} de haut, ${etat.bat.ep} po d’épaisseur`,
-   mettre(w,h,o){const G=D.mettre(r,textes,w,h,{...o,mur:k===SS?5.5:epDe(k)}),c=D.antihoraire(r),e=Math.max(epDe(k),G.ep/G.z),T=bati.toits.filter(T=>T.niveau===k),au=c.map((_,i)=>D.epais(r,1)[i]?0:-e);
+  terrasses:partie().ter.map(T=>({T,titre:`${T.nom} ${T.no}`,niveau:NIVEAU[T.k],cote:`${D.pieds(T.src.l)} × ${D.pieds(T.src.p)}`,mur:D.lettre(T.src.m),L:bati.niv[T.k].long(T.i),portes:bati.niv[T.k].baies.filter(b=>b.i===T.i&&!b.hors&&!b.bas).map(b=>({a:b.a,l:b.l})),avis:avisTer(T).map(ditAvis),coupe:boisTer(T).map(o=>({nom:o.nom,n:o.n,l:o.l,long:o.l>=96?D.pieds(o.l):D.pouces(o.l)}))})),
+  niveaux:(K.length||!toit?K:[...new Set(bati.toits.map(T=>T.niveau).reverse())]).map(k=>{const N=bati.niv[k],de=a_(' du '+NIVEAU[k]),E=N.esc,r=N.r,textes=r.L.map((v,i)=>(r.etat[i]==='est'?'≈ ':'')+D.plan(v));return{titre:a_(NIVEAU[k]),nomPlan:K.length?'':'Plan du toit',sous:plusieurs()?nf(N.aire)+' pi²':resume(),ecarts:[...(k?r.cote.filter(l=>ecart(k,deplace(k,l))).map(l=>`Mur ${D.lettre(l)} ${ditRecul(k,l)}, par rapport au ${NIVEAU[appuiDe(k)]}.`):[]),...r.cote.filter(l=>r.nus[l]).map(l=>`Mur ${D.lettre(l)} existant : rien à bâtir.`),...avisAppuis([k])],beton:k===SS,semelleTexte:k===SS?ditFilante():'',betonTexte:`${D.pieds(etat.bat.beton)} de haut, ${etat.bat.ep} po d’épaisseur`,
+   mettre(w,h,o){const ters=K.length?(N.T||[]).filter(T=>T.batie):[],G=D.mettre(r,textes,w,h,{...o,avec:ters.flatMap(T=>[...T.coins,...(T.esc?.coins||[])]),mur:k===SS?5.5:epDe(k)}),c=D.antihoraire(r),e=Math.max(epDe(k),G.ep/G.z),T=bati.toits.filter(T=>T.niveau===k),au=c.map((_,i)=>D.epais(r,1)[i]?0:-e);
     // Le nom des pièces, à l'écart des numéros, des lettres, des cotes, des portes et des escaliers.
     const pt=([a,b])=>[G.X(a),G.Y(b)],carre=(q,r)=>[q[0]-r,q[1]-r,q[0]+r,q[1]+r],libres=[...N.Z.filter(z=>z.ok).map(z=>carre(pt(placeNumero(z,N,9/G.z)),9.5)),...N.portes.filter(b=>!b.hors).flatMap(b=>symbole(b,0,N).map(l=>boiteDe(l.p.map(pt)))),...[...(N.venu?N.venu.trous:[]),...(E?[...E.corps,...E.trous]:[])].map(b=>boiteR(b,pt)),
      ...G.places.flatMap(m=>{const w=Pdf.largeur(m.texte||'',10.5,true),x=m.col?m.tx-w/2:m.tx;return[carre([m.gx,m.gy],G.R),...(m.texte?[[x,m.ty-9,x+w,m.ty+2]]:[])]})],noms=placerNoms(nommees(k),G.X,G.Y,10.5,(t,s,c)=>Pdf.largeur(t,s,c==='nom'),libres,poutresEn(N,pt));
-    return{...G,noms,pts:c,dedans:D.decaler(c,D.epais(r,e)),existants:c.flatMap((p,i)=>{if(!au[i])return[];const q=c[(i+1)%c.length],l=Math.hypot(q[0]-p[0],q[1]-p[1]),n=[(q[1]-p[1])/l*e,(p[0]-q[0])/l*e];return[[p,q,[q[0]+n[0],q[1]+n[1]],[p[0]+n[0],p[1]+n[1]]]]}),lignes:T.flatMap(T=>T.lignes),cloisons:N.Z.filter(z=>z.ok).map(z=>({q:z.coins,nom:String(z.k+1),c:placeNumero(z,N,9/G.z),colonnes:z.poutre?(z.colonnes||[]).map(c=>[z.x0+z.u[0]*c.s,z.y0+z.u[1]*c.s]):null})),ouvertures:[...N.baies,...N.portes].filter(b=>!b.hors).map(b=>({vitre:b.bas>0&&b.c==null,q:trouee(b,e,N),traits:b.c!=null?symbole(b,0,N):[]})),escaliers:[...(N.venu?[{vide:true,...dessinEsc(N.venu)}]:[]),...(E?[dessinEsc(E)]:[])]}},
-   murs:toit&&!K.length?[]:N.tous.filter(M=>M.i!=null&&!M.existant&&!M.z?.poutre).map(M=>{const p=elevation(M.i,k),z=M.z;return{titre:(z?'Mur intérieur ':'Mur ')+M.nom+de,beton:k===SS&&!z,revetu:k!==SS&&!z,cote:D.pieds(M.L)+(N.profils[M.i]?', '+Hauteurs.dire(N.profils[M.i],v=>D.pieds(Math.round(v*16)/16)):''),L:M.L,profil:!!N.profils[M.i],pieces:p,vue:vueDe(M),reperes:z?`${z.porteur?'Mur porteur':'Cloison'} en 2 × ${z.e===3.5?4:6}. Distance libre : ${z.dist.filter(o=>o.nom).map(o=>`${D.pieds(o.v)} jusqu’à ${o.nom}`).join(', ')}.`:'',ouvertures:[...N.baies,...N.portes].filter(b=>b.i===M.i&&!b.hors).sort((a,b)=>a.a-b.a),coupe:coupe(p,M)}}),
+    // Le numéro d'une terrasse, dans sa plate-forme, où il gêne le moins les lettres et les cotes.
+    const boites=G.places.flatMap(m=>{const w=Pdf.largeur(m.texte||'',10.5,true),x=m.col?m.tx-w/2:m.tx;return[carre([m.gx,m.gy],G.R),...(m.texte?[[x,m.ty-9,x+w,m.ty+2]]:[])]}),
+     au_=T=>{const w=Pdf.largeur(T.no,10,true)/2+1;let r;for(const[i,[f,g]]of[[.5,.5],[.5,.8],[.5,.25],[.2,.5],[.8,.5],[.2,.8],[.8,.8]].entries()){const s=T.a+(T.b-T.a)*f,d=T.prof*g,q=[T.ox+T.ux*s+T.uy*d,T.oy+T.uy*s-T.ux*d],[x,y]=pt(q),n=boites.reduce((m,b)=>m+Math.max(0,Math.min(x+w,b[2])-Math.max(x-w,b[0]))*Math.max(0,Math.min(y+4,b[3])-Math.max(y-5,b[1])),0)+i*.5;if(!r||n<r.n)r={n,q}}return r.q};
+    return{...G,terrasses:ters.map(T=>({coins:T.coins,esc:T.esc?.coins,nom:T.no,au:au_(T)})),noms,pts:c,dedans:D.decaler(c,D.epais(r,e)),existants:c.flatMap((p,i)=>{if(!au[i])return[];const q=c[(i+1)%c.length],l=Math.hypot(q[0]-p[0],q[1]-p[1]),n=[(q[1]-p[1])/l*e,(p[0]-q[0])/l*e];return[[p,q,[q[0]+n[0],q[1]+n[1]],[p[0]+n[0],p[1]+n[1]]]]}),lignes:T.flatMap(T=>T.lignes),cloisons:N.Z.filter(z=>z.ok).map(z=>({q:z.coins,nom:String(z.k+1),c:placeNumero(z,N,9/G.z),colonnes:z.poutre?(z.colonnes||[]).map(c=>[z.x0+z.u[0]*c.s,z.y0+z.u[1]*c.s]):null})),ouvertures:[...N.baies,...N.portes].filter(b=>!b.hors).map(b=>({vitre:b.bas>0&&b.c==null,q:trouee(b,e,N),traits:b.c!=null?symbole(b,0,N):[]})),escaliers:[...(N.venu?[{vide:true,...dessinEsc(N.venu)}]:[]),...(E?[dessinEsc(E)]:[])]}},
+   sections:usine()&&K.length?planSections(k):null,murs:toit&&!K.length?[]:N.tous.filter(M=>M.i!=null&&!M.existant&&!M.z?.poutre).flatMap(M=>{const p=elevation(M.i,k),z=M.z,m={titre:(z?'Mur intérieur ':'Mur ')+M.nom+de,beton:k===SS&&!z,revetu:k!==SS&&!z,cote:D.pieds(M.L)+(N.profils[M.i]?', '+Hauteurs.dire(N.profils[M.i],v=>D.pieds(Math.round(v*16)/16)):''),L:M.L,profil:!!N.profils[M.i],pieces:p,vue:vueDe(M),reperes:z?`${z.porteur?'Mur porteur':'Cloison'} en 2 × ${z.e===3.5?4:6}. Distance libre : ${z.dist.filter(o=>o.nom).map(o=>`${D.pieds(o.v)} jusqu’à ${o.nom}`).join(', ')}.`:'',ouvertures:ouverturesDe(M,N),coupe:coupe(p,M)},S=sectionsDe(M,k);return S?S.sections.map(s=>murDeSection(m,M,s,de)):[m]}),
    implantation:K.length?{...implanter(r,epDe(k),N,bati.niv[dessous(k)]?.Z,bati.semelles.filter(s=>s.k===k||k===0&&!etat.bat.ss&&s.k===SS)),arrive:N.venu?NIVEAU[dessous(k)]:'',monte:E?NIVEAU[dessus(k)]:''}:null,
    montage:toit?montages(k):[],
-   plancher:sorteDe(k)&&K.length?{titre:'Plancher'+de,sens:N.sens,rangs:N.poutrelles,doubles:jumelees(k),appuis:lignesAppui(N),chevetres:N.chevetres,ep:etat.sol.ep,colonnes:k===0&&!!etat.bat.ss,dalle:k===0&&partiel()?{au:D.coeurHors(r.pts,formes[SS].pts)?.p,bord:D.horsDe(formes[SS].pts,r.pts,6),aire:nf(bati.aire-bati.niv[SS].aire)}:null,texte:`${nomPoutrelle(k)}, aux ${nf(etat.sol.ep,etat.sol.ep%1?1:0)} po. Portée permise retenue : ${etat.sol.portee} pi, à confirmer avec le fabricant.`}:null,
+   plancher:sorteDe(k)&&K.length?{...fichePlancher(k),titre:'Plancher'+de,sens:N.sens,doubles:jumelees(k),chevetres:N.chevetres,colonnes:k===0&&!!etat.bat.ss,dalle:k===0&&partiel()?{coeur:D.coeurHors(r.pts,formes[SS].pts),bord:D.horsDe(formes[SS].pts,r.pts,6),aire:nf(bati.aire-bati.niv[SS].aire)}:null,texte:`${nomPoutrelle(k)}, aux ${nf(etat.sol.ep,etat.sol.ep%1?1:0)} po. Portée permise retenue : ${etat.sol.portee} pi, à confirmer avec le fabricant.`}:null,
    escalier:E&&K.length?{titre:`Escalier du ${NIVEAU[k]} au ${NIVEAU[dessus(k)]}`,E:{...E,plancher:etat.sol.prof+.72},faits:faitsEsc(E),defauts:E.defauts}:null}}),
   charges:partie().tout&&bati.charges.length?pageCharges():null,coupe:partie().tout&&!fautes.length?coupeDe():null,
   code:codeDe(partie()),
@@ -1908,7 +2216,7 @@ function planChevrons(T){
   po(`Un seul versant : il monte du mur ${cote(0)} vers ${/ et /.test(cote(3))?'les murs':'le mur'} ${cote(3)}. Dessus de la sablière, pris du plancher : ${h(0)} en bas, ${h(3)} en haut ; les murs de rive sont en angle entre les deux.`),
   po(`Chevrons 2 × 10 aux 24 po, jusqu’à ${D.pieds(Math.ceil(L))} de long. Entaille de 3 1/2 po sur la sablière du bas, et sur toute la largeur de celle du haut.`),
   po(`Portée libre de ${D.pieds(Math.round(libre))}, à l’horizontale. ${m?`Le tableau 9.23.4.2.-${S>2?'G':'F'} en permet ${D.pieds(Math.floor(m))} à un 2 × 10 d’épinette-pin-sapin no 1 ou 2 aux 24 po${libre>m+.01?' : il faut un mur porteur entre les deux, monté jusqu’aux chevrons, ou des fermes d’un seul versant':''}.`:'La neige dépasse les tableaux du Code : à faire calculer.'}`),
-  po(v?`Neige à ${v.nom} : ${nf(S,1)} kPa sur le toit, avant les accumulations.`:'Municipalité à choisir : la portée est jugée pour 3 kPa de neige.')]}}
+  po(v?`Neige${v.nom?` à ${v.nom}`:''} : ${nf(S,1)} kPa sur le toit, avant les accumulations.`:'Municipalité à choisir : la portée est jugée pour 3 kPa de neige.')]}}
 // Le plan de montage de chaque toit qu'un niveau porte.
 function montages(k){return[...bati.toits.filter(T=>T.niveau===k&&T.sortes.includes(3)).map(planChevrons),...fermesPosees(k)]}
 function fermesPosees(k){return bati.toits.filter(T=>T.niveau===k&&bati.dispo.some(f=>f.toit===T.i)).reverse().map(T=>{
@@ -1920,15 +2228,15 @@ function fermesPosees(k){return bati.toits.filter(T=>T.niveau===k&&bati.dispo.so
   ...Fermes.marques(F,T.pts.map((p,i)=>({p,q:T.pts[(i+1)%T.pts.length],nom:nomCote(T,i)}))).filter(o=>o.murs.every(Boolean)).map(o=>po(`Axes des fermes sur ${o.murs.length>1?'les murs':'le mur'} ${liste(o.murs)}, depuis ${o.de?'la face extérieure du mur '+o.de:'le coin'} : ${o.texte}.`)),
   ...(A.empannon+A.ferme+A.faitier?[po(`Étriers : ${liste([A.empannon?`${A.empannon} pour les empannons`:'',A.faitier?`${A.faitier} pour les empannons faîtiers`:'',A.ferme?`${A.ferme} pour les fermes portées par une ferme maîtresse`:''].filter(Boolean))}. Les bouts de chaque ferme maîtresse sont des charges concentrées : poteaux composés dessous, jusqu’à la fondation.`)]:[]),
   ...(T.chevrons>1?[po('Une partie de ce toit reste en chevrons : voir la commande.')]:[]),
-  po(v?`Neige à ${v.nom} : Ss ${nf(v.Ss,1)} kPa, Sr ${nf(v.Sr,1)} kPa. À remettre au fabricant.`:'Charges de neige : à remettre au fabricant, selon la municipalité.')]}})}
+  po(v?`${neigeA(v)}. À remettre au fabricant.`:'Charges de neige : à remettre au fabricant, selon la municipalité.')]}})}
 // Le même dessin d'escalier que sur le plan, en pouces : rectangles, marches et flèche.
 function dessinEsc(E){const P=(v,s,t)=>[v.o[0]+v.u[0]*s+v.e[0]*t,v.o[1]+v.u[1]*s+v.e[1]*t];return{corps:E.corps,trous:E.trous,n:E.n,marches:E.volees.flatMap(v=>Array.from({length:v.n},(_,i)=>[P(v,i*E.giron,0),P(v,i*E.giron,E.large)])),fleches:E.volees.map(v=>[P(v,2,E.large/2),P(v,(v.n-1)*E.giron,E.large/2)])}}
 // L'implantation d'un niveau : sa forme `r`, l'épaisseur `ep` de ses murs, puis ses murs intérieurs, ses ouvertures et ses escaliers. `Zbas` : les
 // murs intérieurs du niveau d'où vient l'escalier qui arrive. `S` : ses semelles de colonne, aussi sûres que la place de leur poutre.
-function implanter(r,ep,{Z,baies,portes,venu,esc},Zbas=[],S=[]){
+function implanter(r,ep,{Z,baies,portes,venu,esc,existants},Zbas=[],S=[]){
  const c=D.contour(r),pts=c.noms.map((_,i)=>[c.pts[i*2],c.pts[i*2+1]]),fixes=(E,Z)=>E&&Object.fromEntries(['x','y'].map(a=>[a,E.src[a]&&Implantation.fixe(Z,E.dist.find(o=>o.axe===a&&o.s===E.src[a].s)?.nom)?E.src[a].s:0]));
  return{ep,defaut:!!venu?.defauts.length,dessins:[...(venu?[{vide:true,...dessinEsc(venu)}]:[]),...(esc?[{...dessinEsc(esc),trous:[]}]:[])],
-  ...Implantation.relever({pts,noms:c.noms.map(D.lettre),estimes:c.noms.map(l=>r.etat[r.cote.indexOf(l)]==='est'),cloisons:Z,baies:baies.map(b=>({...b,sorte:nomBaie(b)})),portes,trous:venu?.trous,emprise:esc?.emprise,corps:esc?.corps,fixes:[fixes(venu,Zbas),fixes(esc,Z)],
+  ...Implantation.relever({pts,noms:c.noms.map(D.lettre),estimes:c.noms.map(l=>r.etat[r.cote.indexOf(l)]==='est'),existants:c.noms.map(l=>!!existants[l]),cloisons:Z,baies:baies.map(b=>({...b,sorte:nomBaie(b)})),portes,trous:venu?.trous,emprise:esc?.emprise,corps:esc?.corps,fixes:[fixes(venu,Zbas),fixes(esc,Z)],
    semelles:S.map(s=>{const z=s.C.map(c=>c.origine===Charges.COLONNE&&chose_(c.de)).find(o=>o?.k===s.k)?.z;return{x:s.x,y:s.y,fixe:!z||Implantation.fixe(Z,String(z.k+1)),dit:s.c?`${s.c} × ${s.c} × ${s.ep} po`:''}})})}}
 let telecharger=null;
 // Dans Claude, la visionneuse enregistre les fichiers. Ouverte seule dans un navigateur, la page s'en charge elle-même.
@@ -1942,7 +2250,7 @@ let dernier=null;
 const envoyable=()=>{try{if(!dernier||!seule||!doigts_)return null;const f=new File([dernier.octets],dernier.nom,{type:typeDe(dernier.nom)});return navigator.canShare?.({files:[f]})?f:null}catch{return null}};
 const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1,installee=()=>matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
 async function livrer(nom,octets,quoi){
- if(!telecharger&&!seule)return;dernier={nom,octets};$('f-envoyer').hidden=!envoyable();
+ if(!telecharger&&!seule)return;dernier={nom,octets};$('f-envoyer').hidden=!envoyable();$('f-envoyer').textContent='Envoyer '+(/\.xlsx$/.test(nom)?'le classeur Excel':/\.dxf$/.test(nom)?'le plan en DXF':/\.jpg$/.test(nom)?'l’image':/^Commande/.test(nom)?'la commande':/^Étiquettes/.test(nom)?'les étiquettes':'les fiches');
  // Dans l'application installée d'un iPhone, un téléchargement mène à un aperçu sans retour : la feuille d'envoi sert alors à enregistrer.
  if(ios&&installee()){const f=envoyable();if(f)try{await navigator.share({files:[f]});dit(`${quoi} est prêt.`);return}catch(e){if(e?.name==='AbortError'){dit('Enregistrement annulé.');return}
    // Le toucher qui a tout lancé est trop loin : l'appareil en veut un autre.
@@ -1951,12 +2259,12 @@ async function livrer(nom,octets,quoi){
  try{await telecharger.save({filename:nom,data:octets.buffer});dit(`${quoi} est prêt.`)}catch(e){dit({declined:'Enregistrement annulé.',rate_limited:'Une demande est déjà ouverte : réessayez dans un instant.',host_unavailable:'Cette application ne peut pas enregistrer de fichier : ouvrez la page dans un navigateur.'}[e?.code]||'Le fichier n’a pas pu être enregistré ici.')}
 }
 $('f-envoyer').onclick=()=>{const f=envoyable();if(f)navigator.share({files:[f],title:f.name.replace(/\.\w+$/,'')}).catch(e=>{if(e?.name!=='AbortError')dit('L’envoi a été refusé par l’appareil : le fichier reste dans vos téléchargements.')})};
-const nomFichier=(quoi,d,ext)=>propre(({commande:'Commande',conformite:'Conformité'}[quoi]||'Fiches de chantier')+' - '+[d.nom,quoi==='commande'?d.partie:partie().nom].filter(Boolean).join(' - '))+'.'+ext;
+const nomFichier=(quoi,d,ext)=>propre(({commande:'Commande',etiquettes:'Étiquettes des sections',conformite:'Conformité'}[quoi]||'Fiches de chantier')+' - '+[d.nom,quoi==='commande'?d.partie:partie().nom].filter(Boolean).join(' - '))+'.'+ext;
 let enCours=false;
 async function pdf(quoi){if(enCours)return;enCours=true;
  try{let images=null;if(quoi==='chantier'&&entreprise().images!=='0'&&equipe.length){dit('Les images 3D se préparent…');images=await photos()}
   const d=donnees();livrer(nomFichier(quoi,d,'pdf'),Fiches[quoi]({...d,images}),'Le fichier PDF')}finally{enCours=false}}
-$('c-pdf').onclick=()=>pdf('commande');$('f-pdf').onclick=()=>pdf('chantier');$('n-pdf').onclick=()=>pdf('conformite');
+$('c-pdf').onclick=()=>pdf('commande');$('f-pdf').onclick=()=>pdf('chantier');$('b-etiquettes').onclick=()=>pdf('etiquettes');$('n-pdf').onclick=()=>pdf('conformite');
 // ── Images ── Une image à part, pour un document : la maison vue du dehors, à la taille voulue. Rend un canevas, ou rien si elle tarde trop.
 function photographier({w,h,av,tour}){
  if(!equipe.length||!filtre||!bati)return Promise.resolve(null);
@@ -1984,15 +2292,21 @@ function classeur(){
   for(const g of groupes)for(const l of g.lignes)A.push(f?[g.titre,l.nom,T(l.note,6),T(rond(l.t),Number.isInteger(l.t)?8:9),l.u]:l.t==null?[g.titre,l.nom,T(l.note,7),'',T('à confirmer',7),'']:[g.titre,l.nom,T(l.note,l.doute?7:6),rond(l.n,l.d),T(rond(l.t,l.d),l.d?9:8),l.u||(/^Panneau|^Sous-plancher|^Plancher du palier/.test(l.nom)?'feuilles':'un.')]);return{fige,lignes:A,largeurs:f?[26,46,46,12,10]:[24,44,44,12,14,10]}};
  const parA=d.parArticle,F1=feuille('Commande',d.commande,d.perte),autre=f?null:feuille(parA?'Commande par partie':'Commande par article',parA?commande():parArticle(),d.perte.replace(/ Appliquée au total.*$/,'')+(parA?'':' Appliquée au total de chaque article.'));
  const fiC=C.push(tetes(['Niveau','Mur','Longueur du mur','Pièce','Quantité','Longueur','Longueur, po'])),fiO=O.push(tetes(['Niveau','Mur','Ouverture','Largeur, po','Hauteur, po','Appui, po','Du coin gauche']));
- for(const N of d.niveaux)for(const m of N.murs){const nom=m.titre.replace(/ du (rez|sous|\d).*$/,'');if(!m.beton)for(const c of m.coupe)C.push([N.titre||NIVEAU[0],nom,m.cote,c.nom,T(c.n,8),c.long,Math.round(c.l*16)/16]);
-  for(const o of m.ouvertures)O.push([N.titre||NIVEAU[0],nom,nomBaie(o),o.l,o.tete-o.bas,o.bas,D.pieds(o.a)])}
- return Xlsx.classeur([{nom:parA?'Par article':'Commande',...F1},...(autre?[{nom:parA?'Par partie':'Par article',...autre}]:[]),...(C.length>fiC?[{nom:'Liste de coupe',largeurs:[18,18,18,30,11,16,14],fige:fiC,lignes:C}]:[]),...(O.length>fiO?[{nom:'Ouvertures',largeurs:[18,18,24,13,13,12,18],fige:fiO,lignes:O}]:[]),...(d.pieces.length?[feuillePieces(d,haut,T)]:[])],'Gracieuseté de Constructo AI, constructoai.ca')}
+ for(const N of d.niveaux){for(const m of N.murs){const nom=m.titre.replace(/ du (rez|sous|\d).*$/,'');if(!m.beton)for(const c of m.coupe)C.push([N.titre||NIVEAU[0],nom,m.long||m.cote,c.nom,T(c.n,8),c.long,Math.round(c.l*16)/16]);
+  for(const o of m.ouvertures)O.push([N.titre||NIVEAU[0],nom,nomBaie(o),o.l,o.tete-o.bas,o.bas,D.pieds(o.coin??o.a)])}
+  // Le rang du haut de la sablière ne part pas avec les sections, mais il se coupe aussi.
+  for(const h of N.sections?.haute||[])h.l.forEach((l,i)=>C.push([N.titre||NIVEAU[0],(h.interieur?'Mur intérieur ':'Mur ')+h.mur,'au chantier',`Sablière ${h.bois}, rang du haut`,T(1,8),h.dit[i],Math.round(l*16)/16]))}
+ for(const t of d.terrasses)for(const c of t.coupe)C.push([t.niveau,t.titre,t.cote,c.nom,T(c.n,8),c.long,Math.round(c.l*16)/16]);
+ return Xlsx.classeur([{nom:parA?'Par article':'Commande',...F1},...(autre?[{nom:parA?'Par partie':'Par article',...autre}]:[]),...(C.length>fiC?[{nom:'Liste de coupe',largeurs:[18,18,18,30,11,16,14],fige:fiC,lignes:C}]:[]),...(O.length>fiO?[{nom:'Ouvertures',largeurs:[18,18,24,13,13,12,18],fige:fiO,lignes:O}]:[]),...(d.niveaux.some(N=>N.sections)?[feuilleSections(d,haut,T)]:[]),...(d.pieces.length?[feuillePieces(d,haut,T)]:[])],'Gracieuseté de Constructo AI, constructoai.ca')}
 // La feuille « Par pièce » : une ligne par pièce, un total par niveau, et comment c'est mesuré.
+function feuilleSections(d,haut,T){const A=[...haut('Sections de murs'),[T('Poids approximatif, panneaux compris, sans portes ni fenêtres. Le rang du haut de la sablière se pose au chantier.',10)],[]],fige=A.push([['Niveau',2],['Section',2],['Longueur',2],['Hauteur',2],['Poids, lb',11],['Ouvertures',11],['Remarque',2]].map(c=>T(...c)));
+ for(const N of d.niveaux)for(const s of N.sections?.liste||[])A.push([N.titre||NIVEAU[0],s.nom,s.long,s.haut,T(s.lb,8),T(s.n,8),s.trop.length?T('Dépasse le camion en '+liste(s.trop.map(c=>c==='long'?'longueur':'hauteur')),7):'']);
+ return{nom:'Sections',largeurs:[18,12,18,18,12,12,34],fige,lignes:A}}
 function feuillePieces(d,haut,T){const A=[...haut('Par pièce'),[T(d.notePieces,10)],[]],fige=A.push([['Niveau',2],['Pièce',2],['Mesures',2],['Plancher, pi²',11],['Plafond, pi²',11],['Murs, pi²',11],['Plinthes, pi',11],...(etat.bat.chauffe?[['Chauffée',2]]:[])].map(c=>T(...c))),n=(l,s)=>SURFACES.map(c=>T(Math.round(l[c]*10)/10,s));
  for(const g of d.pieces){for(const l of g.lignes)A.push([g.titre,l.nom,l.dit,...n(l,5),...(etat.bat.chauffe?[l.froid?'Non':'Oui']:[])]);A.push([T(g.titre,3),T('Total',3),T('',3),...n(g.total,9)])}return{nom:'Par pièce',largeurs:[18,26,44,13,13,13,13,...(etat.bat.chauffe?[11]:[])],fige,lignes:A}}
 $('c-excel').onclick=()=>{const d=donnees();livrer(nomFichier('commande',d,'xlsx'),classeur(),'Le classeur Excel')};
 // ── Plan en DXF ── Les niveaux côte à côte, du plus bas au plus haut, puis le toit et ses fermes. Une unité vaut un pouce ; un calque par niveau et par sujet.
-const ENCRES={MURS:7,PORTEURS:1,CLOISONS:3,OUVERTURES:4,ESCALIER:6,POUTRES:30,POUTRELLES:5,APPUIS:30,COTES:2,EXISTANT:9,TITRES:7,DEBORDS:5,LIGNES:4,MAITRESSES:30,FERMES:3,CHEVRONS:3,COUPE:3,BETON:9,FOND:8,HAUTEURS:2,PIECES:7};
+const ENCRES={MURS:7,PORTEURS:1,CLOISONS:3,OUVERTURES:4,ESCALIER:6,POUTRES:30,POUTRELLES:5,APPUIS:30,COTES:2,EXISTANT:9,TITRES:7,DEBORDS:5,LIGNES:4,CONDUITS:4,MAITRESSES:30,FERMES:3,CHEVRONS:3,COUPE:3,BETON:9,FOND:8,HAUTEURS:2,PIECES:7};
 function planDxf(){
  const E=[],K=ordre(),NOM={[SS]:'SS',0:'RDC',1:'2E',2:'3E'},tout=[...K.flatMap(k=>formes[k].pts),...bati.toits.flatMap(T=>T.bords)],bord=(f,a)=>f(...tout.map(p=>p[a])),x0=bord(Math.min,0),y0=bord(Math.min,1),pas=bord(Math.max,0)-x0+168;let dx=0;
  const ligne=(c,l,o)=>E.push({c,l:l.map(p=>[p[0]-x0+dx,p[1]-y0]),...o}),texte=(c,t,p,h,a='g',r=0)=>E.push({c,t,p:[p[0]-x0+dx,p[1]-y0],h,a,r}),po=v=>D.pouces(v).replace(/ po$/,''),titre=(...l)=>l.forEach((t,i)=>texte('TITRES',t,[x0,y0-(i?60+i*13:52)],i?8:14)),
@@ -2013,12 +2327,20 @@ function planDxf(){
    for(const b of B)for(const l of symbole(b,0,N))ligne(n+'OUVERTURES',l.p,l.d?{tirets:1}:{})}
   if(N.venu)for(const b of N.venu.trous){rect(n+'ESCALIER',b);ligne(n+'ESCALIER',[[b.x0,b.y0],[b.x1,b.y1]]);ligne(n+'ESCALIER',[[b.x0,b.y1],[b.x1,b.y0]])}
   if(N.esc){const e=dessinEsc(N.esc);for(const b of e.corps)rect(n+'ESCALIER',b);for(const l of[...e.marches,...e.fleches])ligne(n+'ESCALIER',l)}
-  const V=(a,p)=>N.sens?[p,a]:[a,p];for(const[p,a,b]of N.poutrelles)ligne(n+'POUTRELLES',[V(a,p),V(b,p)]);for(const c of N.chevetres)rect(n+'POUTRELLES',c);if(sorteDe(k))for(const[a,q0,q1]of lignesAppui(N))ligne(n+'APPUIS',[V(a,q0),V(a,q1)],{tirets:1});
+  const V=(a,p)=>N.sens?[p,a]:[a,p];for(const[p,a,b]of N.poutrelles)ligne(n+'POUTRELLES',[V(a,p),V(b,p)]);for(const c of N.chevetres)rect(n+'POUTRELLES',c);if(sorteDe(k)){
+   // Ce qui porte ce plancher, au niveau du dessous ; puis les ouvertures alignées pour les conduits, cotées d'une face extérieure à leur axe.
+   const Q=etudeDe(k),vers=N.sens?[-1,0]:[0,1],au=N.sens?[0,1]:[1,0];for(const a of Q.appuis){ligne(n+'APPUIS',a.sorte==='prevoir'?[a.a,a.b]:Planchers.coins(a),{tirets:1,ferme:a.sorte!=='prevoir'});const l=Math.hypot(a.b[0]-a.a[0],a.b[1]-a.a[1]),u=[(a.b[0]-a.a[0])/l,(a.b[1]-a.a[1])/l],m=[-u[1],u[0]];mot(n+'APPUIS',Planchers.nommer(a),[a.a[0]+u[0]*l*.3+m[0]*5,a.a[1]+u[1]*l*.3+m[1]*5],u,m,5)}
+   for(const b of Q.bandes)rect(n+'CONDUITS',{x0:b.cadre[0],y0:b.cadre[1],x1:b.cadre[2],y1:b.cadre[3]},{tirets:1});
+   if(Q.bandes[0]){const b=Q.bandes[0];mot(n+'CONDUITS',`Conduits, ${etat.sol.conduit} po`,V(b.s,(b.q0+b.q1)/2),vers,au,5)}
+   // Une cote passe à côté des mots écrits en travers des poutrelles : les ouvertures du mur d'où elle part, les appuis qu'elle franchit.
+   const pris=[],au_=p=>N.sens?[p[1],p[0]]:p,long_=(p,q,s,d)=>{const L=Math.hypot(q[0]-p[0],q[1]-p[1]),u=[(q[0]-p[0])/L,(q[1]-p[1])/L];return Math.abs(u[N.sens?1:0])<.1?[[...au_([p[0]+u[0]*s(L),p[1]+u[1]*s(L)]),d]]:[]},
+    mots=[...N.baies.filter(b=>C[b.i]&&!b.hors).flatMap(b=>long_(C[b.i],C[(b.i+1)%m],()=>b.a+b.l/2,34)),...Q.appuis.flatMap(a=>long_(a.a,a.b,l=>l*.3,24))];
+   for(const c of Q.cotes){const L=c.places,d=L.length>>2,O=[...L.slice(d),...L],seule=q=>pris.every(p=>Math.abs(p-q)>14),lisible=q=>!mots.some(([s,v,d])=>Math.abs(v-q)<d&&s>Math.min(c.de,c.s)-9&&s<Math.max(c.de,c.s)+9),q=O.find(q=>seule(q)&&lisible(q))??O.find(seule)??L[d],t=[c.de,c.s].map(s=>V(s,q));pris.push(q);ligne(n+'CONDUITS',t);for(const[x,y]of t)ligne(n+'CONDUITS',[[x-3,y-3],[x+3,y+3]]);mot(n+'CONDUITS',`axe à ${D.pieds(Math.round(Math.abs(c.s-c.de)*16)/16)}`,V((c.de+c.s)/2,q+1.5),au,N.sens?[1,0]:vers,5)}}
   // Le nom et la superficie des pièces, à l'écart des portes, des escaliers et du nom des fenêtres.
   {const pt=p=>[p[0],-p[1]],pris=[...N.portes.filter(b=>!b.hors).flatMap(b=>symbole(b,0,N).map(l=>boiteDe(l.p.map(pt)))),...[...(N.venu?N.venu.trous:[]),...(N.esc?[...N.esc.corps,...N.esc.trous]:[])].map(b=>boiteR(b,pt)),
     ...N.baies.filter(b=>!b.hors).map(b=>{const[ux,uy,x,y]=axe(b.i,N),w=Pdf.largeur(`${nomBaie(b)} ${po(b.l)} x ${po(b.tete-b.bas)}`,7)/2,c=b.a+b.l/2;return boiteDe([[c-w,ep],[c+w,ep],[c+w,ep+11],[c-w,ep+11]].map(([s,t])=>pt([x+ux*s-uy*t,y+uy*s+ux*t])))})];
    for(const{x,lignes}of placerNoms(nommees(k),v=>v,v=>-v,10,(t,s)=>Pdf.largeur(t,s),pris,poutresEn(N,pt)))for(const l of lignes)texte(n+'PIECES',l.t,[x,-l.y],l.s*.716,'c')}
-  const M=NIVEAU[k];titre(M[0].toUpperCase()+M.slice(1),`${nf(N.aire)} pi² hors tout. ${k===SS?`Murs de béton de ${etat.bat.ep} po, ${D.pieds(etat.bat.beton)} de haut.`:`Murs de ${ditH(k)}.`}`,...(k===K[0]?[`${[etat.infos.client,nomPlan()].filter(Boolean).join(', ')}, ${new Intl.DateTimeFormat('fr-CA',{day:'numeric',month:'long',year:'numeric'}).format(new Date())}`,'Une unité vaut un pouce. Cotes hors tout de la charpente ; ouvertures brutes, largeur x hauteur, en pouces.','Plan proposé, à vérifier sur place. Gracieuseté de Constructo AI']:[]));dx+=pas}
+  const M=NIVEAU[k];titre(M[0].toUpperCase()+M.slice(1),`${nf(N.aire)} pi² hors tout. ${k===SS?`Murs de béton de ${etat.bat.ep} po, ${D.pieds(etat.bat.beton)} de haut.`:`Murs de ${ditH(k)}.`}`,...(etat.sol.conduit&&N.poutrelles.some(p=>p[3]!=null)?Planchers.phrase(etat.sol.conduit,etat.sol.prof).replace(' (« chase »)','').split(/ (?=À )/):[]),...(k===K[0]?[`${[etat.infos.client,nomPlan()].filter(Boolean).join(', ')}, ${Projets.ditJour(new Date(),{an:true})}`,'Une unité vaut un pouce. Cotes hors tout de la charpente ; ouvertures brutes, largeur x hauteur, en pouces.','Plan proposé, à vérifier sur place. Gracieuseté de Constructo AI']:[]));dx+=pas}
  // Le toit : le bord des débords, les murs qui le portent, ses lignes et chaque ferme sous son repère.
  for(const T of bati.toits){ligne('TOIT-DEBORDS',T.bords,{ferme:1});ligne('TOIT-MURS',T.pts,{ferme:1,tirets:1});for(const[a,b,c,d]of T.lignes)ligne('TOIT-LIGNES',[[a,b],[c,d]],{tirets:1})}
  for(const f of bati.dispo){const c=Fermes.maitresse(f)?'TOIT-MAITRESSES':'TOIT-FERMES',L=Math.hypot(f.b[0]-f.a[0],f.b[1]-f.a[1])||1,u=[(f.b[0]-f.a[0])/L,(f.b[1]-f.a[1])/L];ligne(c,[f.a,f.b]);mot(c,f.repere,[f.a[0]+u[0]*L*.35,f.a[1]+u[1]*L*.35],u,[-u[1],u[0]],4)}
@@ -2042,7 +2364,7 @@ for(const g of document.querySelectorAll('[data-perte]'))g.onclick=e=>{const b=e
 
 // ── Réglages de construction ──
 const choix=(id,f)=>$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;if(choisie||cible)fermerClavier();f(+b.dataset.x);montrer();calculer();memoriser()};
-for(const[g,c]of[['s-t','t'],['s-prof','prof'],['s-ep','ep']])choix(g,v=>{etat.sol={...etat.sol,[c]:v};if(c==='t'&&etat.forme)etat.vue=sorteDe(etat.niv)?'poutrelles':'contour'});
+for(const[g,c]of[['s-t','t'],['s-prof','prof'],['s-ep','ep'],['s-conduit','conduit']])choix(g,v=>{etat.sol={...etat.sol,[c]:v};if(c==='t'&&etat.forme)etat.vue=sorteDe(etat.niv)?'poutrelles':'contour'});
 choix('s-sens',v=>poser(etat.niv,{sens:v}));choix('E',v=>etat.E=v);$('H').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(+b.dataset.x){if(choisie||cible)fermerClavier();poser(etat.niv,{H:+b.dataset.x});montrer();calculer();memoriser()}else clavier({H:1})};$('b-H').onclick=()=>clavier({H:1});
 // Un étage neuf arrive avec son escalier, placé là où il ne gêne rien ; il se déplace ensuite du doigt.
 function monterEsc(){if(!etat.forme||!x||fautes.length)return;for(const k of ordre())if(dessus(k)!=null&&!etat.niveaux[k].esc&&!etat.niveaux[k].sansEsc){calculer();poser(k,{esc:proposerEsc(k)})}}
@@ -2050,7 +2372,9 @@ function monterEsc(){if(!etat.forme||!x||fautes.length)return;for(const k of ord
 const voirEsc=k=>()=>{fermerClavier();if(!ordre().includes(k)||dessus(k)==null)return;onglet('plan');etat.niv=k;etat.mur=premier();etat.vue='escalier';montrer();cotes();fiche();escalier_();dessiner();statut();scrollTo({top:0,behavior:'smooth'});memoriser()};
 choix('b-n',v=>{const a=etat.bat.n;pignonsUsage();etat.bat={...etat.bat,n:v};if(etat.niv<3&&etat.niv>=v)etat.niv=v-1;monterEsc();if(etat.forme&&v>a)annoncer(`${v-a>1?'Deux étages ajoutés, avec leurs escaliers':`${NIVEAU[v-1][0].toUpperCase()+NIVEAU[v-1].slice(1)} ajouté, avec son escalier`}. Un étage plus petit, ou qui dépasse ? Affichez-le, puis touchez le mur à déplacer.`,'Voir',voirEsc(v-2))});
 choix('b-ss',v=>{const a=etat.bat.ss;etat.bat={...etat.bat,ss:v};if(!v&&etat.niv===SS)etat.niv=0;monterEsc();if(etat.forme&&v&&!a)annoncer('Sous-sol ajouté, avec son escalier et des fenêtres proposées.','Voir',voirEsc(SS))});
-choix('r-croupe',v=>etat.croupe=v);choix('r-recul',v=>etat.croupe=v);$('ville').append(...[...Normes.VILLES.keys()].map(n=>new Option(n,n)));$('ville').onchange=e=>{etat.ville=e.target.value;calculer();memoriser()};choix('b-chauffe',v=>etat.bat={...etat.bat,chauffe:v});choix('b-garage',v=>{for(const{k,p}of garages())inscrire(k,p,{froid:v?0:1})});choix('b-murs',v=>etat.bat={...etat.bat,murs:v});choix('b-beton',v=>etat.bat={...etat.bat,beton:v});choix('b-ep',v=>etat.bat={...etat.bat,ep:v});choix('b-et',v=>etat.bat={...etat.bat,et:v});
+choix('r-croupe',v=>etat.croupe=v);choix('r-recul',v=>etat.croupe=v);$('ville').append(...[...Normes.VILLES.keys()].filter(n=>n!==Normes.AUTRE).map(n=>new Option(n,n)));$('ville').onchange=e=>{etat.ville=e.target.value;calculer();memoriser();if(etat.ville===Normes.AUTRE&&!etat.neige)$('n-ville').focus()};
+for(const[i,c]of[['n-ville','nom'],['n-ss','Ss'],['n-sr','Sr']])$(i).onchange=e=>{etat.neige={nom:'',Ss:null,Sr:null,...etat.neige,[c]:c==='nom'?e.target.value.trim():lireNeige(c,e.target.value)};e.target.blur();calculer();memoriser()};
+choix('b-chauffe',v=>etat.bat={...etat.bat,chauffe:v});choix('b-garage',v=>{for(const{k,p}of garages())inscrire(k,p,{froid:v?0:1})});choix('b-murs',v=>etat.bat={...etat.bat,murs:v});choix('b-usine',v=>etat.bat={...etat.bat,usine:v});choix('b-beton',v=>etat.bat={...etat.bat,beton:v});choix('b-ep',v=>etat.bat={...etat.bat,ep:v});choix('b-et',v=>etat.bat={...etat.bat,et:v});
 
 // ── Fiche de l'escalier ──
 const faitsEsc=E=>{const l=t=>D.pieds(Math.round(t*16)/16);return[['Hauteur à franchir',l(E.h)],['Contremarches',`${E.n} de ${hautPouces(E.r)}`],['Marches',`${E.volees.reduce((s,v)=>s+v.n-1,0)}, giron de ${D.pouces(E.giron)}`],['Emprise',`${l(E.emprise.x1-E.emprise.x0)} × ${l(E.emprise.y1-E.emprise.y0)}`],[E.trous.length>1?'Trémie, en deux parties':'Trémie',E.trous.map(t=>`${l(t.x1-t.x0)} × ${l(t.y1-t.y0)}`).join(' et ')],...E.volees.map((v,i)=>[E.volees.length>1?`Limons, volée ${i+1}`:'Limons',`${E.limons} de ${l(v.limon)}`]),...(E.palier?[['Palier',`à ${l(E.zPalier)}, ${l(E.palier.x1-E.palier.x0+(E.volees[0].u[0]?.75:0))} × ${l(E.palier.y1-E.palier.y0+(E.volees[0].u[1]?.75:0))}`]]:[])]};
@@ -2174,7 +2498,7 @@ for(const t of['pointerdown','keydown','click'])document.addEventListener(t,e=>{
 const boutonsRetour=()=>{const g=$('z-retour');g.hidden=etat.o!=='plan'||!passe.length&&!futur.length;g.firstElementChild.disabled=!passe.length;g.lastElementChild.disabled=!futur.length};
 const noter=()=>{const p=JSON.stringify(plan_());if(p===tenu)return;perimer();const t=performance.now(),meme=geste===note_||sous_===sur_&&t-touche_<600;if(tenu!=null&&(!meme||!passe.length)){passe.push(tenu);if(passe.length>80)passe.shift()}if(tenu!=null)futur=[];tenu=p;touche_=t;note_=geste;sur_=sous_;boutonsRetour()};
 const oublier=()=>{passe=[];futur=[];tenu=JSON.stringify(plan_());boutonsRetour()};
-function revenir(de,vers){if(!de.length)return;cible=null;fermerClavier();vers.push(tenu);tenu=de.pop();note_=-1;sur_=null;const p=JSON.parse(tenu);for(const c of PLAN)etat[c]=p[c];traits=[];ouvert=null;if(!ordre().includes(etat.niv))etat.niv=0;if(etat.partie!=='tout'&&etat.partie!=='toit'&&!ordre().includes(+etat.partie))etat.partie='tout';calculer();entete_();memoriser();boutonsRetour()}
+function revenir(de,vers){if(!de.length)return;cible=null;fermerClavier();vers.push(tenu);tenu=de.pop();note_=-1;sur_=null;const p=JSON.parse(tenu);for(const c of PLAN)etat[c]=p[c];traits=[];ouvert=null;if(!ordre().includes(etat.niv))etat.niv=0;if(!['tout','toit','terrasse'].includes(etat.partie)&&!ordre().includes(+etat.partie))etat.partie='tout';calculer();entete_();memoriser();boutonsRetour()}
 $('z-retour').onclick=e=>{const b=e.target.closest('button');if(b)+b.dataset.r<0?revenir(passe,futur):revenir(futur,passe)};
 addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||/^(INPUT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='range'||!$('projets').hidden)return;const t=e.key.toLowerCase(),r=t==='y'||t==='z'&&e.shiftKey;if(t!=='z'&&t!=='y')return;e.preventDefault();r?revenir(futur,passe):revenir(passe,futur)});
 const memoriser=()=>{noter();window.claude?.hot?.snapshot(instantane);try{localStorage.setItem('charpente-2',JSON.stringify(instantane()))}catch{}Projets.sauver(plan_(),bati&&etat.forme?bati.aire:0);suivrePhotos()};
@@ -2191,17 +2515,21 @@ function assainir(){
  if(F_&&!(nc>=3&&nc<=80&&F_.l0?.length===nc&&(F_.a||F_.d)?.length===nc&&F_.l0.every(v=>nb(v)&&v>0)&&F_.v.every(v=>v==null||nb(v)&&v>=0)&&(F_.a||F_.d).every(nb)&&(!F_.d||F_.d.length===nc&&F_.d.every(nb)))){etat.forme=etat.pig=null;etat.niveaux=null}
  else if(F_)etat.pig=Array.isArray(etat.pig)&&etat.pig.length===nc?etat.pig.map(v=>v===3?3:v?1:0):null;
  const haut_=v=>v==null||nb(v)&&v>=12&&v<=240,baie_=b=>Number.isInteger(b?.m)&&b.m>=0&&[b.a,b.l,b.bas].every(nb)&&haut_(b.haut)&&haut_(b.h)&&(b.t==null||b.t==='garage'),cloison_=c=>Array.isArray(c?.f)&&c.f.length===4&&c.f.every(nb)&&Array.isArray(c.c)&&nb(c.g)&&[c.d,c.s,c.l].every(v=>v==null||nb(v))&&(c.portes==null||Array.isArray(c.portes)&&c.portes.length<9&&c.portes.every(p=>nb(p?.a)&&nb(p.l)&&haut_(p.haut)&&[p.n,p.z,p.bas].every(v=>v==null||nb(v)&&v>=0)&&[null,0,1,2,3].includes(p.o??null)));
+ // Les joints saisis d'un mur : des distances de son bout gauche, en ordre. Une liste vide compte : ce mur reste d'un seul tenant.
+ const joints_=v=>Array.isArray(v)?v.filter(s=>nb(s)&&s>0&&s<4800).slice(0,40).sort((a,b)=>a-b):null;
  const sens=v=>v===0||v===1?v:null,e_=e=>{if(!Array.isArray(e?.p)||!e.p.every(Number.isFinite))return null;const a=q=>q&&(q.s===1||q.s===-1)&&Number.isFinite(q.d)?{s:q.s,d:q.d}:null;return{...ESCALIER,p:e.p.slice(0,2),x:a(e.x),y:a(e.y),sens:dans(e.sens,[0,1,2,3],0),forme:dans(e.forme,[0,1,2],0),gauche:e.gauche?1:0,large:borne(+e.large||36,30,60),giron:borne(+e.giron||10.25,10,14),n:borne(Math.round(e.n)||0,0,40),avant:borne(Math.round(e.avant)||0,0,40),auto:e.auto?1:0}};
  // Retraits, murs existants et pignons d'un niveau : une valeur par mur du rez-de-chaussée, ou rien.
- const suite_=q=>{const l=(v,f)=>etat.forme&&Array.isArray(v)&&v.length===nc&&v.some(w=>f(w)!=null)?v.map(w=>f(w)??null):null;return{rec:l(q.rec,w=>nb(w)&&w?borne(w,-1200,2400):Number.isInteger(w?.s)&&w.s>=0&&w.s<nc?{s:w.s}:null),exi:l(q.exi,w=>w===0||w===1?w:null),pig:l(q.pig,w=>w===3?3:w?1:0),hauts:l(q.hauts,w=>Hauteurs.lire(w))}};
+ const suite_=q=>{const l=(v,f)=>etat.forme&&Array.isArray(v)&&v.length===nc&&v.some(w=>f(w)!=null)?v.map(w=>f(w)??null):null;return{rec:l(q.rec,w=>nb(w)&&w?borne(w,-1200,2400):Number.isInteger(w?.s)&&w.s>=0&&w.s<nc?{s:w.s}:null),exi:l(q.exi,w=>w===0||w===1?w:null),pig:l(q.pig,w=>w===3?3:w?1:0),hauts:l(q.hauts,w=>Hauteurs.lire(w)),joints:l(q.joints,joints_)}};
  // Les pièces nommées ou non chauffées : un point du plan, un nom court. Sans elles, le plan ne garde rien de plus.
  const noms_=l=>{const r=Array.isArray(l)?l.filter(e=>Array.isArray(e?.p)&&e.p.length>1&&e.p.slice(0,2).every(v=>nb(v)&&Math.abs(v)<10)).slice(0,80).map(e=>({p:e.p.slice(0,2),nom:nomPropre(e.nom),froid:e.froid?1:0})).filter(e=>e.nom||e.froid):[];return r.length?{pieces:r}:{}};
- etat.niveaux=[0,1,2,3].map(k=>{const q=etat.niveaux?.[k]||{},a=!!etat.forme;return{baies:a&&Array.isArray(q.baies)?q.baies.filter(baie_).slice(0,150):null,cloisons:a&&Array.isArray(q.cloisons)&&q.cloisons.length?q.cloisons.filter(cloison_).slice(0,60).map(({haut,...c})=>{const h=Hauteurs.lire(haut);return h?{...c,haut:h}:c}):null,esc:a?e_(q.esc):null,sens:sens(q.sens),H:POTEAU[q.H]?+q.H:nb(q.H)&&q.H>=48?borne(q.H,48,288):8,...suite_(q),sansEsc:q.sansEsc?1:0,...(a?noms_(q.pieces):{})}});
- const b=etat.bat||{};etat.bat={n:dans(b.n,[1,2,3],1),ss:b.ss?1:0,chauffe:b.chauffe===0?0:1,et:dans(b.et,[1,2],1),beton:dans(b.beton,[90,96,108],96),ep:dans(b.ep,[8,10],8),hors:borne(Math.round(b.hors)||12,6,48),murs:b.murs===3.5?3.5:5.5};
- const q=etat.sol||{};etat.sol={t:dans(q.t,[0,1,2],0),prof:dans(q.prof,[9.5,11.875,14,16],11.875),ep:dans(q.ep,[12,16,19.2,24],16),portee:borne(Math.round(q.portee)||20,10,30)};
+ // Les terrasses, quand il y en a : seulement ce qu'on a choisi pour chacune.
+ const ters_=l=>{const r=Array.isArray(l)?l.map(Terrasses.lire).filter(Boolean).slice(0,Terrasses.MAX):[];return r.length?{terrasses:r}:{}};
+ etat.niveaux=[0,1,2,3].map(k=>{const q=etat.niveaux?.[k]||{},a=!!etat.forme;return{baies:a&&Array.isArray(q.baies)?q.baies.filter(baie_).slice(0,150):null,cloisons:a&&Array.isArray(q.cloisons)&&q.cloisons.length?q.cloisons.filter(cloison_).slice(0,60).map(({haut,j,...c})=>{const h=Hauteurs.lire(haut),J=joints_(j);return{...c,...(h?{haut:h}:{}),...(J?{j:J}:{})}}):null,esc:a?e_(q.esc):null,sens:sens(q.sens),H:POTEAU[q.H]?+q.H:nb(q.H)&&q.H>=48?borne(q.H,48,288):8,...suite_(q),sansEsc:q.sansEsc?1:0,...(a?noms_(q.pieces):{}),...(a?ters_(q.terrasses):{})}});
+ const b=etat.bat||{};etat.bat={n:dans(b.n,[1,2,3],1),ss:b.ss?1:0,chauffe:b.chauffe===0?0:1,et:dans(b.et,[1,2],1),beton:dans(b.beton,[90,96,108],96),ep:dans(b.ep,[8,10],8),hors:borne(Math.round(b.hors)||12,6,48),murs:b.murs===3.5?3.5:5.5,usine:b.usine?1:0,...Object.fromEntries(['long','haut'].map(c=>[c,borne(Math.round(b[c]*16)/16||Sections[c.toUpperCase()],...Sections.BORNES[c])]))};
+ const q=etat.sol||{};etat.sol={t:dans(q.t,[0,1,2],0),prof:dans(q.prof,[9.5,11.875,14,16],11.875),ep:dans(q.ep,[12,16,19.2,24],16),portee:borne(Math.round(q.portee)||20,10,30),conduit:dans(q.conduit,[0,16,20,24],24)};
  const c=etat.corniche||{};etat.corniche={egout:borne(Math.round(c.egout??16),0,36),rive:borne(Math.round(c.rive??16),0,24)};
  etat.infos=Object.fromEntries([['client',60],['adresse',90],['no',30]].map(([c,n])=>[c,String(etat.infos?.[c]??'').slice(0,n)]));
- if(!Normes.VILLES.has(etat.ville))etat.ville='';if(![0,-1,48,72,96].includes(etat.croupe))etat.croupe=0;etat.finition=[6,2,3,2,3,3].map((n,i)=>{const v=etat.finition?.[i];return Number.isInteger(v)&&v>=0&&v<n?v:i===3?1:0});
+ if(etat.ville!==Normes.AUTRE&&!Normes.VILLES.has(etat.ville))etat.ville='';{const n=etat.neige,b=c=>typeof n[c]==='number'?lireNeige(c,String(n[c])):null;etat.neige=n&&typeof n==='object'?{nom:typeof n.nom==='string'?n.nom.slice(0,40):'',Ss:b('Ss'),Sr:b('Sr')}:null}if(![0,-1,48,72,96].includes(etat.croupe))etat.croupe=0;etat.finition=[6,2,3,2,3,3].map((n,i)=>{const v=etat.finition?.[i];return Number.isInteger(v)&&v>=0&&v<n?v:i===3?1:0});
  const r=etat.reponses||{};etat.reponses={trappes:dans(r.trappes,[0,1,2,3],null),canexel:dans(r.canexel,[0,1],null)};
  const p=etat.perte||{};etat.perte=Object.fromEntries(['bois','panneaux','enveloppe'].map(c=>[c,dans(p[c],[0,5,10,15],10)]));if(!ordre().includes(etat.niv))etat.niv=0}
 const titre=()=>{$('p-nom').textContent=Projets.courant?.nom||'Charpente'};
@@ -2216,7 +2544,7 @@ function vignette(p){try{const q=moderne(p),r=D.resoudre(q.forme),[mx,my]=D.cadr
 function plans(){
  const L=Projets.liste(),c=Projets.courant?.id,ul=$('pr-liste');ul.replaceChildren(...L.map(p=>{const li=document.createElement('li');li.dataset.id=p.id;if(p.id===c)li.setAttribute('aria-current','true');
   li.innerHTML=`<button class="ouvrir">${p.plan?.forme?vignette(p.plan):''}<span><b></b><small></small></span></button><button class="plus" aria-label="Options" aria-expanded="${ouvertMenu===p.id}"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="2"/><circle cx="10" cy="10" r="2"/><circle cx="16" cy="10" r="2"/></svg></button>`;
-  li.querySelector('b').textContent=p.nom;li.querySelector('small').textContent=`${nf(p.aire||0)} pi²${p.plan?.bat?.n>1?`, ${p.plan.bat.n} étages`:''}${p.plan?.bat?.ss?', sous-sol':''}, modifié le ${new Intl.DateTimeFormat('fr-CA',{day:'numeric',month:'long'}).format(new Date(p.maj))}`;
+  li.querySelector('b').textContent=p.nom;li.querySelector('small').textContent=`${nf(p.aire||0)} pi²${p.plan?.bat?.n>1?`, ${p.plan.bat.n} étages`:''}${p.plan?.bat?.ss?', sous-sol':''}, modifié le ${Projets.ditJour(new Date(p.maj),{heure:true})}`;
   if(ouvertMenu===p.id){const m=document.createElement('div');m.className='menu';m.innerHTML=phase==='nom'?'<input type="text" maxlength="60" aria-label="Nom du plan" autocomplete="off"><button data-a="ok">Enregistrer</button>':phase==='efface'?'<span>Supprimer ce plan ?</span><button data-a="oui">Supprimer</button><button data-a="non">Garder</button>':`<button data-a="nom">Renommer</button><button data-a="copie">Dupliquer</button>${seule?'<button data-a="envoi">Envoyer</button>':''}<button data-a="efface">Supprimer</button>`;li.append(m);const i=m.querySelector('input');if(i){i.value=p.nom;i.onkeydown=e=>{if(e.key==='Enter')m.querySelector('button').click()};queueMicrotask(()=>{i.focus();i.select()})}}
   return li}));
  $('pr-note').textContent=(L.length?'':'Aucun plan enregistré : dessinez un contour, il s’enregistre de lui-même. ')+({compte:'Vos plans sont conservés dans votre compte, en privé, et sur cet appareil.',plein:'L’espace de votre compte est plein : les nouveaux plans restent sur cet appareil.'}[Projets.lieu]||'Vos plans sont conservés sur cet appareil.')
@@ -2239,10 +2567,12 @@ $('pr-sauver').onclick=()=>{const l=Projets.exporter();if(!l.length){etatPlans('
 $('pr-fichier').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const r=Projets.importer(await Partage.lire(f)),s=n=>n>1?'s':'';plans();etatPlans(r.ajout||r.maj?[r.ajout&&`${r.ajout} plan${s(r.ajout)} ajouté${s(r.ajout)}`,r.maj&&`${r.maj} remplacé${s(r.maj)} par une version plus récente`].filter(Boolean).join(', ')+'.':'Tous les plans de ce fichier étaient déjà ici.');if(r.maj&&Projets.courant)charger(Projets.courant.plan)}catch{etatPlans('Ce fichier n’est pas une sauvegarde de plans.')}};
 const fermerPlans=()=>{$('projets').hidden=true;ouvertMenu=null;phase='';etatPlans('');$('projet').focus()};
 $('projet').onclick=()=>{fermerClavier();plans();$('projets').hidden=false;$('pr-fermer').focus()};$('pr-fermer').onclick=fermerPlans;$('projets').onclick=e=>{if(e.target===$('projets'))fermerPlans()};
-// Les maisons toutes faites, par genre : celle qu'on touche devient un plan de plus, à changer à son goût. Leurs petits plans ne se dessinent qu'à la première ouverture.
+// Les maisons toutes faites, par genre : celle qu'on touche devient un plan de plus, à changer à son goût. Un petit plan ne se dessine que lorsque sa carte approche ; sa place est gardée d'avance, rien ne saute.
 const voirModeles=()=>{$('projet').click();$('pr-modeles').open=true;modeles();$('pr-modeles').querySelector('button').focus()};
 function modeles(g){const c=$('pr-modeles').lastElementChild,L=Maisons.LISTE,G=Maisons.GENRES;
- if(!c.firstChild)c.innerHTML=`<div class="genres" role="group" aria-label="Genre de bâtiment">${['Tous',...G.map(([n])=>n)].map((n,k)=>`<button data-g="${k}" aria-pressed="${!k}">${n}</button>`).join('')}</div>`+G.map(([n,noms],k)=>`<section data-g="${k+1}"><h3>${n}</h3><div class="cartes">${noms.map(nom=>{const i=L.findIndex(m=>m.nom===nom),m=L[i];return`<button data-i="${i}">${vignette(Maisons.plan(m))}<b>${nom}</b><small>${insecable(m.dit).replace(/ × /g,'\u00a0×\u00a0').replace(/(\d) pi/g,'$1\u00a0pi')}</small></button>`}).join('')}</div></section>`).join('');
+ if(!c.firstChild){const rang=new Map(L.map((m,i)=>[m.nom,i]));
+  c.innerHTML=`<div class="genres" role="group" aria-label="Genre de bâtiment">${[['Tous',L],...G].map(([n,l,mot=n],k)=>`<button data-g="${k}" aria-pressed="${!k}">${mot}<small>${l.length}</small></button>`).join('')}</div>`+G.map(([n,noms],k)=>`<section data-g="${k+1}"><h3>${n}<small>${noms.length}</small></h3><div class="cartes">${noms.map(nom=>{const i=rang.get(nom);return`<button data-i="${i}"><svg aria-hidden="true"></svg><b>${nom}</b><small>${insecable(L[i].dit).replace(/ × /g,'\u00a0×\u00a0').replace(/(\d) (p[io])\b/g,'$1\u00a0$2')}</small></button>`}).join('')}</div></section>`).join('');
+  const o=new IntersectionObserver(E=>{for(const{target:b,isIntersecting:v}of E)if(v){o.unobserve(b);b.firstChild.outerHTML=vignette(Maisons.plan(L[b.dataset.i]))}},{root:c.closest('.tiroir'),rootMargin:'300px 0px'});for(const b of c.querySelectorAll('[data-i]'))o.observe(b)}
  if(g!=null){for(const b of c.querySelectorAll('.genres button'))b.setAttribute('aria-pressed',b.dataset.g===g);for(const s of c.querySelectorAll('section'))s.hidden=g!=='0'&&s.dataset.g!==g}}
 $('pr-modeles').ontoggle=()=>{if($('pr-modeles').open)modeles()};
 $('pr-modeles').onclick=e=>{const b=e.target.closest('button');if(b?.dataset.g){modeles(b.dataset.g);return}const m=Maisons.LISTE[b?.dataset.i];if(!m||!x)return;charger(Maisons.plan(m));Projets.recevoir(m.nom,plan_(),bati?.aire||0);oublier();memoriser();onglet('plan');titre();$('pr-modeles').open=false;fermerPlans();scrollTo({top:0});
@@ -2303,7 +2633,7 @@ assainir()}
   const module=await WebAssembly.compile(await(await fetch('charpente.wasm')).arrayBuffer());
   x=new WebAssembly.Instance(module,{}).exports;if(x.__wasm_call_ctors)x.__wasm_call_ctors();
   const al=reserver,t=al(64);x.c_tailles(t,5);const T=[...U(t,5)];
-  mem={tp:T[0],ta:T[4],c:al(8192),g:al(4096),c1:al(2048),g1:al(1024),t:al(16384),b:al(65536),k:al(16384),s:al(1024),o:al(8192),q:al(440000),i:al(512),v:al(T[3]),e:al(168000),a:al(T[4]*300),p:al(T[0]*CP)};
+  mem={tp:T[0],ta:T[4],c:al(8192),g:al(4096),c1:al(2048),g1:al(1024),t:al(16384),b:al(65536),k:al(16384),s:al(1024),o:al(8192),q:al(440000),i:al(4*INFOS),v:al(T[3]),e:al(168000),a:al(T[4]*300),p:al(T[0]*CP)};
   if(neuf){x.c_soleil(etat.j,12,mem.t,5);etat.h=Math.round((F(mem.t,5)[3]-1.55)*20)/20}
   montrer();calculer();eclairer();entete_();if(tenu==null)oublier();const o=etat.o;etat.o='';onglet(o||'plan');titre();ouvrirPhotos();await recevoirPlan();horsReseau();setTimeout(trierPhotos,4000);
   window.claude?.use?.('downloads').then(d=>{telecharger=d;boutonsPdf()},()=>{});

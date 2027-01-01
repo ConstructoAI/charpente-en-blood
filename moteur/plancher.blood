@@ -30,6 +30,8 @@ pub struct Plancher {
     pub sens: u32
     /// Portée permise, en pouces.
     pub portee: f32
+    /// Largeur de l'ouverture des poutrelles ajourées pour les conduits ; 0 : aucune.
+    pub conduit: f32 = 0.0
 }
 
 /// Demi-largeur d'une poutrelle.
@@ -48,8 +50,8 @@ pub struct Carre { pub x0: f32, pub y0: f32, pub x1: f32, pub y1: f32 }
 @inline fn carre_tourne(sens: u32, s0: f32, s1: f32, p0: f32, p1: f32) -> Carre { if sens == 0 { Carre { x0: s0, y0: p0, x1: s1, y1: p1 } } else { Carre { x0: p0, y0: s0, x1: p1, y1: s1 } } }
 
 /// La charpente d'un plancher : poutrelles, appuis à prévoir, et ce qui ferme les bouts des trémies, un chevêtre ou, le long d'une ligne
-/// d'appui, une solive de rive.
-pub struct Solivage { pub poutrelles: Vec<Portee>, pub appuis: Vec<Portee>, pub chevetres: Vec<Carre>, pub rives: Vec<Carre> }
+/// d'appui, une solive de rive. `conduits` : pour chaque poutrelle, le milieu de son ouverture, mesuré comme son départ, ou rien.
+pub struct Solivage { pub poutrelles: Vec<Portee>, pub conduits: Vec<Option<f32>>, pub appuis: Vec<Portee>, pub chevetres: Vec<Carre>, pub rives: Vec<Carre> }
 
 /// Coordonnées (le long, en travers) d'un point selon le sens des poutrelles.
 @inline fn tourner(sens: u32, x: f32, y: f32) -> (f32, f32) { if sens == 0 { (x, y) } else { (y, x) } }
@@ -604,7 +606,9 @@ pub fn solivage(c: Vec<Cote>, f: Plancher, trous: Vec<Carre>, porteurs: Vec<Cloi
     }
     for d in doubles { out.push(d) }
     if doubles.len() > 0 { out.sort_by { a, b => if a.p < b.p { Ordering.Less } else if a.p > b.p { Ordering.Greater } else if a.a < b.a { Ordering.Less } else if a.a > b.a { Ordering.Greater } else { Ordering.Equal } } }
-    Solivage { poutrelles: out, appuis, chevetres: fermer(c, f, trous, bords, false), rives: fermer(c, f, trous, bords, true) }
+    let chevetres = fermer(c, f, trous, bords, false)
+    let conduits = aligner_conduits(f, out, appuis, porteurs, chevetres)
+    Solivage { poutrelles: out, conduits, appuis, chevetres, rives: fermer(c, f, trous, bords, true) }
 }
 
 /// Les appuis que le plancher demande vraiment. Une poutrelle couchée au-dessus d'un mur y porte d'un bout à l'autre : elle n'en demande un
@@ -664,8 +668,8 @@ fn repere_de(f: Plancher, r: Portee) -> Plan2 {
     if f.sens == 0 { Plan2 { o: v3(0.0, r.p, 0.0), u: v3(1.0, 0.0, 0.0), e: v3(0.0, 1.0, 0.0) } } else { Plan2 { o: v3(r.p, 0.0, 0.0), u: v3(0.0, 1.0, 0.0), e: v3(1.0, 0.0, 0.0) } }
 }
 
-/// Dresse une poutrelle. La première membrure porte sa longueur : elle seule est comptée.
-fn poser_poutrelle(mut out: Vec<Piece>, f: Plancher, r: Portee, etape: u32, rang: u32) {
+/// Dresse une poutrelle. La première membrure porte sa longueur : elle seule est comptée. `conduit` : le milieu de son ouverture, s'il y en a une.
+fn poser_poutrelle(mut out: Vec<Piece>, f: Plancher, r: Portee, conduit: Option<f32>, etape: u32, rang: u32) {
     let p = repere_de(f, r)
     let zh = -EP_PLANCHER
     let zb = zh - f.prof
@@ -680,25 +684,39 @@ fn poser_poutrelle(mut out: Vec<Piece>, f: Plancher, r: Portee, etape: u32, rang
         out.push(planche(p, [a, b, b, a], [zb + EP, zb + EP, zh - EP, zh - EP], -0.1875, 0.1875, .Poutrelle, 0, etape, rang))
         return
     }
-    // Deux montants d'extrémité, puis des diagonales qui se rejoignent sur les membrures.
-    let zi = zb + EP
-    let zs = zh - EP
-    let h = zs - zi
-    out.push(planche(p, [a, a + EP, a + EP, a], [zi, zi, zs, zs], -demi, demi, .Poutrelle, 0, etape, rang))
-    out.push(planche(p, [b - EP, b, b, b - EP], [zi, zi, zs, zs], -demi, demi, .Poutrelle, 0, etape, rang))
-    let l = b - a - 2.0 * EP
+    // Un montant à chaque bout, et de chaque côté de l'ouverture ; puis les diagonales.
+    let montants: Vec<(f32, f32)> = [(a, a + EP), (b - EP, b)]
+    let bord = f.conduit * 0.5 + EP
+    if conduit is .Some(x) {
+        montants.push((x - bord, x - bord + EP))
+        montants.push((x + bord - EP, x + bord))
+    }
+    for (g, d) in montants { out.push(planche(p, [g, d, d, g], [zb + EP, zb + EP, zh - EP, zh - EP], -demi, demi, .Poutrelle, 0, etape, rang)) }
+    if conduit is .Some(x) {
+        // De part et d'autre, elles partent du bout : un côté est le miroir de l'autre.
+        poser_diagonales(mut out, f, p, a + EP, 1.0, x - bord - a - EP, etape, rang)
+        poser_diagonales(mut out, f, p, b - EP, -1.0, b - EP - x - bord, etape, rang)
+    } else { poser_diagonales(mut out, f, p, a + EP, 1.0, b - a - 2.0 * EP, etape, rang) }
+}
+
+/// Des diagonales qui se rejoignent sur les membrures, sur `l` pouces à partir de `x`, la première montant du bas. `s` : 1 vers l'arrivée de la
+/// poutrelle, -1 vers son départ.
+fn poser_diagonales(mut out: Vec<Piece>, f: Plancher, p: Plan2, x: f32, s: f32, l: f32, etape: u32, rang: u32) {
     if l < 2.0 { return }
+    let zi = -EP_PLANCHER - f.prof + EP
+    let zs = -EP_PLANCHER - EP
+    let h = zs - zi
     let n = std.f32.max(std.f32.round(l / (h * 1.45)), 1.0)
     let pas = l / n
     // Largeur d'une âme de 1 1/2 po, mesurée à l'horizontale.
     let w = std.f32.min(EP * std.f32.sqrt(h * h + pas * pas) / h, pas * 0.45)
     for k in 0..n.to_u64() {
-        let x0 = a + EP + pas * k.to_f32()
-        let x1 = x0 + pas
-        let monte = k % 2 == 0
-        let (z0, z1) = if monte { (zi, zs) } else { (zs, zi) }
-        let q = if monte { planche(p, [x0, x0 + w, x1, x1 - w], [z0, z0, z1, z1], -demi, demi, .Poutrelle, 0, etape, rang) } else { planche(p, [x0, x1 - w, x1, x0 + w], [z0, z1, z1, z0], -demi, demi, .Poutrelle, 0, etape, rang) }
-        out.push(q)
+        let x0 = x + s * (pas * k.to_f32())
+        let x1 = x0 + s * pas
+        // Ses deux bouts, de gauche à droite : sur la membrure d'où elle part, puis sur l'autre.
+        let (g0, d0) = if s > 0.0 { (x0, x0 + w) } else { (x0 - w, x0) }
+        let (g1, d1) = if s > 0.0 { (x1 - w, x1) } else { (x1, x1 + w) }
+        out.push(if k % 2 == 0 { planche(p, [g0, d0, d1, g1], [zi, zi, zs, zs], -f.demi(), f.demi(), .Poutrelle, 0, etape, rang) } else { planche(p, [g0, g1, d1, d0], [zs, zi, zi, zs], -f.demi(), f.demi(), .Poutrelle, 0, etape, rang) })
     }
 }
 
@@ -841,8 +859,8 @@ pub fn poser_plancher(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, no: u32, d
         out.push(q)
         rang += 1
     }
-    for r in s.poutrelles {
-        poser_poutrelle(mut out, f, r, etape, rang)
+    for i in 0..s.poutrelles.len() {
+        poser_poutrelle(mut out, f, s.poutrelles[i], s.conduits[i], etape, rang)
         rang += 1
     }
     for t in s.chevetres {

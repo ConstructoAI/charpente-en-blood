@@ -4,18 +4,21 @@
 
 <img src="page/affiche.jpg" alt="Une maison à garage, finie, devant la forêt d'automne, dessinée par l'outil" width="480">
 
-On dessine le contour d'une maison au doigt ou à la souris, ou l'on part d'un des six modèles (bungalow, deux étages, garage, chalet, agrandissement), on entre les cotes en pieds, pouces et fractions, et la page donne la charpente :
+On dessine le contour d'une maison au doigt ou à la souris, ou l'on part d'un des cinquante-quatre modèles (bungalows, maisons à étages, logements, chalets, garages et dépendances, petits commerces, agrandissements), on entre les cotes en pieds, pouces et fractions, et la page donne la charpente :
 
 - murs, planchers de poutrelles, escaliers et toit, d'un à trois étages, avec ou sans sous-sol, à angle droit ou en biais ;
 - murs extérieurs en 2 × 6 ou en 2 × 4, de 8 ou 9 pieds ou à la hauteur voulue, niveau par niveau ou mur par mur, droits, en angle ou en pointe ;
+- murs montés sur place ou en usine : en usine, chaque mur part en sections d'au plus 20 pieds de long et 16 pieds de haut, avec des joints hors des ouvertures qu'on déplace au besoin, le poids de chaque section, sa liste de coupe, une étiquette à coller dessus et un plan qui dit où elle va ;
 - des étages de formes différentes : garage d'un seul niveau avec son toit bas, sous-sol sous la maison seulement et garage sur dalle, étage en retrait ou en porte-à-faux, agrandissement contre un bâtiment existant ;
 - fenêtres, portes et portes de garage, à la largeur et à la hauteur voulues ;
 - portes et ouvertures des murs intérieurs, posées du doigt sur le plan : battante, double, pliante, escamotable, coulissante, passage libre ou passe-plat, avec le côté, les pentures et les distances ;
+- pièces nommées, avec leur superficie ; un garage peut rester sans chauffage, et l'isolant ne se compte que là où il en faut ;
 - toit en fermes à deux, trois ou quatre versants, noues comprises : fermes maîtresses, empannons, fermes de noue et étriers, avec le repère de chaque ferme sur le plan ; ou d'un seul versant en chevrons, avec des murs qui montent jusqu'à lui ;
-- poutres de bois ou de LVL sur colonnes, là où l'on ouvre un mur porteur ; poutrelles doubles à la cage d'escalier ;
+- poutrelles ajourées en 2 × 4, avec leur ouverture centrale alignée pour passer les conduits, ou poutrelles en I ; doubles à la cage d'escalier ;
+- poutres de bois ou de LVL sur colonnes, là où l'on ouvre un mur porteur ;
 - descente des charges : chaque charge concentrée est suivie jusqu'au sol, avec ses blocs, ses poteaux et ses semelles, et la page dit laquelle s'arrête en chemin ;
 - fiche et liste de coupe de chaque mur ;
-- linteaux, poteaux, poutres, chevrons, semelles et murs de béton vérifiés selon le Code en vigueur au Québec, pour la neige de votre municipalité ;
+- linteaux, poteaux, poutres, chevrons, semelles et murs de béton vérifiés selon le Code en vigueur au Québec, pour la neige de votre municipalité, ou pour les charges que vous saisissez ;
 - conformité : chaque point du Code que le dessin permet de vérifier, avec son article et le numéro de la fiche technique de GCR qui en traite : respecté, à corriger ou à confirmer ; puis la liste de ce qui se vérifie au chantier ;
 - quantités et liste à commander, par partie ou par article, pour toute la maison ou niveau par niveau, avec ce que le plan ne compte pas ;
 - la photo d'un plan sous le dessin : elle se redresse toute seule, et on trace par-dessus ;
@@ -23,7 +26,7 @@ On dessine le contour d'une maison au doigt ou à la souris, ou l'on part d'un d
 - plans et coupe en DXF, un calque par niveau et par sujet, à ouvrir dans un logiciel de dessin ou à remettre au fabricant de fermes ;
 - vue 3D de la charpente ou de la maison finie, dehors comme dedans (gypse, planchers, portes et lampes), aux couleurs voulues, dans un paysage qui suit les saisons, avec le soleil à l'heure et à la date choisies, et visite à pied : on entre par la porte, on monte l'escalier, on regarde autour de soi.
 
-Sur le plan, un mur, un coin, une fenêtre ou un mur intérieur s'étire du doigt ou à la souris : les cotes suivent, et le reste de la maison ne bouge pas. Un décroché ou une avancée s'ajoute à un mur sans tout redessiner. Sur un ordinateur, le dessin reste sous les yeux pendant qu'on règle le reste à droite.
+Sur le plan, un mur, un coin, une fenêtre ou un mur intérieur s'étire du doigt ou à la souris : les cotes suivent, et le reste de la maison ne bouge pas. Un décroché ou une avancée s'ajoute à un mur sans tout redessiner, et un ruban mesure entre deux points. Sur un ordinateur, le dessin reste sous les yeux pendant qu'on règle le reste à droite.
 
 Tout se calcule dans votre appareil, et vos plans y restent. Après une première visite, la page s'ouvre même sans réseau ; elle s'installe aussi comme une application. Un plan s'envoie à un collègue par un simple lien.
 

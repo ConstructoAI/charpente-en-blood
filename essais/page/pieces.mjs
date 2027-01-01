@@ -200,9 +200,9 @@ if (partie(6)) {
   const avant = await tableau(); await p.locator("#lettres .interieur").nth(1).tap(); await pause(150); const dist = p.locator("#cl-cotes button[data-s]"); await dist.first().tap(); await taper("9"); T = await tableau();
   { const petite = attendu(a, 108), grande = attendu(a, 301 - 3.5 - 108), v = [T.Chambre?.[0], T["Chambre 2"]?.[0]]; verifier("un mur déplacé : chaque nom suit sa pièce", pres(Math.min(...v), petite, .51) && pres(Math.max(...v), grande, .51) && proche("Salon", P0.D), dit(T) + " " + petite + " " + grande) }
   await p.evaluate(() => scrollTo(0, 0)); await p.tap('#z-retour [data-r="-1"]'); await pause(250); verifier("annuler : les mêmes noms, les mêmes superficies", dit(await tableau()) === dit(avant), dit(await tableau()));
-  // La façade passe de 40 à 44 pi : les murs gardent leur proportion, et les noms leur pièce.
-  await p.tap('#outils [data-vue="contour"]'); await p.locator("#cotes button").first().tap(); await taper("44"); T = await tableau(); const b = 264 - 2.75 - 5.5;
-  verifier("un contour étiré : les noms restent dans leur pièce", proche("Chambre", [b, 148.75]) && proche("Chambre 2", [b, 148.75]) && proche(libre, [b, 112.75]) && proche("Salon", [b, 184.75]), dit(T));
+  // La façade passe de 40 à 44 pi : que les murs gardent leur proportion ou leur place, chaque nom reste à sa pièce.
+  await p.tap('#outils [data-vue="contour"]'); await p.locator("#cotes button").first().tap(); await taper("44"); T = await tableau(); const b = 264 - 2.75 - 5.5, tous = (g, d) => proche("Chambre", [g, 148.75]) && proche("Chambre 2", [g, 148.75]) && proche(libre, [d, 112.75]) && proche("Salon", [d, 184.75]);
+  verifier("un contour étiré : les noms restent dans leur pièce", tous(b, b) || tous(a, a + 48), dit(T));
   verifier("ils se lisent aussi sur le contour", (await ecrits()).join(" ").includes("Salon") && !(await couvre()).length, (await ecrits()).join() + " | " + await couvre());
   await p.reload(); await pause(900); verifier("gardés après rechargement", dit(await tableau()) === dit(T), dit(await tableau()));
   // Un autre appareil ouvre le lien.
@@ -211,7 +211,7 @@ if (partie(6)) {
     // Tous les modèles, sur un grand écran : aucun nom ne couvre quoi que ce soit, et une liste abîmée est remise en ordre.
     const couvert = []; for (let m = 0; m < M_.LISTE.length; m++) { await q.evaluate(async d => { location.hash = "plan=" + await Partage.emballer(d) }, { nom: "Modèle", plan: M_.plan(M_.LISTE[m]) }); await q.waitForFunction(() => !location.hash); await q.waitForTimeout(600);
       for (const v of ["contour", "cloisons"]) { await q.click(`#outils [data-vue="${v}"]`); await q.waitForTimeout(120); const r = await q.evaluate(() => { const B = s => [...document.querySelectorAll("#plan " + s)].map(e => [e.getBoundingClientRect(), s]), N = B(".noms-pieces text"), O = ["g[data-mur]", "g[data-cl]", ".vantail", ".escalier"].flatMap(B); return N.flatMap(([a]) => O.filter(([b]) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4).map(([, s]) => s)) }); if (r.length) couvert.push(M_.LISTE[m].nom + " " + v + " : " + r) } }
-    verifier("les six modèles, sans rien couvrir", !couvert.length, couvert.join(" ; "));
+    verifier(`les ${M_.LISTE.length} modèles, sans rien couvrir`, !couvert.length, couvert.join(" ; "));
     const sale = M_.plan(M_.LISTE[0]); sale.niveaux[0].pieces = [{ p: [.2, .2], nom: "x".repeat(90), froid: "oui" }, { p: ["a", 2], nom: "Hors" }, null, 7, { p: [.9, .2], nom: { a: 1 }, froid: 1 }, { p: [NaN, .1], nom: "Rien" }, { p: [.6, .2], nom: "Bon\u0000 nom", froid: 0 }];
     await q.evaluate(async d => { location.hash = "plan=" + await Partage.emballer(d) }, { nom: "Abîmé", plan: sale }); await q.waitForFunction(() => !location.hash); await q.waitForTimeout(700); const s = await geste(q);
     verifier("une liste abîmée est remise en ordre", Array.isArray(s) && s.every(e => e.p.every(v => Number.isFinite(v)) && typeof e.nom === "string" && e.nom.length <= 28 && (e.froid === 0 || e.froid === 1)) && s.some(e => e.nom === "Bon nom") && !s.some(e => e.nom === "Salle familiale"), dit(s)); await B.fin() }
