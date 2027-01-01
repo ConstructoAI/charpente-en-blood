@@ -79,6 +79,7 @@ body[data-clavier] .panneau{height:clamp(150px,calc(100vh - var(--k,371px) - 66p
 #plan .fond{fill:#ffffff08;stroke:#bcd6f0;stroke-width:1.3;stroke-dasharray:6 4}#plan .existant{stroke:#7d93ab}#plan .hachure{stroke:#0b2f5c}#plan .trou{stroke:#043060}#plan .vitre,#plan .toit{stroke:var(--cyan)}#plan .toit{opacity:.8;stroke-width:1.4}#plan .pente{fill:none;stroke:var(--cyan);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#plan .dit-pente,#plan .dit-dalle{fill:var(--cyan);font:600 12px var(--titre,inherit);text-anchor:middle}#plan .dit-dalle{fill:#bcd6f0}#plan .corniche{fill:none;stroke:#8ec6f5;stroke-width:1;stroke-dasharray:3 3;opacity:.75}
 #plan .doigt{fill:none;stroke:var(--orange);stroke-linecap:round;stroke-linejoin:round}#plan .prise{stroke:#0000;stroke-width:38;cursor:pointer}
 #plan .cloison{stroke:#a9c6e6}#plan .cloison.porteur{stroke:#fff}#plan .poutre{fill:#f9731633;stroke:#fff;stroke-width:1.3;stroke-dasharray:6 4}#plan .poutre.choisie{fill:#f9731680;stroke:var(--orange);stroke-width:2}#plan .colonne{fill:#fff;stroke:#00204f;stroke-width:1}#plan .prise.baie{stroke-width:44}#plan .cadre{fill:none;stroke:var(--orange);stroke-width:2.5;pointer-events:none}#plan .prise.pose{stroke:#ff8a3c59;stroke-width:24}#plan .porte{cursor:grab;fill:none;stroke:#dcebfb;stroke-width:1.5}#plan .porte .balaye{stroke-width:1;opacity:.75}#plan .porte .vantail{stroke-width:2.2}#plan .porte .prise{stroke:#0000;stroke-width:44;cursor:inherit}#plan .porte.elue{stroke:var(--orange)}#plan .porte .refus{stroke:#ff8a7d;stroke-width:7;stroke-dasharray:5 3}#plan .poutrelle{stroke:var(--cyan);stroke-width:1.1;opacity:.85}#plan .poutrelle.jumelee{stroke:var(--orange);stroke-width:1.5;opacity:1}#plan .appui{stroke:var(--orange);stroke-width:3;stroke-dasharray:7 5}
+#plan .noms-pieces{pointer-events:none}#plan .noms-pieces text{text-anchor:middle;stroke-width:3.5px}#plan .noms-pieces .aire{fill:#c3d6ea;font-weight:500}#plan .elue_{fill:#f9731633;pointer-events:none}#plan .bord_{fill:none;stroke:var(--orange);stroke-width:5;stroke-linecap:square;pointer-events:none}#plan .froide{fill:#8ec6f51c;pointer-events:none}
 #plan .numero rect{fill:var(--bleu)}#plan .numero text{font-weight:700;font-size:14px;fill:#fff;stroke:none}
 #plan .escalier rect{stroke:#8ec6f5;stroke-width:1.1;fill:#0b3f78}#plan .escalier line{stroke:#8ec6f5;stroke-width:1}#plan .escalier .sens{fill:none;stroke:#fff;stroke-width:1.8}#plan .escalier .pointe{fill:#fff}
 #plan .escalier .tremie{fill:none;stroke:var(--orange);stroke-width:1.6;stroke-dasharray:6 4}#plan .escalier.vide .tremie{fill:#021c3f;stroke:#8ec6f5;stroke-dasharray:none}#plan .escalier .croix{fill:none;stroke:#8ec6f5;stroke-width:.9;opacity:.7}
@@ -202,6 +203,7 @@ html.plein{overflow:hidden}html.plein .scene{position:fixed;inset:0;height:100vh
    <div id="r-hors"></div><p class="note">Hauteur coulée sur la semelle ; la dalle de 4 po en cache le pied. Semelle, armature et drainage restent à confirmer.</p>
   </div>
   <div class="ligne"><span>Bâtiment chauffé</span><div class="choix" id="b-chauffe" role="group" aria-label="Bâtiment chauffé"><button data-x="1">Oui</button><button data-x="0">Non</button></div></div>
+  <div class="ligne" id="l-garage" hidden><span>Garage chauffé</span><div class="choix" id="b-garage" role="group" aria-label="Garage chauffé"><button data-x="1">Oui</button><button data-x="0">Non</button></div></div><p class="note" id="n-garage" hidden></p>
   <div class="ligne"><span>Murs extérieurs</span><div class="choix" id="b-murs" role="group" aria-label="Poteaux des murs extérieurs"><button data-x="5.5">2 × 6</button><button data-x="3.5">2 × 4</button></div></div>
   <div class="ligne"><span>Entraxe des poteaux</span><div class="choix" id="E" role="group" aria-label="Entraxe des poteaux"><button data-x="12">12 po</button><button data-x="16">16 po</button><button data-x="24">24 po</button></div></div>
   <div class="ligne" id="l-H"><span id="t-H">Hauteur des murs</span><div class="choix" id="H" role="group" aria-label="Hauteur des murs"><button data-x="8">8 pi</button><button data-x="9">9 pi</button><button data-x="10">10 pi</button><button data-x="0">Autre</button></div></div>
@@ -285,6 +287,10 @@ th{font-weight:500}tr>:first-child{text-align:left;padding-left:0}thead th{borde
 .gros b{display:block;font:700 clamp(34px,10vw,60px)/1 var(--titre)}.gros span{font:400 12.5px/1.4 var(--mono);display:block;margin-top:6px;color:#c9daec}
 .quantites th,.quantites td{border-color:#ffffff33}.quantites thead th{color:var(--cyan)}.quantites .somme>*{border-top:2px solid var(--cyan);font-weight:600}
 .quantites small{display:block;font-size:14px;font-weight:400;color:#c3d6ea}.quantites .note{color:#c3d6ea;margin-top:16px}
+#q-pieces .note{margin:0 0 16px}#q-par-piece tr:not([class])>*{padding-bottom:2px}#q-par-piece th{overflow-wrap:anywhere}.quantites .suite td{border:0;padding:0 0 9px;text-align:left;font-size:14px;color:#c3d6ea}#q-pieces tr>:first-child{padding-left:0}
+/* Sur un petit téléphone, le nom prend toute la largeur et ses mesures passent dessous. */
+@media(max-width:379px){#q-par-piece tr:not([class])>th{max-width:0;white-space:nowrap;vertical-align:top}#q-par-piece tr:not([class])>td{padding-top:32px;vertical-align:top}}
+.vers{border:0;background:none;padding:12px 4px;margin:-12px 0;color:var(--cyan);font:600 14px/1.2 Inter,sans-serif;text-decoration:underline;text-underline-offset:3px}
 #q-achat td,.quantites thead th{white-space:nowrap}@media(max-width:350px){.quantites table{font-size:14.5px}.quantites td,.quantites th{padding-left:7px}.quantites tbody th{overflow-wrap:anywhere;hyphens:auto}}.quantites .second{margin:48px 0 16px}.quantites .groupe th{border:0;padding-top:26px;font:600 22px/1.1 var(--titre);color:var(--cyan)}
 .compter{max-width:560px;margin-bottom:18px}#q-formules{margin-bottom:18px;max-width:560px}#q-formules>.bouton{justify-self:start}#q-formules .note{margin-top:0}#q-formules ul{margin:4px 0 0;padding-left:20px}
 .partie{margin:18px 0 0}.partie .choix button{padding:0 11px}#s-quantites .partie+.moments{margin-top:18px!important}
@@ -297,6 +303,8 @@ th{font-weight:500}tr>:first-child{text-align:left;padding-left:0}thead th{borde
  <div class="ligne compter partie" hidden><span>Compter</span><div class="choix" id="q-partie" role="group" aria-label="Partie du bâtiment à compter"></div></div>
  <div class="gros chiffres"><div><b id="g-pmp">–</b><span>PMP de bois dans les murs</span></div><div><b id="g-fermes">–</b><span>fermes de toit aux 24 po</span></div><div><b id="g-feuilles">–</b><span id="g-ou">feuilles de 4 × 8 au toit et aux murs</span></div></div>
  <table class="chiffres"><thead><tr><th>Pièce</th><th>Qté</th><th>Pi lin.</th><th>PMP</th></tr></thead><tbody id="q-corps"></tbody></table>
+ <div id="q-pieces" hidden><h2 class="second">Par pièce</h2><p class="note" id="q-pieces-note"></p>
+ <table class="chiffres"><thead><tr><th>Pièce</th><th>Plancher</th><th>Plafond</th><th>Murs</th><th>Plinthes</th></tr></thead><tbody id="q-par-piece"></tbody></table></div>
  <h2 class="second"><i class="no">05</i><span id="q-commande">À commander</span></h2>
  <div class="ligne compter"><span>Compter par</span><div class="choix" id="q-liste" role="group" aria-label="Façon de compter"><button data-x="plan" aria-pressed="true">Partie</button><button data-x="article" aria-pressed="false">Article</button><button data-x="formules" aria-pressed="false" hidden>Formules de métré</button></div></div>
  <div class="bloc" id="q-formules" hidden><p class="note" id="q-source"></p><div id="q-ouvertes" hidden><p>Les formules attendent encore vos réponses à ces questions :</p><ul id="q-questions"></ul></div><div class="ligne"><span>Revêtement de Canexel</span><div class="choix" id="q-canexel" role="group" aria-label="Revêtement de Canexel"><button data-x="1">Oui</button><button data-x="0">Non</button></div></div><div class="ligne"><span>Trappes au grenier</span><div class="choix" id="q-trappes" role="group" aria-label="Trappes au grenier"><button data-x="0">0</button><button data-x="1">1</button><button data-x="2">2</button><button data-x="3">3</button></div></div><button class="bouton" id="q-regles">Montrer les règles de calcul</button></div>
@@ -352,6 +360,7 @@ summary::after{content:"+";font:600 26px/1 var(--titre)}details[open]>summary::a
 .sens{display:flex;gap:5px;margin-bottom:7px}.sens button{flex:1 1 0;min-height:42px;padding:2px 6px;border:1px solid var(--trait);background:var(--carte);font:600 16px/1.05 var(--titre)}
 .carte .distances{gap:5px}.carte .distances button{flex:1 1 0;min-height:46px;padding:2px 10px}.carte .distances small{font-size:13.5px}#o-note{margin:5px 0 0;min-height:1.45em;font-size:15px}#o-note .faux{display:block;color:var(--rouge)}#o-note .confirmer{display:block;color:var(--C,#8f4300) var(--S,#ffb27a)}
 .carte .distances.dehors{display:grid;grid-template-columns:1fr 1fr}.carte .distances.dehors button:first-child:nth-last-child(3){grid-column:1/-1}
+.noms{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 7px}.noms button{flex:1 1 auto;min-height:38px;padding:0 9px;border:1px solid var(--trait);background:var(--carte);font:600 16px/1 var(--titre)}.noms button[aria-pressed=true]{background:var(--bleu);border-color:var(--bleu);color:#fff}#o-aire{margin:0 0 8px;font-size:15px;line-height:1.35}#o-libre{display:flex;gap:6px;margin-bottom:7px}#o-libre[hidden]{display:none}#o-libre input{flex:1;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--bleu);border-radius:0;background:var(--carte);color:inherit;font:inherit;font-size:16px}#o-chaud{margin-bottom:0}#o-chaud[hidden]{display:none}#o-chaud .choix{margin-bottom:0}
 @media(max-width:350px){.sortes button{font-size:14px;letter-spacing:-.01em}}
 @media(max-height:660px){.carte .haut,.sortes,.carte .choix,.sens{margin-bottom:5px}.sortes button{padding:1px 1px 4px}.sortes svg{height:24px}.carte .choix button,.sens button,.carte .haut .bouton{min-height:38px}.carte .distances button{min-height:42px}#o-note{margin-top:3px;font-size:14px}}
 </style>
@@ -360,6 +369,7 @@ summary::after{content:"+";font:600 26px/1 var(--titre)}details[open]>summary::a
  <div class="sortes" id="o-sorte" role="group" aria-label="Sorte de porte ou d'ouverture"></div>
  <div class="choix" id="o-large" role="group" aria-label="Largeur, en pouces"></div>
  <div class="sens" id="o-sens" role="group" aria-label="Sens et place"></div>
+ <div id="o-piece"></div>
  <div class="distances" id="o-cotes"></div><p class="note" id="o-note" role="status"></p>
 </div></div>
 <div class="clavier" id="clavier" hidden role="dialog" aria-label="Saisie d'une cote"><div>
@@ -489,7 +499,7 @@ function ouvrier(port){
 }
 </script>
 <script src="dessin.js"></script><script src="etirer.js"></script>
-<script src="pdf.js"></script><script src="implantation.js"></script><script src="fermes.js"></script><script src="visite.js"></script><script src="normes.js"></script><script src="poutres.js"></script><script src="charges.js"></script><script src="hauteurs.js"></script><script src="calque.js"></script><script src="modeles.js"></script>
+<script src="pdf.js"></script><script src="implantation.js"></script><script src="fermes.js"></script><script src="visite.js"></script><script src="normes.js"></script><script src="poutres.js"></script><script src="charges.js"></script><script src="hauteurs.js"></script><script src="calque.js"></script><script src="modeles.js"></script><script src="pieces.js"></script>
 <script src="coupe.js"></script><script src="fiches.js"></script><script src="formules.js"></script>
 <script src="projets.js"></script><script src="partage.js"></script><script src="xlsx.js"></script><script src="dxf.js"></script>
 <script src="page.js"></script>
