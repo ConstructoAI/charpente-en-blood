@@ -154,7 +154,7 @@ html.plein{overflow:hidden}html.plein .scene{position:fixed;inset:0;height:100vh
 .cotes b{font:600 23px/1.1 var(--titre);white-space:nowrap}.cotes .est b{color:var(--doux);font-weight:500}.cotes .ded b{color:var(--lien)}
 .cotes small{font-size:14px;text-align:right;color:var(--doux)}
 .etat{padding:10px 14px;background:var(--creux);border-left:4px solid var(--bleu);font-weight:500}.etat.faux{background:var(--C,#fde9e7) var(--S,#3a1613);border-color:var(--rouge);color:var(--C,#8e130b) var(--S,#ffb4ac)}
-.retrait{border-left:3px solid var(--orange);padding-left:14px}
+.retrait{border-left:3px solid var(--orange);padding-left:14px}.retrait .note{margin:0}.retrait .note.faux{color:var(--rouge);font-weight:600}
 .ligne{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 14px}.ligne>span,.ligne>label{font-weight:600;line-height:1.25}.saisie{display:grid;gap:10px}.saisie[hidden]{display:none}.saisie .note{margin:0}.saisie .note.faux{color:var(--rouge)}.saisie input{width:min(240px,54vw);min-height:48px;padding:0 10px;border:1px solid var(--bleu);border-radius:0;background:var(--carte);color:var(--encre);font:inherit;font-size:16px}.saisie .court{width:96px;text-align:center}.saisie [aria-invalid=true]{border-color:var(--rouge)}select{min-height:48px;max-width:min(240px,54vw);padding:0 10px;border:1px solid var(--bleu);border-radius:0;background:var(--carte);color:var(--encre);font:inherit;font-size:16px}
 .code ul{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:12px}.code li{padding-left:12px;border-left:3px solid var(--orange);line-height:1.4}.code li.faux{border-color:var(--rouge)}.code li.suit{border-color:var(--bleu)}.code li small{color:var(--doux);font-size:14px}.code.grave>summary{color:var(--rouge)}.code .bouton{margin-top:8px;min-height:44px}.fiche{white-space:nowrap}.respecte>summary{min-height:44px;display:flex;align-items:center}.code h4{margin:14px 0 8px;font:700 17px/1.2 var(--titre)}.respecte{margin-bottom:12px}.limites{margin:10px 0 0;color:var(--doux);font-size:15px;line-height:1.4}#code[hidden]+.limites{display:none}.code[open]{padding-bottom:14px}.ligne>.bouton{justify-self:end}
 /* Sur un téléphone, les choix forment une colonne de même largeur, rangée après rangée. */
@@ -223,6 +223,14 @@ html.plein{overflow:hidden}html.plein .scene{position:fixed;inset:0;height:100vh
   <div class="bloc" id="d-croupe" hidden><div class="ligne"><span id="t-croupe">Croupes et noues en</span><div class="choix" id="r-croupe" role="group" aria-label="Croupes et noues"><button data-x="0">Fermes</button><button data-x="-1">Chevrons</button></div></div>
    <div class="ligne" id="l-recul"><span>Ferme maîtresse à</span><div class="choix" id="r-recul" role="group" aria-label="Distance de la ferme maîtresse au mur d'about"><button data-x="0">Auto</button><button data-x="48">4 pi</button><button data-x="72">6 pi</button><button data-x="96">8 pi</button></div></div><p class="note">Disposition proposée, à la manière d’un fabricant de fermes. Son ingénieur la confirme, avec les plis et les connecteurs.</p></div>
   <div id="r-egout"></div><div id="r-rive"></div><p class="note">Aux pignons, la corniche est en porte-à-faux : des 2 × 4 à plat, aux 24 po, passent par-dessus la ferme de pignon et portent le chevron de rive.</p>
+  <div class="ligne seule" id="l-plafond" hidden><span>Plafond du dernier étage</span><div class="choix" id="b-plafond" role="group" aria-label="Plafond du dernier étage"><button data-x="0">Plat</button><button data-x="1">Ciseaux</button><button data-x="2">Cathédrale</button><button data-x="3">Plateau</button></div></div>
+  <div class="bloc retrait" id="d-plafond" hidden><div id="r-pp"></div>
+   <div class="distances" id="m-plafond" hidden><button id="b-cote"><small>plat devant chaque mur</small><span></span></button><button id="b-montee"><small>montée du plateau</small><span></span></button></div>
+   <div class="ligne"><span>Étendue</span><div class="choix" id="b-etendue" role="group" aria-label="Étendue du plafond en pente"><button data-x="0">Toute l’aile</button><button data-x="1">Une partie</button></div></div>
+   <div class="distances" id="m-etendue" hidden><button id="b-pde"><small>du bout ouest, de</small><span></span></button><button id="b-pa"><small>à</small><span></span></button></div>
+   <p class="note" id="n-plafond" role="status"></p>
+   <div class="bloc" id="m-charniere" hidden><p class="note" id="n-charniere"></p><div class="moments"><button id="b-charniere"></button></div></div>
+   <p class="note" id="n-plafond-murs"></p></div>
   <div class="ligne"><span id="t-s-t">Plancher</span><div class="choix" id="s-t" role="group" aria-label="Plancher"><button data-x="0">Dalle</button><button data-x="1">Ajourées</button><button data-x="2">En I</button></div></div>
   <div class="ligne" id="l-et" hidden><span>Planchers des étages</span><div class="choix" id="b-et" role="group" aria-label="Planchers des étages"><button data-x="1">Ajourées</button><button data-x="2">En I</button></div></div>
   <div class="bloc retrait" id="s-detail" hidden>
@@ -569,7 +577,7 @@ function ouvrier(port){
 }
 </script>
 <script src="dessin.js"></script><script src="etirer.js"></script><script src="ruban.js"></script>
-<script src="pdf.js"></script><script src="implantation.js"></script><script src="fermes.js"></script><script src="visite.js"></script><script src="normes.js"></script><script src="poutres.js"></script><script src="charges.js"></script><script src="hauteurs.js"></script><script src="sections.js"></script><script src="calque.js"></script><script src="modeles.js"></script><script src="pieces.js"></script><script src="terrasses.js"></script>
+<script src="pdf.js"></script><script src="implantation.js"></script><script src="fermes.js"></script><script src="plafond.js"></script><script src="visite.js"></script><script src="normes.js"></script><script src="poutres.js"></script><script src="charges.js"></script><script src="hauteurs.js"></script><script src="sections.js"></script><script src="calque.js"></script><script src="modeles.js"></script><script src="pieces.js"></script><script src="terrasses.js"></script>
 <script src="coupe.js"></script><script src="planchers.js"></script><script src="fiches.js"></script><script src="formules.js"></script>
 <script src="projets.js"></script><script src="partage.js"></script><script src="xlsx.js"></script><script src="dxf.js"></script>
 <script src="barre.js"></script><script src="conformite.js"></script><script src="page.js"></script>

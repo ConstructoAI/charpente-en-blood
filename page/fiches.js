@@ -392,11 +392,14 @@ function modelesFermes(d,p,T){
     const q=Fe.profil(m),lo=Math.min(0,...q.dessus.map(o=>o[1])),z=Math.min(base*2.6,libre/tout(m),52/(m.haut-lo)),long=m.portee*z,gx=x+(larg-72-tout(m)*z)/2+m.debord[0]*z,sol=y+34+52-(52-(m.haut-lo)*z)*.5+lo*z,G=([a,b])=>[gx+a*z,sol-b*z];
     // Membrures de 2 × 4 : le dessus, puis l'entrait.
     const e=3.5*z,D1=q.dessus.map(G),bas=q.dessus.map(([a,b])=>G([a,b-q.epais]));
-    p.poly([[...D1,...bas.reverse()]],{f:'#f3e2c2',c:'#5d4320',e:.5}).rect(gx,sol-e,long,e,{f:'#f3e2c2',c:'#5d4320',e:.5});
+    p.poly([[...D1,...bas.reverse()]],{f:'#f3e2c2',c:'#5d4320',e:.5}).poly([q.entrait.map(G)],{f:'#f3e2c2',c:'#5d4320',e:.5});
+    // Un plafond en pente : ce dont son milieu dépasse les appuis, seule hauteur que le fabricant ne déduit pas de la pente du toit.
+    if(m.plafond){const xm=gx+long/2,zm=sol-m.plafond.monte*z;p.trait(gx,sol,gx+long,sol,{e:.35,c:BLEU,d:[2.5,2]}).trait(xm,sol,xm,zm,{e:.6,c:BLEU}).trait(xm-2.5,sol,xm+2.5,sol,{e:.7,c:BLEU}).trait(xm-2.5,zm,xm+2.5,zm,{e:.7,c:BLEU}).texte(xm+5,(sol+zm)/2+3,D.pieds(Math.round(m.plafond.monte*16)/16),{t:8.5,g:true,c:BLEU})}
     if(q.droite){const xd=D1[D1.length-1][0];p.rect(xd-e*.45,sol-m.talon[1]*z,e*.45,m.talon[1]*z-e*.9,{f:'#f3e2c2',c:'#5d4320',e:.5})}
     const yc=sol+9;p.trait(gx,yc,gx+long,yc,{e:.5,c:GRIS}).trait(gx,yc-3,gx,yc+3,{e:.7,c:GRIS}).trait(gx+long,yc-3,gx+long,yc+3,{e:.7,c:GRIS}).texte(gx+long/2,yc+10.5,D.pieds(m.portee),{t:9.5,g:true,a:'c'});
     const xh=gx+Math.max(long+m.debord[1]*z,0)+9;p.trait(xh,sol,xh,sol-m.haut*z,{e:.5,c:GRIS}).trait(xh-3,sol,xh+3,sol,{e:.7,c:GRIS}).trait(xh-3,sol-m.haut*z,xh+3,sol-m.haut*z,{e:.7,c:GRIS}).texte(xh+5,sol-m.haut*z/2+3,haute(m.haut),{t:8.5});
     p.texte(x,y+haut-14,tenir([`Pente ${Fe.pente(m)}`,m.plat>1?`plat de ${D.pieds(m.plat)}`:'',m.debord.some(v=>v>.5)?`${m.debord.every(v=>v>.5)?'débords':'débord'} de ${D.pouces(Math.max(...m.debord))}`:'sans débord',m.portee-m.cime>1&&m.sorte===Fe.EMPANNON?`membrure du haut de ${D.pieds(m.cime)}`:''].filter(Boolean).join(', '),larg,8.5),{t:8.5,c:GRIS});
+    if(m.plafond){const t=Fe.ditPlafond(m.plafond);p.texte(x,y+haut-3.5,tenir(t[0].toUpperCase()+t.slice(1),larg,8.5),{t:8.5,c:BLEU})}
     if(m.plis>1)p.texte(x,y+haut-3.5,`${m.plis} plis, à confirmer par le fabricant`,{t:8.5,c:ROUGE})});
   y+=haut+14;if(y>740)y=entete(d,p,nom+' (suite)',T.sous)+4;p.texte(M,y,'Profils à titre d’information : hauteur au talon, membrures, connecteurs et plis viennent des dessins du fabricant.',{t:9,g:true,c:ROUGE})}
 

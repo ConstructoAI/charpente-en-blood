@@ -52,16 +52,20 @@ function decrire(m){
   if(m.plis>1)r.push(`${m.plis} plis, à confirmer`);
   return r.join(', ')}
 
-// Le contour d'un profil, `x` le long de la ferme et `y` depuis le dessous de l'entrait : le dessus des membrures, puis l'entrait. L'entrait d'un
+// L'entrait d'une ferme : de niveau, ou en ligne brisée sous un plafond en pente, ses morceaux joints dans la bissectrice de chaque pli.
+function entrait(m){
+  const q=m.plafond,w=m.portee,e=3.5;if(!q)return[[0,0],[w,0],[w,e],[0,e]];
+  const k=q.p/12,c=e*Math.hypot(1,k),d=(c-e)/k,plat=q.fin<w/2-.1,entier=L=>[...L,...L.slice(0,plat?undefined:-1).reverse().map(([a,b])=>[w-a,b])];
+  return[...entier([[0,0],[q.debut,0],[plat?q.fin:w/2,q.monte]]),...entier([[0,e],[q.debut-d,e],plat?[q.fin-d,q.monte+e]:[w/2,q.monte+c]]).reverse()]}
+
+// Le contour d'un profil, `x` le long de la ferme et `y` depuis ses appuis : le dessus des membrures, puis l'entrait, en polygone fermé. L'entrait d'un
 // empannon de coin dépasse sa membrure du haut, qui s'arrête à l'empannon faîtier : il continue jusqu'à la ferme maîtresse.
 function profil(m){
   const c=3.5*Math.hypot(1,m.pente),P=[[0,m.talon[0]]];
   if(m.sorte===EMPANNON||m.sorte===FAITIER||m.sorte===DEMI)P.push([m.cime>1?Math.min(m.cime,m.portee):m.portee,m.talon[1]]);
   else{P.push([m.cime,m.haut]);if(m.plat>.5)P.push([m.cime+m.plat,m.haut]);P.push([m.portee,m.talon[1]])}
   const bout=(p,q,d)=>d>.5?[p[0]+(p[0]<q[0]?-d:d),p[1]-Math.abs((q[1]-p[1])/(q[0]-p[0]))*d]:null,g=bout(P[0],P[1],m.debord[0]),d=bout(P[P.length-1],P[P.length-2],m.debord[1]);
-  // Sous un plafond en pente, l'entrait suit une ligne brisée : le dessous de ses membrures, d'un appui à l'autre.
-  const q=m.plafond,w=m.portee,bas=q?[[0,0],[q.debut,0],[q.fin,q.monte],...(q.fin<w/2-.1?[[w-q.fin,q.monte]]:[]),[w-q.debut,0],[w,0]]:[[0,0],[w,0]];
-  return{dessus:[...(g?[g]:[]),...P,...(d?[d]:[])],epais:c,entrait:bas,montant:q?3.5*Math.hypot(1,q.p/12):3.5,droite:m.talon[1]>m.talon[0]+6&&P.length===2}}
+  return{dessus:[...(g?[g]:[]),...P,...(d?[d]:[])],epais:c,entrait:entrait(m),droite:m.talon[1]>m.talon[0]+6&&P.length===2}}
 
 // Ce qui attache les fermes : un étrier par bout que porte une ferme maîtresse, et le 2 × 4 continu au pied de chaque ferme de noue. La membrure
 // d'un empannon de coin se cloue à l'empannon faîtier ; son entrait, quand il continue jusqu'à la ferme maîtresse, y veut son étrier.

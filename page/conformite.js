@@ -175,7 +175,9 @@ const REGLES=[
   for(const c of t.chevrons)if(c.m&&c.libre<=c.m+.01)pt(TOIT,'chevrons','ok','Chevrons 2 × 10 aux 24 po',`${D.pieds(arr(c.libre))} de portée`,`${D.pieds(Math.floor(c.m))} au plus avec ${d.ville?`la neige de ${d.ville}`:'3 kPa de neige'}`,`tableau 9.23.4.2.-${c.S>2?'G':'F'}`);
   if(t.fermes)pt(TOIT,'fermes','voir','Fermes de toit',`${nf(t.fermes)} fermes aux 24 po au plus`,'des dessins scellés du fabricant, avec le contreventement permanent ; aucune ne s’appuie sur un mur qui n’est pas porteur','9.23.14.11.','FT-9.23.14. -01');
   pt(TOIT,'panneaux-toit','ok','Panneaux du toit','5/8 po (15,9 mm) sur des appuis aux 24 po','12,7 mm au moins, même sans appui aux rives','tableau 9.23.16.7.-A');
-  if(d.chauffe&&t.plafond){const r=t.chevrons.length&&!t.fermes?150:300;pt(TOIT,'aeration','voir','Aération du comble',`${pi2(t.plafond)} de plafond isolé`,`${pi2(t.plafond/r)} d’ouvertures libres (1/${r}), dont le quart au moins en haut et le quart en bas${t.fermes?` ; une trappe de ${nf(.32*10.7639,1)} pi² (0,32 m²), ${mini(500)} de côté au moins`:''}`,t.fermes?'9.19.1.2., 9.19.1.3. et 9.19.2.1.':'9.19.1.2. et 9.19.1.3.')}},
+  if(d.chauffe&&t.plafond){const r=t.chevrons.length&&!t.fermes?150:300;pt(TOIT,'aeration','voir','Aération du comble',`${pi2(t.plafond)} de plafond isolé`,`${pi2(t.plafond/r)} d’ouvertures libres (1/${r}), dont le quart au moins en haut et le quart en bas${t.fermes?` ; une trappe de ${nf(.32*10.7639,1)} pi² (0,32 m²), ${mini(500)} de côté au moins`:''}`,t.fermes?'9.19.1.2., 9.19.1.3. et 9.19.2.1.':'9.19.1.2. et 9.19.1.3.')}
+  // Sous un plafond en pente, l'isolant monte avec l'entrait : c'est au droit du mur d'égout que la place manque.
+  if(d.chauffe&&t.incline)pt(TOIT,'plafond-en-pente','voir',`Entretoit au-dessus du plafond ${t.incline.forme}`,`${D.pouces(arr(t.incline.vide))} entre le plafond et le panneau du toit, au droit du mur d’égout`,`l’isolant sur toute la pente, ${mini(63)} libres au-dessus, et l’air qui passe de l’égout au faîte ; un talon surélevé se demande au fabricant des fermes`,'9.19.1.1., 9.19.1.2. et 9.19.1.3.')},
  // ── Fondation ──
  function fondation(d,pt){const b=d.beton;
   if(b){if(b.retenue<=b.max15+.01)pt(FONDATION,'beton','ok',`Murs de béton de ${b.ep} po`,`${D.pieds(arr(b.retenue))} de terre retenue`,`${D.pieds(Math.floor(b.max15))} au plus sans armature, avec du béton de 15 MPa`,'tableau 9.15.4.2.-A');
@@ -241,6 +243,7 @@ function chantier(d){const E=[],etape=(titre,L)=>{L=L.filter(Boolean);if(L.lengt
   li('Panneaux de 5/8 po, cloués aux 6 po sur les rives et aux 12 po ailleurs.','tableaux 9.23.3.5.-A et 9.23.16.7.-A'),
   d.chauffe&&p<8&&li('Avant-toit : membrane sur 35 1/2 po de pente au moins, et jusqu’à 12 po passé la face intérieure du mur.','9.26.5.1.','FT-9.26.7. -01'),
   d.chauffe&&t.plafond&&li(`Aération : ${pi2(t.plafond/r)} d’ouvertures libres, un quart au moins en haut et un quart en bas, et 2 1/2 po libres sur l’isolant.`,'9.19.1.2. et 9.19.1.3.'),
+  d.chauffe&&t.incline&&li(`Plafond ${t.incline.forme} à ${t.incline.pente} : isolant posé sur toute la pente, déflecteurs à chaque égout, passage d’air continu jusqu’au faîte.`,'9.19.1.1. et 9.19.1.3.'),
   d.chauffe&&t.fermes&&li('Trappe du comble : 0,32 m² (3,4 pi²), 19 11/16 po de côté au moins, isolée à RSI 1,3.','9.19.2.1. et 9.36.2.7. 8) (Québec)')])}
  etape('Terrasses et balcons',(d.terrasses||[]).flatMap(t=>[li(`${Maj(t.nom)} : appuis ${t.seule?'selon la charge et le sol':'sous la limite du gel'}, charge et profondeur confirmées par l’installateur.`,'9.12.2.2.'),t.garde&&li(`${Maj(t.nom)} : garde-corps de ${nf(t.garde)} po, sans jour de plus de 3 15/16 po.`,'9.8.8.3. et 9.8.8.5.')]));
  etape('Avant l’isolation et le gypse',d.logement?[
