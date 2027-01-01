@@ -85,6 +85,7 @@ body[data-clavier] .panneau{height:clamp(150px,calc(100vh - var(--k,371px) - 66p
 #plan .fermes line{stroke:#cfe3f8;stroke-width:1.2}#plan .fermes .empannon{stroke:var(--cyan)}#plan .fermes .noue{stroke:var(--cyan);stroke-dasharray:6 3}#plan .fermes .maitresse{stroke:var(--orange);stroke-width:4}#plan .fermes line.vise{stroke:#fff;stroke-width:3.4}#plan .fermes line.maitresse.vise{stroke-width:6}#plan .repere rect{fill:#03285a;stroke:#8ec6f5;stroke-width:1}#plan .repere text{font-size:14px;stroke:none}#plan .repere.maitresse rect{fill:var(--orange);stroke:none}#plan .repere.maitresse text{fill:var(--nuit);font-weight:700}#plan .repere.vise rect{stroke:#fff;stroke-width:2.4}
 #plan .escalier.actif{cursor:grab;touch-action:none}#plan .escalier.actif .corps{fill:#0a5aa6;stroke:#fff}#plan .escalier.actif line{stroke:#cfe6fb}#plan .escalier.monte{cursor:pointer}#plan .chevetre{fill:var(--orange)}#plan .charge{cursor:pointer}#plan .charge .case{fill:#f97316;stroke:#fff;stroke-width:1.2}#plan .charge .croix{stroke:#fff;stroke-width:1.4;fill:none}#plan .charge .pied{fill:none;stroke:#cfe3f8;stroke-width:1.2;stroke-dasharray:3 2}#plan .charge.grave .case{fill:#d0261c}#plan .charge.vise .case{stroke:#ffe08a;stroke-width:3}#plan .charge .prise_{fill:transparent}
 #plan .jauge{stroke:var(--orange);stroke-width:1.4}#plan .cote{fill:#03285a;stroke:var(--cyan);stroke-width:1.2}#plan .cote.vise{stroke:var(--orange);stroke-width:2.2}
+#plan .zone{fill:transparent}#plan .coin{fill:#fff;stroke:#0a5aa6;stroke-width:2.2;pointer-events:none}#plan .poignee .rond{fill:#fff;stroke:var(--orange);stroke-width:2.4}#plan .poignee path{fill:none;stroke:var(--nuit);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}#plan text.tire{fill:#ffb27a;font-weight:700}
 .invite{position:absolute;inset:0 0 104px;display:grid;place-content:center;justify-items:center;gap:8px;text-align:center;padding:16px 20px;pointer-events:none}
 .invite b{font:700 32px/1.05 var(--titre);max-width:14ch}
 .invite span{color:#cfe0f2;max-width:34ch}
@@ -190,7 +191,7 @@ html.plein{overflow:hidden}html.plein .scene{position:fixed;inset:0;height:100vh
   <li><span><b>Réglez la construction.</b> Étages, sous-sol, toit et planchers ; puis les portes, les fenêtres, les murs intérieurs et l’escalier.</span></li>
   <li><span><b>Vérifiez.</b> « Selon le Code » dit ce qui passe et ce qui reste à confirmer.</span></li>
   <li><span><b>Emportez le tout.</b> Quantités, liste à commander en Excel, fiches de chantier en PDF, vue 3D et visite à pied.</span></li></ol></section>
- <section class="bloc" id="b-cotes" hidden><div class="ligne"><h2><i class="no">01</i>Cotes<small class="niveau" id="c-niveau" hidden></small></h2><button class="bouton" id="redessiner">Redessiner</button></div><p class="etat" id="etat" role="status"></p><ol class="cotes chiffres" id="cotes"></ol><p class="note" id="c-note">Cotes hors tout de la charpente, à la face extérieure des poteaux.</p>
+ <section class="bloc" id="b-cotes" hidden><div class="ligne"><h2><i class="no">01</i>Cotes<small class="niveau" id="c-niveau" hidden></small></h2><button class="bouton" id="redessiner">Redessiner</button></div><p class="etat" id="etat" role="status"></p><ol class="cotes chiffres" id="cotes"></ol><p class="note" id="c-note">Cotes hors tout de la charpente, à la face extérieure des poteaux. Sur le dessin, un mur, un coin, une fenêtre ou une cloison se tire aussi du doigt.</p>
   <div class="ligne" id="l-photo"><span>Photo du plan</span><div class="choix" id="b-photo" role="group" aria-label="Photo du plan, sous le dessin"><button data-a="photo">Ajouter</button><button data-a="viser">Ajuster</button><button data-a="retirer">Retirer</button></div></div></section>
  <section class="bloc" id="b-reglages"><h2><i class="no">02</i>Construction</h2>
   <div class="ligne"><span>Étages hors sol</span><div class="choix" id="b-n" role="group" aria-label="Nombre d'étages hors sol"><button data-x="1">1</button><button data-x="2">2</button><button data-x="3">3</button></div></div>
@@ -485,7 +486,7 @@ function ouvrier(port){
   };
 }
 </script>
-<script src="dessin.js"></script>
+<script src="dessin.js"></script><script src="etirer.js"></script>
 <script src="pdf.js"></script><script src="implantation.js"></script><script src="fermes.js"></script><script src="visite.js"></script><script src="normes.js"></script><script src="poutres.js"></script><script src="charges.js"></script><script src="hauteurs.js"></script><script src="calque.js"></script><script src="modeles.js"></script>
 <script src="coupe.js"></script><script src="fiches.js"></script><script src="formules.js"></script>
 <script src="projets.js"></script><script src="partage.js"></script><script src="xlsx.js"></script><script src="dxf.js"></script>

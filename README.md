@@ -22,7 +22,7 @@ On dessine le contour d'une maison au doigt ou à la souris, ou l'on part d'un d
 - plans et coupe en DXF, un calque par niveau et par sujet, à ouvrir dans un logiciel de dessin ou à remettre au fabricant de fermes ;
 - vue 3D de la charpente ou de la maison finie, dehors comme dedans (gypse, planchers, portes et lampes), aux couleurs voulues, dans un paysage qui suit les saisons, avec le soleil à l'heure et à la date choisies, et visite à pied : on entre par la porte, on monte l'escalier, on regarde autour de soi.
 
-Un décroché ou une avancée s'ajoute à un mur sans tout redessiner. Sur un ordinateur, le dessin reste sous les yeux pendant qu'on règle le reste à droite.
+Sur le plan, un mur, un coin, une fenêtre ou un mur intérieur s'étire du doigt ou à la souris : les cotes suivent, et le reste de la maison ne bouge pas. Un décroché ou une avancée s'ajoute à un mur sans tout redessiner. Sur un ordinateur, le dessin reste sous les yeux pendant qu'on règle le reste à droite.
 
 Tout se calcule dans votre appareil, et vos plans y restent. Après une première visite, la page s'ouvre même sans réseau ; elle s'installe aussi comme une application. Un plan s'envoie à un collègue par un simple lien.
 
