@@ -51,6 +51,7 @@ const pieds=s=>[...s.matchAll(/(étage de )?(\d+) × (\d+) pi/g)].filter(m=>!m[1
 for(const m of M.L){const s=plat(m.dit);if((s.length>120)||separes.has(m.nom)!==/coupe-feu.* à vérifier/.test(s))verifier(m.nom+" : sa ligne dit ce qu'il faut",false,s)}
 
 // ── Chaque modèle ──
+const FROIDS=new Set(["Bungalow et garage","Plain-pied en L","Chambre au-dessus du garage","Garage double et buanderie"]),LEGERS=new Set(["Garage simple","Garage triple","Garage contre la maison","Remise","Garage et atelier","Cabanon de piscine","Cabane à sucre"]);
 const nombre={un:1,une:1,deux:2,trois:3,quatre:4};
 for(let i=0;i<n;i++){if(seuls.length&&!seuls.includes(i))continue;await tiroir();const[nom,tete,chambres]=ATTENDU[i],neuf=i>=FIGES.length;await p.tap(`#pr-modeles [data-i="${i}"]`);await p.waitForTimeout(700);
  const q=await t("#q-etat"),N=(await plan()).niveaux,rouges=await p.locator("#baies .hors, #code-liste li.faux").count();
@@ -63,7 +64,7 @@ for(let i=0;i<n;i++){if(seuls.length&&!seuls.includes(i))continue;await tiroir()
  const noms=await p.evaluate(i=>Maisons.LISTE[i].niveaux&&Object.fromEntries(Object.entries(Maisons.LISTE[i].niveaux).map(([k,N])=>[k,N.pieces||null])),i),R=await releve(p),V=R.map(N=>lire(N,noms[N.k]||NOMS[nom]?.[N.k]||[])),dits=V.flatMap(v=>v.fautes.map(f=>`niveau ${v.k}, ${f}`)),P=V.flatMap(v=>v.A.filter(r=>r.aire>3).map(r=>({...r,r,k:v.k}))),
   dire=(quoi,ok)=>{if(!ok)dits.push(quoi)},est=(r,s)=>s.test(r.nom),mesures=r=>`${r.nom} ${r.libre.map(v=>v.toFixed(1)).join(" × ")} pi`,aire=V.find(v=>!v.k).aire,dit=plat(M.L[i].dit);
  dire(`${pieds(dit)} pi² annoncés, ${aire} au rez-de-chaussée`,Math.abs(pieds(dit)-aire)<1);
- for(const v of V){const S=P.filter(r=>r.k===v.k),X=S.map(r=>r.nom).filter(Boolean);dire(`niveau ${v.k}, un nom sert deux fois`,new Set(X).size===X.length);for(const r of S){if(!r.nom)dire(`niveau ${v.k}, une pièce de ${r.aire.toFixed(0)} pi² sans nom`,v.k===3||r.garage);dire(`« ${r.nom} » est trop long`,r.nom.length<=28);dire(`${mesures(r)} n'a pas de porte`,r.portes.length||r.part||r.arrive||r.existant)}
+ for(const v of V){const S=P.filter(r=>r.k===v.k),X=S.map(r=>r.nom).filter(Boolean);dire(`niveau ${v.k}, un nom sert deux fois`,new Set(X).size===X.length);for(const r of S){if(!r.nom)dire(`niveau ${v.k}, une pièce de ${r.aire.toFixed(0)} pi² sans nom`,!neuf&&v.k===3||r.garage);dire(`« ${r.nom} » est trop long`,r.nom.length<=28);dire(`${mesures(r)} n'a pas de porte`,r.portes.length||r.part||r.arrive||r.existant)}
   // De la lumière à chaque étage où l'on vit : 5 % de verre, soit 8 % d'ouverture brute. Le garage n'en demande pas ; au sous-sol d'une maison, chaque chambre a la sienne ; un logement au sous-sol en veut pour toutes ses pièces.
   const jour=(Q,a,quoi)=>{const w=Q.flatMap(r=>r.fen).reduce((s,f)=>s+f.l*f.h/144,0);dire(`niveau ${v.k}, ${(w/a*100).toFixed(1)} % de fenêtres${quoi}`,w>.08*a)},somme=Q=>Q.reduce((s,r)=>s+r.aire,0),H=S.filter(r=>!r.garage&&!est(r,/mécanique|^Palier/));
   if(v.k===3&&!S.some(r=>est(r,/^Cuisine/)))for(const r of S.filter(r=>est(r,/^Chambre/)))jour([r],r.aire," dans « "+r.nom+" »");
@@ -75,8 +76,11 @@ for(let i=0;i<n;i++){if(seuls.length&&!seuls.includes(i))continue;await tiroir()
  for(const r of P.filter(r=>est(r,/^Salle de bain/)))dire(mesures(r)+" : trop petite",r.libre[0]>=4.9&&r.aire>=38);
  if(chambres){dire("pas de salle de bain",P.some(r=>est(r,/^Salle de bain/)));if(!V[0].A.some(r=>r.existant))dire("pas de cuisine",P.some(r=>est(r,/^Cuisine/)));if(neuf&&!N.some((k,j)=>j===3&&k.esc)&&!P.some(r=>r.existant))dire("ni sous-sol, ni place pour la mécanique",P.some(r=>est(r,/mécanique|rangement/i)))}
  // Dans un bâtiment chauffé, un garage se sépare du reste par un mur isolé et une porte de 34 po. Un atelier ouvert sur le garage en fait partie ; une pièce nommée où donne une grande porte n'en est pas un.
- if(M.L[i].chauffe)for(const r of P.filter(r=>r.garage&&!r.nom))for(const d of r.portes)if(d.autre!=="dehors"&&!/^Garage/.test(d.autre?.nom))dire(`du garage à « ${d.autre?.nom} », ni mur isolé ni porte pleine`,d.iso&&d.t==="battante"&&d.n>=34);
+ if(M.L[i].chauffe)for(const r of P.filter(r=>r.garage&&/^(Garage|$)/.test(r.nom)))for(const d of r.portes)if(d.autre!=="dehors"&&!/^Garage/.test(d.autre?.nom))dire(`du garage à « ${d.autre?.nom} », ni mur isolé ni porte pleine`,d.iso&&d.t==="battante"&&d.n>=34);
  verifier(nom+" : son plan se vit",!dits.length,dits.join(" | "));
+ // Ce que la page en retient : chaque pièce a son nom ; un garage à côté de la maison n'est pas chauffé, et lui seul ; une dépendance sans chauffage, aux murs de 9 pi ou moins, est en 2 × 4.
+ if(neuf){const[T,murs]=await p.evaluate(()=>{const[b,ep]=__essai();return[b.ordre.flatMap(k=>b.niv[k].P.pieces.filter(p=>!p.gaine).map(p=>({nom:p.nom,froid:p.froid}))),ep(0)]}),f=T.filter(x=>x.froid).map(x=>x.nom).join(),s=T.filter(x=>!x.nom).length;
+  verifier(nom+" : ses pièces et ses murs sont ceux d'un entrepreneur",!s&&f===(FROIDS.has(nom)?"Garage":"")&&murs===(LEGERS.has(nom)?3.5:5.5),`${s} sans nom ; non chauffé : ${f||"rien"} ; murs de ${murs} po`)}
  const e=passage(V),vu=atteintes(V,2);verifier(nom+" : on passe partout",e.w>=(ETROIT[nom]||35)&&P.every(r=>vu.has(r.r)),`${e.w.toFixed(1)} po avant ${e.ou.map(r=>r.nom||r.aire.toFixed(0)+" pi²").join(", ")} ; jamais atteintes : ${P.filter(r=>!vu.has(r.r)).map(r=>r.nom||"?").join(", ")}`);
  // Chaque mur intérieur a la longueur écrite dans le modèle, à l'épaisseur des murs où il finit près, et aucun ne finit dans une porte. Pour les six premiers, on le lit dans la page, mur par mur.
  const voulus=await p.evaluate(i=>{const m=Maisons.LISTE[i];return Maisons.plan(m).niveaux.map(k=>(k.cloisons||[]).map(c=>Math.hypot((c.f[2]-c.f[0])*m.cadre[0],(c.f[3]-c.f[1])*m.cadre[1])*12))},i),travers=[],juge=(k,j,L,quoi)=>{if(!(Math.abs(L-voulus[k][j])<(k===3?16.6:11.6)))travers.push(`niveau ${k}, mur ${j+1} : ${quoi}, prévu ${(voulus[k][j]/12).toFixed(1)} pi`)};
