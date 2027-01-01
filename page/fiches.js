@@ -18,8 +18,9 @@ function entete(d,p,titre,sous){
   else{marque(p,M,24,20);p.texte(M+26,33,'CONSTRUCTO AI',{t:9,g:true,c:MARINE})}
   const ici=E.nom||projet||I.no;if(ici)p.texte(L-M,33,tenir([d.nom,I.no&&'projet '+I.no].filter(Boolean).join(', '),W*.47,10,true),{t:10,g:true,a:'d',c:MARINE}).texte(L-M,44.5,[tenir(projet,W*.47-Pdf.largeur('   '+d.date,8.5),8.5),d.date].filter(Boolean).join('   '),{t:8.5,c:GRIS,a:'d'});
   else p.texte(M+26,43,d.nom,{t:9.5,c:GRIS}).texte(L-M,43,d.date,{t:9.5,c:GRIS,a:'d'});
-  p.texte(M,76,titre,{t:24,g:true,c:MARINE});
-  if(sous){let t=12;while(t>8&&Pdf.largeur(titre,24,true)+Pdf.largeur(sous,t)+14>W)t-=.5;p.texte(L-M,76,sous,{t,a:'d'})}p.trait(M,86,L-M,86,{e:1.4,c:MARINE}).rect(M,86,54,2.6,{f:ORANGE,c:null});return 104}
+  // Un long titre, « Mur intérieur 1 du rez-de-chaussée », ne cache jamais la cote à sa droite : elle maigrit d'abord, lui ensuite.
+  let t=12,T=24;const serre=()=>sous&&Pdf.largeur(titre,T,true)+Pdf.largeur(sous,t)+14>W;while(t>9&&serre())t-=.5;while(T>14&&serre())T-=.5;while(t>7&&serre())t-=.5;
+  p.texte(M,76,titre,{t:T,g:true,c:MARINE});if(sous)p.texte(L-M,76,sous,{t,a:'d'});p.trait(M,86,L-M,86,{e:1.4,c:MARINE}).rect(M,86,54,2.6,{f:ORANGE,c:null});return 104}
 
 // Un escalier vu de dessus : sa trémie barrée d'une croix, ou ses volées, ses marches et sa flèche.
 function dessus(p,e,X,Y){

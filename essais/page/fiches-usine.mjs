@@ -1,0 +1,21 @@
+// Les fiches et le classeur d'une maison montée en usine, lus comme le contremaître : rien ne se cache, et chaque nombre se recompte autrement.
+import {ouvrir} from "./commun.mjs"; import zlib from "node:zlib";
+const plat=t=>(t||"").replace(/[\u202f\u00a0]/g," ").replace(/\s+/g," ").trim(),verifier=(quoi,ok,d)=>console.log(ok?"juste ":"ERREUR",quoi,ok?"":"| "+JSON.stringify(d??null)),po=t=>{const m=plat(t).match(/^(?:(\d+) pi)?\s*(?:(\d+)?(?:\s*(\d+)\/(\d+))? po)?/);return(+m[1]||0)*12+(+m[2]||0)+(m[3]?m[3]/m[4]:0)};
+const {p,fin}=await ouvrir({port:8740,w:1280,h:900}),plan=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("charpente-2")));
+const modele=async i=>{if(!await p.isVisible("#pr-modeles button")){await p.evaluate(()=>scrollTo(0,0));if(await p.locator('[data-a="modeles"]').count())await p.click('[data-a="modeles"]');else{await p.click("#projet");await p.waitForTimeout(150);await p.click("#pr-modeles summary")}await p.waitForTimeout(200)}await p.click(`#pr-modeles [data-i="${i}"]`);await p.waitForTimeout(900);if(await p.isVisible("#avis .fermer"))await p.locator("#avis .fermer").click()};
+const regler=async q=>{const a=await plan(),b=q(a)||a;await p.evaluate(b=>localStorage.setItem("charpente-2",JSON.stringify(b)),b);await p.reload();await p.waitForTimeout(1300)};
+const fichier=async id=>{await p.evaluate(i=>{window.__fichiers.length=0;document.querySelector(i).click()},id);for(let k=0;k<300&&!await p.evaluate(()=>window.__fichiers.length);k++)await p.waitForTimeout(100);return Buffer.from(await p.evaluate(()=>window.__fichiers[0].b),"base64")};
+// Les pages d'un PDF : chaque texte avec sa place, sa taille et sa graisse.
+const pages=b=>[...b.toString("latin1").matchAll(/stream\n([\s\S]*?)endstream/g)].map(m=>m[1]).filter(s=>s.includes(" Tj")).map(s=>[...s.matchAll(/BT \/([GN]) ([\d.]+) Tf 1 0 0 1 (-?[\d.]+) (-?[\d.]+) Tm <([0-9a-f]*)> Tj/gi)].map(m=>({g:m[1]==="G",t:+m[2],x:+m[3],y:+m[4],s:Buffer.from(m[5],"hex").toString("latin1").replace(/\x92/g,"’").replace(/\x9c/g,"œ").replace(/\xa0/g," ")})));
+// Les feuilles d'un classeur : des rangées de textes et de nombres.
+const feuilles=x=>{const F={};for(let i=0;(i=x.indexOf("PK\x03\x04",i,"latin1"))>=0;){const m=x.readUInt16LE(i+8),t=x.readUInt32LE(i+18),a=x.readUInt16LE(i+26),b=x.readUInt16LE(i+28),f=x.toString("utf8",i+30,i+30+a),c=x.subarray(i+30+a+b,i+30+a+b+t);F[f]=(m?zlib.inflateRawSync(c):c).toString("utf8");i+=30+a+b+t}
+ const clair=s=>plat(s.replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&amp;/g,"&")),T=[...F["xl/sharedStrings.xml"].matchAll(/<si><t[^>]*>([\s\S]*?)<\/t><\/si>/g)].map(m=>clair(m[1])),N=[...F["xl/workbook.xml"].matchAll(/<sheet name="([^"]*)"/g)].map(m=>clair(m[1]));
+ return Object.fromEntries(N.map((n,i)=>[n,[...F[`xl/worksheets/sheet${i+1}.xml`].matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)].map(r=>[...r[1].matchAll(/<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)].map(c=>{const v=(c[2]||"").match(/<v>([^<]*)<\/v>/)?.[1];return v==null?"":/t="s"/.test(c[1])?T[v]:+v}))]))};
+
+// ── Deux étages, en usine, murs de 2 × 4 ──
+await modele(1);await regler(q=>{q.bat.usine=1;q.bat.murs=3.5});
+const P=pages(await fichier("#f-pdf")),mesure=l=>p.evaluate(l=>l.map(o=>Pdf.largeur(o.s,o.t,o.g)),l);
+// Le titre à gauche, la cote à droite, sur la même ligne : ils ne se touchent sur aucune page.
+const H=P.map(q=>q.filter(o=>o.y===716).sort((a,b)=>a.x-b.x)),L=await mesure(H.map(h=>h[0])),serres=H.map((h,i)=>h[1]?h[1].x-(h[0].x+L[i]):99);
+verifier("aucun titre ne touche sa cote, sur "+P.length+" pages",P.length>30&&serres.every(d=>d>=8),H.filter((_,i)=>serres[i]<8).map(h=>h.map(o=>o.s)));verifier("et les deux se lisent",H.every(h=>h[0].t>=14&&(!h[1]||h[1].t>=7)),H.map(h=>h.map(o=>o.t)));
+await fin();
