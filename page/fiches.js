@@ -457,12 +457,12 @@ function couverture(d,p){
   const w=(W-12)/2;let bas=0;b.forEach((im,i)=>{const x=M+i*(w+12),k=w*im.h/im.w;p.image(im,x,y,w,k).rect(x,y,w,k,{e:.5,c:'#b4cbe2'}).texte(x,y+k+12,LEGENDES[i+1],{t:8.5,c:GRIS});bas=Math.max(bas,k)});return y+bas+32}
 // Le contenu se remplit quand toutes les pages sont faites : une ligne par partie, avec sa première page.
 function sommaire(d,p,y){
-  const L=[];for(const[t,n]of p.titres){const s=t.replace(/ \(suite\)$/,''),c=s.replace(/^(?:Section |Mur (?!de béton)(?:intérieur )?)\S+/,'Murs').replace(/^(Plan de montage des fermes|Fermes à fabriquer).*/,'Fermes de toit');if(!L.some(o=>o[0]===c))L.push([c,n])}
+  const L=[];for(const[t,n]of p.titres){const s=t.replace(/ \(suite\)$/,''),c=s.replace(/^(?:Section |Mur (?!de béton)(?:intérieur )?)\S+/,'Murs').replace(/^Pignon du mur \S+/,'Pignons').replace(/^(Plan de montage des fermes|Fermes à fabriquer).*/,'Fermes de toit');if(!L.some(o=>o[0]===c))L.push([c,n])}
   p.o=p.pages[0];const w=(W-24)/2,max=Math.floor((746-y-16)/13);p.texte(M,y,'Le projet',{t:12,g:true,c:MARINE}).texte(M+w+24,y,'Dans ces fiches',{t:12,g:true,c:MARINE});
   // Une phrase entre au complet ou pas du tout.
   let z=y+16,n_=0;for(const t of[...(d.infos?.adresse?[d.infos.adresse]:[]),...d.reglages]){const l=couper(t,w,9);if(n_+l.length>max)continue;n_+=l.length;for(const s of l){p.texte(M,z,s,{t:9,c:GRIS});z+=13}}
   // Trop long : les pages de détail sortent de la liste en premier, jamais la commande.
-  let R=L;for(const d of[/^Implantation/,/^Escalier/,/^Plancher/,/^Murs de béton/,/^Murs/])if(R.length>max)R=R.filter(o=>!d.test(o[0]));z=y+16;for(const[t,n]of R.slice(0,max)){p.texte(M+w+24,z,tenir(t,w-26,9),{t:9}).texte(L_,z,String(n),{t:9,g:true,a:'d'});z+=13}}
+  let R=L;for(const d of[/^À vérifier/,/^Implantation/,/^Escalier/,/^Pignons/,/^Plancher/,/^Murs de béton/,/^Murs/])if(R.length>max)R=R.filter(o=>!d.test(o[0]));if(R.length>max){const fin=R.filter(o=>/^Commande/.test(o[0]));R=[...R.filter(o=>!fin.includes(o)).slice(0,max-fin.length),...fin]}z=y+16;for(const[t,n]of R.slice(0,max)){p.texte(M+w+24,z,tenir(t,w-26,9),{t:9}).texte(L_,z,String(n),{t:9,g:true,a:'d'});z+=13}}
 
 // ── Descente des charges ── Un petit plan par niveau, où une case barrée marque ce qui descend, avec le numéro de sa ligne ; puis le chemin de chacune.
 function charges(d,p){
