@@ -12,7 +12,8 @@ On dessine le contour d'une maison au doigt ou à la souris, ou l'on part d'un d
 - fenêtres, portes et portes de garage, à la largeur et à la hauteur voulues ;
 - portes et ouvertures des murs intérieurs, posées du doigt sur le plan : battante, double, pliante, escamotable, coulissante, passage libre ou passe-plat, avec le côté, les pentures et les distances ;
 - toit en fermes à deux, trois ou quatre versants, noues comprises : fermes maîtresses, empannons, fermes de noue et étriers, avec le repère de chaque ferme sur le plan ; ou d'un seul versant en chevrons, avec des murs qui montent jusqu'à lui ;
-- poutres de bois ou de LVL sur colonnes, là où l'on ouvre un mur porteur ; poutrelles doubles à la cage d'escalier ;
+- poutrelles ajourées en 2 × 4, avec leur ouverture centrale alignée pour passer les conduits, ou poutrelles en I ; doubles à la cage d'escalier ;
+- poutres de bois ou de LVL sur colonnes, là où l'on ouvre un mur porteur ;
 - descente des charges : chaque charge concentrée est suivie jusqu'au sol, avec ses blocs, ses poteaux et ses semelles, et la page dit laquelle s'arrête en chemin ;
 - fiche et liste de coupe de chaque mur ;
 - linteaux, poteaux, poutres, chevrons, semelles et murs de béton vérifiés selon le Code en vigueur au Québec, pour la neige de votre municipalité ;
