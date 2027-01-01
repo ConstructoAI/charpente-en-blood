@@ -21,6 +21,7 @@ On dessine le contour d'une maison au doigt ou à la souris, ou l'on choisit par
 - fiche et liste de coupe de chaque mur ;
 - plan des panneaux, en PDF et en Excel : où va chaque feuille de 4 × 8 sur les murs, les planchers et le toit, quels morceaux sortent de quelle feuille, avec les biais et les découpes d'ouvertures cotés ;
 - linteaux, poteaux, poutres, chevrons, semelles et murs de béton vérifiés selon le Code en vigueur au Québec, pour la neige de votre municipalité, ou pour les charges que vous saisissez ;
+- poteaux aux 16 et aux 24 pouces comparés d'un toucher : leur nombre, le bois des murs, et ce que le Code permet à cette maison ;
 - conformité : chaque point du Code que le dessin permet de vérifier, avec son article et le numéro de la fiche technique de GCR qui en traite : respecté, à corriger ou à confirmer ; puis la liste de ce qui se vérifie au chantier ;
 - quantités et liste à commander, par partie ou par article, pour toute la maison ou niveau par niveau, avec ce que le plan ne compte pas ;
 - la photo d'un plan sous le dessin : elle se redresse toute seule, et on trace par-dessus ;
