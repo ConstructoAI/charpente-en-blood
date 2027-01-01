@@ -217,8 +217,8 @@ LISTE.push(
    0:{H:9,baies:[porte(0,3.5,195,{t:'garage'}),porte(0,23.25,111,{t:'garage'}),porte(1,2),fen(1,13,48,44),fen(2,7,48,44),fen(2,25,48,44),fen(3,10,48,44)]}}},
  {nom:'Garage et logement',dit:'24 × 28 pi sur dalle, logement d’une chambre à l’étage ; séparation coupe-feu à vérifier',cadre:[24,28],v:[24,28,0,0],bat:{n:2,ss:0},reglages:{sol:{t:0,prof:11.875,ep:16,portee:16}},niveaux:{
    0:{esc:esc(17.796,9.385,1,{large:40}),baies:[porte(0,3.5,111,{t:'garage'}),porte(0,16.3),fen(1,19,48,44),porte(2,1.6),fen(2,13,48,44),fen(3,11,48,44)],
-      murs:[mur(15.9,0,15.9,28,[['battante',34,.4,1],['libre',48,18]],{p:1,e:5.5,iso:1}),mur(19.75,0,19.75,15.4458,[],{c:[1,0],iso:1}),mur(15.9,15.3,19.75,15.3,[],{iso:1}),mur(19.75,15.3,24,15.3,[['battante',32,.385,0]])],
-      pieces:[['Entrée du logement',17.6,2],['Rangement',21.5,7],['Garage, atelier',20,22]]},
+      murs:[mur(15.9,0,15.9,28,[['battante',34,.4,1],['battante',36,18,1]],{p:1,e:5.5,iso:1}),mur(19.75,0,19.75,15.4458,[],{c:[1,0],iso:1}),mur(15.9,15.3,19.75,15.3,[],{iso:1}),mur(19.75,15.3,24,15.3,[['battante',32,.385,0]])],
+      pieces:[['Entrée du logement',17.6,2],['Rangement',21.5,7],['Atelier',20,22]]},
    1:{sens:0,baies:[fen(0,3,60),fen(0,16.7,30,54),fen(1,5,36),fen(1,19,60),fen(2,2.5,60),fen(2,13,48,44),fen(3,3,60),fen(3,18,48)],
       murs:[mur(0,14.9,15.9,14.9,[['battante',30,6.4,2],['battante',30,11.2,0]],{c:[1,0]}),mur(15.9,4.5542,15.9,15.0458,[],{c:[0,0]}),mur(15.9,4.7,24,4.7),mur(10.45,0,10.45,14.9,[['battante',28,1.5,0]]),mur(10.45,6.35,15.9,6.35),mur(19.75,4.7,19.75,15.0458,[],{c:[1,0]}),mur(19.75,14.9,24,14.9,[['battante',32,.385,0]])],
       pieces:[['Cuisine et salon',12,21],['Chambre',5,7],['Garde-robe',13,3],['Salle de bain',13,10],['Buanderie et rangement',21.5,7]]}}},
