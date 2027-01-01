@@ -3,7 +3,7 @@
 //   node essais/moteur/colonnes.mjs [nombre] [première]
 // Pour chacune : la poutre touche les poutrelles ; chaque bout porte sur 89 mm de bois ou de béton, ou sur une colonne ; l'écart permis est
 // respecté ; les colonnes vont du plancher à la poutre ; rien n'en traverse une autre ; les murs qu'aucune poutre ne touche ne changent pas.
-import {M,maison,conflits,dans,OPT,ESC,baiesDe,sommets} from "./etages.mjs";import {pathToFileURL} from "node:url";
+import {M,MUR,maison,conflits,dans,OPT,ESC,baiesDe,sommets} from "./etages.mjs";import {pathToFileURL} from "node:url";
 const {x,mettre,F,al}=M,N=+process.argv[2]||240,PREMIERE=+process.argv[3]||0,f=v=>+v.toFixed(2);
 const rect=(x0,y0,x1,y1)=>[x0,y0,x1,y0,x1,y1,x0,y1];
 const hasard=graine=>{let g=BigInt(graine)*7919n+29n;const H=n=>{g=(g*6364136223846793005n+1442695040888963407n)&0xffffffffffffffffn;return Number((g>>33n)%BigInt(n))};for(let i=0;i<4;i++)H(7);return H};
@@ -22,7 +22,7 @@ export function auHasard(k){const H=hasard(k),a=24*(15+H(8)),b=24*(14+H(6)),form
  // Une maison sur six a un étage en retrait.
  const niveaux=[bas];if(n>1&&forme===3&&H(2)){const r=()=>[0,36,72,96][H(4)],h=rect(r(),r(),a-r(),b-r());niveaux[1]=h;if(n>2)niveaux[2]=h;o.cotes=[4,4,n>2?4:0,0]}
  const niv=[...Array(n).keys(),...(ss?[3]:[])],murs=[],poutres=[];
- for(const v of niv){if(H(3)===0)continue;const c=v===3?bas:niveaux[v]??niveaux[1]??bas,e=v===3?epb:5.5,base=c.length/2,l=[];
+ for(const v of niv){if(H(3)===0)continue;const c=v===3?bas:niveaux[v]??niveaux[1]??bas,e=v===3?epb:MUR,base=c.length/2,l=[];
   // Sous des poutrelles est-ouest, une poutre utile va du sud au nord.
   const sens=v===3?o.s0:v+1<n?o["s"+(v+1)]:H(2),u=sens?[1,0]:[0,1],w=LARGEURS[H(6)],g={haut:HAUTS[H(7)],ecart:ECARTS[H(5)],fut:H(3)};if(v===3||o.poteau<100)g.haut=Math.min(g.haut,14);
   const xs=c.filter((_,i)=>i%2===0),ys=c.filter((_,i)=>i%2),[x0,x1,y0,y1]=[Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)];
@@ -38,7 +38,7 @@ export function auHasard(k){const H=hasard(k),a=24*(15+H(8)),b=24*(14+H(6)),form
   // Dans le fil d'un mur porteur : on l'ouvre au milieu, ou d'un côté seulement.
   else if(sorte===3){const e=[3.5,5.5][H(2)],s=m0+large*(.2+.04*H(5)),t=m1-large*(.2+.04*H(5)),deux=H(2);mur(m0,s,e,1);mur(s,deux?t:m1,w,2,g);if(deux)mur(t,m1,e,1)}
   // Contre un mur porteur d'équerre, qui va d'un mur à l'autre.
-  else if(sorte===4&&droite){const e=[3.5,5.5][H(2)],t=m1-large*(.25+.05*H(4)),n=[-d[1],d[0]],Q=P(t),G=jusquAuMur(c,Q[0],Q[1],[-n[0],-n[1]],v===3?epb:5.5),D=jusquAuMur(c,Q[0],Q[1],n,v===3?epb:5.5);if(!G||!D)continue;l.push([Q[0]-n[0]*G.t,Q[1]-n[1]*G.t,Q[0]+n[0]*D.t,Q[1]+n[1]*D.t,e,1,v]);mur(m0,t-e/2,w,2,g);if(H(2))mur(t+e/2,m1,w,2,{...g,haut:HAUTS[H(4)]})}
+  else if(sorte===4&&droite){const e=[3.5,5.5][H(2)],t=m1-large*(.25+.05*H(4)),n=[-d[1],d[0]],Q=P(t),G=jusquAuMur(c,Q[0],Q[1],[-n[0],-n[1]],v===3?epb:MUR),D=jusquAuMur(c,Q[0],Q[1],n,v===3?epb:MUR);if(!G||!D)continue;l.push([Q[0]-n[0]*G.t,Q[1]-n[1]*G.t,Q[0]+n[0]*D.t,Q[1]+n[1]*D.t,e,1,v]);mur(m0,t-e/2,w,2,g);if(H(2))mur(t+e/2,m1,w,2,{...g,haut:HAUTS[H(4)]})}
   // Une seconde poutre s'arrête contre la première.
   else if(sorte===5&&droite){mur(m0,m1,w,2,g);const t=m0+large*(.35+.05*H(6)),n=[-d[1],d[0]],Q=P(t),D=jusquAuMur(c,Q[0],Q[1],n,e),w2=LARGEURS[H(6)];if(!D||D.t<60)continue;const no=256*v+base+l.length,g2={...g,fut:H(3)},A2=[Q[0]+n[0]*w/2,Q[1]+n[1]*w/2],L=H(2)?D.t:D.t*.7,B2=[Q[0]+n[0]*L,Q[1]+n[1]*L];l.push([...A2,...B2,w2,2,v]);poutres.push({no,v,w:w2,g:g2,a:A2,b:B2,u:n,long:L-w/2})}
   else mur(m0,m1,w,2,g);
@@ -96,7 +96,7 @@ for(let k=PREMIERE;k<PREMIERE+N;k++){const c=auHasard(k);if(!c.poutres.length)co
  // Deux murs de biais qui se mordaient déjà au même coin, sans la poutre, ne sont pas de son fait.
  if(X.length){const deux=p=>p.paire.map(q=>q.mur).sort().join(),deja=new Set(conflits(sans,sans,5,.03).map(([,p])=>deux(p))),a_elle=q=>c.poutres.some(p=>p.no===q.mur);X=X.filter(([,p])=>p.paire.some(a_elle)||!deja.has(deux(p)))}
  // Une poutre dessinée dans le fil d'un mur du contour s'y superpose : c'est une erreur de dessin, que la page signale.
- if(X.length){const contourDe=v=>v===3?c.niveaux[0]:c.niveaux[v]??c.niveaux[1]??c.niveaux[0],dedansLe=(q,no)=>{const t=contourDe(q.v),i=no-256*q.v;if(i<0||i>=t.length/2)return false;const w=cote(t,i),d=place(w,...q.a)[1];return Math.abs(q.u[0]*w.u[1]-q.u[1]*w.u[0])<.02&&d>-q.w/2&&d<5.5+q.w/2};X=X.filter(([,p])=>!c.poutres.some(q=>{const [a,b]=p.paire.map(r=>r.mur);return a===q.no&&dedansLe(q,b)||b===q.no&&dedansLe(q,a)}))}
+ if(X.length){const contourDe=v=>v===3?c.niveaux[0]:c.niveaux[v]??c.niveaux[1]??c.niveaux[0],dedansLe=(q,no)=>{const t=contourDe(q.v),i=no-256*q.v;if(i<0||i>=t.length/2)return false;const w=cote(t,i),d=place(w,...q.a)[1];return Math.abs(q.u[0]*w.u[1]-q.u[1]*w.u[0])<.02&&d>-q.w/2&&d<MUR+q.w/2};X=X.filter(([,p])=>!c.poutres.some(q=>{const [a,b]=p.paire.map(r=>r.mur);return a===q.no&&dedansLe(q,b)||b===q.no&&dedansLe(q,a)}))}
  if(X.length)dire("rien ne se traverse",`${X.length} paires, dont ${X[0][0]} en ${X[0][1]}`);
 }
 for(const [quoi,l] of Object.entries(fautes)){console.log(`ÉCHOUÉ  ${quoi} : ${l.length}`);for(const t of l.slice(0,4))console.log("        "+t)}

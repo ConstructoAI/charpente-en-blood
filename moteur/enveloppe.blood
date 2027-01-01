@@ -112,7 +112,7 @@ fn sous_le_toit(o: Couvert) -> Vec<Cote> {
         let q = o.brut[i]
         if q.butee == .Decroche { continue }
         l.push(q)
-        d.push(match q.butee { .Etage | .Existant => q.mesurer(o.c[i].x, o.c[i].y).1 - JEU_MUR, .Fente => 0.0, _ => L6 })
+        d.push(match q.butee { .Etage | .Existant => q.mesurer(o.c[i].x, o.c[i].y).1 - JEU_MUR, .Fente => 0.0, _ => o.t.ep })
     }
     retrecir(l, d)
 }

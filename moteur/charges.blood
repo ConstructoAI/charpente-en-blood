@@ -91,8 +91,8 @@ pub fn Charge.nombres(q: Charge) -> [f32; 10] {
 fn Charge.plus_bas(q: Charge, niveau: u32) -> Charge { Charge { niveau, recu: .Rien, par: SANS_MUR, poteaux: 0, a_garnir: false, arrivee: q.pied, ..q } }
 
 /// Un niveau tel que la descente le voit : tous ses murs, les `n` du contour puis l'intérieur `l`, ses poutres dessinées, et les poutres et les
-/// colonnes que demande l'étage en retrait posé dessus.
-pub struct Etage { pub k: u32, pub p: Plan, pub n: u64, pub murs: Vec<Mur>, pub l: Vec<Cloison>, pub pose: Poutraison, pub recul: Vec<Piece> }
+/// colonnes que demande l'étage en retrait posé dessus, avec ce que rend `porter` : où s'y arrêtent les autres poutres de ce plancher.
+pub struct Etage { pub k: u32, pub p: Plan, pub n: u64, pub murs: Vec<Mur>, pub l: Vec<Cloison>, pub pose: Poutraison, pub recul: Vec<Piece>, pub faces: Vec<f32> }
 
 /// Le pied d'une colonne d'une poutre dessinée, à `s` de son départ.
 fn Poutrage.pied_en(o: Poutrage, s: f32) -> Pied {
@@ -219,11 +219,11 @@ fn Charge.tomber(mut q: Charge, ps: Vec<Piece>, debut: u64) {
     }
 }
 
-/// Vrai si un point est dans l'épaisseur d'un mur du contour.
-fn au_bord(c: Vec<Cote>, x: f32, y: f32) -> bool {
+/// Vrai si un point est dans l'épaisseur `ep` d'un mur du contour.
+fn au_bord(c: Vec<Cote>, x: f32, y: f32, ep: f32) -> bool {
     for m in c {
         let (s, t) = m.mesurer(x, y)
-        if t > -DEBORD && t < L6 + DEBORD && s > -DEBORD && s < m.long + DEBORD { return true }
+        if t > -DEBORD && t < ep + DEBORD && s > -DEBORD && s < m.long + DEBORD { return true }
     }
     false
 }
@@ -241,7 +241,7 @@ fn Chantier.suivre(z: Chantier, mut out: Vec<Charge>, k0: u32, q0: Charge) {
     let q = Charge { traverse: SANS_MUR, ..q0.plus_bas(k0) }
     let k = k0
     for _tour in 0..NIVEAUX {
-        let bord = k == 0 && au_bord(z.niv[0].c, q.pied.x, q.pied.y)
+        let bord = k == 0 && au_bord(z.niv[0].c, q.pied.x, q.pied.y, z.r.plan.ep)
         if z.sur_le_sol(k, q.pied.x, q.pied.y) {
             out.push(Charge { recu: if bord { .Beton } else { .Semelle }, traverse: SANS_MUR, ..q.plus_bas(k) })
             return
@@ -333,8 +333,9 @@ pub fn descendre(r: Reglages, niv: Vec<Niveau>, etages: Vec<Etage>, toits: Vec<C
                 for bout in 0..2u64 {
                     // Portée par une autre ferme maîtresse, elle lui laisse sa charge.
                     if f.appuis[bout] != .Mur { continue }
-                    let (x, y) = f.point(if bout == 0 { L6 * 0.5 } else { f.portee - L6 * 0.5 }, f.axe())
-                    let q = e.recevoir(Charge { no, niveau: e.k, pied: Pied { x, y, ux: f.ux, uy: f.uy, l: L6 * 0.5, t: f.plis.to_f32() * EP * 0.5 }, origine: .Ferme, de: SANS_MUR, planchers: 0 }, z.baies)
+                    let appui = r.plan.ep * 0.5
+                    let (x, y) = f.point(if bout == 0 { appui } else { f.portee - appui }, f.axe())
+                    let q = e.recevoir(Charge { no, niveau: e.k, pied: Pied { x, y, ux: f.ux, uy: f.uy, l: appui, t: f.plis.to_f32() * EP * 0.5 }, origine: .Ferme, de: SANS_MUR, planchers: 0 }, z.baies)
                     out.push(q)
                     if q.recu is .Mur | .Colonne { z.suivre(mut out, e.k, q) }
                     no += 1
@@ -370,15 +371,15 @@ pub fn descendre(r: Reglages, niv: Vec<Niveau>, etages: Vec<Etage>, toits: Vec<C
 // ── Dans les planchers ──────────────────────────────────────────────────────────────────────
 
 /// Pose les blocs de transfert du plancher `k`, dont les pièces commencent à `debut` : sous chaque charge qui le traverse, des bouts de 2 × N
-/// debout, de ce qui la reçoit au sous-plancher. Rien là où rien ne la reçoit. Rend le nombre de blocs.
-pub fn transferer(mut out: Vec<Piece>, debut: u64, c: Vec<Cote>, f: Plancher, trous: Vec<Carre>, mut l: Vec<Charge>, k: u32) -> u32 {
+/// debout, de ce qui la reçoit au sous-plancher. Rien là où rien ne la reçoit. `ep` : l'épaisseur des murs du contour. Rend le nombre de blocs.
+pub fn transferer(mut out: Vec<Piece>, debut: u64, c: Vec<Cote>, f: Plancher, trous: Vec<Carre>, mut l: Vec<Charge>, k: u32, ep: f32) -> u32 {
     let n: u32 = 0
     for q in mut l {
         if q.traverse != k { continue }
         if q.recu == .Rien { q.tomber(out, debut) }
         let vide = q.recu == .Rien
         for t in trous { if q.pied.x > t.x0 && q.pied.x < t.x1 && q.pied.y > t.y0 && q.pied.y < t.y1 { vide = true } }
-        if !vide { n += poser_blocs(mut out, debut, c, f, trous, q, k) }
+        if !vide { n += poser_blocs(mut out, debut, c, f, trous, q, k, ep) }
     }
     n
 }
@@ -446,7 +447,7 @@ fn au_pourtour(c: Vec<Cote>, q: Piece) -> bool {
 /// Remplit un plancher sous une charge. Les blocs se dressent serrés les uns contre les autres, leur largeur le long des poutrelles ; une
 /// poutrelle qui passe sous la charge en a au moins un de chaque côté. La solive de rive, les chevêtres et les blocs d'une charge voisine
 /// gardent leur place.
-fn poser_blocs(mut out: Vec<Piece>, debut: u64, c: Vec<Cote>, f: Plancher, trous: Vec<Carre>, q: Charge, k: u32) -> u32 {
+fn poser_blocs(mut out: Vec<Piece>, debut: u64, c: Vec<Cote>, f: Plancher, trous: Vec<Carre>, q: Charge, k: u32, ep: f32) -> u32 {
     // Au-dessus d'une colonne, les blocs portent sur la poutre, qui continue de part et d'autre.
     let dessous = if q.recu == .Colonne { q.arrivee } else { q.pied }
     // `v` le long des poutrelles, `u` en travers.
@@ -479,10 +480,14 @@ fn poser_blocs(mut out: Vec<Piece>, debut: u64, c: Vec<Cote>, f: Plancher, trous
             d += 2.0 * f.demi() + EP
         }
         if p.genre == .Bloc {
-            // Ceux d'une charge à l'aplomb servent aux deux ; à côté de ceux d'une voisine, on se glisse.
-            let large = std.f32.max(hv, L4 * 0.5)
+            // Ceux d'une charge à l'aplomb servent aux deux ; à côté de ceux d'une voisine, on se glisse. Derrière la rive, un bloc de 3 1/2 po
+            // dépasse de l'épaisseur de celle-ci la face d'un mur en 2 × 4 : il rencontre ceux d'une colonne collée à ce mur.
+            let large = std.f32.max(hv, L4 * 0.5) + (if ep < L6 { EP_RIVE } else { 0.0 })
             if d < cu - hu + 0.05 || g > cu + hu - 0.05 || b < cv - large + 0.05 || a > cv + large - 0.05 { continue }
-            if b <= cv + 0.3 { v0 = std.f32.max(v0, b) } else if a >= cv - 0.3 { v1 = std.f32.min(v1, a) }
+            // Dans un mur oblique en 2 × 4, les blocs d'une voisine du même mur s'arrêtent avec la rive, tout près de notre milieu : ils servent
+            // encore aux deux.
+            let jeu: f32 = if ep < L6 && biais.len() > 0 { -0.5 } else { 0.3 }
+            if b <= cv + jeu { v0 = std.f32.max(v0, b) } else if a >= cv - jeu { v1 = std.f32.min(v1, a) }
             continue
         }
         if d < cu - hu || g > cu + hu || b < cv - 16.0 || a > cv + 16.0 { continue }
@@ -491,6 +496,8 @@ fn poser_blocs(mut out: Vec<Piece>, debut: u64, c: Vec<Cote>, f: Plancher, trous
     // Un 2 × 4, un 2 × 6 ou un 2 × 8, selon ce que la charge prend le long des poutrelles, entre la rive et le bord de ce qui la porte.
     let (a, b) = (std.f32.max(cv - hv, v0), std.f32.min(cv + hv, v1))
     let large: f32 = if b - a > L8 - 0.3 { L8 } else if b - a > L6 - 0.3 { L6 } else { L4 }
+    // Entre ceux-ci et la rive, il ne reste alors que 2 3/8 po : le 2 × 4 s'y refend.
+    if ep < L6 && v1 - v0 < large && v1 - v0 > ep - EP_RIVE - 0.01 { large = v1 - v0 }
     if v1 - v0 < large || u1 - u0 < EP || b < a { return 0 }
     let v = std.f32.min(std.f32.max((a + b - large) * 0.5, v0), v1 - large)
     let (g, d) = (std.f32.max(cu - hu, u0), std.f32.min(cu + hu, u1))

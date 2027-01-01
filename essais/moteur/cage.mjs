@@ -4,7 +4,7 @@
 // jusqu'au bord : pas de chevêtre, mais une solive de rive ; l'appui court d'un mur à l'autre, sa poutre est d'un seul morceau,
 // et aucune colonne ne tombe dans la cage. À cheval sur la ligne, ou plus loin, le chevêtre reste. Partout, rien ne se pénètre, aucune
 // poutrelle ne dépasse sa portée, et le sous-plancher couvre la bande entre la ligne et la trémie.
-import {M,OPT,ESC,escalier,maison,conflits,dans,solivage,charges} from "./etages.mjs";import {portique} from "./colonnes.mjs";
+import {M,OPT,ESC,MUR,escalier,maison,conflits,dans,solivage,charges} from "./etages.mjs";import {portique} from "./colonnes.mjs";
 const pc=M.al(800*40),N=+process.argv[2]||600,f=v=>+v.toFixed(2),PL=0xffff0000,EP_PL=.71875;
 let g=1n;const H=n=>{g=(g*6364136223846793005n+1442695040888963407n)&0xffffffffffffffffn;return Number((g>>33n)%BigInt(n))};for(let i=0;i<4;i++)H(7);
 let ratees=0,pire=1;const fautes={},vus={},compter=q=>vus[q]=(vus[q]||0)+1;
@@ -14,12 +14,12 @@ const mord=([a,b])=>Math.min(...[0,1].map(i=>Math.min(a.haut[i],b.haut[i])-Math.
 const tourne=(t,sens)=>sens?[t.y0,t.y1,t.x0,t.x1]:[t.x0,t.x1,t.y0,t.y1],rect=(a,b)=>[0,0,a,0,a,b,0,b];
 for(let k=0;k<N;k++){
  const sens=H(2),long=24*(13+H(8)),large=24*(15+H(8)),contour=sens?rect(large,long):rect(long,large),sousSol=H(2),niv=sousSol?0:1,dessous=sousSol?3:0;
- const nature=["office","mur","poutre"][H(3)],ep=[12,16,19.2,24][H(4)],sorte=1+H(2),epb=[8,10][H(2)],bord=sousSol?epb:5.5;
+ const nature=["office","mur","poutre"][H(3)],ep=[12,16,19.2,24][H(4)],sorte=1+H(2),epb=[8,10][H(2)],bord=sousSol?epb:MUR;
  // D'office, il faut une portée qui demande un appui ; un mur, lui, porte aussi les poutrelles assez longues pour passer dessus.
  const portee=nature==="office"?Math.max(120,24*Math.ceil(long/48+H(3))):120+24*H(10);if(nature==="office"&&portee>=long-2.3)continue;
  const niveaux=1+(sousSol?H(2):1),o=OPT({niveaux,ss:sousSol,epb,beton:[90,96,108][H(3)],sorte,etages:sorte,prof:[9.5,11.875,14,16][H(4)],ep,portee,s0:sens,s1:sens,poteau:92.625+12*H(2),p1:92.625});
  const P2=(s,p)=>sens?[p,s]:[s,p],cloisons=[],poutres=[],ligneA=Math.round((long*(.35+.3*H(100)/100))*4)/4;
- const mur=(x,e,porteur,v)=>cloisons.push(...P2(x,v===3?epb:5.5),...P2(x,large-(v===3?epb:5.5)),e,porteur,v);
+ const mur=(x,e,porteur,v)=>cloisons.push(...P2(x,v===3?epb:MUR),...P2(x,large-(v===3?epb:MUR)),e,porteur,v);
  const epMur=[3.5,5.5][H(2)];if(nature==="mur")mur(ligneA,epMur,1,dessous);if(nature==="poutre"){mur(ligneA,4.5,2,dessous);poutres.push(...portique(256*dessous+4,{haut:9.25,ecart:96,fut:H(3)}))}
  const sans=solivage(contour,cloisons,[],[...o,...poutres],niv),lignes=nature==="office"?[...new Set(sans.appuis.map(a=>a[1]))]:[ligneA];if(!lignes.length)continue;const x=lignes[H(lignes.length)];
  // Un escalier de n'importe quelle forme ; un des bords de ses trémies vient à `d` de la ligne.
@@ -50,7 +50,7 @@ for(let k=0;k<N;k++){
  // d'assise, et le nez d'une marche entame parfois une colonne de moins d'un pouce. Le pied d'une lampe n'est pas de la charpente.
  // À l'étage, une fois sur deux, une autre poutre sur la même ligne : ses colonnes tombent le long de la cage.
  const h={contour,pignons:[0,0,0,0],cloisons:[...cloisons],escaliers:e,options:[...o,...poutres]};
- const haut=niv+1<=niveaux&&H(2);if(haut){h.cloisons.push(...P2(x,5.5),...P2(x,large-5.5),4.5,2,niv);h.options.push(...portique(256*niv+4,{haut:9.25,ecart:48,fut:H(3)}))}
+ const haut=niv+1<=niveaux&&H(2);if(haut){h.cloisons.push(...P2(x,MUR),...P2(x,large-MUR),4.5,2,niv);h.options.push(...portique(256*niv+4,{haut:9.25,ecart:48,fut:H(3)}))}
  const m=maison(h),z=m.infos[6+niv*6],F=m.P.filter(q=>q.mur===PL+niv),dedans=(X,Y,jeu=0)=>esc.trous.some(t=>X>t.x0+jeu&&X<t.x1-jeu&&Y>t.y0+jeu&&Y<t.y1-jeu),bande=q=>tourne({x0:q.bas[0],y0:q.bas[1],x1:q.haut[0],y1:q.haut[1]},sens);
  for(const q of m.P)if(q.genre==="Colonne"&&q.mur>=PL&&dedans((q.bas[0]+q.haut[0])/2,(q.bas[1]+q.haut[1])/2))dire("aucune colonne d'office dans la cage",q.bas.map(f).join());
  const C=F.filter(q=>q.genre!=="SousPlancher"&&(porte&&d>=demiAppui||q.genre==="Bloc")&&!(["Colonne","Poutre"].includes(q.genre)&&Math.abs((bande(q)[0]+bande(q)[1])/2-x)>.1)),X2=conflits(C,m.P.filter(q=>q.genre!=="SousPlancher"),5,.03).filter(([,p])=>!(p.paire.some(q=>q.genre==="Assise")&&p.paire.some(q=>q.genre==="Poutre")||p.paire.some(q=>q.genre==="Colonne")&&p.paire.some(q=>q.genre==="Marche")&&mord(p.paire)<1||p.paire.some(q=>q.genre==="Pied")));

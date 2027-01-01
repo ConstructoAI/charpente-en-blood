@@ -5,7 +5,7 @@ namespace charpente
 
 /// Drapeau d'un côté vers lequel monte un toit à un seul versant.
 pub const HAUT_DU_VERSANT: u32 = 3
-/// Du nu d'un mur de rive à l'axe du premier chevron entier : l'épaisseur du mur, dont la sablière est en pente.
+/// Du nu d'un mur de rive en 2 × 6 à l'axe du premier chevron entier : l'épaisseur du mur, dont la sablière est en pente.
 const GARDE_DE_RIVE: f32 = 6.31
 /// De l'autre côté de ce nu : l'épaisseur du panneau.
 const GARDE_DEHORS: f32 = 1.25
@@ -210,7 +210,7 @@ pub fn avec_le_versant(niv: Vec<Niveau>, toits: Vec<Couvert>, saisies: Vec<Saisi
         let c = niv[o.niveau.to_u64()].c
         for i in 0..c.len() {
             if c[i].butee == .Existant { continue }
-            if o.profil_du_contour(mur_bati(c, i, L6)) is .Some(p) { out.push(Saisie { mur: o.niveau * PAR_NIVEAU + i.to_u32(), h0: p.h0, h1: p.h1 }) }
+            if o.profil_du_contour(mur_bati(c, i, o.t.ep)) is .Some(p) { out.push(Saisie { mur: o.niveau * PAR_NIVEAU + i.to_u32(), h0: p.h0, h1: p.h1 }) }
         }
     }
     for s in saisies { out.push(s) }
@@ -239,7 +239,10 @@ pub fn Couvert.plan_des_panneaux(o: Couvert, q: Cote) -> f32 {
 
 /// Le dessous de la charpente au-dessus d'un mur de ce versant, là où le toit est à `z` : sur une rive, un chevron posé sur la sablière en
 /// pente ; en haut, les chevrons, à la face intérieure du mur.
-pub fn Toit.dessous_du_versant(t: Toit, z: f32, en_face: f32) -> f32 { if en_face < 0.02 { z - t.base + t.zt } else { z - L10 * t.biais - L6 * t.s } }
+pub fn Toit.dessous_du_versant(t: Toit, z: f32, en_face: f32) -> f32 { if en_face < 0.02 { z - t.base + t.zt } else { z - L10 * t.biais - t.ep * t.s } }
+
+/// Du nu d'un mur de rive à l'axe du premier chevron entier, pour l'épaisseur des murs de cette maison.
+fn Toit.garde_de_rive(t: Toit) -> f32 { GARDE_DE_RIVE - (L6 - t.ep) }
 
 // ── Sa charpente ────────────────────────────────────────────────────────────────────────────
 
@@ -250,16 +253,17 @@ fn Couvert.chevrons(o: Couvert) -> Vec<Place> {
     let r = o.t.rive
     let n = l.len()
     let (g, d) = (l[0].a, l[n - 1].b)
+    let garde = o.t.garde_de_rive()
     let out: Vec<Place> = []
     let u = g
     while true {
         u += ENTRAXE_FERMES
         if u > d - EP - 0.06 { break }
-        let x = std.f32.min(u, d - GARDE_DE_RIVE)
+        let x = std.f32.min(u, d - garde)
         let marche = n
         for i in 1..n {
             let droite = l[i].t > l[i - 1].t
-            let (a, b): (f32, f32) = if droite { (GARDE_DEHORS, GARDE_DE_RIVE) } else { (GARDE_DE_RIVE, GARDE_DEHORS) }
+            let (a, b): (f32, f32) = if droite { (GARDE_DEHORS, garde) } else { (garde, GARDE_DEHORS) }
             if x > l[i].a - a && x < l[i].a + b { marche = i }
         }
         if marche == n {
@@ -269,12 +273,12 @@ fn Couvert.chevrons(o: Couvert) -> Vec<Place> {
         let m = l[marche]
         let (bas, haut) = (std.f32.min(m.t, l[marche - 1].t), std.f32.max(m.t, l[marche - 1].t))
         if m.t > l[marche - 1].t {
-            let y = m.a + GARDE_DE_RIVE
+            let y = m.a + garde
             let plus = x > m.a + EP * 0.5 + 0.01
             out.push(Place { u: if plus { std.f32.min(x, y - EP - 0.06) } else { x }, fin: bas, entier: false })
             if plus { out.push(Place { u: y, fin: haut + r, entier: true }) }
         } else {
-            let y = m.a - GARDE_DE_RIVE
+            let y = m.a - garde
             let plus = x < m.a - EP * 0.5 - 0.01
             if plus { out.push(Place { u: y, fin: haut + r, entier: true }) }
             out.push(Place { u: if plus { std.f32.max(x, y + EP + 0.06) } else { x }, fin: bas, entier: false })
@@ -391,7 +395,7 @@ pub fn Couvert.couvrir_le_versant(o: Couvert, mut out: Vec<Piece>, rang0: u32) -
         let a = g
         while a < d - 0.05 {
             // Près du mur de rive de droite, le dernier chevron s'est serré contre lui.
-            let b = if joint > arrivee - GARDE_DE_RIVE && joint < arrivee - EP { arrivee - GARDE_DE_RIVE } else { std.f32.min(joint, d) }
+            let b = if joint > arrivee - t.garde_de_rive() && joint < arrivee - EP { arrivee - t.garde_de_rive() } else { std.f32.min(joint, d) }
             let (x0, x1) = (if a > g { a + 0.06 } else { a }, if b < d { b - 0.06 } else { b })
             let pose = false
             let i: u64 = 0

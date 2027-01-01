@@ -686,7 +686,7 @@ fn finir_ouvertures(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, baies: [B
                 if sorte == OUVERTE || haut - t.bas < 10.0 { continue }
                 f.lot(AUX_BAIES)
                 f.lot(AUX_MOULURES)
-                if sorte == FENETRE { poser_fenetre(mut f, p, t, haut, k == SOUS_SOL) } else { poser_porte(mut f, p, t, haut, sorte, k == SOUS_SOL) }
+                if sorte == FENETRE { poser_fenetre(mut f, p, t, haut, k == SOUS_SOL) } else { poser_porte(mut f, p, t, haut, sorte, k == SOUS_SOL, fond_du_cadre(m.prof)) }
                 if sorte != FENETRE && k == 0 { poser_perron(mut f, p, t, sorte, r.sol()) }
             }
         }
@@ -744,8 +744,11 @@ fn poser_fenetre(mut f: Atelier, p: Plan2, t: Baie, haut: f32, beton: bool) {
     }
 }
 
-/// Une porte d'entrée, une porte-patio ou une porte de garage.
-fn poser_porte(mut f: Atelier, p: Plan2, t: Baie, haut: f32, sorte: u32, beton: bool) {
+/// Jusqu'où va, dans l'épaisseur du mur, le cadre d'une porte d'entrée : il reste en deçà du gypse, même dans un mur en 2 × 4.
+@inline fn fond_du_cadre(ep: f32) -> f32 { if ep < L6 { ep - 0.8 } else { 4.6 } }
+
+/// Une porte d'entrée, une porte-patio ou une porte de garage. `fond` : voir `fond_du_cadre`.
+fn poser_porte(mut f: Atelier, p: Plan2, t: Baie, haut: f32, sorte: u32, beton: bool, fond: f32) {
     if !beton { mouler(mut f, p, t, haut, false) }
     let (a, b) = (t.a + 0.2, t.b - 0.2)
     let m = f.choix.cadre + 256
@@ -764,7 +767,7 @@ fn poser_porte(mut f: Atelier, p: Plan2, t: Baie, haut: f32, sorte: u32, beton: 
         return
     }
     let d0 = if beton { 0.9f32 } else { -DEHORS + 0.35 }
-    f.mettre(AUX_BAIES, caisse(p, a, b, d0 - 1.2, 4.6, z0 - 1.9, z0 + 1.2, .Ferrure), 1)
+    f.mettre(AUX_BAIES, caisse(p, a, b, d0 - 1.2, fond, z0 - 1.9, z0 + 1.2, .Ferrure), 1)
     if sorte == PATIO {
         let e: f32 = 3.2
         cadrer_baie(mut f, AUX_BAIES, p, a, b, z0 + 1.1, haut - 0.2, d0, 3.4, e, true, .Cadre, m)
@@ -779,7 +782,7 @@ fn poser_porte(mut f: Atelier, p: Plan2, t: Baie, haut: f32, sorte: u32, beton: 
         f.mettre(AUX_BAIES, caisse(p, a + e + pas + 1.2, a + e + pas + 2.0, d0 - 0.9, d0 + 0.4, z0 + 34.0, z0 + 46.0, .Ferrure), 0)
         return
     }
-    cadrer_baie(mut f, AUX_BAIES, p, a, b, z0 + 1.0, haut - 0.2, d0, 4.6, 1.8, false, .Cadre, m)
+    cadrer_baie(mut f, AUX_BAIES, p, a, b, z0 + 1.0, haut - 0.2, d0, fond, 1.8, false, .Cadre, m)
     let (g, d) = (a + 1.7, b - 1.7)
     f.mettre(AUX_BAIES, caisse(p, g, d, 0.9, 2.65, z0 + 1.1, haut - 1.9, .Vantail), f.choix.cadre + 256)
     let milieu = (g + d) * 0.5

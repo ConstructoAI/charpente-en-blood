@@ -1205,7 +1205,7 @@ pub fn Couvert.fermes(o: Couvert) -> Vec<Assemblage> {
     let out: Vec<Assemblage> = []
     for f in o.d { out.push(f) }
     if out.len() > 0 { return out }
-    for f in trouver_fermes(o.c, o.h) {
+    for f in trouver_fermes(o.c, o.h, o.t.ep) {
         let q = o.c[f.i]
         if f.pignon {
             out.push(Assemblage { role: .Pignon, x: q.x, y: q.y, ux: q.ux, uy: q.uy, ex: -q.uy, ey: q.ux, e: 0.0, portee: q.long, plat: q.long * 0.5, queues: [o.t.egout, o.t.egout] })
@@ -1221,7 +1221,7 @@ pub fn Couvert.fermes(o: Couvert) -> Vec<Assemblage> {
 pub fn Couvert.en_chevrons(o: Couvert) -> f32 {
     let r: f32 = 0.0
     if !o.t.mixte { return r }
-    let l = trouver_fermes(o.c, o.h)
+    let l = trouver_fermes(o.c, o.h, o.t.ep)
     for i in 0..o.c.len() {
         let q = o.c[i]
         if q.fixe() { continue }

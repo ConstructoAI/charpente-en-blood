@@ -23,7 +23,12 @@ function poteaux({e,etages=0,dedans=false}){
   return e===6?[24,24,16,12][Math.min(3,etages)]:[24,16,12,0][Math.min(3,etages)]}
 
 // Hauteur permise des poteaux sans appui, en pouces (même tableau) ; au-delà, leur section et leur entraxe se calculent.
-const hautPoteaux=({e,etages=0,dedans=false})=>po(dedans?e===6?4.2:3.6:etages===2?3.6:3);
+const hautPoteaux=({e,etages=0,dedans=false})=>po(dedans?e===6?4.2:3.6:e===6&&etages===2?3.6:3);
+// Ce qu'il faut de bois sous le bout d'une solive de plancher, en pouces (9.23.9.1.).
+const appuiSolive=po(.038);
+// Ce que le Québec demande d'isolant à un mur hors sol de logement (9.36.2.6., tableau -A), jusqu'à 6000 degrés-jours, et ce que donnent des nattes de
+// 3 1/2 po (tableau A-9.36.2.4. 1)-D) : en RSI, puis en R. Les bâtiments chauffés en saison, les garages de remisage et les remises en sont exempts (9.36.1.3. 4)).
+const ISOLANT={exige:[4.31,24.5],nattes:[12,14]};
 // Une volée d'escalier monte de 3,7 m au plus (9.8.3.3.).
 const VOLEE=po(3.7);
 
@@ -69,6 +74,6 @@ const chevron=({S=3,entraxe=24}={})=>{const c=colonne(S);return c<0?0:po(CHEVRON
 // Les localités où le contreventement demande plus que le revêtement d'usage (9.23.13.).
 const seisme=ville=>(VILLES.get(ville)?.Sa??0)>.7;
 
-const api={VILLES,neige,linteau,poteaux,hautPoteaux,VOLEE,beton,ancrage,boulons,poutre,appuiPoutre,semelle,filante,poteau,chevron,seisme,po};
+const api={VILLES,neige,linteau,poteaux,hautPoteaux,appuiSolive,ISOLANT,VOLEE,beton,ancrage,boulons,poutre,appuiPoutre,semelle,filante,poteau,chevron,seisme,po};
 if(typeof module!=='undefined')module.exports=api;else racine.Normes=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -9,6 +9,8 @@ pub struct Plan {
     /// Débord du toit aux égouts, puis aux pignons, mesuré à l'horizontale.
     pub egout: f32 = 16.0
     pub rive: f32 = 16.0
+    /// Épaisseur des murs du contour, hors du sous-sol : 5 1/2 po en 2 × 6, 3 1/2 po en 2 × 4.
+    pub ep: f32 = L6
 }
 
 /// Épaisseur d'un 2 × N, puis largeurs réelles.
@@ -105,7 +107,7 @@ pub fn mur_epais(c: Vec<Cote>, i: u64, prof: f32) -> Mur {
         _ => q.long - std.f32.max(q.biais1 * prof, 0.0)
     }
     // Plus épais qu'un 2 × 6, c'est un mur de béton : il n'a pas de poteaux.
-    Mur { c: q, no: i.to_u32(), s0, s1, fin0, fin1, prof, nominal: 6, porteur: prof <= L6 }
+    Mur { c: q, no: i.to_u32(), s0, s1, fin0, fin1, prof, nominal: if prof == L4 { 4 } else { 6 }, porteur: prof <= L6 }
 }
 
 /// Un mur à bâtir. Là où il rejoint un bâtiment existant, ou le bord d'une région, il court jusqu'à la face de celui-ci.
@@ -136,6 +138,7 @@ fn coupe_au_mur(a: Cote, b: Cote) -> f32 {
     if sinus > 0.02 && std.f32.abs(cosinus) > 0.002 { -cosinus / sinus } else { 0.0 }
 }
 
+/// Un mur du contour en 2 × 6.
 pub fn mur(c: Vec<Cote>, i: u64) -> Mur { mur_bati(c, i, L6) }
 
 /// Appui du linteau de chaque côté d'une ouverture : un poteau de huisserie, ou deux au-delà de 3 m dans un mur porteur.
@@ -488,7 +491,10 @@ fn morceau(mut out: Vec<Piece>, m: Mur, a: f32, b: f32, z0: f32, z1: f32, rang: 
 
 /// Des ouvertures plausibles pour un contour neuf : une porte en façade, une porte-patio à l'arrière, des fenêtres.
 /// À l'étage, des fenêtres seulement.
-pub fn proposer_baies(c: Vec<Cote>, etage: bool) -> Vec<Baie> {
+pub fn proposer_baies(c: Vec<Cote>, etage: bool) -> Vec<Baie> { proposer_dans(c, etage, L6) }
+
+/// La même chose dans des murs de `ep` pouces.
+pub fn proposer_dans(c: Vec<Cote>, etage: bool, ep: f32) -> Vec<Baie> {
     let out: Vec<Baie> = []
     let facade: u64 = 999
     let arriere: u64 = 999
@@ -500,7 +506,7 @@ pub fn proposer_baies(c: Vec<Cote>, etage: bool) -> Vec<Baie> {
     for i in 0..c.len() {
         // Rien ne s'ouvre dans le mur d'un bâtiment existant.
         if c[i].butee == .Existant { continue }
-        let m = mur(c, i)
+        let m = mur_bati(c, i, ep)
         let (g, d) = m.utile()
         let l = c[i].long
         // Un petit mur en biais, comme le côté d'une fenêtre en baie, reçoit une fenêtre à sa mesure.

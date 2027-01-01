@@ -1,6 +1,6 @@
 // Les murs qui ont leur propre hauteur : en angle, en pointe, demi-murs, murs plus hauts.  node essais/moteur/hauteurs.mjs [nombre] [première]
 // D'abord la preuve que rien ne change sans hauteur propre, puis des maisons au hasard dont chaque mur a la sienne, puis des cas calculés à la main.
-import {M,OPT,ESC,GENRES,maison,baiesDe,reunir,sommets as sommetsDe} from "./etages.mjs";import {auHasard,rect,batir,toitsDe,enveloppeDe,fermesDe,dispositionDe,ADMIS} from "./niveaux.mjs";import {pathToFileURL} from "node:url";const{x,mettre,F,U,al,sortie}=M;
+import {M,OPT,ESC,MUR,GENRES,maison,baiesDe,reunir,sommets as sommetsDe} from "./etages.mjs";import {auHasard,rect,batir,toitsDe,enveloppeDe,fermesDe,dispositionDe,ADMIS} from "./niveaux.mjs";import {pathToFileURL} from "node:url";const{x,mettre,F,U,al,sortie}=M;
 // Cinq nombres par mur, à la suite des options : numéro, hauteur au départ, à l'arrivée, place et hauteur de la pointe.
 export const avec=(options,hauteurs)=>[...options,...hauteurs.flat()];
 // Les pièces d'un mur vues de l'extérieur ; `g` et `d` : pied et tête au bout gauche, au bout droit.
@@ -43,7 +43,7 @@ function empreinte(c,m,options,baies){const r=maison({contour:m.contour,pignons:
  const E=enveloppeDe(m.contour,m.pignons,baies,options);R.push(E.niveaux.flat(),E.toits.flat(),toitsDe(m.contour,m.pignons,options).flatMap(t=>t.cotes.flatMap(Object.values)),fermesDe(m.contour,m.pignons,options).flat(),dispositionDe(m.contour,m.pignons,options).flat());return R}
 let maisons=0,pieces=0;
 for(let k=DE;k<DE+Math.ceil(N/3)&&rates<5;k++){const c=auHasard(k),H=c.H,m=batir(c),xs=c.niveaux[1].filter((_,i)=>i%2===0),ys=c.niveaux[1].filter((_,i)=>i%2),[x0,x1,y0,y1]=[Math.min(...xs),Math.max(...xs),Math.min(...ys),Math.max(...ys)],ym=(y0+y1)/2;
- c.cloisons=H(2)?[x0+5.5,ym,x1-5.5,ym,5.5,1,0,(x0+x1)/2,y0+5.5,(x0+x1)/2,ym-2.75,3.5,0,0]:[];c.escaliers=H(3)===0?ESC({niv:0,x:x0+40,y:y0+40}):[];maisons++;
+ c.cloisons=H(2)?[x0+MUR,ym,x1-MUR,ym,5.5,1,0,(x0+x1)/2,y0+MUR,(x0+x1)/2,ym-2.75,3.5,0,0]:[];c.escaliers=H(3)===0?ESC({niv:0,x:x0+40,y:y0+40}):[];maisons++;
  const o=m.options,base=empreinte(c,m,o,m.baies);pieces+=base[0].length/mots;
  // Des saisies absurdes, des enregistrements d'une autre sorte, puis la hauteur du niveau elle-même pour chaque mur.
  const murs=c.niveaux.flatMap((q,v)=>q?Array.from({length:q.length/2},(_,i)=>[256*v+i,v===3?96:4.5+(v===1?c.o.p1:c.o.poteau),Math.hypot(q[(i*2+2)%q.length]-q[i*2],q[(i*2+3)%q.length]-q[i*2+1])]):[]);
@@ -57,7 +57,7 @@ for(let k=DE;k<DE+N&&rates<8;k++){const H=(g=>{g=BigInt(g*104729+7);return n=>{g
  const a=24*(8+H(12)),b=24*(8+H(8)),p=24*(2+H(3)),q=24*(2+H(3)),c=[rect(0,0,a,b),[0,0,a,0,a,b-q,a-p,b-q,a-p,b,0,b],[0,q,p,q,p,0,a+96,0,a+96,q+b,0,q+b],[0,0,a,0,a,b-q,a-p,b,0,b],[0,0,a,0,a+p,b/2,a,b,0,b]][H(5)],n=c.length/2;
  const o=OPT({poteau:[92.625,104.625,116.625][H(3)],entraxe:[12,16,24][H(3)],pente:(3+H(8))/12,sorte:H(3),egout:4*H(6),rive:4*H(6)}),z=Array(n).fill(0),niveau=o[0]+4.5;
  // Un mur intérieur porteur, d'un côté à l'autre, et une cloison qui s'y appuie.
- const xm=a/2-12,ci=H(3)?[xm,(c[1]===0?0:q)+5.5,xm,(c[1]===0?0:q)+b*.5,H(2)?3.5:5.5,H(2),0,5.5,(c[1]===0?0:q)+60,xm-(H(2)?1.75:2.75),(c[1]===0?0:q)+60,3.5,0,0]:[];if(ci.length)ci[9]=xm-ci[4]/2;
+ const xm=a/2-12,ci=H(3)?[xm,(c[1]===0?0:q)+MUR,xm,(c[1]===0?0:q)+b*.5,H(2)?3.5:5.5,H(2),0,MUR,(c[1]===0?0:q)+60,xm-(H(2)?1.75:2.75),(c[1]===0?0:q)+60,3.5,0,0]:[];if(ci.length)ci[9]=xm-ci[4]/2;
  const long=i=>i<n?L_(c,i):Math.hypot(ci[(i-n)*7+2]-ci[(i-n)*7],ci[(i-n)*7+3]-ci[(i-n)*7+1]),nt=n+ci.length/7,h=()=>30+H(140)+[0,.25,.625][H(3)],P={};
  for(let i=0;i<nt;i++){const L=long(i);if(!H(4))continue;const h0=h(),h1=H(2)?h0:h(),v=H(2)?[i,h0,h1,0,0]:[i,h0,h1,14+(L-28)*H(1000)/999,h()];if(tient(v,L))P[i]=v}
  const B=auBord(baiesDe(c,z,o,0),c,z,o,0,H);for(let i=0;i<B.length;i+=5)if(H(3)===0)B[i+4]=70+H(70);
@@ -141,7 +141,7 @@ for(let k=DE;k<DE+Math.ceil(N/2)&&rates<8;k++){const H=(g=>{g=BigInt(g*15485863+
  const C=m0.P.filter(q=>q.genre==="Chevron"),ex=Math.cos(angle),ey=Math.sin(angle),S=C.map(q=>{const p=sommetsDe(q).map(([x,y])=>[(x-300)*ex+(y-300)*ey,-(x-300)*ey+(y-300)*ex]);return[(Math.min(...p.map(t=>t[0]))+Math.max(...p.map(t=>t[0])))/2,Math.min(...p.map(t=>t[1])),Math.max(...p.map(t=>t[1]))]});chevrons+=C.length;
  let x0=0;for(const[l,t]of parts){for(const y of[t*.05,t*.5,t-2]){const s=S.filter(q=>q[1]<y&&q[2]>y&&q[0]>x0-.1&&q[0]<x0+l+.1).map(q=>q[0]).sort((a,b)=>a-b),bord=[x0,x0+l];for(let i=1;i<s.length;i++)if(s[i]-s[i-1]>24.02)dire("chevrons à",s[i]-s[i-1],"po, à",y,ou);if(!s.length||s[0]-bord[0]>24.8||bord[1]-s.at(-1)>24.8)dire("premier ou dernier chevron",s[0],s.at(-1),ou)}x0+=l}
  // Des murs abaissés, et un mur intérieur qui monte juste sous les chevrons : rien ne se traverse, et la maison reste fermée jusqu'au toit.
- {const j=H(parts.length),de=parts.slice(0,j).reduce((s,q)=>s+q[0],0),[l,t]=parts[j],long_=H(2),e=H(2)?3.5:5.5,a=24+H(l-47),b=24+H(t-47),[xa,ya,xb,yb]=tourner(long_?[de+a,5.5,de+a,t-5.5]:[de+5.5,b,de+l-5.5,b],angle,300,300),ci=[xa,ya,xb,yb,e,H(2),v],S=sousToitDe(c,z0,ci,o,v),P=[S.at(-1)];
+ {const j=H(parts.length),de=parts.slice(0,j).reduce((s,q)=>s+q[0],0),[l,t]=parts[j],long_=H(2),e=H(2)?3.5:5.5,a=24+H(l-47),b=24+H(t-47),[xa,ya,xb,yb]=tourner(long_?[de+a,MUR,de+a,t-MUR]:[de+MUR,b,de+l-MUR,b],angle,300,300),ci=[xa,ya,xb,yb,e,H(2),v],S=sousToitDe(c,z0,ci,o,v),P=[S.at(-1)];
   for(let i=0;i<nc;i++){const q=S[i].slice(),x=H(3),d=H(120)/4;if(!x)continue;if(x===1){q[1]-=d;q[2]-=d}else q[1]=q[2]=Math.min(q[1],q[2])-d;if(tient(q,L_(c,i))){P.push(q);abaisses++}}
   const opt=avec(o,P),m=maison({contour:c,pignons:z0,options:opt,baies:B,cloisons:ci}),f=recouvrements(m.P.filter(q=>q.etape>=28||q.mur>>8===v)).filter(t=>{const g=genresDe(t),q=t.paire.find(q=>q.genre!=="Chevron");return!(/^(Blocage Chevron|Chevron (Sabliere|Poteau|PetitPoteau|Linteau|Chevetre))$/.test(g)&&q.mur%256<nc&&(g==="Chevron Sabliere"||pente>4/12))});
   if(f.length)dire(f.length,"conflits, murs abaissés :",ou,P.map(v=>v.map(t=>+t.toFixed(2)).join("/")).join(" "),ci.map(t=>+t.toFixed(3)).join(),"\n   ",f.slice(0,3).map(dit).join("\n    "));
@@ -159,8 +159,8 @@ const R0=rect(0,0,240,288),sol=OPT({sorte:0,rive:0});
  pres("poteaux courants",c.length,14,0);c.forEach((q,i)=>pres(`poteau ${i+1}`,q.long,94.7906+3.2*i,.002));pres("premier poteau",e.find(q=>q.genre==="Poteau"&&q.s0===0).long,91.7406,.002);pres("dernier poteau",e.find(q=>q.genre==="Poteau"&&q.s1===240).long,139.4406,.002);
  pres("sablières",e.filter(q=>q.genre==="Sabliere").reduce((s,q)=>s+q.long,0),2*244.7529+4*.3,.01);
  const A=m.P.filter(q=>q.genre==="PanneauMur"&&q.mur===0).reduce((s,q)=>s+q.surface,0)/144;if(A>200.2||A<198.5)dire("aire du mur en angle",A,"au lieu de 200 pi², moins les joints");
- // Les murs de niveau de 8 pi et de 12 pi butent contre lui : 288 - 11 = 277 po de sablière, sans croisement.
- for(const[i,h]of[[3,96],[1,144]])for(const q of elevation(m.n,i).filter(q=>q.genre==="Sabliere"))if(q.s0<5.49||q.s1>282.51||q.g[1]>h+.001)dire("croisement au mur",i,q.s0,q.s1);
+ // Les murs de niveau de 8 pi et de 12 pi butent contre lui : 288 po moins leurs deux épaisseurs de sablière, sans croisement.
+ for(const[i,h]of[[3,96],[1,144]])for(const q of elevation(m.n,i).filter(q=>q.genre==="Sabliere"))if(q.s0<MUR-.01||q.s1>288.01-MUR||q.g[1]>h+.001)dire("croisement au mur",i,q.s0,q.s1);
  const t=poteauxDe(m.n,0,1);pres("poteaux à part du mur en angle",t.reduce((s,v)=>s+v[2],0),18,0);pres("le plus long",t[0][1],139.4375,.001)}
 {// Un demi-mur intérieur de 42 po, sur 10 pi : neuf poteaux de 37 1/2 po, ses deux sablières de 39 à 42 po.
  const m=maison({contour:R0,pignons:[0,0,0,0],cloisons:[60,144,180,144,3.5,0,0],options:avec(sol,[[4,42,42,0,0]])}),e=elevation(m.n,4),c=e.filter(q=>q.genre==="Poteau");pres("demi-mur, poteaux",c.length,9,0);c.forEach(q=>pres("demi-mur, longueur",q.long,37.5,.001));
@@ -170,7 +170,7 @@ const R0=rect(0,0,240,288),sol=OPT({sorte:0,rive:0});
 {// Un garage de 24 × 24 pi dont le mur de façade a 10 pi et les autres la hauteur du niveau : il passe devant ses voisins, qui butent contre lui.
  const c=rect(0,0,288,288),m=maison({contour:c,pignons:[0,0,0,0],baies:[0,36,252,0,0],options:avec(OPT({sorte:0,rive:0}),[[0,120,120,0,0]])}),e=elevation(m.n,0);
  pres("garage, poteau",e.find(q=>q.genre==="Poteau").long,115.5,.001);const l=e.find(q=>q.genre==="Chevetre");pres("garage, dessous du linteau",l.g[0],84.875,.001);pres("garage, petits poteaux",e.find(q=>q.genre==="PetitPoteau").long,117-84.875-9.25,.001);
- for(const q of e.filter(q=>q.genre==="Sabliere"))if(q.s0<-.01||q.s1>288.01)dire("garage, sablière",q.s0,q.s1);for(const q of elevation(m.n,1).filter(q=>q.genre==="Sabliere"))if(q.s0<5.49)dire("garage, sablière voisine",q.s0);
+ for(const q of e.filter(q=>q.genre==="Sabliere"))if(q.s0<-.01||q.s1>288.01)dire("garage, sablière",q.s0,q.s1);for(const q of elevation(m.n,1).filter(q=>q.genre==="Sabliere"))if(q.s0<MUR-.01)dire("garage, sablière voisine",q.s0);
  // À l'autre bout, les deux murs ont la hauteur du niveau : le croisement reste.
  if(!elevation(m.n,1).some(q=>q.genre==="Sabliere"&&q.s1>287.9))dire("garage : le croisement du fond manque")}
 {// Une pointe entre deux poteaux courants, puis sur l'un d'eux : toujours deux poteaux dos à dos, et l'entraxe tient.
@@ -182,9 +182,9 @@ const R0=rect(0,0,240,288),sol=OPT({sorte:0,rive:0});
  const C=m.P.filter(q=>q.genre==="Chevron"),e=(9.25*k-.875-1.5*k)*.25/k;pres("versant, chevrons",C.length,17,0);pres("versant, chevrons courants",C.filter(q=>Math.abs(q.longueur-(320*k+9.25*.25))<.01).length,15,0);pres("versant, chevrons des rives",C.filter(q=>Math.abs(q.longueur-(320*k+e))<.01).length,2,0);
  pres("versant, traverses",m.P.filter(q=>q.genre==="Traverse").length,30,0);pres("versant, bordures",m.P.filter(q=>q.genre==="Bordure").reduce((s,q)=>s+q.longueur,0),640*k,.02);
  pres("versant, poteau du haut",Math.max(...elevation(m.n,2).filter(q=>q.genre==="Poteau").map(q=>q.long)),164.625,.001);
- const E=enveloppeDe(c,z,[],o).toits[0];[[1,416*320*k/144],[2,(16*384+(416*320-288*384-16*384)*k)/144],[3,0],[4,373*277*k/144],[5,0],[6,0],[7,0],[8,416/12],[9,(640*k+416)/12],[10,0],[11,416*320*k/144]].forEach(([i,v])=>pres(`versant, mesure ${i}`,E[i],v,.01))}
+ const E=enveloppeDe(c,z,[],o).toits[0];[[1,416*320*k/144],[2,(16*384+(416*320-288*384-16*384)*k)/144],[3,0],[4,(384-2*MUR)*(288-2*MUR)*k/144],[5,0],[6,0],[7,0],[8,416/12],[9,(640*k+416)/12],[10,0],[11,416*320*k/144]].forEach(([i,v])=>pres(`versant, mesure ${i}`,E[i],v,.01))}
 {// Le même toit au-dessus d'un renfoncement de 10 × 3 pi à l'égout, puis en haut : les murs en retrait montent juste sous les chevrons.
- for(const[nom,d,voulus]of[["à l'égout",[120,0,120,36,240,36,240,0],[[97.125,97.125],[96.25,105.25],[105.25,105.25],[105.25,96.25],[97.125,97.125]]],["en haut",[264,288,264,240,120,240,120,288],[[169.125,169.125],[168.25,156.25],[154.875,154.875],[156.25,168.25],[169.125,169.125]]]])for(const rive of[16,0]){
+ for(const[nom,d,voulus]of[["à l'égout",[120,0,120,36,240,36,240,0],[[97.125,97.125],[96.25,105.25],[105.25,105.25],[105.25,96.25],[97.125,97.125]]],["en haut",[264,288,264,240,120,240,120,288],[[169.125,169.125],[168.25,156.25],[155.375,155.375].map(h=>h+.25*(3.5-MUR)),[156.25,168.25],[169.125,169.125]]]])for(const rive of[16,0]){
   const bas=nom!=="en haut",c=bas?[0,0,...d,384,0,384,288,0,288]:[0,0,384,0,384,288,...d,0,288],o=OPT({sorte:0,pente:.25,rive,cotes:[8,0,0,0],toit:4}),C=[...c,0,0,384,0,384,288,0,288],z=[0,0,0,0,0,0,0,0,0,1,3,1],s=sousToitDe(C,z,[],o,0).slice(bas?0:2,bas?5:7);
   voulus.forEach((v,i)=>{pres(`renfoncement ${nom}, mur ${i}, départ`,s[i][1],v[0],.002);pres(`renfoncement ${nom}, mur ${i}, arrivée`,s[i][2],v[1],.002)});
   const f=recouvrements(maison({contour:C,pignons:z,options:o}).P).filter(t=>genresDe(t)!=="Chevron Sabliere");if(f.length)dire("renfoncement",nom,"rive",rive,f.slice(0,3).map(dit).join("\n    "))}}
