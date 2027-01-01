@@ -31,6 +31,7 @@ verifier("chaque ouverture du rez-de-chaussée à sa distance du coin",dites.len
 // Sections et rang du haut ensemble : les mêmes pieds de sablière et de lisse que les murs montés sur place.
 const pieds=(X,quoi)=>X["Liste de coupe"].filter(r=>String(r[3]).startsWith(quoi)).reduce((s,r)=>s+r[4]*r[6],0)/12,rangs=X["Liste de coupe"].filter(r=>/rang du haut/.test(r[3]));
 const plans=P.filter(q=>q.some(o=>/^Sections de murs/.test(o.s))).map(q=>q.map(o=>o.s).join(" "));verifier("la fiche dit la longueur à poser sur chaque mur",plans.length===2&&/Murs du contour en 2 × 4 : A, .* ; B, .* ; C, .* ; D, /.test(plans[0])&&/Murs intérieurs en 2 × 4 : \d, \d+ pi/.test(plans[0]),plans[0]?.slice(0,900));
+verifier("et ce qui reste à prévoir pour le levage",plans.every(t=>/Levage, étais et raidisseurs des grandes ouvertures : à prévoir par l’atelier et le grutier, à confirmer\./.test(t)),plans.map(t=>t.slice(0,300)));
 verifier("la longueur d’une section, sans son poids, dans la liste de coupe",X["Liste de coupe"].filter(r=>/^Section/.test(r[1])).every(r=>/^[\d/ ]+(pi|po)( [\d/ ]+po)?$/.test(r[2])),X["Liste de coupe"].find(r=>/^Section/.test(r[1])));
 await regler('#b-usine [data-x="0"]');const X0=feuilles(await fichier("#c-excel"));
 for(const quoi of["Sablière","Lisse"])verifier(`${quoi} : autant de bois en usine que sur place`,rangs.length>8&&Math.abs(pieds(X,quoi)-pieds(X0,quoi))<.3,[pieds(X,quoi),pieds(X0,quoi)]);

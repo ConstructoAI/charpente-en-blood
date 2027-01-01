@@ -249,6 +249,7 @@ function sections(d,p,N){
   if(S.haute.length){y+=3;ligne('À poser au chantier, par-dessus les joints, le rang du haut de la sablière, de gauche à droite de chaque mur.',9.5);
     for(const int of[false,true])for(const b of new Set(S.haute.filter(o=>o.interieur===int).map(o=>o.bois)))ligne(`${int?'Murs intérieurs':'Murs du contour'} en ${b} : ${S.haute.filter(o=>o.interieur===int&&o.bois===b).map(o=>`${o.mur}, ${o.dit.map(t=>t.replace(/ /g,'\u00a0')).join(' + ')}`).join('\u00a0; ')}.`,9.5)}
   if(S.pignon){y+=3;ligne(S.pignon,9.5)}
+  y+=3;ligne('Levage, étais et raidisseurs des grandes ouvertures : à prévoir par l’atelier et le grutier, à confirmer.',9.5,{g:true,c:ROUGE});
   y+=8;let i=0;const pas=16;
   while(i<n){if(i){y=entete(d,p,titre+' (suite)',sous)+4}
     const libre=Math.max(1,Math.floor((744-y-16)/pas)),c=Math.min(3,Math.ceil((n-i)/libre)),larg=(W-22*(c-1))/c,rangs=Math.min(libre,Math.ceil((n-i)/c)),T=c>2?9:10.5,G=c>2?36:46,R=c>2?7.5:8.5,haut=y+14;
