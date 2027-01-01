@@ -9,7 +9,7 @@ let m=await mesures();const un=m.pmp;dire("60 × 50 pi, un étage",m.pmp>2000&&m
 await p.click('#b-n [data-x="3"]');m=await mesures();dire("trois étages",m.pmp>2.5*un,JSON.stringify(m));const trois=m.pmp;
 await p.click('#b-ss [data-x="1"]');m=await mesures();dire("avec un sous-sol",m.pmp>=trois,JSON.stringify(m));
 await poser("90","70");m=await mesures();dire("90 × 70 pi, trois étages et sous-sol",m.pmp>1.3*trois,JSON.stringify(m));
-await p.click("#voir");await p.waitForFunction(()=>/\d+\/\d+/.test(document.querySelector("#stat").textContent)||/rayons/.test(document.querySelector("#stat").textContent),null,{timeout:60000}).catch(()=>{});await p.waitForTimeout(3000);const pieces=await p.textContent("#posees");dire("l'image 3D se calcule",/\d/.test(pieces)&&!/ne peut pas/.test(await p.textContent("#stat")),pieces+" | "+await p.textContent("#stat"));
+await p.click("#voir");await p.waitForFunction(()=>/Image en cours|Glissez|doigt/.test(document.querySelector("#stat").textContent),null,{timeout:60000}).catch(()=>{});await p.waitForTimeout(3000);const pieces=await p.textContent("#posees");dire("l'image 3D se calcule",/\d/.test(pieces)&&!/ne peut pas/.test(await p.textContent("#stat")),pieces+" | "+await p.textContent("#stat"));
 await p.click('#onglets [data-o="plan"]');await p.click('#b-n [data-x="1"]');m=await mesures();await p.click('#b-n [data-x="3"]');const r=await mesures();dire("un étage, puis trois de nouveau",m.pmp<r.pmp&&r.pmp>1.3*trois,`${m.pmp} puis ${r.pmp}`);
 await p.click("#voir");await p.waitForTimeout(4000);dire("l'image revient après le changement",!/ne peut pas/.test(await p.textContent("#stat")),await p.textContent("#stat"));await p.screenshot({path:"grande.png"});
 await fin();

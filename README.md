@@ -1,4 +1,4 @@
-# Charpente en Blood
+# Charpente : dessin et métré
 
 **[Ouvrir l'outil en ligne](https://constructoai.github.io/charpente-en-blood/)** : gratuit, sans compte et sans installation, sur téléphone, tablette ou ordinateur.
 
@@ -12,7 +12,7 @@ On dessine le contour d'une maison au doigt ou à la souris, on entre les cotes 
 - portes et ouvertures des murs intérieurs, posées du doigt sur le plan : battante, double, pliante, escamotable, coulissante, passage libre ou passe-plat, avec le côté, les pentures et les distances ;
 - fiche et liste de coupe de chaque mur ;
 - quantités et liste à commander, par partie ou par article, pour toute la maison ou niveau par niveau, avec ce que le plan ne compte pas ;
-- fiches de chantier en PDF, au nom de votre entreprise, et commande en Excel ;
+- fiches de chantier en PDF, au nom de votre entreprise, avec l'implantation de chaque niveau à l'échelle, et commande en Excel ;
 - vue 3D, avec le soleil à l'heure et à la date voulues.
 
 Un décroché ou une avancée s'ajoute à un mur sans tout redessiner. Sur un ordinateur, le dessin reste sous les yeux pendant qu'on règle le reste à droite.
@@ -27,7 +27,7 @@ Logiciel libre, sous [licence Apache 2.0](LICENSE) : vous pouvez l'utiliser, le 
 
 ## Le modifier
 
-La page est en HTML, CSS et JavaScript, sans bibliothèque ; le calcul est un module WebAssembly écrit en [Blood](https://blood-lang.org). [LISEZMOI.md](LISEZMOI.md) explique comment la faire tourner chez vous, la changer et lancer les essais ; [MOTEUR.md](MOTEUR.md) décrit le moteur.
+La page est en HTML, CSS et JavaScript, sans bibliothèque ; le calcul est un module WebAssembly. [LISEZMOI.md](LISEZMOI.md) explique comment la faire tourner chez vous, la changer et lancer les essais ; [MOTEUR.md](MOTEUR.md) décrit le moteur.
 
 ## Limites
 

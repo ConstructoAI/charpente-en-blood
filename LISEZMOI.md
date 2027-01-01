@@ -1,4 +1,4 @@
-# Charpente en Blood
+# Charpente : faire tourner et modifier l’outil
 
 On dessine un contour au doigt, on entre les cotes en pieds, pouces et fractions, et la page donne la charpente, d'un à trois étages, avec ou sans sous-sol : murs, planchers, escaliers, toit, quantités, liste à commander, fiches de chantier en PDF et vue 3D.
 
@@ -21,16 +21,7 @@ Le mode hors réseau (`page/sw.js`) ne s'active qu'en ligne, pour ne pas servir 
 
 ## Changer le moteur
 
-Le moteur est écrit en Blood 0.0.28. Ce langage est tout jeune et change sans rétrocompatibilité : gardez exactement cette version. Il lui faut Linux ou WSL2, avec Clang 16 ou plus récent et `lld` (Ubuntu 24.04 convient ; sous Windows, WSL2 est le chemin le plus simple).
-
-```sh
-sudo apt install clang lld
-curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.28
-export PATH="$HOME/.blood/bin:$PATH"
-
-sh outils/compiler.sh moteur     # vérifie et compile moteur/charpente.wasm
-cd moteur && blood test          # les essais de géométrie
-```
+Il faut le recompiler : [MOTEUR.md](MOTEUR.md) dit avec quoi et comment, puis décrit ses conventions et ses tableaux.
 
 ## Essais
 
@@ -49,7 +40,7 @@ Les images et les PDF produits vont dans `essais/images/`.
 | Dossier | Contenu |
 |---|---|
 | `page/` | La page : dessin, cotes, fiches, PDF, Excel, plans enregistrés, envoi par lien, mode hors réseau |
-| `moteur/` | Le moteur en Blood et son module compilé ; `MOTEUR.md` décrit ses tableaux |
+| `moteur/` | Le moteur et son module compilé ; `MOTEUR.md` décrit ses tableaux |
 | `outils/` | Construire, compiler, servir |
 | `essais/` | Essais de la page et du moteur |
 | `dist/` | La page assemblée |

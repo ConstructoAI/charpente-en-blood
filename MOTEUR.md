@@ -4,6 +4,19 @@ Le moteur bâtit de un à trois niveaux hors sol, un sous-sol de béton et un es
 
 Le moteur a 30 essais en Blood, dont 19 sur des maisons tirées au hasard, et six séries dans Node (`node essais/moteur/tout.mjs`). Sur 1 500 maisons d'un seul niveau, il donne exactement les quantités de la version d'avant les étages (`essais/moteur/pareil.mjs`), à une différence voulue près : le revêtement descend maintenant sur la rive du plancher.
 
+## Compiler
+
+Le moteur est écrit en Blood 0.0.28. Ce langage est tout jeune et change sans rétrocompatibilité : gardez exactement cette version. Il lui faut Linux ou WSL2, avec Clang 16 ou plus récent et `lld` (Ubuntu 24.04 convient ; sous Windows, WSL2 est le chemin le plus simple).
+
+```sh
+sudo apt install clang lld
+curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.28
+export PATH="$HOME/.blood/bin:$PATH"
+
+sh outils/compiler.sh moteur     # vérifie et compile moteur/charpente.wasm
+cd moteur && blood test          # les essais de géométrie
+```
+
 ## Conventions
 
 - Niveaux : 0 rez-de-chaussée, 1 et 2 étages, 3 sous-sol.

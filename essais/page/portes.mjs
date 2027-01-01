@@ -20,6 +20,8 @@ if(partie(1)){const s=await session(390,760),{p,T,suivre,ou,toucher,portes,maiso
  dire("sans mur intérieur, rien à poser",!(await p.textContent("#outils")).includes("+ Porte"));
  await suivre(await ou(.02,.55),await ou(.98,.55));await suivre(await ou(.4,.58),await ou(.4,.97));await suivre(await ou(.6,.03),await ou(.6,.52));
  dire("trois murs, et les boutons pour y poser une porte",(await p.textContent("#outils")).includes("+ Porte+ Ouverture"),await p.textContent("#stat"));
+ // Une fenêtre proposée laisse la place au mur intérieur qui arrive sur son mur.
+ {const L=p.locator("#lettres button"),r=[];for(let i=4;i<await L.count();i++){await L.nth(i).tap();await p.waitForTimeout(80);r.push(await p.isVisible("#cl-alerte"))}dire("aucun mur intérieur n'arrive dans une fenêtre proposée",r.length===3&&!r.some(Boolean));await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(150)}
  await T(p.locator('#outils [data-n="battante"]'));await toucher(await ou(.8,.85));
  dire("à côté d'un mur, rien ne se pose et la page le dit",/directement sur son trait/.test(await p.textContent("#stat")));
  await toucher(await ou(.2,.55));let q=await portes(0);
@@ -47,7 +49,8 @@ if(partie(1)){const s=await session(390,760),{p,T,suivre,ou,toucher,portes,maiso
  // Une deuxième porte ne chevauche pas la première ; un glissement s'arrête à 6 po d'elle.
  await p.evaluate(()=>scrollTo(0,0));await T(p.locator('#outils [data-n="battante"]'));const P1=await p.locator('#plan [data-porte="0"][data-c="0"] .prise').boundingBox();await toucher([P1.x+P1.width/2-6,P1.y+P1.height/2]);q=await portes(0);
  const a0=q[0].z!=null?613-q[0].z-q[0].l:q[0].a,a1=q[1].z!=null?613-q[1].z-q[1].l:q[1].a;dire("deux portes au même endroit : la seconde se range à côté",q.length===2&&Math.abs(a1-a0)>=q[0].l+5.9,`${a0} et ${a1}`);
- await T(p.locator("#o-fini"));const boite=async()=>p.locator('#plan [data-porte="1"][data-c="0"] .prise').boundingBox(),b0=await boite(),de=[b0.x+b0.width/2,b0.y+b0.height/2];let suivi=true,saut=0;
+ // Le plan se redessine à chaque geste : on relit la boîte tant qu'il n'est pas prêt.
+ await T(p.locator("#o-fini"));const boite=async()=>{for(let i=0;;i++){const b=await p.locator('#plan [data-porte="1"][data-c="0"] .prise').boundingBox();if(b||i>20)return b;await p.waitForTimeout(25)}},b0=await boite(),de=[b0.x+b0.width/2,b0.y+b0.height/2];let suivi=true,saut=0;
  await suivre(de,[de[0]-140,de[1]+30],async f=>{const b=await boite();if(f>.2)suivi&&=Math.abs(b.x+b.width/2-(de[0]-140*f))<4;saut=Math.max(saut,await p.evaluate(()=>scrollY))});
  dire("la porte suit le doigt, la page ne défile pas",suivi&&saut===0);dire("glisser n'ouvre pas la carte, mais montre les distances",!await p.isVisible("#carte")&&await p.locator('#plan [data-champ]').count()===2);
  q=await portes(0);const r=q[1].z??q[1].a;dire("la place tombe au pouce, du bout le plus proche",Math.abs(r-Math.round(r))<1e-6,JSON.stringify(q[1]));
