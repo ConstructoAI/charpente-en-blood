@@ -36,11 +36,14 @@ function bordereau(D,m){
   const groupes=[],questions=[];
   const calque=(code,suite,...jeux)=>{
     const[nom,id]=D.calques[code],r=D.recettes[id],L=r.l.map(([p,u,f,regle])=>({nom:p,u,regle,q:0}));
-    for(const v of jeux)r.l.forEach((l,k)=>{const q=evaluer(l[2],{...r.d,...v});if(q>0&&Number.isFinite(q))L[k].q+=q});
+    // Une quantité fixe par section, « toujours 3 lames », ne se répète pas quand la section a plusieurs toits ou plusieurs hauteurs de mur.
+    for(const v of jeux)r.l.forEach((l,k)=>{const q=evaluer(l[2],{...r.d,...v});if(q>0&&Number.isFinite(q))L[k].q=/\) \* \(\d+\)$/.test(l[2])?Math.max(L[k].q,q):L[k].q+q});
     const pleines=L.filter(l=>l.q>0),q=l=>/^À (RÉPONDRE|VALIDER)/.test(l.nom);
     for(const l of pleines.filter(q))questions.push({code,texte:l.nom.replace(/^À (RÉPONDRE|VALIDER) : /,''),regle:l.regle});
     const lignes=pleines.filter(l=>!q(l));if(lignes.length)groupes.push({code,titre:`${code} ${suite||nom}`,lignes});
   };
+  // Un bâtiment non chauffé ne reçoit ni isolant, ni pare-vapeur de mur, ni gypse.
+  const froid=m.chauffe===false;
   const tete=t=>({largeur_ouverture_2plis:petites(t),largeur_ouverture_3plis:grandes(t)});
   for(const n of m.niveaux){
     const b=n.sorte==='sous-sol',e=n.sorte==='etage',ou=e?', '+n.nom:'';
@@ -49,20 +52,22 @@ function bordereau(D,m){
       const B={perimetre_fondation_mur:n.perimetre,perimetre_fondation_mur_nb_points:n.coins,hauteur_mur_fondation:n.hauteur};
       for(const p of n.boites||[]){const c=[16,20,24,28,32].find(c=>p<=c+1e-9);if(c)B['longueur_boite_fenetre_nb_v'+c]=(B['longueur_boite_fenetre_nb_v'+c]||0)+1;else questions.push({code:'3.02.01',texte:'une fenêtre de cave dépasse 32 pi de pourtour',regle:'À chiffrer à la main.'})}
       calque('3.02.01','Fondation, mur',B)}
-    if(n.dalle){calque('3.01.01','Pierre sous la dalle',{surface_dalle:n.dalle});calque('3.17.02',b?'':'Dalle du rez-de-chaussée, isolant et pare-vapeur',{surface_dalle:n.dalle})}
+    if(n.dalle){calque('3.01.01','Pierre sous la dalle',{surface_dalle:n.dalle});calque('3.17.02',froid?'Pare-vapeur sous la dalle':b?'':'Dalle du rez-de-chaussée, isolant et pare-vapeur',{surface_dalle:n.dalle,...(froid?{type_isolant_dalle:0}:{})})}
     if(n.porteurs.length)calque('3.03.01',`Mur porteur, ${n.nom}`,...n.porteurs.map(p=>({longueur_mur_unitaire:p.l,hauteur_mur_porteur:n.hauteur,type_bois:p.e,sur_beton:p.beton?1:0,...tete(p.ouv)})));
     if(n.plancher)e?calque('3.05.02','Plancher'+ou,{surface_sous_plancher_etage:n.plancher.aire,surface_sous_plancher_etage_perimetre:n.plancher.perimetre}):calque('3.05.01','',{surface_plancher_rdc:n.plancher.aire,surface_plancher_rdc_perimetre:n.plancher.perimetre});
     if(!b){
-      calque(e?'3.06.02':'3.06.01',e?'Mur extérieur'+ou:'',{perimetre_murs_ext_rdc:n.perimetre,perimetre_murs_ext_rdc_nb_points:n.coins,hauteur_mur:n.hauteur,nb_fenetres_rdc:n.fenetres.length,nb_portes_rdc:n.portes.length,...tete([...n.fenetres,...n.portes])});
-      calque(e?'3.14.07':'3.14.06',e?'Isolation des murs'+ou:'',{perimetre_murs_ext_rdc:n.perimetre,perimetre_murs_ext_etage:n.perimetre,hauteur_mur:n.hauteur})}
+      // Des murs de hauteurs différentes se comptent chacun à la sienne ; un mur en angle se commande à sa plus haute.
+      calque(e?'3.06.02':'3.06.01',e?'Mur extérieur'+ou:'',...(n.murs||[{l:n.perimetre,coins:n.coins,h:n.hauteur}]).map((w,i)=>({perimetre_murs_ext_rdc:w.l,perimetre_murs_ext_rdc_nb_points:w.coins,hauteur_mur:w.h,...(i?{}:{nb_fenetres_rdc:n.fenetres.length,nb_portes_rdc:n.portes.length,...tete(n.linteaux||[...n.fenetres,...n.portes])})})));
+      if(!froid)calque(e?'3.14.07':'3.14.06',e?'Isolation des murs'+ou:'',{perimetre_murs_ext_rdc:n.perimetre,perimetre_murs_ext_etage:n.perimetre,hauteur_mur:n.hauteur})}
     // Sous un toit, le plafond s'isole ; sous un plancher, il reste de poutrelles. Un niveau peut avoir les deux.
-    const sous=n.plafond-n.comble;if(n.comble>.5)calque('3.14.02',e&&sous>.5||n.sorte==='rdc'&&sous>.5?'Isolation du plafond, '+n.nom:'',{surface_plafond_rdc:n.comble,pente:0});if(sous>.5)calque('3.14.03','Plafond de poutrelles, '+n.nom,{surface_plafond_sous_sol:sous,pente:0});
+    const sous=n.plafond-n.comble;if(!froid){if(n.comble>.5)calque('3.14.02',e&&sous>.5||n.sorte==='rdc'&&sous>.5?'Isolation du plafond, '+n.nom:'',{surface_plafond_rdc:n.comble,pente:0});if(sous>.5)calque('3.14.03','Plafond de poutrelles, '+n.nom,{surface_plafond_sous_sol:sous,pente:0})}
     if(n.cloisons.l>0){const l=n.cloisons.l,p=n.cloisons.points;
       if(b)calque('3.20.01','',{longueur_div_interieur:l,longueur_div_interieur_nb_points:p,hauteur_div_interieur:n.hauteur,nb_pocketdoor:n.cloisons.escamotables||0});
       else if(e)calque('3.19.02','Divisions intérieures'+ou,{longueur_div_int_etage:l,longueur_div_int_etage_nb_points:p,hauteur_div_int_etage:n.hauteur,nb_pocketdoor:n.cloisons.escamotables||0});
       else calque('3.19.01','',{longueur_div_int_rdc:l,longueur_div_int_rdc_nb_points:p,hauteur_div_int_rdc:n.hauteur,nb_pocketdoor:n.cloisons.escamotables||0})}
     if(n.escalier)calque(b?'3.21.01':'3.21.03',b?'':e?'Escalier'+ou:'',{hauteur_escalier_po:n.escalier});
     if(n.palier)calque('3.21.02','Palier, '+n.nom,{surface_palier:n.palier});
+    if(froid)continue;
     // Gypse : les cloisons et les murs porteurs, des deux côtés.
     const d=n.cloisons.l+somme(n.porteurs,p=>p.l),k=b?['3.25.01','3.25.02']:e?['3.25.05','3.25.06']:['3.25.03','3.25.04'],g=b?'ss':e?'etage':'rdc';
     calque(k[0],e?'Gypse'+ou+', murs':'',{['perimetre_murs_'+g]:n.perimetreInt,hauteur_mur:n.hauteur,longueur_div_interieur:d,longueur_div_int_rdc:d,longueur_div_int_etage:d});
