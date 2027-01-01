@@ -542,7 +542,7 @@ fn Couvert.sous_la_ligne(o: Couvert, k: u64, l: (Trait, u64), s: f32) -> f32 {
     let en_face = std.f32.abs(v.ux * q.ux + v.uy * q.uy)
     let pente = l.0.pente() * t.s
     let z = t.base + t.s * l.0.en(s)
-    if en_face < 0.02 { z - L8 * t.biais } else { z - 0.06 - std.f32.max(EP * t.s + L10 * std.f32.sqrt(1.0 + pente * pente), L6 * en_face * t.s + L8 * t.biais) }
+    if en_face < 0.02 { z - L8 * t.biais } else { z - 0.06 - std.f32.max(EP * t.s + L10 * std.f32.sqrt(1.0 + pente * pente), t.ep * en_face * t.s + L8 * t.biais) }
 }
 
 /// Pour chaque mur du niveau `k`, le contour puis l'intérieur, le profil qui monte juste sous la charpente du toit ; sous des fermes ou sous
@@ -556,7 +556,7 @@ pub fn sous_toit(niv: Vec<Niveau>, interieurs: [Cloison], r: Reglages, k: u32) -
         let v = Saisie { mur: no0 + out.len().to_u32(), h0: h, h1: h }
         for o in toits {
             if o.niveau != k || q.butee == .Existant { continue }
-            if o.seul { if o.profil_du_contour(mur_bati(niv[k.to_u64()].c, out.len(), L6)) is .Some(p) { v = Saisie { mur: v.mur, h0: p.h0, h1: p.h1 } } }
+            if o.seul { if o.profil_du_contour(mur_bati(niv[k.to_u64()].c, out.len(), o.t.ep)) is .Some(p) { v = Saisie { mur: v.mur, h0: p.h0, h1: p.h1 } } }
             for j in 0..o.brut.len() {
                 if !meme_cote(o.brut[j], q) { continue }
                 if o.profil_de(j) is .Some(p) { v = Saisie { mur: v.mur, h0: p.h0, h1: p.h1, s: p.s, hs: p.hs } }
@@ -607,13 +607,13 @@ pub fn couverts_de(niv: Vec<Niveau>, r: Reglages, l: Vec<Saisie>) -> Vec<Couvert
                 if o.c[k].pignon { garnis = true }
             }
         }
-        if garnis && o.d.len() > 0 { o.d = sans_pignons_garnis(o.d, o.c) }
+        if garnis && o.d.len() > 0 { o.d = sans_pignons_garnis(o.d, o.c, o.t.ep) }
     }
     out
 }
 
-/// Une disposition de fermes sans celles dont un mur de pignon tient lieu, ni celles qui tomberaient dans son épaisseur.
-fn sans_pignons_garnis(d: Vec<Assemblage>, c: Vec<Cote>) -> Vec<Assemblage> {
+/// Une disposition de fermes sans celles dont un mur de pignon tient lieu, ni celles qui tomberaient dans son épaisseur `ep`.
+fn sans_pignons_garnis(d: Vec<Assemblage>, c: Vec<Cote>, ep: f32) -> Vec<Assemblage> {
     let out: Vec<Assemblage> = []
     let rangs: Vec<u32> = []
     for f in d {
@@ -622,7 +622,7 @@ fn sans_pignons_garnis(d: Vec<Assemblage>, c: Vec<Cote>) -> Vec<Assemblage> {
             if !q.garni || !q.pignon || std.f32.abs(f.ux * q.uy - f.uy * q.ux) > 0.01 { continue }
             let (x, y) = f.point(0.0, f.axe())
             let (_s, e) = q.mesurer(x, y)
-            if f.role is .Pignon | .Reguliere | .Tronquee && e > -EP && e < L6 + EP * 0.5 + 0.1 { garde = false }
+            if f.role is .Pignon | .Reguliere | .Tronquee && e > -EP && e < ep + EP * 0.5 + 0.1 { garde = false }
         }
         rangs.push(out.len().to_u32())
         if garde { out.push(f) }
@@ -631,10 +631,11 @@ fn sans_pignons_garnis(d: Vec<Assemblage>, c: Vec<Cote>) -> Vec<Assemblage> {
     out
 }
 
-/// Où la faîtière s'arrête devant un mur de pignon qui monte jusqu'au toit : la place, le long de la ligne, d'une ferme qui s'y appuierait.
-pub fn Arete.au_mur(r: Arete, q: Cote, l: f32) -> Option<f32> {
+/// Où la faîtière s'arrête devant un mur de pignon, épais de `ep`, qui monte jusqu'au toit : la place, le long de la ligne, d'une ferme qui s'y
+/// appuierait.
+pub fn Arete.au_mur(r: Arete, q: Cote, l: f32, ep: f32) -> Option<f32> {
     if !q.garni { return .None }
-    let place = L6 + 0.06 - EP * 0.5
+    let place = ep + 0.06 - EP * 0.5
     for (x, y, s) in [(r.x0, r.y0, place), (r.x1, r.y1, l - place)] {
         let (u, e) = q.mesurer(x, y)
         if std.f32.abs(e) < 1.0 && u > 0.0 && u < q.long { return .Some(s) }
@@ -742,7 +743,7 @@ pub fn Couvert.reste_au_dessus(o: Couvert, k: u64, c: Vec<Cote>, r: Reglages, l:
     if !(q.pignon || q.butee == .Rampant) { return .None }
     let i = mur_sous(q, c)
     if i == c.len() { return .None }
-    let nu = Mur { no: o.niveau * PAR_NIVEAU + i.to_u32(), ..mur_bati(c, i, L6) }
+    let nu = Mur { no: o.niveau * PAR_NIVEAU + i.to_u32(), ..mur_bati(c, i, o.t.ep) }
     let m = nu.a_hauteur(l, o.t.zt)
     if !m.haut.actif { return .None }
     let aire_: f32 = 0.0

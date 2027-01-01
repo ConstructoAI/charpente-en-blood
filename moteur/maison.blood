@@ -60,7 +60,7 @@ pub fn Reglages.montee(r: Reglages, k: u32) -> f32 { if k == SOUS_SOL { -r.cote(
 pub fn Reglages.plan_de(r: Reglages, k: u32) -> Plan { Plan { poteau: if k == SOUS_SOL { r.haut_beton() - 2.0 * EP } else { r.poteaux[k.to_u64()] }, ..r.plan } }
 
 /// Épaisseur des murs du contour d'un niveau.
-pub fn Reglages.ep_mur(r: Reglages, k: u32) -> f32 { if k == SOUS_SOL { r.ep_beton } else { L6 } }
+pub fn Reglages.ep_mur(r: Reglages, k: u32) -> f32 { if k == SOUS_SOL { r.ep_beton } else { r.plan.ep } }
 
 /// Niveau du terrain.
 pub fn Reglages.sol(r: Reglages) -> f32 { if r.plancher(0).sorte == 0 { -EP_DALLE } else { -(EP_PLANCHER + r.f.prof + EP + (if r.sous_sol { r.hors_sol } else { HORS_SOL })) } }
@@ -251,7 +251,7 @@ fn garnir_rampants(mut out: Vec<Piece>, o: Couvert, c: Vec<Cote>, p: Plan, no0: 
     let n = o.brut.len()
     let fermes = o.fermes()
     let (murs, rien): (Vec<Mur>, Vec<Cote>) = ([], [])
-    for i in 0..c.len() { murs.push(Mur { no: no0 + i.to_u32(), ..mur_bati(c, i, L6) }) }
+    for i in 0..c.len() { murs.push(Mur { no: no0 + i.to_u32(), ..mur_bati(c, i, p.ep) }) }
     regler_hauteurs(mut murs, hauteurs, t.zt, rien)
     for k in 0..n {
         let q = o.brut[k]
@@ -282,13 +282,13 @@ fn garnir_rampants(mut out: Vec<Piece>, o: Couvert, c: Vec<Cote>, p: Plan, no0: 
                 for j in 0..2u64 {
                     let z = t.base + t.s * (r.t0 + pente * (s + (j.to_f32() * 2.0 - 1.0) * EP * 0.5 - s0))
                     // Le chevron borde le mur ; ou bien il y monte, et c'est une lambourde qui le reçoit.
-                    hauts[j] = std.f32.min(hauts[j], if o.seul { t.dessous_du_versant(z, en_face) } else if en_face < 0.02 { z - L8 * t.biais } else { z - 0.06 - std.f32.max(EP * t.s + L10 * std.f32.sqrt(1.0 + pente * pente * t.s * t.s), L6 * en_face * t.s + L8 * t.biais) })
+                    hauts[j] = std.f32.min(hauts[j], if o.seul { t.dessous_du_versant(z, en_face) } else if en_face < 0.02 { z - L8 * t.biais } else { z - 0.06 - std.f32.max(EP * t.s + L10 * std.f32.sqrt(1.0 + pente * pente * t.s * t.s), p.ep * en_face * t.s + L8 * t.biais) })
                 }
             }
             let pieds = m.pied_sur(s + depart, t.zt)
             let pied = std.f32.min(pieds[0], pieds[1])
             if hauts[0] > 1.0e8 || std.f32.min(hauts[0] - pieds[0], hauts[1] - pieds[1]) < 6.0 { continue }
-            let r = planche(m.repere(), [s + depart - EP * 0.5, s + depart + EP * 0.5, s + depart + EP * 0.5, s + depart - EP * 0.5], [pieds[0], pieds[1], hauts[1], hauts[0]], 0.0, L6, .PetitPoteau, 6, ETAPE_TOIT, rang)
+            let r = planche(m.repere(), [s + depart - EP * 0.5, s + depart + EP * 0.5, s + depart + EP * 0.5, s + depart - EP * 0.5], [pieds[0], pieds[1], hauts[1], hauts[0]], 0.0, m.prof, .PetitPoteau, m.nominal, ETAPE_TOIT, rang)
             let haut = std.f32.max(hauts[0], hauts[1])
             r.fil = v3(0.0, 0.0, 1.0)
             r.longueur = haut - pied
@@ -300,7 +300,7 @@ fn garnir_rampants(mut out: Vec<Piece>, o: Couvert, c: Vec<Cote>, p: Plan, no0: 
     rang
 }
 
-/// Un bâtiment existant : un mur plein, au dehors du contour, de `z0` à `z1`. Rien n'en est compté.
+/// Un bâtiment existant : un mur plein de 5 1/2 po, au dehors du contour, de `z0` à `z1`. Rien n'en est compté.
 fn adosser(mut out: Vec<Piece>, c: Vec<Cote>, i: u64, z0: f32, z1: f32) {
     let m = mur_epais(c, i, L6)
     // À l'angle rentrant de deux murs existants, le second commence où finit le premier ; contre un mur neuf, il laisse passer son panneau.
@@ -389,8 +389,9 @@ pub fn batir(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cloison
         let rien: Vec<Cote> = []
         let pose = disposer_poutres(mut out, p, murs, l, baies, if k < dernier { niv[(k + 1).to_u64()].c.clone() } else { rien }, k == SOUS_SOL)
         let recul: Vec<Piece> = []
-        if k < dernier && niv[(k + 1).to_u64()].source != niv[k.to_u64()].source { porter(mut recul, niv[(k + 1).to_u64()].c, c, porteurs_sous(r, appuis, k + 1), r.plancher(k + 1), k + 1, r.montee(k)) }
-        etages.push(Etage { k, p, n: c.len(), murs, l, pose, recul })
+        let faces: Vec<f32> = []
+        if k < dernier && niv[(k + 1).to_u64()].source != niv[k.to_u64()].source { faces = porter(mut recul, niv[(k + 1).to_u64()].c, c, porteurs_sous(r, appuis, k + 1), r.plancher(k + 1), k + 1, r.montee(k), r.plan.ep) }
+        etages.push(Etage { k, p, n: c.len(), murs, l, pose, recul, faces })
     }
     let charges = descendre(r, niv, etages, toits, baies)
     for rang in 0..etages.len() {
@@ -408,10 +409,11 @@ pub fn batir(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cloison
                 couler_dalle(mut out, c, EP_DALLE, k)
             } else {
                 if k == 0 && !r.sous_sol { fonder(mut out, c, r.sol(), -EP_PLANCHER - f.prof - EP) }
-                let dessous = Portage { assise: k == 0, mur: if k == 0 && r.sous_sol { r.ep_beton } else { L6 }, dalle: if k == 0 && r.sous_sol { r.cote(SOUS_SOL) } else { 0.0 }, creux: [] }
+                let dessous = Portage { assise: k == 0, mur: if k == 0 && r.sous_sol { r.ep_beton } else { r.plan.ep }, dalle: if k == 0 && r.sous_sol { r.cote(SOUS_SOL) } else { 0.0 }, creux: [], lisse: r.plan.ep }
                 let porteurs = porteurs_sous(r, appuis, k)
                 if k > 0 && niv[k.to_u64()].source != niv[(k - 1).to_u64()].source {
-                    dessous.creux = interieur_de(niv[(k - 1).to_u64()].c, L6)
+                    dessous.creux = interieur_de(niv[(k - 1).to_u64()].c, r.plan.ep)
+                    dessous.faces = etages[rang - 1].faces.clone()
                     for q in etages[rang - 1].recul { out.push(q) }
                 }
                 // Un sous-sol plus petit que le rez-de-chaussée ne porte que son plancher ; le reste est sur dalle.
@@ -425,7 +427,7 @@ pub fn batir(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cloison
                 // Les poutres dessinées au niveau du dessous remplacent celles d'office ; puis les blocs, sous les charges.
                 if rang > 0 { ceder_la_place(mut out, debut, etages[rang - 1].pose.poutres) }
                 let avant = out.len()
-                transferer(mut out, debut, bord, f, trous, mut charges, k)
+                transferer(mut out, debut, bord, f, trous, mut charges, k, r.plan.ep)
                 for i in avant..out.len() {
                     out[i].rang = nombre[e0.to_u64()]
                     nombre[e0.to_u64()] += 1

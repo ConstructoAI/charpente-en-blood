@@ -1,11 +1,11 @@
 // Les règles du Code que le moteur applique de lui-même, vérifiées sur des maisons entières : un essai par article.
 // CNB 2020, Division B, en vigueur au Québec. Chaque mesure vient des pièces.  node essais/moteur/normes.mjs
-import {maison,conflits,dans,OPT,ESC} from "./etages.mjs";
+import {maison,conflits,dans,OPT,ESC,MUR} from "./etages.mjs";
 const MM=25.4,f=v=>+v.toFixed(2),rect=(x0,y0,x1,y1)=>[x0,y0,x1,y0,x1,y1,x0,y1];let rates=0;
 const regle=(article,texte,essayer)=>{let n=0,ratees=0;const fautes=[];essayer((bon,detail)=>{n++;if(!bon&&ratees++<4)fautes.push(detail)});if(ratees||!n)rates++;console.log(`${ratees||!n?"ÉCHOUÉ":"réussi"}  ${article} ${texte} : ${n} vérifications${ratees?`, ${ratees} en défaut`:""}`);for(const t of fautes)console.log("        "+t)};
 
 regle("9.23.10.6.","poteaux de chaque côté d'une ouverture",ok=>{
- for(const large of [30,72,96,111,118,119,144,192])for(const entraxe of [12,16,24])for(const [nom,mur,cloisons] of [["mur du contour",0,[]],["mur porteur intérieur",4,[5.5,168,474.5,168,3.5,1,0]],["cloison",4,[5.5,168,474.5,168,3.5,0,0]]]){
+ for(const large of [30,72,96,111,118,119,144,192])for(const entraxe of [12,16,24])for(const [nom,mur,cloisons] of [["mur du contour",0,[]],["mur porteur intérieur",4,[MUR,168,480-MUR,168,3.5,1,0]],["cloison",4,[MUR,168,480-MUR,168,3.5,0,0]]]){
   const a=101.5,b=a+large,P=maison({contour:rect(0,0,480,336),baies:[mur,a,b,0,0],cloisons,options:OPT({entraxe,sorte:0})}).P.filter(q=>q.mur===mur),n=nom!=="cloison"&&large*MM>3000?2:1,cas=`${nom}, ${large} po, aux ${entraxe}`;
   const H=P.filter(q=>q.genre==="Huisserie"),L=P.filter(q=>q.genre==="Linteau"||q.genre==="Chevetre"),T=P.filter(q=>q.genre==="Poteau"&&q.creux<.01);
   ok(H.length===2*n,`${cas} : ${H.length} huisseries au lieu de ${2*n}`);
@@ -34,7 +34,7 @@ regle("9.23.8.1.","bouts des poutres du sous-sol, sur 89 mm de béton avec 12 mm
 regle("9.23.10.5.","appui du gypse aux jonctions de murs, tous les 600 mm au plus",ok=>{
  for(const poteau of [84.625,92.625,104.625,116.625])for(const entraxe of [12,16,24])for(const sous of [0,1]){
   // Une cloison qui arrive entre deux poteaux du mur, au rez-de-chaussée ou au sous-sol contre un autre mur de bois.
-  const niv=sous?3:0,e=sous?8:5.5,cloisons=sous?[e,168,480-e,168,3.5,1,3,205,e,205,166.25,3.5,0,3]:[200,e,200,330.5,3.5,0,0],mur=sous?772:0,beton=Math.min(108,Math.max(90,poteau));
+  const niv=sous?3:0,e=sous?8:MUR,cloisons=sous?[e,168,480-e,168,3.5,1,3,205,e,205,166.25,3.5,0,3]:[200,e,200,336-e,3.5,0,0],mur=sous?772:0,beton=Math.min(108,Math.max(90,poteau));
   const P=maison({contour:rect(0,0,480,336),cloisons,options:OPT({entraxe,poteau,sorte:2,ss:sous,beton,niveaux:1})}).P.filter(q=>q.mur===mur),B=P.filter(q=>q.genre==="Blocage").sort((a,b)=>a.z0-b.z0),S=P.filter(q=>q.genre==="Sabliere");
   const haut=Math.min(...S.map(q=>q.z0)),z=[1.5,...B.flatMap(q=>[q.z0,q.z1]),haut];let pire=0;for(let i=1;i<z.length;i+=2)pire=Math.max(pire,z[i]-z[i-1]);ok(B.length>0&&pire*MM<=600.5&&B.at(-1).z1<=haut,`${sous?"sous-sol":"rez-de-chaussée"}, poteaux de ${f(haut-1.5)} po, aux ${entraxe} : ${f(pire*MM)} mm de vide, ${B.length} blocages`)}});
 

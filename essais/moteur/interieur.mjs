@@ -1,7 +1,7 @@
 // L'intérieur de la maison finie : des rayons partent des pièces, à hauteur d'œil, et ne doivent jamais toucher de bois nu ; les portes, la
 // trémie et l'escalier restent libres ; et tout ce que vérifie `finition.mjs`.
 //   node essais/moteur/interieur.mjs [nombre de maisons au hasard] [première]
-import {M,OPT,ESC,escalier,maison,finition,baiesDe,sommets} from "./etages.mjs";import {enveloppeDe} from "./niveaux.mjs";import {verifier,viser,FINIS} from "./finition.mjs";import {pathToFileURL} from "node:url";
+import {M,OPT,ESC,MUR,escalier,maison,finition,baiesDe,sommets} from "./etages.mjs";import {enveloppeDe} from "./niveaux.mjs";import {verifier,viser,FINIS} from "./finition.mjs";import {pathToFileURL} from "node:url";
 const hasard=graine=>{let g=BigInt(graine);const H=n=>{g=(g*6364136223846793005n+1442695040888963407n)&0xffffffffffffffffn;return Number((g>>33n)%BigInt(n))};for(let i=0;i<4;i++)H(7);return H};
 const ESCALIER=new Set(["Marche","Contremarche","Limon","Palier","CadrePalier"]),PORTES=[0,2,5,6,7,8,9];
 // Une maison : un rectangle ou un L, un à trois niveaux, des murs intérieurs percés au hasard, un escalier par plancher. Une fois sur deux,
@@ -10,7 +10,7 @@ const ESCALIER=new Set(["Marche","Contremarche","Limon","Palier","CadrePalier"])
 export function meublee(k){const H=hasard(k*9173+5),a=24*(14+H(10)),b=24*(12+H(7)),L=H(3)===0,contour=L?[0,0,a,0,a,b-96,a-120,b-96,a-120,b,0,b]:[0,0,a,0,a,b,0,b],n=contour.length/2,nb=1+H(3),ss=H(2),haut=k%3===2?L?[1,4][(k>>1)%2]:(k>>1)%4:null;
  const o={niveaux:nb,ss,etages:1+H(2),sorte:1+H(2),prof:[9.5,11.875,14][H(3)],pente:(3+H(8))/12,poteau:H(2)?104.625:92.625,p1:H(2)?104.625:92.625,s0:H(2),s1:H(2),toit:0},options=OPT(o),niveaux=[...Array(nb).keys(),...(ss?[3]:[])];
  const baies=[],sortes=[],cloisons=[],escaliers=[],poutres=[],varie=k%2===1;while(options.length<28)options.push(0);const m0=maison({contour,options,pignons:haut==null?null:contour.slice(0,n).map((_,i)=>i===haut?3:1)});for(const v of niveaux){const l=baiesDe(contour,m0.pignons,options,v);baies.push(...l);sortes.push(...Array(l.length/5).fill(0))}
- const ep=v=>v===3?8:5.5,dans=(v,x,y,e)=>x>=ep(v)+e&&y>=ep(v)+e&&x<=a-ep(v)-e&&y<=b-ep(v)-e&&(!L||x<=a-120-ep(v)-e||y<=b-96-ep(v)-e);
+ const ep=v=>v===3?8:MUR,dans=(v,x,y,e)=>x>=ep(v)+e&&y>=ep(v)+e&&x<=a-ep(v)-e&&y<=b-ep(v)-e&&(!L||x<=a-120-ep(v)-e||y<=b-96-ep(v)-e);
  // Les escaliers d'abord, superposés quand ils le peuvent ; les murs les contournent.
  const pris=[];let commun=null;for(const v of niveaux.filter(v=>v===3||v+1<nb))for(let t=0;t<60;t++){const e=commun&&t===0?{...commun,niv:v}:{niv:v,x:8+H(a-16),y:8+H(b-16),sens:H(4),forme:H(3),gauche:H(2),large:34+H(9),giron:10+.25*H(4),avant:0,jour:2*H(3)},s=escalier(ESC(e),options),q=s.emprise,ok=[[q.x0,q.y0],[q.x1,q.y0],[q.x1,q.y1],[q.x0,q.y1],...s.trous.flatMap(t=>[[t.x0,t.y0],[t.x1,t.y1],[t.x0,t.y1],[t.x1,t.y0]])].every(p=>dans(v,...p,.5)&&dans(v===3?0:v+1,...p,.5));
   if(!ok)continue;commun??=e;escaliers.push(...ESC(e));pris.push({v,s});break}

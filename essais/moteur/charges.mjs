@@ -5,7 +5,7 @@
 // ouverture, ou se dit sans appui ; ce que l'enregistrement annonce se trouve bien à cet endroit ; sous elle, le plancher est plein et le
 // mur a ses poteaux ; rien n'en traverse une autre ; les quantités comptent les blocs. Une poutre dessinée dans un mur du contour, ou une
 // colonne dans une ouverture, se dit mal placée.
-import {M,maison,conflits,dans,OPT,baiesDe,charges} from "./etages.mjs";import {auHasard,portique} from "./colonnes.mjs";import {dispositionDe} from "./niveaux.mjs";
+import {M,MUR,maison,conflits,dans,OPT,baiesDe,charges} from "./etages.mjs";import {auHasard,portique} from "./colonnes.mjs";import {dispositionDe} from "./niveaux.mjs";
 const {x,F,al}=M,N=+process.argv[2]||240,PREMIERE=+process.argv[3]||0,f=v=>+v.toFixed(2);
 const ORIGINES=["colonne","bout de poutre","ferme maîtresse","jambage","poutre d'office"],RECUS=["rien","poteaux d'un mur","colonne","poutre","fondation","semelle","ouverture"],GRANDE=1800/25.4,PL=0xffff0000,EP_PL=.71875;
 // Au-delà de 8 pi, le linteau est une poutre composite, du genre des chevêtres.
@@ -22,7 +22,7 @@ for(let k=PREMIERE;k<PREMIERE+N;k++){const c=auHasard(k),H=c.H,o=c.o,n0=c.niveau
   for(let i=0;i<q.length/2;i++){const L=cote(q,i).l;if(L<150||H(3))continue;const w=74+2*H(Math.min(62,(L-70)/2|0)),a=30+H(Math.max(1,L-w-60|0)),no=256*v+i;l=l.filter((_,j)=>l[j-j%5]!==no);l.push(no,a,a+w,H(2)?0:24,0)}
   baies.push(...l)}
  // Dans une maison sur six, une poutre de plus, dessinée par mégarde dans un mur du contour.
- if(H(6)===0){const v=o.ss&&H(3)===0?3:H(o.niveaux),t=de(v),i=H(t.length/2),w=cote(t,i);if(w.l>160){const e=v===3?o.epb:5.5,d=e/2+H(3)-1,P=s=>[w.x+w.u[0]*s-w.u[1]*d,w.y+w.u[1]*s+w.u[0]*d],[s0,s1]=H(2)?[e,w.l-e]:[40,w.l-50],no=256*v+t.length/2+c.murs.filter(q=>q[6]===v).length;
+ if(H(6)===0){const v=o.ss&&H(3)===0?3:H(o.niveaux),t=de(v),i=H(t.length/2),w=cote(t,i);if(w.l>160){const e=v===3?o.epb:MUR,d=e/2+H(3)-1,P=s=>[w.x+w.u[0]*s-w.u[1]*d,w.y+w.u[1]*s+w.u[0]*d],[s0,s1]=H(2)?[e,w.l-e]:[40,w.l-50],no=256*v+t.length/2+c.murs.filter(q=>q[6]===v).length;
   c.murs.push([...P(s0),...P(s1),4.5,2,v]);c.poutres.push({no,v,w:4.5,g:{haut:9.25,ecart:96,fut:H(3)},a:P(s0),b:P(s1),u:w.u,long:s1-s0})}}
  // Un mur porteur sur deux a aussi sa grande ouverture ; une cloison sur deux, sa porte.
  const rang={};for(const q of c.murs){const v=q[6];rang[v]??=de(v).length/2;const no=256*v+rang[v]++,L=Math.hypot(q[2]-q[0],q[3]-q[1]);if(q[5]===1&&L>130&&H(2)){const w=72+H(Math.min(70,L-60|0)),a=20+H(Math.max(1,L-w-40|0));baies.push(no,a,a+w,0,0)}if(q[5]===0&&L>80&&H(2)){const a=16+H(L-70|0);baies.push(no,a,a+32,0,0)}}
@@ -34,7 +34,7 @@ for(let k=PREMIERE;k<PREMIERE+N;k++){const c=auHasard(k),H=c.H,o=c.o,n0=c.niveau
  // ── Chaque charge attendue est là, une seule fois ──
  const premieres=[...parNo.values()].map(l=>l[0]),trouver=(or,X,Y,jeu,plus=()=>true)=>premieres.filter(q=>q.origine===or&&Math.hypot(q.x-X,q.y-Y)<jeu&&plus(q));
  let attendues=0;
- const murDe=no=>{const v=no>>8,i=no%256,t=de(v),n=t.length/2;if(i<n)return{...cote(t,i),e:v===3?o.epb:5.5,porteur:v!==3,v};const q=c.murs.filter(r=>r[6]===v)[i-n],dx=q[2]-q[0],dy=q[3]-q[1],l=Math.hypot(dx,dy),u=[dx/l,dy/l];return{x:q[0]+u[1]*q[4]/2,y:q[1]-u[0]*q[4]/2,u,l,e:q[4],porteur:q[5]===1,v}};
+ const murDe=no=>{const v=no>>8,i=no%256,t=de(v),n=t.length/2;if(i<n)return{...cote(t,i),e:v===3?o.epb:MUR,porteur:v!==3,v};const q=c.murs.filter(r=>r[6]===v)[i-n],dx=q[2]-q[0],dy=q[3]-q[1],l=Math.hypot(dx,dy),u=[dx/l,dy/l];return{x:q[0]+u[1]*q[4]/2,y:q[1]-u[0]*q[4]/2,u,l,e:q[4],porteur:q[5]===1,v}};
  // Les murs dont une ouverture bâtie, agrandie de `marge`, contient ce point.
  const ouvertures=(v,X,Y,marge)=>{const r=[];for(let i=0;i<baies.length;i+=5){const [no,a,b]=baies.slice(i,i+3);if(no>>8!==v)continue;const w=murDe(no),[s,t]=place(w,X,Y);if(s>a-marge&&s<b+marge&&t>-marge&&t<w.e+marge&&(v===3&&no%256<n0||P.some(p=>p.mur===no&&linteau(p)&&p.s0<a+1&&p.s1>b-1)))r.push(no)}return r};
  const malPlacees=new Set,genes=new Set;
@@ -56,8 +56,9 @@ for(let k=PREMIERE;k<PREMIERE+N;k++){const c=auHasard(k),H=c.H,o=c.o,n0=c.niveau
   for(const s of [a-j/2,b+j/2]){attendues++;const X=w.x+w.u[0]*s-w.u[1]*w.e/2,Y=w.y+w.u[1]*s+w.u[0]*w.e/2;const r=trouver(3,X,Y,.2,r=>r.de===no);if(r.length!==1)dire("chaque jambage d'une grande ouverture est une charge",`mur ${no}, ouverture de ${f(a)} à ${f(b)}`);else if(r[0].poteaux!==j/1.5)dire("poteaux du jambage",ici(r[0]))}}
  if(premieres.filter(q=>q.origine<4).length!==attendues)dire("aucune charge de trop",`${premieres.filter(q=>q.origine<4).length} pour ${attendues}`);
  for(const p of P)if(p.genre==="Colonne"&&p.mur>=PL&&!L.some(q=>q.origine===4&&Math.hypot(q.x-(p.bas[0]+p.haut[0])/2,q.y-(p.bas[1]+p.haut[1])/2)<.1))dire("chaque colonne d'office est une charge",`en ${f(p.bas[0])}, ${f(p.bas[1])}`);
- // Une poutre d'office ne sort pas de la maison : une poutrelle couchée au-dessus d'un mur n'en demande aucune.
- for(const p of P)if(p.genre==="Poutre"&&p.mur>=PL&&p.mur<PL+o.niveaux){const q=de(p.mur-PL),bord=i=>{const l=q.filter((_,j)=>j%2===i);return[Math.min(...l)-.1,Math.max(...l)+.1]};if([0,1].some(i=>p.bas[i]<bord(i)[0]||p.haut[i]>bord(i)[1]))dire("une poutre d'office reste dans la maison",`plancher ${p.mur-PL}, de ${p.bas.slice(0,2).map(f)} à ${p.haut.slice(0,2).map(f)}`)}
+ // Une poutre d'office ne sort pas de la maison : une poutrelle couchée au-dessus d'un mur n'en demande aucune. Sous un mur en 2 × 4, celle d'un
+ // étage en retrait en dépasse d'un demi-pouce de chaque côté.
+ for(const p of P)if(p.genre==="Poutre"&&p.mur>=PL&&p.mur<PL+o.niveaux){const q=de(p.mur-PL),jeu=.1+Math.max(0,(4.5-MUR)/2),bord=i=>{const l=q.filter((_,j)=>j%2===i);return[Math.min(...l)-jeu,Math.max(...l)+jeu]};if([0,1].some(i=>p.bas[i]<bord(i)[0]||p.haut[i]>bord(i)[1]))dire("une poutre d'office reste dans la maison",`plancher ${p.mur-PL}, de ${p.bas.slice(0,2).map(f)} à ${p.haut.slice(0,2).map(f)}`)}
  // ── Le chemin, d'un niveau au suivant ──
  const mordus=[];
  for(const l of parNo.values()){compter(ORIGINES[l[0].origine]);const fin=l.at(-1);compter("→ "+RECUS[fin.recu]+(fin.recu?"":`, ${ORIGINES[l[0].origine]}`));
