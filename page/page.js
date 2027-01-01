@@ -1825,7 +1825,7 @@ function remplirBaie(){
 function carte(c,j){if(!porteDe(c,j))return fermerClavier();
  if(cible){valider();cible=null;calculer();memoriser()}choisie={c,j};etat.mur=bati.n+c;etat.vue='cloisons';montrerCarte()}
 // Le plan reste dans la vue où l'on a touché l'ouverture.
-function carteBaie(j){if(cible){valider();cible=null;calculer();memoriser()}const b=bati?.baies[j];if(!b)return fermerClavier();choisie={baie:j};etat.mur=b.m;montrerCarte()}
+function carteBaie(j){if(cible){valider();cible=null;calculer();memoriser()}const b=bati?.baies[j];if(!b)return fermerClavier();choisie={baie:j};etat.mur=b.m;ter_=null;montrerCarte()}
 function montrerCarte(){
  pose=null;avantCarte||={...loupes.plan};onglet('plan');$('clavier').hidden=true;$('carte').hidden=false;fiche();
  if(!large.matches){monterAuPlan();document.body.style.setProperty('--k',$('carte').offsetHeight+'px');document.body.dataset.clavier=''}approcher();statut();memoriser()}

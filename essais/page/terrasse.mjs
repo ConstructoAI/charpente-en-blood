@@ -14,6 +14,8 @@ await mur("A");const porte=(await plan()).niveaux[0].baies?.filter(b=>b.m===0&&!
 verifier("12 pi sur 10, dans le mur",q.l===144&&q.p===120&&q.a>=0&&q.a+q.l<=432,JSON.stringify(q));verifier("la fiche la montre",/^Terrasse T1, 12 pi × 10 pi$/.test(await p.textContent("#m-titre"))&&await p.isVisible("#m-terrasse")&&!await p.isVisible("#ajouts"));
 verifier("aucun reproche",!(await p.textContent("#t-alerte"))&&!(await p.textContent("#t-avis")),await p.textContent("#t-alerte"),await p.textContent("#t-avis"));
 console.log(await p.textContent("#t-note"));
+// Une porte touchée sur le même mur : la fiche passe de la terrasse au mur.
+{const n=(await plan()).niveaux[0].baies?.findIndex(b=>b.m===0&&!b.bas)??-1;if(n>=0){await p.locator(`#plan [data-baie="${n}"]`).first().click({force:true});await p.waitForTimeout(250);verifier("une porte touchée laisse la terrasse",await p.isVisible("#carte")&&/^Mur A/.test(await p.textContent("#m-titre")),await p.textContent("#m-titre"));await p.keyboard.press("Escape");await p.waitForTimeout(150)}await T('#lettres [data-ter="0"]')}
 // Les réglages : une valeur choisie s'enregistre, « Auto » s'efface.
 await saisir('#t-cotes [data-h="l"]',"16");await saisir('#t-cotes [data-h="p"]',"12");q=(await ter())[0];verifier("16 pi sur 12",q.l===192&&q.p===144,JSON.stringify(q));
 await T('#t-g [data-x="42"]');await T('#t-ap [data-x="1"]');await T('#t-esc [data-x="2"]');q=(await ter())[0];verifier("garde-corps de 42 po, béton, escalier à gauche",q.g===42&&q.ap===1&&q.esc===2,JSON.stringify(q));
