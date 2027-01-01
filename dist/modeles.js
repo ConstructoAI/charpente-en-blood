@@ -217,7 +217,7 @@ LISTE.push(
  {nom:'Garage et logement',dit:'24 × 28 pi sur dalle, logement d’une chambre à l’étage ; séparation coupe-feu à vérifier',cadre:[24,28],v:[24,28,0,0],bat:{n:2,ss:0},reglages:{sol:{t:0,prof:11.875,ep:16,portee:16}},niveaux:{
    0:{esc:esc(17.796,9.385,1,{large:40}),baies:[porte(0,3.5,111,{t:'garage'}),porte(0,16.3),fen(1,19,48,44),porte(2,1.6),fen(2,13,48,44),fen(3,11,48,44)],
       murs:[mur(15.9,0,15.9,28,[['battante',34,.4,1],['libre',48,18]],{p:1,e:5.5,iso:1}),mur(19.75,0,19.75,15.4458,[],{c:[1,0],iso:1}),mur(15.9,15.3,19.75,15.3,[],{iso:1}),mur(19.75,15.3,24,15.3,[['battante',32,.385,0]])],
-      pieces:[['Entrée du logement',17.6,2],['Rangement',21.5,7],['Atelier',20,22]]},
+      pieces:[['Entrée du logement',17.6,2],['Rangement',21.5,7],['Garage, atelier',20,22]]},
    1:{sens:0,baies:[fen(0,3,60),fen(0,16.7,30,54),fen(1,5,36),fen(1,19,60),fen(2,2.5,60),fen(2,13,48,44),fen(3,3,60),fen(3,18,48)],
       murs:[mur(0,14.9,15.9,14.9,[['battante',30,6.4,2],['battante',30,11.2,0]],{c:[1,0]}),mur(15.9,4.5542,15.9,15.0458,[],{c:[0,0]}),mur(15.9,4.7,24,4.7),mur(10.45,0,10.45,14.9,[['battante',28,1.5,0]]),mur(10.45,6.35,15.9,6.35),mur(19.75,4.7,19.75,15.0458,[],{c:[1,0]}),mur(19.75,14.9,24,14.9,[['battante',32,.385,0]])],
       pieces:[['Cuisine et salon',12,21],['Chambre',5,7],['Garde-robe',13,3],['Salle de bain',13,10],['Buanderie et rangement',21.5,7]]}}},
@@ -241,7 +241,7 @@ LISTE.push(
    0:{H:192,baies:[porte(0,2.875,147,{t:'garage',haut:169.5}),porte(1,3),fen(1,12,48,126,{haut:169.5}),fen(1,28,48,126,{haut:169.5}),porte(2,7.4),fen(3,12,48,126,{haut:169.5}),fen(3,28,48,126,{haut:169.5})]}}},
  {nom:'Écurie',dit:'32 × 36 pi, murs de 10 pi ; quatre stalles, sellerie, allée de 12 pi ; règles agricoles à confirmer',cadre:[32,36],v:[32,36,0,0],bat:{n:1,ss:0,chauffe:0},niveaux:{
    0:{H:10,baies:[porte(0,11.375,111,{t:'garage',haut:97.5}),fen(1,4,48,60,{haut:96}),fen(1,16,48,60,{haut:96}),porte(1,26),fen(1,31,36,60,{haut:96}),porte(2,11.375,111,{t:'garage',haut:97.5}),fen(3,4,48,60,{haut:96}),fen(3,16,48,60,{haut:96}),fen(3,28,48,60,{haut:96})],
-      murs:[mur(10,0,10,36,[['libre',48,3.6],['libre',48,15.6],['battante',36,28,1]]),mur(22,0,22,36,[['libre',48,3.6],['libre',48,15.6],['battante',36,28,0]]),mur(0,12,10,12),mur(0,24,10,24),mur(22,12,32,12),mur(22,24,32,24)],
+      murs:[mur(10,0,10,36,[['double',48,3.6,0],['double',48,15.6,0],['battante',36,28,1]]),mur(22,0,22,36,[['double',48,3.6,1],['double',48,15.6,1],['battante',36,28,0]]),mur(0,12,10,12),mur(0,24,10,24),mur(22,12,32,12),mur(22,24,32,24)],
       pieces:[['Allée',16,18],['Stalle',5,6],['Stalle 2',5,18],['Stalle 3',27,6],['Stalle 4',27,18],['Sellerie',5,30],['Foin et grain',27,30]]}}},
  {nom:'Cabanon de piscine',dit:'20 × 12 pi, murs de 8 pi ; rangement et filtration, cabine, salle d’eau',cadre:[20,12],v:[20,12,0,0],bat:{n:1,ss:0,chauffe:0},niveaux:{
    0:{baies:[fen(0,2.6,48,44),porte(0,10.1),fen(1,5,24,60),fen(2,2.2,24,60),fen(2,13,48,44),porte(3,2.9,75,{t:'garage'})],

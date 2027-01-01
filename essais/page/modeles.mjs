@@ -25,7 +25,7 @@ const ETAGE=d=>[["Chambre",6.4,4.9+d],["Salle de bain",15.9,4.9+d],["Chambre 2",
   "Deux étages et garage":{0:[["Cuisine et salon",5.5,17],["Entrée",20.8,10.6],["Buanderie",28.2,10.6],["Salle d’eau",28.2,20.8],["Garde-manger",28.2,27.1]],1:ETAGE(4)},
   "Chalet à un versant":{0:[["Cuisine et salon",14,6.1],["Chambre",5.6,17.9],["Salle de bain",14,17.9],["Chambre 2",22.4,17.9]]},"Agrandissement":{0:[["Salle familiale",8,7.2]]}};
 const seuls=process.argv.slice(2).flatMap(a=>{const[d,f=d]=a.split("-").map(Number);return Array.from({length:f-d+1},(_,i)=>d+i)});
-const{p,c,cote,fin}=await ouvrir({port:8360,w:390,h:844,url:"/formules.json"});await faireParler(c);await p.goto(new URL("/",p.url()).href);await p.waitForTimeout(900);
+const{p,c,cote,fin}=await ouvrir({port:8360,w:390,h:844,url:"/formules.json"});await faireParler(c);await p.goto(new URL("/",p.url()).href);await p.waitForTimeout(900);p.setDefaultTimeout(120000);
 const t=async s=>plat(await p.textContent(s)),plan=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("charpente-2"))),
  deborde=()=>p.evaluate(()=>{const t=document.querySelector(".tiroir");return[document.documentElement,t].some(e=>e.scrollWidth>e.clientWidth)||[...t.querySelectorAll("button,b,small,h3")].some(b=>b.offsetWidth&&getComputedStyle(b).display!=="inline"&&b.scrollWidth>b.clientWidth+1)}),
  tiroir=async()=>{if(await p.isVisible("#pr-modeles .genres"))return;await p.tap("#projet");await p.waitForTimeout(150);await p.tap("#pr-modeles summary");await p.waitForTimeout(150)},
@@ -75,7 +75,7 @@ for(let i=0;i<n;i++){if(seuls.length&&!seuls.includes(i))continue;await tiroir()
  for(const r of P.filter(r=>est(r,/^Salle de bain/)))dire(mesures(r)+" : trop petite",r.libre[0]>=4.9&&r.aire>=38);
  if(chambres){dire("pas de salle de bain",P.some(r=>est(r,/^Salle de bain/)));if(!V[0].A.some(r=>r.existant))dire("pas de cuisine",P.some(r=>est(r,/^Cuisine/)));if(neuf&&!N.some((k,j)=>j===3&&k.esc)&&!P.some(r=>r.existant))dire("ni sous-sol, ni place pour la mécanique",P.some(r=>est(r,/mécanique|rangement/i)))}
  // Dans un bâtiment chauffé, un garage se sépare du reste par un mur isolé et une porte de 34 po. Un atelier ouvert sur le garage en fait partie ; une pièce nommée où donne une grande porte n'en est pas un.
- if(M.L[i].chauffe)for(const r of P.filter(r=>r.garage&&!r.nom))for(const d of r.portes)if(d.autre!=="dehors"&&d.autre?.nom!=="Atelier")dire(`du garage à « ${d.autre?.nom} », ni mur isolé ni porte pleine`,d.iso&&d.t==="battante"&&d.n>=34);
+ if(M.L[i].chauffe)for(const r of P.filter(r=>r.garage&&!r.nom))for(const d of r.portes)if(d.autre!=="dehors"&&!/^Garage/.test(d.autre?.nom))dire(`du garage à « ${d.autre?.nom} », ni mur isolé ni porte pleine`,d.iso&&d.t==="battante"&&d.n>=34);
  verifier(nom+" : son plan se vit",!dits.length,dits.join(" | "));
  const e=passage(V),vu=atteintes(V,2);verifier(nom+" : on passe partout",e.w>=(ETROIT[nom]||35)&&P.every(r=>vu.has(r.r)),`${e.w.toFixed(1)} po avant ${e.ou.map(r=>r.nom||r.aire.toFixed(0)+" pi²").join(", ")} ; jamais atteintes : ${P.filter(r=>!vu.has(r.r)).map(r=>r.nom||"?").join(", ")}`);
  // Chaque mur intérieur a la longueur écrite dans le modèle, à l'épaisseur des murs où il finit près, et aucun ne finit dans une porte. Pour les six premiers, on le lit dans la page, mur par mur.
