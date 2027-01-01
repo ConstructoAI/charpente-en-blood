@@ -17,7 +17,9 @@ function trancher(F,U,n,pas,P,u,fond=[],loin=0){
     let L=[[s-l,c[2]-h[2]-1],[s+l,c[2]-h[2]-1],[s+l,c[2]+h[2]+1],[s-l,c[2]+h[2]+1]];
     for(let k=0;k<8&&L.length>2;k++){const x=F[o+k*3],y=F[o+k*3+1],z=F[o+k*3+2];if(x||y||z)L=rogner(L,x*u[0]+y*u[1],z,F[o+24+k]-x*O[0]-y*O[1])}
     if(L.length>2&&aire(L)>.08)(ici?coupe:dela).push({g,mur:U[o+45],pts:L,d})}
-  return{coupe,dela:dela.sort((a,b)=>b.d-a.d)}}
+  // D'une terrasse, on ne montre au-delà du plan que ce qui porte un platelage qu'il tranche.
+  const sols=coupe.filter(q=>q.g===58).map(q=>q.pts.map(p=>p[0])).map(s=>[Math.min(...s)-3,Math.max(...s)+3]),sous=q=>!terrasse(q.g)||q.pts.some(p=>sols.some(([a,b])=>p[0]>a&&p[0]<b));
+  return{coupe,dela:dela.filter(sous).sort((a,b)=>b.d-a.d)}}
 // Où le plan traverse un contour : la distance le long de la coupe et le rang du côté, de gauche à droite.
 function traverser(C,P,u){const v=[-u[1],u[0]],r=[];C.forEach((p,i)=>{const q=C[(i+1)%C.length],a=(p[0]-P[0])*v[0]+(p[1]-P[1])*v[1],b=(q[0]-P[0])*v[0]+(q[1]-P[1])*v[1];if(a>0===b>0)return;const t=a/(a-b),x=[p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t];r.push({s:(x[0]-P[0])*u[0]+(x[1]-P[1])*u[1],i})});return r.sort((a,b)=>a.s-b.s)}
 

@@ -26,7 +26,10 @@ const SECTIONS=l=>[NO+1024,l,0,0,0],serres={n:0,plus:0};
  verifier("le rang du bas comme la lisse",un.map(q=>f(q.s0)).join()==="0,192,240,432",un.map(q=>[q.s0,q.s1].map(f)).join(" ; "));
  // Le rang du haut part à 5 1/2 po du coin : 176 est le dernier poteau courant à 16 po au moins de 192 et à 16 pi au plus du départ.
  verifier("le rang du haut en liaison",deux.slice(1).every(q=>un.slice(1).every(p=>Math.abs(p.s0-q.s0)>15.99))&&deux.every(q=>q.s1-q.s0<192.01),deux.map(q=>[q.s0,q.s1].map(f)).join(" ; "));
- verifier("dix feuilles de 4 pi",de(B,"PanneauMur").length===10,de(B,"PanneauMur").length)}
+ verifier("dix feuilles de 4 pi",de(B,"PanneauMur").length===10,de(B,"PanneauMur").length);
+ // En usine, la section se lève avant que le rang du haut ne la tienne : la lisse se joint à 8 pi, le rang du bas à 16 pi. Un mur de 20 pi, d'un seul tenant, aussi.
+ for(const[L,lisse,rang]of[[480,"0,96,240,336","0,192,240,432"],[240,"0,96","0,192"]]){const C=maison({contour:rect(0,0,L,336),pignons,options:[...base,...SECTIONS(240)]}).P.filter(q=>q.mur===0),z=Math.min(...de(C,"Sabliere").map(q=>q.z0));
+  verifier("en usine, la lisse et le rang du bas ne se joignent pas au même poteau",de(C,"Lisse").map(q=>f(q.s0)).join()===lisse&&de(C,"Sabliere").filter(q=>q.z0<z+.1).map(q=>f(q.s0)).join()===rang,`mur de ${L/12} pi : lisse ${de(C,"Lisse").map(q=>f(q.s0))}, rang du bas ${de(C,"Sabliere").filter(q=>q.z0<z+.1).map(q=>f(q.s0))}`)}}
 
 // ── Les joints que le moteur choisit ──
 // Le moins de sections, aucune de plus de 20 pi ; un joint là où finit une feuille de 4 pi ; des longueurs voisines. Une ouverture au milieu le repousse,
@@ -74,6 +77,9 @@ const SECTIONS=l=>[NO+1024,l,0,0,0],serres={n:0,plus:0};
    const P0=a.filter(q=>q.genre==="Poteau"||q.genre==="Huisserie"),s0=Math.min(...P0.map(q=>q.s0)),s1=Math.max(...P0.map(q=>q.s1)),H=a.filter(q=>q.genre==="Linteau"),O=H.map(q=>[q.s0-1.5,q.s1+1.5]),B=[s0,...l,s1],plus=Math.max(...B.slice(1).map((s,i)=>s-B[i]));
    verifier("chaque joint choisi est possible",l.every(s=>possible(s,s0,s1,w,O)),`${ici} : ${l.map(f)}`);
    verifier("rien ne passe d'une section choisie à l'autre",l.every(s=>!b.some(q=>q.genre!=="Sabliere"&&q.s0<s-.02&&q.s1>s+.02)&&b.filter(q=>q.genre==="Sabliere"&&q.s0<s-.02&&q.s1>s+.02).length<=1),`${ici} : ${l.map(f)}`);
+   // Dans une section, la lisse et le rang du bas de la sablière ne se joignent pas au même poteau : rien d'autre ne les tient quand on la lève.
+   const E=c.o.entraxe,bout=g=>{const t=b.filter(q=>q.genre===g),r=g==="Lisse"?t:t.filter(q=>!t.some(p=>p!==q&&p.s0<(q.s0+q.s1)/2&&p.s1>(q.s0+q.s1)/2&&p.z0<q.z0-.5));return r.filter(q=>r.some(p=>Math.abs(p.s1-q.s0)<.01)&&!l.some(s=>Math.abs(s-q.s0)<.01)).map(q=>q.s0)},jl=bout("Lisse"),jb=bout("Sabliere");
+   if(jl.length)verifier("dans une section, la lisse se joint loin du rang du bas",jl.every(s=>jb.every(t=>Math.abs(t-s)>E-.02)),`${ici} : lisse jointe à ${jl.map(f)}, rang du bas à ${jb.map(f)}`);
    // Le moins de sections possible : on avance chaque fois le plus loin qu'on peut, à 1/4 po près.
    const loin=[];let d=s0,force=false;while(s1-d>long+.01){let s=Math.floor((d+long)*4)/4;while(s>=d+24&&!(possible(s,s0,s1,w,O)&&s1-s>=23.9))s-=.25;if(s<d+24){force=true;break}loin.push(s);d=s}
    if(force)verifier("une ouverture trop large force une longue section",true);else{verifier("aucune section trop longue",plus<=long+.05,`${ici} : ${f(plus)} po, joints à ${l.map(f)}`);verifier("pas une section de trop",l.length<=loin.length+1,`${ici} : ${l.length+1} sections, ${loin.length+1} suffisent`);serres.n++;if(l.length>loin.length)serres.plus++}})})}
