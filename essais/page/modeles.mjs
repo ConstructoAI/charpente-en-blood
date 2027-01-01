@@ -54,12 +54,14 @@ for(const m of M.L){const s=plat(m.dit);if((s.length>120)||separes.has(m.nom)!==
 // ── Chaque modèle ──
 const FROIDS=new Set(["Bungalow et garage","Plain-pied en L","Chambre au-dessus du garage","Garage double et buanderie"]),LEGERS=new Set(["Garage simple","Garage triple","Garage contre la maison","Remise","Garage et atelier","Cabanon de piscine","Cabane à sucre"]);
 const nombre={un:1,une:1,deux:2,trois:3,quatre:4};
+// Un avis se referme seul après quelques secondes : il a pu partir entre le regard et le toucher.
+const refermer=async()=>{if(await p.isVisible("#avis .fermer"))await p.locator("#avis .fermer").tap({timeout:3000}).catch(()=>{})};
 for(let i=0;i<n;i++){if(seuls.length&&!seuls.includes(i))continue;await tiroir();const[nom,tete,chambres]=ATTENDU[i],neuf=i>=FIGES.length;await p.tap(`#pr-modeles [data-i="${i}"]`);await p.waitForTimeout(700);
  const q=await t("#q-etat"),N=(await plan()).niveaux,rouges=await p.locator("#baies .hors, #code-liste li.faux").count();
  verifier(nom+" : sa grandeur",tete.test(await t("#stat")),await t("#stat"));verifier(nom+" : rien à corriger",!/corriger|trop|sans mur|n’a pas|ne tient|ne ferme/.test(q)&&!rouges,q+" "+rouges);verifier(nom+" : c'est un plan de plus",await t("#p-nom")===nom,await t("#p-nom"));
  // Aucune porte ni fenêtre du modèle n'est refusée, et l'escalier tient.
  const g=await p.locator("#charges-liste li.faux").count();verifier(nom+" : ses charges descendent",g===0,g);
- if(N.some(k=>k.esc))verifier(nom+" : son escalier sert",!/Escalier/.test(q),q);if(await p.isVisible("#avis .fermer"))await p.locator("#avis .fermer").tap();
+ if(N.some(k=>k.esc))verifier(nom+" : son escalier sert",!/Escalier/.test(q),q);await refermer();
  if(!neuf){const h=await p.evaluate(i=>{const m=Maisons.plan(Maisons.LISTE[i]);return JSON.stringify([m.forme,m.pig,m.bat,m.S??null,m.sol??null,m.niveaux.map(k=>[k.baies,k.cloisons,k.esc,k.sens,k.H,k.rec,k.exi,k.pig,k.hauts,k.sansEsc])])},i),f=createHash("sha1").update(h).digest("hex").slice(0,10);verifier(nom+" : pas un seizième n'a bougé",f===FIGES[i],f)}
  // Son plan, marché pièce par pièce. Une chambre neuve reçoit un rectangle de 9 × 10 pi, à deux ou trois pouces près.
  const noms=await p.evaluate(i=>Maisons.LISTE[i].niveaux&&Object.fromEntries(Object.entries(Maisons.LISTE[i].niveaux).map(([k,N])=>[k,N.pieces||null])),i),R=await releve(p),V=R.map(N=>lire(N,noms[N.k]||NOMS[nom]?.[N.k]||[])),dits=V.flatMap(v=>v.fautes.map(f=>`niveau ${v.k}, ${f}`)),P=V.flatMap(v=>v.A.filter(r=>r.aire>3).map(r=>({...r,r,k:v.k}))),
@@ -99,7 +101,7 @@ if(seuls.length){await fin();process.exit()}
 // Le genre choisi reste choisi : on compare deux garages sans tout redérouler.
 await tiroir();await p.locator('#pr-modeles .genres [data-g="5"]').tap();await p.tap('#pr-modeles [data-i="22"]');await p.waitForTimeout(500);await tiroir();verifier("le genre choisi reste choisi",(await cartes()).map(c=>c.nom).join()===M.G[4][1].join());await p.locator('#pr-modeles .genres [data-g="0"]').tap();
 // Un modèle se change comme un plan qu'on a dessiné : une cote, et le reste suit.
-await p.tap('#pr-modeles [data-i="0"]');await p.waitForTimeout(700);if(await p.isVisible("#avis .fermer"))await p.locator("#avis .fermer").tap();
+await p.tap('#pr-modeles [data-i="0"]');await p.waitForTimeout(700);await refermer();
 await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(600);await p.locator('#plan g[data-mur="0"]').tap();await p.waitForTimeout(250);await cote("44");if(await p.isVisible("#clavier"))await p.tap("#k-fermer");await p.waitForTimeout(300);verifier("44 pi au lieu de 40 : tout suit",/^1 232 pi² par niveau/.test(await t("#stat"))&&(await plan()).niveaux[0].cloisons.length===11,await t("#stat"));
 // Repris deux fois sans y toucher, il ne se copie pas ; changé, l'autre reste.
 await p.tap("#projet");await p.waitForTimeout(200);const noms=await p.locator("#pr-liste b").allTextContents();verifier("un plan par modèle, au moins",noms.length>=n&&new Set(noms).size===noms.length,noms.length+" : "+noms.join());
