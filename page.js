@@ -1091,7 +1091,7 @@ const NOMS={1:'Lisse basse',2:'Poteau',3:'Poteau de huisserie',4:'Petit poteau',
 let vueElev=null;
 function fiche(){
  if(!bati)return;remplirCarte();const k=etat.niv,M=bati.tous[etat.mur],l=etat.mur,n=bati.n,z=M.z,beton=k===SS&&!z;
- $('m-titre').textContent=(z?`${z.poutre?'Poutre':'Mur intérieur'} ${M.nom}`:beton?`Mur de béton ${M.nom}`:`Mur ${M.nom}`)+`, ${D.pieds(Math.max(0,M.L))}`;$('m-niveau').textContent=NIVEAU[k];$('m-niveau').hidden=!plusieurs();Barre.mur(M.nom,!!z,z?.poutre?'de la poutre':'du mur');
+ $('m-titre').textContent=(z?`${z.poutre?'Poutre':'Mur intérieur'} ${M.nom}`:beton?`Mur de béton ${M.nom}`:`Mur ${M.nom}`)+`, ${D.pieds(Math.max(0,M.L))}`;$('m-niveau').textContent=NIVEAU[k];$('m-niveau').hidden=!plusieurs();Barre.mur(M.nom,!!z,z?.poutre?'de la poutre':'du mur');ficheProposees(M);
  $('lettres').innerHTML=bati.tous.map((t,j)=>t.absent?'':`<button data-i="${j}"${t.z?' class="interieur"':''} aria-pressed="${j===l}" aria-label="Mur ${t.nom}">${t.nom}</button>`).join('');
  const i=M.i,s=$('elev'),plage=bati.plages[i];$('ajouts').querySelectorAll('button').forEach(b=>b.hidden=!!SORTES[b.dataset.t]!==!!z||b.dataset.t==='garage'&&(k===1||k===2));$('m-coupe').hidden=beton||!!M.existant||!!z?.poutre;$('m-ouvertures').hidden=!!M.existant||!!z?.poutre;
  const pos=!z&&!M.existant&&!!bati.ici.possibles[i];{const v=i==null?0:bati.ici.pignons[i],h=!z&&!M.existant&&k===bati.der&&!fautes.length&&hautsDe().some(g=>g.L.includes(l)),t=!z&&!M.existant&&bati.ici.seul;$('m-toit').hidden=!(pos||h||t);
@@ -1760,8 +1760,12 @@ function quantites(){
  $('q-par-piece').innerHTML=G.map(g=>(G.length>1?`<tr class="groupe"><th scope="colgroup" colspan="5">${g.titre}</th></tr>`:'')+g.lignes.map(l=>c5(html_(l.nom),l)+`<tr class="suite"><td colspan="5">${mesure_(l.dit)}</td></tr>`).join('')+c5('Total',g.total,' class="somme"')).join('');
  lister();
 }
-// Garder les ouvertures proposées : elles deviennent celles du plan. Ou les retirer toutes, sans toucher à celles qu'on a posées soi-même.
-$('q-garder').onclick=e=>{const b=e.target.closest('button');if(!b)return;const K=proposees(partie().K),non=b.dataset.x==='0',n=K.reduce((s,k)=>s+bati.niv[k].baies.filter(b=>b.p).length,0);
+// Garder les ouvertures proposées : elles deviennent celles du plan. Ou les retirer toutes, sans toucher à celles qu'on a posées soi-même. Aux quantités,
+// celles de la partie qu'on y compte ; dans la fiche d'un mur, celles de toute la maison, qu'elle annonce.
+const combien_=K=>K.reduce((s,k)=>s+bati.niv[k].baies.filter(b=>b.p).length,0);
+function ficheProposees(M){const K=proposees(),n=combien_(K),h=$('m-proposees');h.hidden=!n||!!M.z||!!M.existant||fautes.length>0;
+ h.firstElementChild.textContent=insecable(`${n>1?`La page a proposé ${nf(n)} portes et fenêtres`:'La page a proposé une ouverture'}${plusieurs()?` (${liste(K.map(k=>NIVEAU[k]))})`:''}, à confirmer. « Tout retirer » ne touche pas à celles que vous avez posées ou changées.`)}
+for(const g of['q-garder','m-proposees'])$(g).onclick=e=>{const b=e.target.closest('button');if(!b)return;if(choisie||cible)fermerClavier();const K=proposees(g==='q-garder'?partie().K:ordre()),non=b.dataset.x==='0',n=combien_(K);
  for(const k of K)non?poser(k,{baies:(etat.niveaux[k].baies||bati.niv[k].baies).filter(b=>!b.p)}):garder(k);if(!etat.pig)etat.pig=pignonsDe(bati.der);calculer();memoriser();
  if(non)annoncer(n>1?`Les ${n} ouvertures proposées sont retirées.`:'L’ouverture proposée est retirée.','Annuler',()=>revenir(passe,futur))};
 // `p` : proposées encore ; une seule qu'on change ne dit rien des autres.
