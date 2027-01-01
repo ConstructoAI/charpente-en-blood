@@ -202,7 +202,7 @@ body[data-clavier] #outils,body[data-clavier] #z-plan{display:none}
 #elev text{font:600 15px var(--titre);fill:var(--encre)}
 .etat:empty{display:none}.lettres .interieur{border-color:var(--bleu)}.lettres .interieur[aria-pressed=true]{background:var(--bleu);border-color:var(--bleu);color:#fff}.pastille.bleue{background:var(--bleu);color:#fff}
 .distances{display:flex;flex-wrap:wrap;gap:8px}.distances button{flex:1 1 140px;min-height:52px;padding:4px 12px;border:1px solid var(--trait);background:var(--carte);text-align:left;line-height:1.25;font-weight:600}.distances small{display:block;font-weight:400;font-size:14px;color:var(--doux)}#cl-retirer{justify-self:start}
-.baies{display:grid;gap:0}.baie{display:grid;grid-template-columns:1fr auto auto 46px;gap:8px;align-items:end;border-top:1px solid var(--trait);padding-block:8px}
+.baies{display:grid;gap:0}.baie{display:grid;grid-template-columns:1fr 46px;gap:8px;align-items:end;border-top:1px solid var(--trait);padding-block:8px}.baie>div{grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px}.baie>div.trois{grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}
 .baie b{font:600 18px/1.15 var(--titre);align-self:center;min-width:0;overflow-wrap:anywhere}.baie button{min-height:46px;padding:3px 10px;border:1px solid var(--trait);background:var(--carte);text-align:left;line-height:1.2}
 .baie button[data-x]{padding:0;text-align:center;font-size:20px}.baie button small{display:block;font-size:14px;color:var(--doux)}.baie .faux{grid-column:1/-1;font-size:15px;color:var(--rouge)}
 table{width:100%;border-collapse:collapse}th,td{padding:9px 0 9px 10px;border-top:1px solid var(--trait);text-align:right;vertical-align:baseline}
@@ -217,7 +217,7 @@ th{font-weight:500}tr>:first-child{text-align:left;padding-left:0}thead th{borde
   <div class="ligne"><span>Poteaux</span><div class="choix" id="cl-prof" role="group" aria-label="Largeur des poteaux"><button data-x="3.5">2 × 4</button><button data-x="5.5">2 × 6</button></div></div>
   <div class="distances" id="cl-cotes"></div><button class="bouton" id="cl-retirer">Retirer ce mur</button></div>
  <div class="ligne" id="m-toit"><span>Au-dessus de ce mur</span><div class="choix" id="pignon" role="group" aria-label="Forme du toit au-dessus du mur"><button data-x="0">Versant</button><button data-x="1">Pignon</button></div></div>
- <div><h3 style="margin-bottom:8px">Ouvertures</h3><div class="baies" id="baies"></div><div class="moments" id="ajouts" style="margin-top:12px"><button data-t="porte">+ Porte</button><button data-t="patio">+ Porte-patio</button><button data-t="fenetre">+ Fenêtre</button><button data-t="interieure" hidden>+ Porte</button></div></div>
+ <div><h3 style="margin-bottom:8px">Ouvertures</h3><div class="baies" id="baies"></div><div class="moments" id="ajouts" style="margin-top:12px"><button data-t="porte">+ Porte</button><button data-t="patio">+ Porte-patio</button><button data-t="garage">+ Porte de garage</button><button data-t="fenetre">+ Fenêtre</button><button data-t="interieure" hidden>+ Porte</button></div></div>
  <div id="m-coupe"><h3>Liste de coupe</h3><table class="chiffres"><thead><tr><th>Pièce</th><th>Qté</th><th>Longueur</th></tr></thead><tbody id="coupe"></tbody></table></div>
 </section>
 

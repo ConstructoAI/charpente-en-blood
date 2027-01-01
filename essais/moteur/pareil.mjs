@@ -1,5 +1,6 @@
 // Une maison d'un seul niveau, sans escalier : le moteur doit donner exactement les quantités de la version d'avant les étages,
-// gardée ici comme référence (reference-un-niveau.wasm).
+// gardée ici comme référence (reference-un-niveau.wasm). Une seule différence est voulue : sur un plancher de bois, les panneaux
+// muraux couvrent aussi la solive de rive et la lisse d'assise, sur tout le pourtour.
 import {fileURLToPath} from "node:url";import {charger} from "./moteur.mjs";import{M as N,OPT} from "./etages.mjs";const A=charger(fileURLToPath(new URL("reference-un-niveau.wasm",import.meta.url)));
 let g=7n;const R=n=>{g=(g*6364136223846793005n+1442695040888963407n)&0xffffffffffffffffn;return Number((g>>33n)%BigInt(n))};
 const ia=A.al(400),ib=N.al(400),ta=A.al(4096),tb=N.al(4096);let ec=0,cas=0;
@@ -9,9 +10,10 @@ for(let k=0;k<1500&&ec<5;k++){const a=24*(10+R(10)),b=24*(10+R(8)),p=24*(3+R(4))
  const ca=A.mettre(0,F),cb=N.mettre(0,F),ga=A.mettre(1,Array(n).fill(0),true),gb=N.mettre(1,Array(n).fill(0),true);A.x.c_proposer_pignons(...ca,...ga);N.x.c_proposer_pignons(...cb,...gb);
  const oa=[pot,ent,pente,sorte,prof,ep,sens,portee,eg,ri],ob=OPT({poteau:pot,entraxe:ent,pente,sorte,prof,ep,portee,egout:eg,rive:ri,s0:sens});
  const nb=A.x.c_proposer_baies(...ca,...ga,A.sortie,1600),ba=[...A.F(A.sortie,nb*4)],nc=N.x.c_proposer_baies(...cb,...gb,...N.mettre(4,ob),0,N.sortie,1600),bb=[...N.F(N.sortie,nc*4)];
- const na=A.x.c_batir(...ca,...ga,...A.mettre(2,ba),...A.mettre(3,cl),...A.mettre(4,oa),A.pp,A.CP,ia,64),nn=N.x.c_batir(...cb,...gb,...N.mettre(2,bb),...N.mettre(3,cl.length?[...cl,0]:[]),...N.mettre(5,[]),...N.mettre(4,ob),N.pp,N.CP,ib,90);cas++;
- A.x.c_metre(A.pp,na,0,0xffffffff,ta,128);N.x.c_metre(N.pp,nn,0,0xffffffff,tb,128);const x=[...A.F(ta,128)],y=[...N.F(tb,128)];const d=x.map((v,i)=>[i>>2,i%4,v,y[i]]).filter(([i,j,v,w])=>Math.abs(v-w)>Math.max(.02,Math.abs(v)*2e-4)&&!(i===0));
+ const na=A.x.c_batir(...ca,...ga,...A.mettre(2,ba),...A.mettre(3,cl),...A.mettre(4,oa),A.pp,A.CP,ia,64),nn=N.x.c_batir(...cb,...gb,...N.mettre(2,bb.flatMap((v,i)=>i%4===3?[v,0]:[v])),...N.mettre(3,cl.length?[...cl,0]:[]),...N.mettre(5,[]),...N.mettre(4,ob),N.pp,N.CP,ib,90);cas++;
+ A.x.c_metre(A.pp,na,0,0xffffffff,ta,128);N.x.c_metre(N.pp,nn,0,0xffffffff,tb,128);const x=[...A.F(ta,128)],y=[...N.F(tb,128)];const tour=F.reduce((s,v,i)=>i%2?s:s+Math.hypot(F[(i+2)%F.length]-v,F[(i+3)%F.length]-F[i+1]),0),rive=sorte?tour*(prof+.71875+1.5)/144:0;
+ const d=x.map((v,i)=>[i>>2,i%4,v,y[i]]).filter(([i,j,v,w])=>i===10&&sorte?j===3&&Math.abs(w-v-rive)>rive*.01+.1:Math.abs(v-w)>Math.max(.02,Math.abs(v)*2e-4)&&!(i===0));
  let ach=[];for(const m of[4,6,8,10])for(const part of[0,1,2]){A.x.c_achat(A.pp,na,m,part,0,0xffffffff,ta,6);N.x.c_achat(N.pp,nn,m,part,0,0xffffffff,tb,6);const u=[...A.U(ta,6)].join(),v=[...N.U(tb,6)].join();if(u!==v)ach.push([m,part,u,v])}
- if(na!==nn||d.length||ach.length||ba.join()!==bb.join()){ec++;console.log("écart, cas",k,"pièces",na,nn,"contour",F.join(),"options",oa.map(v=>+v.toFixed(3)).join(),d.slice(0,4),ach.slice(0,3))}}
+ if(!sorte&&na!==nn||d.length||ach.length||ba.join()!==bb.join()){ec++;console.log("écart, cas",k,"pièces",na,nn,"contour",F.join(),"options",oa.map(v=>+v.toFixed(3)).join(),d.slice(0,4),ach.slice(0,3))}}
 console.log("maisons comparées",cas,"écarts",ec);
 if(ec)process.exit(1);

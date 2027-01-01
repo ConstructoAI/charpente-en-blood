@@ -51,7 +51,7 @@ pub fn enveloppe(contour: [f32], pignons: [u32], baies: [Baie], r: Reglages) -> 
             triangles += c[i].long * c[i].long * 0.25 * p.pente
             rampant += (c[i].long + 2.0 * p.egout) * p.saillie()
         }
-        for k in 0..r.niveaux { for b in baies_du_mur(baies, Mur { no: k * PAR_NIVEAU + i.to_u32(), ..mur(c, i) }) { vides += (b.b - b.a) * (TETE - b.bas) } }
+        for k in 0..r.niveaux { for b in baies_du_mur(baies, Mur { no: k * PAR_NIVEAU + i.to_u32(), ..mur(c, i) }) { vides += (b.b - b.a) * (r.plan_de(k).tete(b, true) - b.bas) } }
         avant.push(if c[i].pignon { p.saillie() } else { p.egout })
     }
     let sol = aire_de(points_de(c))
@@ -61,7 +61,7 @@ pub fn enveloppe(contour: [f32], pignons: [u32], baies: [Baie], r: Reglages) -> 
     if r.sous_sol {
         let (aire_ss, tour_ss) = dedans_de(c, r.ep_beton)
         let trous: f32 = 0.0
-        for i in 0..c.len() { for b in baies_du_mur(baies, Mur { no: SOUS_SOL * PAR_NIVEAU + i.to_u32(), ..mur_epais(c, i, r.ep_beton) }) { trous += (b.b - b.a) * (r.haut_beton() - b.bas) } }
+        for i in 0..c.len() { for b in baies_du_mur(baies, Mur { no: SOUS_SOL * PAR_NIVEAU + i.to_u32(), ..mur_epais(c, i, r.ep_beton) }) { trous += (b.b - b.a) * (tete_beton(b, r.haut_beton()) - b.bas) } }
         sous = [tour * r.beton / 144.0, trous / 144.0, aire_ss / 144.0, tour_ss / 12.0, ((sol - aire_ss) * r.beton - trous * r.ep_beton) / 1728.0]
     }
     [

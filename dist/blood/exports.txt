@@ -2,7 +2,7 @@
 namespace charpente
 
 @export("c_version")
-pub fn version() -> u32 { 4 }
+pub fn version() -> u32 { 5 }
 
 /// Taille en octets d'une pièce, d'un prisme, d'un nœud, d'une vue et d'une arête.
 @export("c_tailles")
@@ -71,9 +71,10 @@ pub fn c_utiles(cloisons: [f32], mut sortie: [f32]) {
     }
 }
 
+/// Cinq nombres par ouverture : mur, début, fin, hauteur de l'appui, dessous du linteau (0 : à la hauteur d'usage).
 fn lire_baies(baies: [f32]) -> Vec<Baie> {
     let b: Vec<Baie> = []
-    for i in 0..(baies.len() / 4) { b.push(Baie { mur: baies[i * 4].to_u32(), a: baies[i * 4 + 1], b: baies[i * 4 + 2], bas: baies[i * 4 + 3] }) }
+    for i in 0..(baies.len() / 5) { b.push(Baie { mur: baies[i * 5].to_u32(), a: baies[i * 5 + 1], b: baies[i * 5 + 2], bas: baies[i * 5 + 3], haut: baies[i * 5 + 4] }) }
     b
 }
 

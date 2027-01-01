@@ -6,6 +6,9 @@ pub const EP_DALLE_SS: f32 = 4.0
 /// Hauteur d'une fenêtre de sous-sol : son dessus affleure le béton.
 pub const HAUT_FENETRE_SS: f32 = 20.0
 
+/// Dessus d'une ouverture dans le béton : celui du mur, ou plus bas pour une porte, s'il reste au moins 4 po de béton au-dessus.
+pub fn tete_beton(t: Baie, haut: f32) -> f32 { if t.haut > 0.0 && t.haut <= haut - 4.0 { t.haut } else { haut } }
+
 /// Coule les murs de béton, en laissant les ouvertures. `haut` : dessus du béton ; `ep` : son épaisseur.
 pub fn couler(mut out: Vec<Piece>, c: Vec<Cote>, baies: [Baie], haut: f32, ep: f32) {
     let no0 = SOUS_SOL * PAR_NIVEAU
@@ -18,6 +21,8 @@ pub fn couler(mut out: Vec<Piece>, c: Vec<Cote>, baies: [Baie], haut: f32, ep: f
         for t in baies_du_mur(baies, m) {
             pan(mut out, m, debut, k0, t.a, 0.0, -EP_DALLE_SS, haut, etape)
             if t.bas > -EP_DALLE_SS + 0.5 { pan(mut out, m, t.a, 0.0, t.b, 0.0, -EP_DALLE_SS, t.bas, etape) }
+            let tete = tete_beton(t, haut)
+            if tete < haut { pan(mut out, m, t.a, 0.0, t.b, 0.0, tete, haut, etape) }
             debut = t.b
             k0 = 0.0
         }

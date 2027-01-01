@@ -185,12 +185,13 @@ pub fn construire(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cl
         let (x, y, d) = coeur_de(r, c, interieurs, escaliers, k)
         let (lx, ly) = lampe(x, y, d)
         out.push(Piece { mur: LAMPES + k, ..bloc(lx - 0.6, lx + 0.6, ly - 0.6, ly + 0.6, 0.0, HAUT_LAMPE - 3.2, .Pied, v3(0.0, 0.0, 1.0), e0) })
-        // Les panneaux d'un étage bas couvrent aussi la rive du plancher suivant.
+        // Les panneaux d'un étage bas couvrent aussi la rive du plancher suivant ; ceux du rez-de-chaussée, la sienne et la lisse d'assise.
         if k != SOUS_SOL {
+            let pied: f32 = if k == 0 && r.plancher(0).sorte != 0 { -(EP_PLANCHER + r.f.prof + EP) } else { 0.0 }
             for m in murs {
                 let sous_toit = if t.mixte { t.base - L8 * t.biais } else { t.zt }
                 let haut = if k < dernier { r.montee(k) - 0.06 } else if m.c.pignon { t.zt } else { sous_toit - EP_MUR * t.s - 0.06 }
-                panneaux = revetir(mut out, m, baies_du_mur(baies, m), haut, panneaux)
+                panneaux = revetir(mut out, p, m, baies_du_mur(baies, m), pied, haut, panneaux)
                 if k == dernier && m.c.pignon { panneaux = revetir_pignon(mut out, t, m.c, m.no, panneaux) }
             }
         }
