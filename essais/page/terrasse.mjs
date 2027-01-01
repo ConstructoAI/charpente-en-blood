@@ -33,7 +33,7 @@ const corps=()=>p.evaluate(()=>[...document.querySelectorAll("#q-corps tr")].map
 await T('#s-t [data-x="1"]');await T('#lettres [data-ter="0"]');await T("#t-retirer");const c0=await corps(),a0=await achat();await mur("A");await T('#ajouts [data-t="terrasse"]');await p.waitForTimeout(200);
 {const c=(await corps()).split("\n"),i=c.findIndex(l=>/^Terrasse T1/.test(l)),t=c.slice(i+1),r=n=>t.find(l=>l.startsWith(n))?.split("|").slice(1,3).join(" "),a=await achat();
  verifier("quantités comptées à la main",r("Platelage")==="21 256"&&r("Lambourde et solives")==="11 109"&&r("Plis des poutres")==="2 24"&&r("Pieux vissés")==="3 ",[r("Platelage"),r("Lambourde et solives"),r("Plis des poutres"),r("Pieux vissés")].join(" ; "));
- verifier("à commander",/2 × 10 × 12 pi\|2\|3/.test(a)&&/Étrier à solive 2 × 8\|10\|10/.test(a)&&/Pieu vissé\|3\|3/.test(a));
+ verifier("à commander",/2 × 10 × 12 pi traité\|2\|3/.test(a)&&/Étrier à solive 2 × 8\|10\|10/.test(a)&&/Pieu vissé\|3\|3/.test(a));
  const sansT=a.split("\n"),d=sansT.findIndex(l=>l.startsWith("Terrasse T1")),f=sansT.findIndex((l,i)=>i>d&&!l.includes("|"));verifier("le reste de la commande ne bouge pas",[...sansT.slice(0,d),...sansT.slice(f)].join("\n")===a0);
  verifier("le reste des quantités ne bouge pas",c.filter((_,j)=>j<i||j>i+c.slice(i).findIndex(l=>l.startsWith("Total"))).join("\n")===c0);}
 // Glisser la terrasse le long de son mur : au doigt après un bref appui, à la souris tout de suite. Elle s'arrête au coin, et Annuler la ramène.
