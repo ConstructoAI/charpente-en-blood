@@ -1,5 +1,5 @@
 // Galeries, terrasses et balcons : ajouter, régler, annuler, déplacer le mur, envoyer par lien.
-import {ouvrir} from "./commun.mjs"; const verifier=(quoi,ok,...d)=>console.log(ok?"juste ":"ERREUR",quoi,...d);
+import {ouvrir} from "./commun.mjs"; import fs from "node:fs"; const verifier=(quoi,ok,...d)=>console.log(ok?"juste ":"ERREUR",quoi,...d);
 for(const[w,h,port]of[[390,844,8410],[1280,860,8411]]){console.log("==",w);
 const{p,cote,touches,fin}=await ouvrir({w,h,port,faux:false,avant:()=>{window.__envois=[];navigator.share=d=>{window.__envois.push({...d});return Promise.resolve()};navigator.canShare=()=>true}}),
  T=async s=>{const l=typeof s==="string"?p.locator(s).first():s;await(w<900?l.tap():l.click());await p.waitForTimeout(150)},
@@ -36,6 +36,14 @@ await T('#s-t [data-x="1"]');await T('#lettres [data-ter="0"]');await T("#t-reti
  verifier("à commander",/2 × 10 × 12 pi\|2\|3/.test(a)&&/Étrier à solive 2 × 8\|10\|10/.test(a)&&/Pieu vissé\|3\|3/.test(a));
  const sansT=a.split("\n"),d=sansT.findIndex(l=>l.startsWith("Terrasse T1")),f=sansT.findIndex((l,i)=>i>d&&!l.includes("|"));verifier("le reste de la commande ne bouge pas",[...sansT.slice(0,d),...sansT.slice(f)].join("\n")===a0);
  verifier("le reste des quantités ne bouge pas",c.filter((_,j)=>j<i||j>i+c.slice(i).findIndex(l=>l.startsWith("Total"))).join("\n")===c0);}
+// Les fiches et le classeur de la terrasse seule. Chaque appui : au ruban, des deux coins du mur, sur le même point.
+{await p.evaluate(()=>document.querySelector('#q-partie [data-x="terrasse"]').click());await p.waitForTimeout(200);const prendre=async(b,f)=>{const[d]=await Promise.all([p.waitForEvent("download",{timeout:20000}),p.evaluate(b=>document.querySelector(b).click(),b)]);await d.saveAs(f);return fs.readFileSync(f)};
+ const o=await prendre("#f-pdf",`terrasse-${w}.pdf`),x=await prendre("#c-excel",`terrasse-${w}.xlsx`),t=[...o.toString("latin1").matchAll(/<([0-9a-f]+)> Tj/g)].map(m=>Buffer.from(m[1],"hex").toString("latin1").replace(/\xa0/g," ")),
+  po=s=>{const m=/^(\d+)'-(?:(\d+)(?: (\d+)\/(\d+))?|(\d+)\/(\d+))"$/.exec(s);return m?m[1]*12+(+m[2]||0)+(m[3]?m[3]/m[4]:0)+(m[5]?m[5]/m[6]:0):NaN},
+  i=t.indexOf("N°".normalize())>=0?t.indexOf("N°"):t.indexOf("N\xb0"),R=[];for(let j=i;j<t.length&&R.length<3;j++)if(/^[123]$/.test(t[j])&&!Number.isNaN(po(t[j+1])))R.push(t.slice(j+1,j+5).map(po));
+ const L=(await plan()).forme.v[0]??480;verifier("trois appuis, au ruban depuis les deux coins",R.length===3&&R.every(([s,d,g,r])=>Math.abs(Math.hypot(s,d)-g)<.07&&Math.abs(Math.hypot(L-s,d)-r)<.07),JSON.stringify(R));
+ verifier("la fiche a ses titres",["Terrasse T1","Coupe d\x92équerre au mur","Liste de coupe","3 pieux vissés"].every(q=>t.some(s=>s.startsWith(q))));verifier("la commande de la terrasse",t.some(s=>s==="Commande, terrasse"));verifier("classeur",x.length>4000);
+ await p.evaluate(()=>document.querySelector('#q-partie [data-x="tout"]').click());await p.waitForTimeout(150)}
 // Un balcon à l'étage.
 await T('#b-n [data-x="2"]');if(await p.isVisible("#avis .fermer"))await T("#avis .fermer");await haut();await T('#n-plan [data-n="1"]');await mur("C");verifier("« + Balcon » à l'étage",(await p.textContent('#ajouts [data-t="terrasse"]'))==="+ Balcon");await T('#ajouts [data-t="terrasse"]');
 const B=(await ter(1))?.[0];verifier("balcon de 8 pi sur 5",B?.l===96&&B?.p===60&&/^Balcon T2/.test(await p.textContent("#m-titre")),await p.textContent("#m-titre"));
