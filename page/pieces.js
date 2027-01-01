@@ -53,7 +53,7 @@ function entre(x0,y0,x1,y1,L){let d=0,f=1;for(const[o,v,jeu]of L){const g=v[0]*(
 // ── Trouver les pièces ──
 // L'espace libre d'un niveau : le contour repoussé de l'épaisseur de ses murs, moins les murs intérieurs. Une poutre sur colonnes ne sépare rien ; une porte
 // ou une ouverture ne réunit pas deux pièces. On écarte d'abord la bande d'un pouce au pied des murs : ce qui reste d'un seul tenant est une pièce, même
-// quand deux murs ne se touchent pas tout à fait. La bande revient ensuite à la pièce qu'elle borde.
+// quand deux murs ne se touchent pas tout à fait. La bande revient ensuite à la pièce qu'elle borde ; au bout d'un mur libre, un bouchon l'empêche de filer chez la voisine.
 // Rend {aire: le dedans du contour, murs: les trapèzes pris par les murs, avec le rang `z` du leur, perdu: l'aire des fentes sans pièce, pieces}. Une
 // pièce : `t` ses trapèzes, `aire`, `faces`.
 // Une face : `z` le rang du mur intérieur, ou -1 pour le contour ; `i` le rang du côté du contour (sens antihoraire), ou la face du mur : 0 à droite de
@@ -64,13 +64,14 @@ function trouver(r,Z,ep){
   Z.forEach((z,k)=>{if(z.ok&&!z.poutre)P.push({p:z.coins,g:1,z:k})});const vrais=P.length;
   const gonfler=(x0,y0,u,l,a,b)=>{const q=(s,t)=>[x0+u[0]*s-u[1]*t,y0+u[1]*s+u[0]*t];P.push({p:[q(-d,a-d),q(l+d,a-d),q(l+d,b+d),q(-d,b+d)],g:2})};
   Z.forEach(z=>{if(z.ok&&!z.poutre)gonfler(z.x0,z.y0,z.u,z.L,-z.e/2,z.e/2)});
+  Z.forEach(z=>{if(z.ok&&!z.poutre)[[-JEU,0],[z.L,z.L+JEU]].forEach(([a,b],i)=>{if(!z.touche?.[i])P.push({p:[[a,-1],[b,-1],[b,1],[a,1]].map(([s,t])=>[z.x0+z.u[0]*s-z.u[1]*t*z.e/2,z.y0+z.u[1]*s+z.u[0]*t*z.e/2]),g:3})})});
   In.forEach((p,i)=>{const q=In[(i+1)%n],l=Math.hypot(q[0]-p[0],q[1]-p[1]);if(l>FIN)gonfler(p[0],p[1],[(q[0]-p[0])/l,(q[1]-p[1])/l],l,0,0)});
-  const{T,rangs,R,E,plates,en}=trancher(P,w=>w[0]<1?0:w[1]?3:w[2]?2:1,3);
+  const{T,rangs,R,E,plates,en}=trancher(P,w=>w[0]<1?0:w[1]?3:w[2]?w[3]?2.5:2:1,4);
   // Réunir ce qui se touche : d'abord le cœur des pièces, puis la bande, en commençant par les contacts les plus larges.
   T.forEach((t,i)=>{t.i=i});const pere=T.map((_,i)=>i),tete=i=>{while(pere[i]!==i)i=pere[i]=pere[pere[i]];return i},liens=[];
   rangs.forEach((L,j)=>{
     for(let i=0;i+1<L.length;i++){const a=L[i],b=L[i+1];if(a.c<3&&b.c<3&&Math.abs(a.b0-b.a0)<FIN&&Math.abs(a.b1-b.a1)<FIN)liens.push([Math.hypot(a.b1-a.b0,a.y1-a.y0),a.i,b.i])}
-    for(const a of L)if(a.c<3)for(const b of rangs[j+1]||[]){if(b.c>2)continue;const l=Math.min(a.b1,b.b0)-Math.max(a.a1,b.a0);if(l<=FIN)continue;if(a.c===1&&b.c===1)pere[tete(b.i)]=tete(a.i);else liens.push([l,a.i,b.i])}});
+    for(const a of L)if(a.c<3)for(const b of rangs[j+1]||[]){if(b.c===3)continue;const l=Math.min(a.b1,b.b0)-Math.max(a.a1,b.a0);if(l<=FIN)continue;if(a.c===1&&b.c===1)pere[tete(b.i)]=tete(a.i);else liens.push([l,a.i,b.i])}});
   // Un éclat de moins d'un quart de pied carré, dans un angle, n'est pas un cœur : il suit sa voisine.
   const coeur=T.map(()=>0);for(const t of T)if(t.c===1)coeur[tete(t.i)]+=aireT(t);coeur.forEach((a,i)=>{coeur[i]=a>36});
   for(const[,a,b]of liens.sort((a,b)=>b[0]-a[0])){const u=tete(a),v=tete(b);if(u===v||coeur[u]&&coeur[v])continue;pere[v]=u;coeur[u]||=coeur[v]}
@@ -84,7 +85,7 @@ function trouver(r,Z,ep){
   for(const e of E){if(e.o>=vrais)continue;const gauche=(e.g===0)===(e.s>0),v=gauche?'vg':'vd';for(let j=0;j<rangs.length;j++){if(R[j]<e.y||R[j+1]>e.Y)continue;const x0=en(e,R[j]),x1=en(e,R[j+1]);
     for(const t of rangs[j])if(t.c<3&&!t[v]&&(gauche?Math.abs(t.a0-x0)<FIN&&Math.abs(t.a1-x1)<FIN:Math.abs(t.b0-x0)<FIN&&Math.abs(t.b1-x1)<FIN)){t[v]=1;montrer(e,[x0,R[j]],[x1,R[j+1]],t);break}}}
   for(const e of plates){if(e.o>=vrais)continue;const j=R.indexOf(e.y),haut=(e.g===0)===(e.b>e.a),lo=Math.min(e.a,e.b),hi=Math.max(e.a,e.b),v=haut?'vb':'vh';
-    for(const t of(haut?rangs[j]:rangs[j-1])||[]){if(t.c>2)continue;let a=Math.max(lo,haut?t.a0:t.a1);const b=Math.min(hi,haut?t.b0:t.b1),vu=t[v]||[];
+    for(const t of(haut?rangs[j]:rangs[j-1])||[]){if(t.c===3)continue;let a=Math.max(lo,haut?t.a0:t.a1);const b=Math.min(hi,haut?t.b0:t.b1),vu=t[v]||[];
       for(const[c,d]of[...vu,[b,b]].sort((p,q)=>p[0]-q[0])){const f=Math.min(b,c);if(f-a>FIN)montrer(e,[a,e.y],[f,e.y],t);a=Math.max(a,d)}
       if(b>lo)t[v]=[...vu,[Math.max(lo,haut?t.a0:t.a1),b]]}}
   const biais=(k,i)=>{if(k<0||!(i%2))return false;const z=Z[k],t=z.touche?.[i===1?1:0];if(!t||t.cloison!=null&&Z[t.cloison].poutre)return false;const v=[t.q[0]-t.p[0],t.q[1]-t.p[1]];return Math.abs(v[0]*z.u[0]+v[1]*z.u[1])>1e-4*Math.hypot(...v)};
@@ -188,15 +189,22 @@ const vus=(P,z,i)=>P.pieces.flatMap(p=>p.faces.filter(f=>f.z===z&&f.i===i&&!f.ca
 function bouts(V,L,f,deb=0,fin=L){const r=[];V.forEach((v,i)=>{if(!f(v.p))return;if(i&&f(V[i-1].p)){const q=r[r.length-1];q.a=q.a0=v.a}else r.push({de:i?v.de:0,a:v.a,d0:i?v.de:deb,a0:v.a});if(i===V.length-1){const q=r[r.length-1];q.a=L;q.a0=fin}});return r}
 // Un côté du contour : son début, son sens, sa longueur, l'épaisseur de son mur, et où tombent ses coins du dedans.
 function cote(C,In,i){const n=C.length,p=C[i],q=C[(i+1)%n],l=Math.hypot(q[0]-p[0],q[1]-p[1])||1,u=[(q[0]-p[0])/l,(q[1]-p[1])/l],s=v=>(v[0]-p[0])*u[0]+(v[1]-p[1])*u[1];return{p,u,l,e:(In[i][1]-p[1])*u[0]-(In[i][0]-p[0])*u[1],deb:s(In[i]),fin:s(In[(i+1)%n])}}
-// Les bouts d'un mur intérieur qui ont une de ces pièces d'un côté, et pas de l'autre.
-function separer(P,k,L,f){const A=[0,2].map(c=>bouts(vus(P,k,c),L,f)),B=[...new Set([0,L,...A.flat().flatMap(q=>[q.de,q.a])])].sort((a,b)=>a-b),dans=(q,x)=>q.some(o=>x>o.de&&x<o.a),r=[];
-  for(let i=0;i+1<B.length;i++){const m=(B[i]+B[i+1])/2;if(B[i+1]-B[i]>FIN&&dans(A[0],m)!==dans(A[1],m)){const t=r[r.length-1];if(t?.a===B[i])t.a=B[i+1];else r.push({de:B[i],a:B[i+1]})}}return r}
+// Une face toute cachée par un mur qui s'y adosse montre ce qui vient après lui, à un pied au plus. `o` : son début ; `u`, son sens ; `v`, où elle regarde.
+function derriere(P,o,u,v,L){const r=[],n=Math.ceil(L/6)||1;for(let i=0;i<n;i++){const s=(i+.5)*L/n;let p=null;for(let d=.25;d<12&&!p;d+=.75)p=en(P.pieces,[o[0]+u[0]*s+v[0]*d,o[1]+u[1]*s+v[1]*d]);
+  if(p){const t=r[r.length-1];if(t?.p===p)t.a=(i+1)*L/n;else r.push({de:i*L/n,a:(i+1)*L/n,p})}}return r}
+const faceMur=(P,z,k,c)=>{const V=vus(P,k,c),g=c?1:-1,v=[-z.u[1]*g,z.u[0]*g];return V.length?V:derriere(P,[z.x0+v[0]*z.e/2,z.y0+v[1]*z.e/2],z.u,v,z.L)},
+ faceCote=(P,C,i)=>{const V=vus(P,-1,i);if(V.length)return V;const{p,u,l,e}=cote(C,P.In,i),v=[-u[1],u[0]];return derriere(P,[p[0]+v[0]*e,p[1]+v[1]*e],u,v,l)};
+// Les bouts d'un mur intérieur qui ont une de ces pièces d'un côté, et une autre de l'autre. De deux murs adossés, seul compte celui qui borde la pièce ; adossé au
+// contour, un mur ne sépare rien.
+function separer(P,z,k,f){const L=z.L,V=[0,2].map(c=>faceMur(P,z,k,c)),A=V.map(v=>bouts(v,L,f)),B=[...new Set([0,L,...A.flat().flatMap(q=>[q.de,q.a])])].sort((a,b)=>a-b),dans=(q,x)=>q.some(o=>x>o.de&&x<o.a),r=[];
+  for(let i=0;i+1<B.length;i++){const m=(B[i]+B[i+1])/2,d=dans(A[0],m);if(B[i+1]-B[i]<=FIN||d===dans(A[1],m)||!V[+d].length||!vus(P,k,d?0:2).length)continue;
+    const t=r[r.length-1];if(t?.a===B[i])t.a=B[i+1];else r.push({de:B[i],a:B[i+1]})}return r}
 // Ce que ces pièces occupent, en trapèzes. `dedans` : elles, et les murs intérieurs qui ne bordent qu'elles ; `tout` : avec l'épaisseur des murs du contour.
 function zone(P,N,f){
   const C=contourDe(N);if(!P.pieces.some(f))return{dedans:[],tout:[]};if(P.pieces.every(f))return{dedans:morceaux(P.In),tout:morceaux(C)};
   const seuls=N.Z.map((_,k)=>{const q=P.pieces.filter(p=>p.faces.some(v=>v.z===k));return q.length>0&&q.every(f)}),dedans=[...P.pieces.filter(f).flatMap(p=>p.t),...P.murs.filter(t=>seuls[t.z])],bandes=[];
   C.forEach((_,i)=>{const{p,u,l,e,deb,fin}=cote(C,P.In,i),m=(s,t)=>[p[0]+u[0]*s-u[1]*t,p[1]+u[1]*s+u[0]*t];
-    if(e>FIN)for(const b of bouts(vus(P,-1,i),l,f,deb,fin))bandes.push(...morceaux([m(b.de,0),m(b.a,0),m(b.a0,e),m(b.d0,e)]))});
+    if(e>FIN)for(const b of bouts(faceCote(P,C,i),l,f,deb,fin))bandes.push(...morceaux([m(b.de,0),m(b.a,0),m(b.a0,e),m(b.d0,e)]))});
   return{dedans,tout:[...dedans,...bandes]}}
 // Ce qu'un pourtour a de longueur au-dessus de ces trapèzes, suivi un pouce en dedans. Un côté existant n'a pas de rive.
 function rives(N,T){const C=contourDe(N);return C.reduce((s,p,i)=>{if(nu(N,i))return s;const q=C[(i+1)%C.length],l=Math.hypot(q[0]-p[0],q[1]-p[1])||1,u=[(q[0]-p[0])/l,(q[1]-p[1])/l],a=[p[0]-u[1],p[1]+u[0]],L=[];
@@ -217,13 +225,13 @@ function froidure({N,P,h,ep=5.5,toits=[],vides=[],ss,sous,bas}){
   const g=p=>froide(p)&&!!p.garage,C=contourDe(N),F=zone(P,N,froide),G=zone(P,N,g),somme=(T,q)=>commun(T,q)/144,
     r={murs:0,vides:0,long:0,dedans:0,comble:0,dalle:0,seche:0,dehors:0,cloisons:{4:0,6:0},separe:0,gypse:{murs:0,cloisons:0,plafond:0,long:0,faces:0,comble:0}},y=r.gypse;
   if(!F.tout.length)return r;
-  C.forEach((_,i)=>{if(nu(N,i))return;const{deb,fin}=cote(C,P.In,i),L=N.long(i),V=vus(P,-1,i);
+  C.forEach((_,i)=>{if(nu(N,i))return;const{deb,fin}=cote(C,P.In,i),L=N.long(i),V=faceCote(P,C,i);
     for(const b of bouts(V,L,froide,deb,fin)){r.murs+=aireMur(N,h,-1,i,b.de,b.a)/144;r.vides+=percees(N,-1,i,b.de,b.a).s/144;r.long+=(b.a-b.de)/12;r.dedans+=(b.a0-b.d0)/12}
     for(const b of bouts(V,L,g,deb,fin)){y.murs+=(aireMur(N,h,-1,i,b.de,b.a)+((b.a0-b.d0)-(b.a-b.de))*h-percees(N,-1,i,b.de,b.a).s)/144;y.long+=(b.a0-b.d0)/12}});
   N.Z.forEach((z,k)=>{if(!z.ok||z.poutre)return;
     // Un mur déjà dit isolé est compté en entier ailleurs, sauf au sous-sol.
-    if(!z.src?.iso||ss)for(const b of separer(P,k,z.L,froide)){r.cloisons[z.e===3.5?4:6]+=(aireMur(N,h,k,0,b.de,b.a)-percees(N,k,0,b.de,b.a).s)/144;r.separe+=(b.a-b.de)/12}
-    for(const c of[0,2])for(const b of bouts(vus(P,k,c),z.L,g)){y.cloisons+=(aireMur(N,h,k,0,b.de,b.a)-percees(N,k,0,b.de,b.a).s)/144;y.faces+=(b.a-b.de)/12}});
+    if(!z.src?.iso||ss)for(const b of separer(P,z,k,froide)){r.cloisons[z.e===3.5?4:6]+=(aireMur(N,h,k,0,b.de,b.a)-percees(N,k,0,b.de,b.a).s)/144;r.separe+=(b.a-b.de)/12}
+    for(const c of[0,2])for(const b of bouts(faceMur(P,z,k,c),z.L,g)){y.cloisons+=(aireMur(N,h,k,0,b.de,b.a)-percees(N,k,0,b.de,b.a).s)/144;y.faces+=(b.a-b.de)/12}});
   for(const T of toits){const q=morceaux(D.decaler(T.pts,T.sortes.map(s=>s===2?0:ep))),a=aireDe(q)/144;if(a>0){r.comble+=T.plafond*somme(F.dedans,q)/a;y.comble+=T.plafond*somme(G.dedans,q)/a}}
   const S=ss?F.dedans:F.tout,Sg=ss?G.dedans:G.tout,cave=sous?autour(sous):[];r.dalle=aireDe(S)/144-somme(S,cave);r.seche=r.dalle-(aireDe(Sg)/144-somme(Sg,cave));
   if(bas)r.dehors=aireDe(F.tout)/144-somme(F.tout,autour(bas));
