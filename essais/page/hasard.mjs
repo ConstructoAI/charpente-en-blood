@@ -1,4 +1,5 @@
-// Des maisons tirées au hasard, chargées l'une après l'autre : ni erreur, ni nombre absurde, à l'écran, dans les fiches PDF, dans le DXF et dans l'Excel.
+// Des maisons tirées au hasard, chargées l'une après l'autre : ni erreur, ni nombre absurde, à l'écran, dans les fiches PDF, le plan des panneaux, le DXF
+// et l'Excel.
 //   node essais/page/hasard.mjs [première graine] [combien]     une graine redonne toujours la même maison
 import { ouvrir } from "./commun.mjs";
 const de = +(process.argv[2] ?? 1), combien = +(process.argv[3] ?? 12);
@@ -73,7 +74,7 @@ const attendre = async (id, motif) => {
 };
 const textes = b => [...b.toString("latin1").matchAll(/<([0-9a-f]+)> Tj/g)].map(m => Buffer.from(m[1], "hex").toString("latin1")).join("\n");
 let faux = 0;
-const bilan = { fautes: 0, pages: 0, coupes: 0, points: 0, terrasses: 0 };
+const bilan = { fautes: 0, pages: 0, panneaux: 0, coupes: 0, points: 0, terrasses: 0 };
 for (let g = de; g < de + combien; g++) {
   const q = plan(g), dits = [];
   erreurs.length = 0;
@@ -94,6 +95,15 @@ const faute = await p.evaluate(() => document.querySelector('#s-quantites').hidd
       if (SALE.test(t)) { const i = t.search(SALE); dits.push("PDF : " + t.slice(Math.max(0, i - 90), i + 30).replace(/\s+/g, " ")) }
       if (/NaN|undefined|Infinity/.test(brut)) { const i = brut.search(/NaN|undefined|Infinity/); dits.push("PDF, tracé : " + brut.slice(Math.max(0, i - 60), i + 20).replace(/\s+/g, " ")) }
     }
+    // Le plan des panneaux suit la commande sur toutes ces maisons : s'il ne sort pas, c'est qu'il n'y a rien à découper.
+    await p.evaluate(() => { window.__fichiers.length = 0; document.querySelector("#c-etat").textContent = ""; document.querySelector("#c-panneaux").click() });
+    await p.waitForFunction(() => window.__fichiers.length || /panneau/.test(document.querySelector("#c-etat").textContent), null, { timeout: 15000 });
+    const pan = await p.evaluate(() => window.__fichiers[0]?.b || null);
+    if (!pan) { const t = await p.textContent("#c-etat"); if (!/aucun panneau/.test(t)) dits.push("panneaux : " + t) } else {
+      const brut = Buffer.from(pan, "base64"), t = textes(brut), l = brut.toString("latin1"); bilan.panneaux += l.split("/Type /Page /Parent").length - 1;
+      if (SALE.test(t)) { const i = t.search(SALE); dits.push("panneaux : " + t.slice(Math.max(0, i - 90), i + 30).replace(/\s+/g, " ")) }
+      if (/NaN|undefined|Infinity/.test(l)) { const i = l.search(/NaN|undefined|Infinity/); dits.push("panneaux, tracé : " + l.slice(Math.max(0, i - 60), i + 20).replace(/\s+/g, " ")) }
+    }
     const dxf = await attendre("#c-dxf", "dxf");
     if (dxf && !dxf.t) dits.push("pas de DXF"); else if (dxf && SALE.test(dxf.t.toString("latin1"))) { const t = dxf.t.toString("latin1"), i = t.search(SALE); dits.push("DXF : " + t.slice(Math.max(0, i - 90), i + 20).replace(/\s+/g, " ")) }
     const xl = await attendre("#c-excel", "xlsx");
@@ -102,6 +112,6 @@ const faute = await p.evaluate(() => document.querySelector('#s-quantites').hidd
   for (const e of new Set(erreurs)) dits.push("erreur : " + e);
   if (dits.length) { faux++; console.log(`ERREUR graine ${g} : ` + dits.join("\n    ")) }
 }
-console.log(`${combien} maisons, ${faux} à voir, ${bilan.fautes} qui ne ferment pas et le disent ; ${bilan.points} points de conformité, ${bilan.pages} pages, ${bilan.coupes} coupes, ${bilan.terrasses} terrasses et balcons`);
+console.log(`${combien} maisons, ${faux} à voir, ${bilan.fautes} qui ne ferment pas et le disent ; ${bilan.points} points de conformité, ${bilan.pages} pages de fiches et ${bilan.panneaux} de panneaux, ${bilan.coupes} coupes, ${bilan.terrasses} terrasses et balcons`);
 await fin();
 process.exit(faux ? 1 : 0);
