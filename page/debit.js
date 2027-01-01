@@ -1,5 +1,5 @@
-// Le plan de coupe : dans quelle planche du commerce se coupe chaque pièce. Le moteur fait ce partage pour compter la commande (`debiter`, dans
-// metre.blood), mais n'en rend que les nombres. On le refait ici pièce par pièce, en nombres de 32 bits comme lui ; la page compare ensuite les deux.
+// Le plan de coupe : dans quelle planche du commerce se coupe chaque pièce. Le moteur fait déjà ce partage pour compter la commande, mais n'en rend que les
+// nombres. On le refait ici pièce par pièce, en nombres de 32 bits comme lui ; la page compare ensuite les deux.
 (function(racine){
 'use strict';
 const r=Math.fround,TRAIT=r(.125),JEU=r(.001),PLEIN=192,FORMATS=[96,120,144,168,192];
@@ -42,6 +42,8 @@ const enMots=(q,D)=>enSuite(q).map(o=>(o.n>1?`${o.n} × `:'')+enPieds(o.l,D)).jo
 // Ce qu'il faut savoir avant de couper : le compte, qui est celui de la commande, puis comment lire les rangées.
 const phrases=(C,dessin=true)=>[`${nombre(C.planches)} planche${s_(C.planches)} pour ${nombre(C.pieces)} pièce${s_(C.pieces)}`+(C.formules?', sans aucune perte. Les formules de métré comptent autrement : leurs quantités ne se comparent pas à celles-ci.':C.perte?` : c’est le compte net de la commande. Les planches qu’elle ajoute pour la perte de ${C.perte} % restent en réserve.`:' : c’est le compte de la commande, qui n’ajoute aucune perte.'),
   `Couper de gauche à droite, trait de scie de 1/8 po. ${dessin?'En hachuré, la chute':'La chute'} : ${nombre(C.chute)} % du bois, traits compris.`+(C.murs?` ${dessin?'Sous une pièce, son nom et son mur':'À côté, le nom des pièces et leur mur'}${C.usine?', ou sa section':''} : une lettre au contour, un numéro à l’intérieur, et le nombre de pièces entre parenthèses.`:'')+(C.murs&&C.usine?' « Haut » : le rang du haut de la sablière, à poser au chantier.':'')];
+// Le bois que la commande compte autrement : il ne faut pas le chercher ici.
+const absents=({hors:L})=>L.length?`Comptés à part dans la commande, et absents de ce plan : ${L.length>1?L.slice(0,-1).join(', ')+' et ':''}${L.at(-1)}.`:'';
 function dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ROUGE,Pdf,D}){
   const C=d.decoupe,titre='Plan de coupe'+(C.partie?', '+C.partie:''),sous=d.sousCommande,long=l=>enPieds(l,D),BAS=742;
   let y=entete(d,p,titre,sous)+2;const suite=()=>{y=entete(d,p,titre+' (suite)',sous)},ecrire=(t,o)=>{for(const l of couper(t,W,o.t,o.g)){if(y>BAS)suite();p.texte(M,y,l,o);y+=o.t*1.35}};
@@ -67,8 +69,8 @@ function dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ROUGE,Pdf,D}){
       p.rect(L_-11,y+2,10.5,10.5,{e:.7});y+=pas}}
   y+=12;
   for(const q of C.longues)ecrire(`Hors de ce plan, à confirmer : ${q.titre}, ${q.n} pièce${s_(q.n)} de ${q.bois} de plus de 16 pi (${q.l.map(l=>D.pieds(l)).join(' ; ')}).`,{t:9.5,g:true,c:ROUGE});
-  if(C.hors.length)ecrire(`Comptés à part dans la commande, et absents de ce plan : ${C.hors.join(', ')}.`,{t:8.5,c:GRIS})}
+  ecrire(absents(C),{t:8.5,c:GRIS})}
 
-const api={TRAIT,FORMATS,debiter,compter,resteDe,regrouper,origines,enMots,enNoms,phrases,dessiner};
+const api={TRAIT,FORMATS,debiter,compter,resteDe,regrouper,origines,enMots,enNoms,phrases,absents,dessiner};
 if(typeof module!=='undefined')module.exports=api;else racine.Debit=api;
 })(typeof window!=='undefined'?window:globalThis);

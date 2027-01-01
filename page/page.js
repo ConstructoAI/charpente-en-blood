@@ -2180,6 +2180,8 @@ function parArticle(quoi=partie()){
 // ── Plan de coupe ── Dans quelle planche se coupe chaque pièce. Il lit les plages que `commande` vient de compter, refait le même partage pièce par
 // pièce, et le compare à celui du module. Au moindre écart, pas de plan : rend `{sur: false}`, et la page renvoie à la liste de coupe de chaque mur.
 const A_COUPER={12:'Chevron',13:'Arêtier',14:'Noue',15:'Faîtière',20:'Lisse d’assise',23:'Limon',24:'Marche',27:'Cadre du palier',30:'Traverse de rive',31:'Chevron de rive',44:'Bloc'};
+// Le bois que la commande compte autrement qu'à la planche, tel qu'elle le nomme. Le plan de coupe dit qu'il n'y est pas.
+const AILLEURS=[[/ précoupé,/,'les poteaux précoupés'],[/, poteaux de /,'les poteaux ordinaires (un par planche)'],[/^Linteau composite/,'les linteaux composites'],[/^Poutrelle /,'les poutrelles'],[/^Solive de rive/,'les solives de rive du plancher'],[/^Chevêtre/,'les chevêtres'],[/^Cale 2/,'les cales sous les cloisons'],[/^Lambourde contre/,'la lambourde contre le bâtiment existant'],[/^Marches de /,'les marches plus profondes qu’un 2 × 12'],[/^Contremarche/,'les contremarches'],[/^2 × 4 continu/,'le 2 × 4 continu sous les fermes de noue'],[/^Fourrures 1/,'les fourrures 1 × 3']];
 // Le mur, ou la section, de chaque pièce d'un mur monté en usine, dans l'ordre du module. Le rang du haut et le pignon se posent au chantier.
 function sectionsDesPieces(K){const r=new Map();for(const k of K)for(const M of bati.niv[k].tous){const S=sectionsDe(M,k);if(!S)continue;const Q=elevation(M.i,k),H=Sections.dessus(Q),G=Sections.pignon(Q,H);
   r.set(256*k+M.i,Q.map(q=>H.has(q)?M.nom+' haut':G.has(q)?M.nom+' pignon':(S.sections.find(s=>(q[1]+q[2])/2<s.a)||S.sections.at(-1))?.nom||M.nom))}return r}
@@ -2205,11 +2207,12 @@ function planDeCoupe(quoi=partie()){
     titre=q===1?'toit':q===3?`escalier du ${NIVEAU[k]} au ${NIVEAU[dessus(k)]}`:[q===0?murs:q===4?propres+(dedans?', '+murs:''):q===2?'lisse d’assise':'blocs debout du plancher',plusieurs()&&NIVEAU[k]].filter(Boolean).join(', ');
    return{ordre_:(k==null?99:ordre().indexOf(k))*10+[dedans?4:2,0,0,6,dedans?5:3,1][q],m,bois:`2 × ${m}`,titre}}))return{sur:false}}
  const groupes=[...parts.values()].sort((a,b)=>a.ordre_-b.ordre_||a.m-b.m).map(g=>({...g,rangs:Debit.regrouper(g.planches),planches:g.planches.filter(p=>p.format).length})).filter(g=>g.planches),
-  P=[...parts.values()].flatMap(g=>g.planches).filter(p=>p.format),achete=P.reduce((s,p)=>s+p.format,0),net=P.reduce((s,p)=>s+p.coupes.reduce((t,c)=>t+c.l,0),0),murs=quoi.K.filter(k=>bati.niv[k].tous.some(M=>M.i!=null&&!M.existant&&!M.z?.poutre&&(k!==SS||M.z)));
+  P=[...parts.values()].flatMap(g=>g.planches).filter(p=>p.format),achete=P.reduce((s,p)=>s+p.format,0),net=P.reduce((s,p)=>s+p.coupes.reduce((t,c)=>t+c.l,0),0),PO=poutresDe(quoi.K);
  return{sur:true,partie:quoi.nom,groupes,longues,planches:P.length,pieces:groupes.reduce((s,g)=>s+g.pieces,0),chute:achete?(1-net/achete)*100:0,perte:etat.perte.bois,formules:!!parFormules(),usine:lieux.size>0,murs:groupes.some(g=>g.rangs.some(r=>r.coupes.some(c=>c.pieces.some(p=>p.ou)))),
-  hors:[murs.some(precoupe)?'les poteaux précoupés':'',murs.some(k=>!precoupe(k))?'les poteaux ordinaires, un par planche':'',poutresDe(quoi.K).length?'les plis des poutres':'',achats.some(l=>/^2 × 4 continu/.test(l.nom))?'le 2 × 4 continu sous les fermes de noue':''].filter(Boolean)}}
-// Les autres plans de coupe du même document, après celui du bois : des fonctions `(d, p, outils)`, une par matériau, comme les attend `Fiches.decoupe`.
-const apresLeBois=()=>[];
+  hors:[...(PO.length?['les plis des poutres']:[]),...(PO.some(({z})=>z.pt.c)?['les colonnes de bois']:[]),...AILLEURS.filter(([nom])=>achats.some(l=>nom.test(l.nom))).map(([,t])=>t)]}}
+// Les autres plans de coupe du même document, après celui du bois. `feuilles` : des fonctions `(d, p, outils)`, une par matériau, comme les attend
+// `Fiches.decoupe`. `mot` : ce qu'il faut dire d'un plan qui manque, parce qu'il ne suit pas la commande.
+const apresLeBois=()=>({feuilles:[],mot:''});
 // Ce que disent les fiches et le classeur quand le plan de coupe ne suit pas la commande.
 const sansPlan=plan=>!plan||plan.sur?'':'Le plan de coupe du bois ne suit pas la commande : il n’y est pas. ';
 // Les mesures du plan que demandent les formules, en pieds et en pieds carrés. Elles portent sur tout le bâtiment.
@@ -2369,12 +2372,12 @@ $('f-envoyer').onclick=()=>{const f=envoyable();if(f)navigator.share({files:[f],
 const nomFichier=(quoi,d,ext)=>propre(({commande:'Commande',decoupe:'Plan de coupe',etiquettes:'Étiquettes des sections',conformite:'Conformité'}[quoi]||'Fiches de chantier')+' - '+[d.nom,quoi==='commande'?d.partie:partie().nom].filter(Boolean).join(' - '))+'.'+ext;
 let enCours=false;
 async function pdf(quoi){if(enCours)return;enCours=true;
- try{let images=null,decoupe=null;const suite=quoi==='decoupe'?apresLeBois():[];if(quoi==='decoupe'||quoi==='chantier')decoupe=planDeCoupe();
+ try{let images=null,decoupe=null;const{feuilles:suite,mot:manque}=quoi==='decoupe'?apresLeBois():{feuilles:[],mot:''};if(quoi==='decoupe'||quoi==='chantier')decoupe=planDeCoupe();
   if(quoi==='decoupe'&&!decoupe.sur&&!suite.length)return dit('Le plan de coupe ne donne pas les mêmes planches que la commande : il ne s’imprime pas. Servez-vous de la liste de coupe de chaque mur.');
-  if(quoi==='decoupe'&&decoupe.sur&&!decoupe.planches&&!decoupe.longues.length&&!suite.length)return dit('Rien à couper dans cette partie.');
+  if(quoi==='decoupe'&&decoupe.sur&&!decoupe.planches&&!decoupe.longues.length&&!suite.length)return dit(manque+'Rien à couper dans cette partie.');
   if(quoi==='chantier'&&entreprise().images!=='0'&&equipe.length){dit('Les images 3D se préparent…');images=await photos()}
   // Dans les fiches, ce qui arrive au plan de coupe se dit : absent s'il ne suit pas la commande, à part s'il est trop long.
-  const d={...donnees(),images,decoupe,suite},n=quoi==='chantier'?Fiches.feuillesDeCoupe(d):0,mot=sansPlan(decoupe)+(n&&!Fiches.avecCoupe(d)?`Le plan de coupe, de ${n} feuilles, s’imprime à part. `:'');
+  const d={...donnees(),images,decoupe,suite},n=quoi==='chantier'?Fiches.feuillesDeCoupe(d):0,mot=sansPlan(decoupe)+manque+(n&&!Fiches.avecCoupe(d)?`Le plan de coupe, de ${n} feuilles, s’imprime à part. `:'');
   livrer(nomFichier(quoi,d,'pdf'),Fiches[quoi](d),mot+'Le fichier PDF')}finally{enCours=false}}
 $('c-pdf').onclick=()=>pdf('commande');$('c-decoupe').onclick=()=>pdf('decoupe');$('f-pdf').onclick=()=>pdf('chantier');$('b-etiquettes').onclick=()=>pdf('etiquettes');$('n-pdf').onclick=()=>pdf('conformite');
 // ── Images ── Une image à part, pour un document : la maison vue du dehors, à la taille voulue. Rend un canevas, ou rien si elle tarde trop.
@@ -2414,7 +2417,7 @@ function classeur(plan){
 function feuilleDecoupe(C,haut,T){const A=[...haut('Plan de coupe'+(C.partie?', '+C.partie:'')),...(C.planches?Debit.phrases(C,false).map(t=>[T(t,10)]):[]),[]],fige=A.push([['Bois',2],['Partie',2],['Planches',11],['Longueur',2],['Coupes, de gauche à droite',2],['Pièces',2],['Chute, po',11]].map(c=>T(...c)));
  for(const g of C.groupes)for(const r of g.rangs)A.push([g.bois,g.titre,T(r.n,8),`${r.format/12} pi`,Debit.enMots(r,D),Debit.enNoms(r),Math.round(r.reste*16)/16]);
  for(const q of C.longues)A.push([q.bois,q.titre,T(q.n,8),T('à confirmer',7),q.l.map(l=>D.pieds(l)).join(' ; '),T(`Pièce${q.n>1?'s':''} de plus de 16 pi, hors de ce plan`,7)]);
- if(C.planches)A.push([T('Total',3),T('',3),T(C.planches,8)]);if(C.hors.length)A.push([],[T(`Comptés à part dans la commande, et absents de ce plan : ${C.hors.join(', ')}.`,10)]);
+ if(C.planches)A.push([T('Total',3),T('',3),T(C.planches,8)]);if(C.hors.length)A.push([],[T(Debit.absents(C),10)]);
  return{nom:'Plan de coupe',largeurs:[12,34,11,11,44,60,11],fige,lignes:A}}
 // La feuille « Par pièce » : une ligne par pièce, un total par niveau, et comment c'est mesuré.
 function feuilleSections(d,haut,T){const A=[...haut('Sections de murs'),[T('Poids approximatif, panneaux compris, sans portes ni fenêtres. Le rang du haut de la sablière se pose au chantier.',10)],...d.niveaux.filter(N=>N.sections?.pignon).map(N=>[T((N.titre?N.titre[0].toUpperCase()+N.titre.slice(1)+'. ':'')+N.sections.pignon.replace(/ : (chacun|il) a sa fiche/,''),10)]),[]],fige=A.push([['Niveau',2],['Section',2],['Longueur',2],['Hauteur',2],['Poids, lb',11],['Ouvertures',11],['Remarque',2]].map(c=>T(...c)));
