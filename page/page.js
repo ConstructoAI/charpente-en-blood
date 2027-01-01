@@ -1429,7 +1429,7 @@ function dossier({K,toit,tout,ter}=TOUTE()){
   poutres:poutresDe(K).map(o=>{const q=poutreSelon(o.k,o.z);return{nom:`Poutre ${o.z.k+1}${plusieurs()?` du ${NIVEAU[o.k]}`:''}`,dit:o.z.dit,libre:q.libre,max:q.max,article:tableauPoutre(q.n)}}),
   toit:toit&&bati.toits.length?{pentes:[...new Set(bati.toits.map(T=>T.pente))].sort((p,q)=>p-q),chevrons:bati.toits.filter(T=>T.sortes.includes(3)).map(jugerSeule),fermes:bati.dispo.length,plafond:plafond*144}:null,
   beton:SSk?{haut:b.beton,ep:b.ep,hors:b.hors,tour:bati.niv[SS].E.neuf,semelle:semelleMur()?.ep||4,choisie:semelleChoisie(),...Normes.beton({haut:b.beton,ep:b.ep,hors:b.hors}),max10:Normes.beton({haut:b.beton,ep:10,hors:b.hors}).max20}:null,
-  fondations:SSk||K.includes(0),dalle:SSk||sureau||moitie,filante:SSk?Normes.filante({...surSemelle(),ep:b.ep}):null,
+  fondations:SSk||K.includes(0)&&(!b.ss||partiel()),dalle:SSk||sureau||moitie,filante:SSk?Normes.filante({...surSemelle(),ep:b.ep}):null,
   boulons:[...(SSk?[SS]:[]),...(sureau?[0]:[])].reduce((s,k)=>{const N=bati.niv[k];return s+Normes.boulons(N.c.noms.filter(l=>!N.existants[l]).map(l=>N.r.L[N.r.cote.indexOf(l)]),b.n)},0)+(moitie?Normes.boulons(horsSS(),b.n):0),
   // Le bois couché sur le béton, et sa hauteur au-dessus du sol.
   lisses:[...(SSk?[{nom:'les murs de béton',l:long(plancherDe(0))(20),h:b.hors},{nom:'la dalle du sous-sol',l:long(dedansDe(SS))(1),h:0}]:[]),...(sureau||moitie?[{nom:'la dalle',l:sureau?long(contourDe(0),dedansDe(0))(1):horsSS().reduce((s,v)=>s+v,0),h:bati.infos[6]-sol}]:[])],
