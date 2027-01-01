@@ -53,6 +53,12 @@ function plan(graine) {
   if (t.oui(.25)) q.bat.murs = 3.5;
   // Des pièces nommées ou sans chauffage, tirées en dernier : les maisons des graines d’avant restent les mêmes.
   for (const N of q.niveaux) if (t.oui(.45)) N.pieces = Array.from({ length: t.n(1, 5) }, () => ({ p: [t.r(), t.r()], nom: t.un(["", "Chambre", "Chambre 2", "Cuisine", "Salle de bain", "Garage", "Atelier", "Salon & <b>bar</b>", "Rangement des outils d’hiver"]), froid: t.oui(.35) ? 1 : 0 }));
+  // Des terrasses et des balcons, tirés après tout le reste : sur n'importe quel mur, parfois hors de lui, dans un coin, ou l'un dans l'autre.
+  for (const N of q.niveaux) if (t.oui(.3)) N.terrasses = Array.from({ length: t.n(1, 2) }, () => {
+    const m = t.n(0, n - 1), T = { m, a: t.n(-4, Math.max(8, Math.floor(f.l0[m] / 12) - 8)) * 12, l: pi(t.n(4, 28)), p: pi(t.n(3, 18)) + t.un([0, 0, 3, 7.5]) }, choix = (c, q, L) => { if (t.oui(q)) T[c] = t.un(L) };
+    choix("bas", .25, [0, 1.5, 7, 14, 30]); choix("esc", .4, [0, 1, 2, 3]); choix("le", .15, [30, 36, 60]); choix("pe", .2, [0, 24, 96]); choix("g", .25, [0, 36, 42]); choix("s", .25, [5.5, 7.25, 9.25, 11.25]); choix("e", .2, [12, 16, 24]); choix("o", .15, [60, 72, 120]); choix("ap", .35, [0, 1]); choix("au", .3, [0, 1]);
+    return T;
+  });
   return q;
 }
 const SALE = /NaN|undefined|Infinity|\[object|\bnull\b/;
@@ -65,7 +71,7 @@ const attendre = async (id, motif) => {
 };
 const textes = b => [...b.toString("latin1").matchAll(/<([0-9a-f]+)> Tj/g)].map(m => Buffer.from(m[1], "hex").toString("latin1")).join("\n");
 let faux = 0;
-const bilan = { fautes: 0, pages: 0, coupes: 0 };
+const bilan = { fautes: 0, pages: 0, coupes: 0, terrasses: 0 };
 for (let g = de; g < de + combien; g++) {
   const q = plan(g), dits = [];
   erreurs.length = 0;
@@ -80,7 +86,7 @@ const faute = await p.evaluate(() => document.querySelector('#s-quantites').hidd
     if (faute) { bilan.fautes++; if (process.env.FAUTES) console.log(`graine ${g} : ${faute}`); if (!/réduisez|ne ferme|croisent|touchent/.test(faute)) dits.push("ni quantités ni raison : " + faute); throw 0 }
     const pdf = await attendre("#f-pdf", "pdf");
     if (!pdf?.t) dits.push("pas de PDF"); else {
-      const brut = pdf.t.toString("latin1"), t = textes(pdf.t); bilan.pages += brut.split("/Type /Page /Parent").length - 1; if (t.includes(Buffer.from("Coupe du b\u00e2timent", "latin1").toString("latin1"))) bilan.coupes++;
+      const brut = pdf.t.toString("latin1"), t = textes(pdf.t); bilan.pages += brut.split("/Type /Page /Parent").length - 1; if (t.includes(Buffer.from("Coupe du b\u00e2timent", "latin1").toString("latin1"))) bilan.coupes++; bilan.terrasses += (t.match(/^(Terrasse|Balcon) T\d$/gm) || []).length;
       if (SALE.test(t)) { const i = t.search(SALE); dits.push("PDF : " + t.slice(Math.max(0, i - 90), i + 30).replace(/\s+/g, " ")) }
       if (/NaN|undefined|Infinity/.test(brut)) { const i = brut.search(/NaN|undefined|Infinity/); dits.push("PDF, tracé : " + brut.slice(Math.max(0, i - 60), i + 20).replace(/\s+/g, " ")) }
     }
@@ -92,6 +98,6 @@ const faute = await p.evaluate(() => document.querySelector('#s-quantites').hidd
   for (const e of new Set(erreurs)) dits.push("erreur : " + e);
   if (dits.length) { faux++; console.log(`ERREUR graine ${g} : ` + dits.join("\n    ")) }
 }
-console.log(`${combien} maisons, ${faux} à voir, ${bilan.fautes} qui ne ferment pas et le disent ; ${bilan.pages} pages, ${bilan.coupes} coupes`);
+console.log(`${combien} maisons, ${faux} à voir, ${bilan.fautes} qui ne ferment pas et le disent ; ${bilan.pages} pages, ${bilan.coupes} coupes, ${bilan.terrasses} terrasses et balcons`);
 await fin();
 process.exit(faux ? 1 : 0);
