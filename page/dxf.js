@@ -3,7 +3,7 @@
 (function(racine){
 'use strict';
 // Le format ne connaît que l'alphabet de Windows : les lettres accentuées y sont, les signes de typographie se remplacent.
-const SIGNES={'’':"'",'‘':"'",'“':'"','”':'"','œ':'oe','Œ':'OE','–':'-','—':'-','…':'...','\u202f':' ','\u00a0':' '},net=t=>String(t).replace(/[’‘“”œŒ–—…\u202f\u00a0]/g,c=>SIGNES[c]).replace(/[\r\n\t]+/g,' ').replace(/[^\x20-\xff]/g,'?');
+const SIGNES={'’':"'",'‘':"'",'“':'"','”':'"','œ':'oe','Œ':'OE','–':'-','—':'-','−':'-','…':'...','\u202f':' ','\u00a0':' '},net=t=>String(t).replace(/[’‘“”œŒ–—−…\u202f\u00a0]/g,c=>SIGNES[c]).replace(/[\r\n\t]+/g,' ').replace(/[^\x20-\xff]/g,'?');
 // Un nom de calque : capitales, chiffres et traits d'union, sans accent, 31 signes au plus.
 const calque=t=>net(t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,31)||'0';
 const nb=v=>{const r=Math.round(v*1e4)/1e4;return Number.isInteger(r)?r+'.0':String(r)};

@@ -61,6 +61,12 @@ function plan(graine) {
     choix("bas", .25, [0, 1.5, 7, 14, 30]); choix("esc", .4, [0, 1, 2, 3]); choix("le", .15, [30, 36, 60]); choix("pe", .2, [0, 24, 96]); choix("g", .25, [0, 36, 42]); choix("s", .25, [5.5, 7.25, 9.25, 11.25]); choix("e", .2, [12, 16, 24]); choix("o", .15, [60, 72, 120]); choix("ap", .35, [0, 1]); choix("au", .3, [0, 1]);
     return T;
   });
+  // Une maison sur quatre a un garage attaché, sa dalle plus basse : un mur d'un bord à l'autre, et la pièce nommée. Tiré en dernier.
+  if (t.oui(.25)) {
+    const N = q.niveaux[0], x = t.un([.3, .36, .64, .7]), y = t.oui(.25);
+    N.cloisons = [...(N.cloisons || []), { f: y ? [0, x, 1, x] : [x, 0, x, 1], g: y ? 0 : 90, c: [1, 1], e: 5.5, p: t.n(0, 1), portes: t.oui(.7) ? [{ t: "battante", n: 34, l: 36.5, a: t.n(6, 60), o: t.n(0, 3) }] : [] }];
+    const m = x < .5 ? x / 2 : (1 + x) / 2; N.pieces = [...(N.pieces || []), { p: y ? [.5, m] : [m, .5], nom: "Garage", froid: t.n(0, 1) }]; q.bat.dg = t.un([18, 20, 24, 7.5, 36]);
+  }
   return q;
 }
 const SALE = /NaN|undefined|Infinity|\[object|\bnull\b/;
@@ -73,7 +79,7 @@ const attendre = async (id, motif) => {
 };
 const textes = b => [...b.toString("latin1").matchAll(/<([0-9a-f]+)> Tj/g)].map(m => Buffer.from(m[1], "hex").toString("latin1")).join("\n");
 let faux = 0;
-const bilan = { fautes: 0, pages: 0, coupes: 0, points: 0, terrasses: 0 };
+const bilan = { fautes: 0, pages: 0, coupes: 0, points: 0, terrasses: 0, garages: 0 };
 for (let g = de; g < de + combien; g++) {
   const q = plan(g), dits = [];
   erreurs.length = 0;
@@ -88,6 +94,7 @@ const faute = await p.evaluate(() => document.querySelector('#s-quantites').hidd
     if (faute) { bilan.fautes++; if (process.env.FAUTES) console.log(`graine ${g} : ${faute}`); if (!/réduisez|ne ferme|croisent|touchent/.test(faute)) dits.push("ni quantités ni raison : " + faute); throw 0 }
     // Chaque point de conformité dit son article, ou que les tableaux du Code s'arrêtent avant lui.
     const P = await p.$$eval("#code li", L => L.map(l => [l.querySelector("small")?.textContent || "", l.textContent])); bilan.points += P.length; for (const [a, t] of P) if (!/\d\.\d|tableau/.test(a)) dits.push("point sans article : " + t.slice(0, 120)); if (!P.length) dits.push("aucun point de conformité");
+    if (q.bat.dg && await p.evaluate(() => /descendent jusqu/.test(document.querySelector("#n-dg")?.textContent))) bilan.garages++;
     const pdf = await attendre("#f-pdf", "pdf");
     if (!pdf?.t) dits.push("pas de PDF"); else {
       const brut = pdf.t.toString("latin1"), t = textes(pdf.t); bilan.pages += brut.split("/Type /Page /Parent").length - 1; if (t.includes(Buffer.from("Coupe du b\u00e2timent", "latin1").toString("latin1"))) bilan.coupes++; bilan.terrasses += (t.match(/^(Terrasse|Balcon) T\d$/gm) || []).length;
@@ -102,6 +109,6 @@ const faute = await p.evaluate(() => document.querySelector('#s-quantites').hidd
   for (const e of new Set(erreurs)) dits.push("erreur : " + e);
   if (dits.length) { faux++; console.log(`ERREUR graine ${g} : ` + dits.join("\n    ")) }
 }
-console.log(`${combien} maisons, ${faux} à voir, ${bilan.fautes} qui ne ferment pas et le disent ; ${bilan.points} points de conformité, ${bilan.pages} pages, ${bilan.coupes} coupes, ${bilan.terrasses} terrasses et balcons`);
+console.log(`${combien} maisons, ${faux} à voir, ${bilan.fautes} qui ne ferment pas et le disent ; ${bilan.points} points de conformité, ${bilan.pages} pages, ${bilan.coupes} coupes, ${bilan.terrasses} terrasses et balcons, ${bilan.garages} garages plus bas`);
 await fin();
 process.exit(faux ? 1 : 0);

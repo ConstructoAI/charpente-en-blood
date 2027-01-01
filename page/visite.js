@@ -51,9 +51,13 @@ function degager(N,x,y,sans){
     if(!bouge)break}
   return[x,y]}
 
-// Le niveau du sol sous les pieds, hors d'un escalier. Dehors, on monte au plancher en approchant d'une porte.
-function plancher(M,e){const N=M.niv[e.k];if(e.k||dedans(N.contour,e.x,e.y))return N.z;let h=Math.max(M.sol,surPlate(M,e.x,e.y)??M.sol);
-  for(const m of N.murs)if(m.contour)for(const[a,b]of m.portes){const[s,t]=local(m,e.x,e.y),d=Math.hypot(Math.max(a-s,s-b,0),Math.max(-t,0));if(t<m.e&&d<SEUIL)h=Math.max(h,M.sol+(N.z-M.sol)*borne((1-d/SEUIL)*1.25,0,1))}
+// Dans un garage plus bas, {maison, z} : le contour de la maison sans lui, et la hauteur de sa dalle.
+const auGarage=(N,x,y)=>!!N.garage&&dedans(N.contour,x,y)&&!dedans(N.garage.maison,x,y);
+// Le niveau du sol sous les pieds, hors d'un escalier. Dehors, on monte au plancher en approchant d'une porte ; du garage à la maison aussi.
+function plancher(M,e){const N=M.niv[e.k];
+  if(auGarage(N,e.x,e.y)){let h=N.garage.z;for(const m of N.murs)if(!m.contour)for(const[a,b]of m.portes){if(auGarage(N,...monde_(m,(a+b)/2,-2))===auGarage(N,...monde_(m,(a+b)/2,m.e+2)))continue;const[s,t]=local(m,e.x,e.y),d=Math.hypot(Math.max(a-s,s-b,0),Math.max(-t,t-m.e,0));if(d<SEUIL)h=Math.max(h,N.garage.z+(N.z-N.garage.z)*borne((1-d/SEUIL)*1.25,0,1))}return h}
+  if(e.k||dedans(N.contour,e.x,e.y))return N.z;let h=Math.max(M.sol,surPlate(M,e.x,e.y)??M.sol);
+  for(const m of N.murs)if(m.contour)for(const[a,b]of m.portes){const[s,t]=local(m,e.x,e.y),d=Math.hypot(Math.max(a-s,s-b,0),Math.max(-t,0)),z=auGarage(N,...monde_(m,(a+b)/2,m.e+2))?N.garage.z:N.z;if(t<m.e&&d<SEUIL)h=Math.max(h,M.sol+(z-M.sol)*borne((1-d/SEUIL)*1.25,0,1))}
   return h}
 const pieds=(M,e)=>e.esc?e.esc.z+monter(e.esc,e.x,e.y):plancher(M,e);
 const dehors=(M,e)=>!e.esc&&!e.k&&!dedans(M.niv[0].contour,e.x,e.y);
