@@ -121,7 +121,7 @@ const corrige = async (quoi, i, f, avant, bouton, apres) => {
 await corrige("poteaux aux 24 po sous deux étages", 1, "q.bat.n=3;q.E=24;q.niveaux[2]={...q.niveaux[1],cloisons:[],pieces:null,esc:null}", /sous deux étages, les poteaux de 2 × 6 vont aux 16 po/, /poteaux aux 16 po/, /^Poteaux du contour du rez-de-chaussée.*2 × 6 aux 16 po.*16 po au plus/);
 await corrige("murs de béton de 9 pi sur 8 po", 0, "q.bat.beton=108;q.bat.ep=8", /retiennent 7 pi 8 po de terre/, /murs de 10 po/, /^Murs de béton de 10 po : 7 pi 8 po de terre retenue/);
 await corrige("sous-sol trop bas", 0, "q.bat.beton=90", /^Sous-sol, hauteur libre : 6 pi 6 1\/4 po sous la poutre/, /murs de béton de 8 pi/, /^Sous-sol, hauteur libre : 7 pi 1\/4 po/);
-await corrige("escalier de 32 po", 1, "q.niveaux[0].esc.large=32", /^Escalier de 32 po/, /escalier de 36 po/, /^Escalier du rez-de-chaussée au 2e étage, largeur : 36 po/);
+await corrige("escalier de 32 po", 1, "q.niveaux[0].esc.large=32", /^Escalier de 32 po, du rez-de-chaussée au 2e étage : il en faut/, /escalier de 36 po/, /^Escalier du rez-de-chaussée au 2e étage, largeur : 36 po/);
 await corrige("semelle trop petite", 0, "q.bat.sl=8;q.bat.se=4", /^Semelle des murs : 8 po de large et 4 po d’épais/, /semelle de 10 × 4 po/, /^Semelle des murs : \d+ po de large/);
 await corrige("toit de 3/12", 0, "q.S=3", /^Toit de pente 3\/12/, /pente de 4\/12/, /^Pente du toit : 4\/12/);
 // Ce qu'un seul réglage ne règle pas n'a pas de bouton.
