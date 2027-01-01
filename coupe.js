@@ -2,7 +2,7 @@
 // d'après les réglages, la coupe montre la charpente telle que calculée, avec ses vraies hauteurs.
 (function(racine){
 'use strict';
-const LISTE=32,MINCE=.02;
+const LISTE=32,MINCE=.02,terrasse=g=>g>=50&&g<=66;
 // Coupe un polygone convexe par le demi-plan a·s + b·z ≤ c.
 function rogner(L,a,b,c){const r=[];for(let i=0;i<L.length;i++){const p=L[i],q=L[(i+1)%L.length],u=a*p[0]+b*p[1]-c,v=a*q[0]+b*q[1]-c;if(u<=1e-4)r.push(p);if(u<-1e-4&&v>1e-4||u>1e-4&&v<-1e-4){const t=u/(u-v);r.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t])}}return r}
 const aire=L=>Math.abs(L.reduce((s,p,i)=>{const q=L[(i+1)%L.length];return s+p[0]*q[1]-q[0]*p[1]},0))/2;
@@ -10,9 +10,9 @@ const aire=L=>Math.abs(L.reduce((s,p,i)=>{const q=L[(i+1)%L.length];return s+p[0
 // `loin` pouces au-delà, tranchées en leur milieu. `F`, `U` : les mêmes octets lus en nombres et en entiers ; `pas` : grandeur d'une pièce, en mots.
 function trancher(F,U,n,pas,P,u,fond=[],loin=0){
   const v=[-u[1],u[0]],coupe=[],dela=[];
-  for(let i=0;i<n;i++){const o=i*pas,g=U[o+41];if(g>=LISTE||g===11)continue;
+  for(let i=0;i<n;i++){const o=i*pas,g=U[o+41];if(g>=LISTE&&!terrasse(g)||g===11)continue;
     const c=[0,1,2].map(k=>(F[o+32+k]+F[o+35+k])/2),h=[0,1,2].map(k=>(F[o+35+k]-F[o+32+k])/2),d=(c[0]-P[0])*v[0]+(c[1]-P[1])*v[1],e=Math.abs(v[0])*h[0]+Math.abs(v[1])*h[1];
-    const ici=Math.abs(d)<e-MINCE,la=!ici&&fond.includes(g)&&d>0&&d-e<loin;if(!ici&&!la)continue;
+    const ici=Math.abs(d)<e-MINCE,la=!ici&&fond.includes(g)&&d>0&&d-e<(g>54&&g<58?100:loin);if(!ici&&!la)continue;
     const O=la?[P[0]+v[0]*d,P[1]+v[1]*d]:P,s=(c[0]-O[0])*u[0]+(c[1]-O[1])*u[1],l=Math.abs(u[0])*h[0]+Math.abs(u[1])*h[1]+1;
     let L=[[s-l,c[2]-h[2]-1],[s+l,c[2]-h[2]-1],[s+l,c[2]+h[2]+1],[s-l,c[2]+h[2]+1]];
     for(let k=0;k<8&&L.length>2;k++){const x=F[o+k*3],y=F[o+k*3+1],z=F[o+k*3+2];if(x||y||z)L=rogner(L,x*u[0]+y*u[1],z,F[o+24+k]-x*O[0]-y*O[1])}
@@ -42,7 +42,7 @@ function semelles(coupe,{beton,pied,filantes=[],poteaux=[]}){
   return U.map(({a,b,z,ep})=>({g:22,pts:[[a,z-ep],[b,z-ep],[b,z],[a,z]]}))}
 
 // ── La fiche ── `C` : {coupe, dela, semelles}, `hauteurs` [{z, nom, fort}] de bas en haut, `sol`, `murs` [{s, nom}], `note`, `compose` [[quoi, texte]…].
-const TEINTES={0:'#c3cbd5',22:'#aeb8c4',9:'#b98d54',10:'#b98d54',18:'#b98d54',17:'#dcb27c',21:'#c98f4e',28:'#c98f4e',29:'#7f8c9b',23:'#e9d6b4',24:'#e9d6b4',25:'#e9d6b4',26:'#b98d54'};
+const TEINTES={0:'#c3cbd5',22:'#aeb8c4',9:'#b98d54',10:'#b98d54',18:'#b98d54',17:'#dcb27c',21:'#c98f4e',28:'#c98f4e',29:'#7f8c9b',23:'#e9d6b4',24:'#e9d6b4',25:'#e9d6b4',26:'#b98d54',56:'#9aa6b4',57:'#c3cbd5',58:'#b98d54',65:'#c3cbd5',66:'#9aa6b4'};
 function dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,BLEU,ECHELLES,Pdf,D}){
   const C=d.coupe;let y=entete(d,p,'Coupe du bâtiment',d.nom===d.resume?'':d.resume);
   // La place de la coupe : ce que laissent ses cotes, sa note et sa composition, dont les lignes sont comptées d'avance.
@@ -50,7 +50,7 @@ function dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,BLEU,ECHELL
   const tout=[...C.coupe,...C.semelles||[]].flatMap(q=>q.pts),s0=Math.min(...tout.map(q=>q[0])),s1=Math.max(...tout.map(q=>q[0])),z0=Math.min(...tout.map(q=>q[1])),z1=Math.max(...tout.map(q=>q[1]));
   const G=30,DR=120,[e,nom]=ECHELLES.find(([pi])=>(s1-s0)/12*pi<=W-DR-G&&(z1-z0)/12*pi<=place)||ECHELLES.at(-1),k=e/12,ox=M+G+(W-DR-G-(s1-s0)*k)/2,oy=y+10+(z1-z0)*k,X=s=>ox+(s-s0)*k,Y=z=>oy-(z-z0)*k,poly=(q,o)=>p.poly([q.pts.map(([s,z])=>[X(s),Y(z)])],o);
   // Le terrain, de chaque côté.
-  const au=Y(C.sol),[g,r]=[C.murs[0]?.s??s0,C.murs.at(-1)?.s??s1].map(X),hach=(a,b)=>{p.trait(a,au,b,au,{e:1.1,c:'#6b5a45'});for(let x=a+5;x<b;x+=9)p.trait(x,au,x-5,au+6,{e:.4,c:'#9b8a72'})};hach(Math.max(M,g-44),g-1);hach(r+1,Math.min(L_-DR+4,r+44));
+  const au=Y(C.sol),[g,r]=[C.murs[0]?.s??s0,C.murs.at(-1)?.s??s1].map(X),ter=C.coupe.filter(q=>terrasse(q.g)).flatMap(q=>q.pts.map(v=>X(v[0]))),hach=(a,b)=>{p.trait(a,au,b,au,{e:1.1,c:'#6b5a45'});for(let x=a+5;x<b;x+=9)p.trait(x,au,x-5,au+6,{e:.4,c:'#9b8a72'})};hach(Math.max(M,Math.min(g-44,...ter.map(x=>x-12))),g-1);hach(r+1,Math.min(L_-DR+4,Math.max(r+44,...ter.map(x=>x+12))));
   for(const q of C.dela)poly(q,{f:'#f6eedd',c:'#cdbb97',e:.25});
   // Le béton d'abord, puis le bois, puis les panneaux, qui sont minces.
   for(const q of C.semelles||[])poly(q,q.fond?{f:'#f1ece1',c:'#cfc4ae',e:.2}:{f:q.doute?'#e6eaef':'#d6dce4',c:MARINE,e:.35,...(q.doute?{d:[2.5,1.8]}:{})});
