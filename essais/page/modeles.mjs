@@ -13,7 +13,7 @@ const ATTENDU=[["Bungalow",/^1 120 pi² par niveau, un étage et sous-sol/,3],["
  ["Bureaux",/^1 008 pi² au sol, 128,0 pi/,0],["Local commercial",/^1 344 pi² au sol, 152,0 pi/,0],["Garage de mécanique",/^1 408 pi² au sol, 152,0 pi/,0],
  ["Camp de chasse",/^640 pi² au sol, 104,0 pi/,0],["Cabane à sucre",/^640 pi² au sol, 104,0 pi/,0],["Garage et rangement",/^528 pi² au sol, 92,0 pi/,0],["Remise à machinerie",/^1 440 pi² au sol, 156,0 pi/,0],["Pavillon de cour",/^624 pi² au sol, 100,0 pi/,1],["Plain-pied sans marche",/^1 232 pi² au sol, 144,0 pi/,2],["Bungalow en T",/^1 272 pi² au sol, 156,0 pi/,3],
  ["Bungalow surélevé",/^1 144 pi² par niveau, un étage et sous-sol/,5],["Bungalow et logement",/^1 232 pi² par niveau, un étage et sous-sol/,5],["Maison de campagne",/^936 pi² par niveau, 2 étages et sous-sol/,3],["Maison sur garage",/^864 pi² par niveau, 3 étages,/,3],
- ["Triplex",/^1 152 pi² par niveau, 3 étages et sous-sol/,9],["Cottage carré",/^676 pi² par niveau, 2 étages et sous-sol/,3]];
+ ["Triplex",/^1 152 pi² par niveau, 3 étages et sous-sol/,9],["Cottage carré",/^676 pi² par niveau, 2 étages et sous-sol/,3],["Quatre logements",/^1 664 pi² par niveau, 2 étages et sous-sol/,8]];
 // Les six premiers ne changent plus : des plans enregistrés en partent, et d'autres essais en ont les quantités.
 const FIGES=["d9e3ef59bf","49e474b1e6","af4ace402c","86e245e3a5","8833dcbb1f","8b1aa2766e"];
 // Le passage le plus étroit, en pouces, mesuré sur une trame d'un pouce : un corridor de 36 po y fait 35 ou plus. Dans le Bungalow, la trémie ne laisse que 4 po devant le corridor des chambres.
@@ -51,7 +51,7 @@ const pieds=s=>[...s.matchAll(/(étage de )?(\d+) × (\d+) pi/g)].filter(m=>!m[1
 for(const m of M.L){const s=plat(m.dit);if((s.length>120)||separes.has(m.nom)!==/coupe-feu.* à vérifier/.test(s))verifier(m.nom+" : sa ligne dit ce qu'il faut",false,s)}
 
 // ── Chaque modèle ──
-const nombre={une:1,deux:2,trois:3,quatre:4};
+const nombre={un:1,une:1,deux:2,trois:3,quatre:4};
 for(let i=0;i<n;i++){if(seuls.length&&!seuls.includes(i))continue;await tiroir();const[nom,tete,chambres]=ATTENDU[i],neuf=i>=FIGES.length;await p.tap(`#pr-modeles [data-i="${i}"]`);await p.waitForTimeout(700);
  const q=await t("#q-etat"),N=(await plan()).niveaux,rouges=await p.locator("#baies .hors, #code-liste li.faux").count();
  verifier(nom+" : sa grandeur",tete.test(await t("#stat")),await t("#stat"));verifier(nom+" : rien à corriger",!/corriger|trop|sans mur|n’a pas|ne tient|ne ferme/.test(q)&&!rouges,q+" "+rouges);verifier(nom+" : c'est un plan de plus",await t("#p-nom")===nom,await t("#p-nom"));
@@ -68,7 +68,7 @@ for(let i=0;i<n;i++){if(seuls.length&&!seuls.includes(i))continue;await tiroir()
   const jour=(Q,a,quoi)=>{const w=Q.flatMap(r=>r.fen).reduce((s,f)=>s+f.l*f.h/144,0);dire(`niveau ${v.k}, ${(w/a*100).toFixed(1)} % de fenêtres${quoi}`,w>.08*a)},somme=Q=>Q.reduce((s,r)=>s+r.aire,0),H=S.filter(r=>!r.garage&&!est(r,/mécanique|^Palier/));
   if(v.k===3&&!S.some(r=>est(r,/^Cuisine/)))for(const r of S.filter(r=>est(r,/^Chambre/)))jour([r],r.aire," dans « "+r.nom+" »");
   else if(S.some(r=>est(r,/^(Cuisine|Salle familiale|Chambre|Bureau)/)))v.k===3?jour(H,somme(H)," au logement"):jour(S.filter(r=>!r.garage),v.aire-somme(S.filter(r=>r.garage)),"")}
- const ch=P.filter(r=>est(r,/^Chambre/)),annonce=[...dit.matchAll(/(une|deux|trois|quatre) chambres?/g)].map(m=>m[1]);dire(`${ch.length} chambres, ${chambres} attendues`,ch.length===chambres);if(annonce.length)dire(`« ${annonce.join(" et ")} » chambre(s) annoncée(s), ${ch.length} au plan`,annonce.reduce((s,a)=>s+nombre[a],0)*(/chambres? par étage/.test(dit)?M.L[i].n:1)===ch.length);
+ const ch=P.filter(r=>est(r,/^Chambre/)),annonce=[...dit.matchAll(/(une|deux|trois|quatre) chambres?/g)].map(m=>m[1]);dire(`${ch.length} chambres, ${chambres} attendues`,ch.length===chambres);if(annonce.length)dire(`« ${annonce.join(" et ")} » chambre(s) annoncée(s), ${ch.length} au plan`,annonce.reduce((s,a)=>s+nombre[a],0)*(/chambres? par étage/.test(dit)?M.L[i].n*nombre[dit.match(/(un|deux) logements? de/)[1]]:1)===ch.length);
  for(const r of P.filter(r=>est(r,/^(Chambre|Dortoir)/))){dire(`${mesures(r)}, ${r.aire.toFixed(0)} pi² : trop petite`,neuf?r.libre[0]>=8.75&&r.libre[1]>=10:r.aire>=100);dire(r.nom+" : pas de porte de 30 po",r.portes.some(d=>d.t==="battante"&&d.n>=30&&d.autre?.portes&&!placard(d.autre)));
   // Une fenêtre qui coulisse n'ouvre que de moitié : il faut 0,35 m² (542 po²) et 380 mm (15 po) de jour.
   dire(r.nom+" : pas de fenêtre par où sortir",r.fen.some(f=>f.l/2-3>=15&&(f.l/2-3)*(f.h-6)>=542));if(neuf&&est(r,/^Chambre/))dire(r.nom+" : pas de garde-robe",r.portes.some(d=>/^Garde-robe/.test(d.autre?.nom)))}
