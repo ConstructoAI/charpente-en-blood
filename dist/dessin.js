@@ -388,8 +388,9 @@ function visible(p,q,c){let a=0,b=1;for(const k of[0,1]){const d=q[k]-p[k],lo=c[
   return b>a?[[p[0]+(q[0]-p[0])*a,p[1]+(q[1]-p[1])*a],[p[0]+(q[0]-p[0])*b,p[1]+(q[1]-p[1])*b]]:null}
 // `loupe` grossit le dessin autour du centre du cadre : chaque lettre se place alors sur la partie visible de son mur.
 // `avec` : d'autres points à garder dans le cadre, comme le contour du rez-de-chaussée sous celui d'un étage. `petit` : des lettres de petite taille ; `mur` : l'épaisseur des murs ; `mg` : la place à laisser à gauche.
-// `fixe` : une mise en place d'avant, à garder telle quelle pendant qu'on tire un mur.
-function mettre(r,textes,w,h,{mt=46,mb=46,mg=0,marge=0,bas=0,obstacles=[],loupe=null,avec=[],petit=false,fixe=null,mur=PROF}={}){
+// `fixe` : une mise en place d'avant, à garder telle quelle pendant qu'on tire un mur. `evite` : des plates-formes contre les murs, [x0, y0, x1, y1] sur le plan.
+// Une étiquette s'en écarte le long de son mur ; quand la plate-forme le prend tout entier, elle y entre au complet plutôt que d'en couper le bord.
+function mettre(r,textes,w,h,{mt=46,mb=46,mg=0,marge=0,bas=0,obstacles=[],evite=[],loupe=null,avec=[],petit=false,fixe=null,mur=PROF}={}){
   const pts=r.pts,n=pts.length,T_=[...pts,...avec],xg=Math.min(...T_.map(p=>p[0])),yb=Math.min(...T_.map(p=>p[1])),xd=Math.max(...T_.map(p=>p[0])),yh=Math.max(...T_.map(p=>p[1])),mx=Math.max(xd-xg,1),my=Math.max(yh-yb,1),large=t=>t.length*7.7+4,borne=(v,a,b)=>Math.min(b,Math.max(a,v));
   const seg=i=>[pts[i],pts[(i+1)%n]],sens=r.direct?1:-1,dehors=i=>{const[p,q]=seg(i),l=Math.hypot(q[0]-p[0],q[1]-p[1])||1;return[(q[1]-p[1])/l*sens,-(q[0]-p[0])/l*sens]};
   // Marges : la place des étiquettes de chaque bord.
@@ -397,11 +398,11 @@ function mettre(r,textes,w,h,{mt=46,mb=46,mg=0,marge=0,bas=0,obstacles=[],loupe=
   const ml=bord(xg,-1)+marge+mg,mr=bord(xd,1)+marge,{k:gros=1,x:lx=0,y:ly=0}=loupe||{},z1=Math.min((w-ml-mr)/mx,(h-mt-mb)/my),z=fixe?fixe.z:z1*gros,ox=w/2+(ml+(w-ml-mr-mx*z1)/2-w/2)*gros+lx,oy=h/2+(mt+(h-mt-mb-my*z1)/2-h/2)*gros+ly,X=fixe?fixe.X:v=>ox+(v-xg)*z,Y=fixe?fixe.Y:v=>oy+(yh-v)*z;
   const ep=Math.max(mur*z,5),R=petit||Math.min(mx,my)*z<125?11:15,E=pts.map(p=>[X(p[0]),Y(p[1])]),es=i=>[E[i],E[(i+1)%n]];
   const commun=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0])+3)*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1])+3);
-  const loin=[{c:0,B:[-999,-999,-998,-998],col:2,cx:-999,cy:-999}];
+  const loin=[{c:0,B:[-999,-999,-998,-998],col:2,cx:-999,cy:-999}],plates=evite.map(([a,b,c,d])=>[X(a),Y(d),X(c),Y(b)]);
   const places=pts.map((_,i)=>{const vu=gros>1?visible(...es(i),[6,6,w-6,h-6]):es(i);if(!vu)return loin;const[p,q]=vu,d=dehors(i),o=[d[0],-d[1]],hz=Math.abs(o[1])>.5,tw=large(textes[i]),L=[];
     for(const cote of[1,-1])for(const f of[.5,.35,.65,.2,.8,.06,.94])for(const col of[0,1,2]){const W=col===2?2*R:col?Math.max(2*R,tw):2*R+4+tw,H=col===1?2*R+20:2*R,g=cote>0?9:ep+6,k=cote*(g+Math.abs(o[0])*W/2+Math.abs(o[1])*H/2);
       let cx=p[0]+(q[0]-p[0])*f+o[0]*k,cy=p[1]+(q[1]-p[1])*f+o[1]*k;if(Math.abs(o[1])>.98)cx=borne(cx,W/2+3,w-W/2-3);if(Math.abs(o[0])>.98)cy=borne(cy,H/2+3,h-bas-H/2-3);const B=[cx-W/2,cy-H/2,cx+W/2,cy+H/2];
-      let c=Math.abs(f-.5)*24+(cote<0?40:0)+(col===2?70:col===(hz?0:1)?0:7)+1e3*(Math.max(0,3-B[0])+Math.max(0,B[2]-w+3)+Math.max(0,3-B[1])+Math.max(0,B[3]-h+bas+3));for(const b of obstacles)c+=50*commun(B,b);
+      let c=Math.abs(f-.5)*24+(cote<0?40:0)+(col===2?70:col===(hz?0:1)?0:7)+1e3*(Math.max(0,3-B[0])+Math.max(0,B[2]-w+3)+Math.max(0,3-B[1])+Math.max(0,B[3]-h+bas+3));for(const b of obstacles)c+=50*commun(B,b);for(const b of plates)if(commun(B,b))c+=B[0]>b[0]&&B[1]>b[1]&&B[2]<b[2]&&B[3]<b[3]?28:36;
       for(let j=0;j<n;j++)if(j!==i)c+=220*dansBoite(...es(j),[B[0]-2,B[1]-2,B[2]+2,B[3]+2]);L.push({c,B,col,cx,cy})}
     return L});
   const nat=pts.map((_,i)=>i),ordres=[[...nat].sort((a,b)=>r.L[a]-r.L[b]),[...nat].sort((a,b)=>r.L[b]-r.L[a]),...nat.flatMap(i=>{const t=[...nat.slice(i),...nat.slice(0,i)];return[t,[...t].reverse()]})];let choix=null;
