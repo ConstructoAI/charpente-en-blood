@@ -19,6 +19,7 @@ On dessine le contour d'une maison au doigt ou à la souris, ou l'on choisit par
 - poutres de bois ou de LVL sur colonnes, là où l'on ouvre un mur porteur ;
 - descente des charges : chaque charge concentrée est suivie jusqu'au sol, avec ses blocs, ses poteaux et ses semelles, et la page dit laquelle s'arrête en chemin ;
 - fiche et liste de coupe de chaque mur ;
+- plan de coupe du bois en PDF : dans quelle planche se coupe chaque pièce, à l'échelle, avec sa chute, pour autant de planches que la commande en compte ;
 - linteaux, poteaux, poutres, chevrons, semelles et murs de béton vérifiés selon le Code en vigueur au Québec, pour la neige de votre municipalité, ou pour les charges que vous saisissez ;
 - conformité : chaque point du Code que le dessin permet de vérifier, avec son article et le numéro de la fiche technique de GCR qui en traite : respecté, à corriger ou à confirmer ; puis la liste de ce qui se vérifie au chantier ;
 - quantités et liste à commander, par partie ou par article, pour toute la maison ou niveau par niveau, avec ce que le plan ne compte pas ;

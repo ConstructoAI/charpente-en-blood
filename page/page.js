@@ -2174,7 +2174,7 @@ const A_COUPER={12:'Chevron',13:'Arêtier',14:'Noue',15:'Faîtière',20:'Lisse d
 function sectionsDesPieces(K){const r=new Map();for(const k of K)for(const M of bati.niv[k].tous){const S=sectionsDe(M,k);if(!S)continue;const Q=elevation(M.i,k),H=Sections.dessus(Q),G=Sections.pignon(Q,H);
   r.set(256*k+M.i,Q.map(q=>H.has(q)?M.nom+' haut':G.has(q)?M.nom+' pignon':(S.sections.find(s=>(q[1]+q[2])/2<s.a)||S.sections.at(-1))?.nom||M.nom))}return r}
 function planDeCoupe(quoi=partie()){
- const R=[];commande(quoi,R);
+ const R=[],achats=commande(quoi,R).flatMap(g=>g.lignes);
  const lieux=sectionsDesPieces(quoi.K),rang=new Map(),T=mem.tp/4,u=U(mem.p,pieces*T),f=F(mem.p,pieces*T),B=[],parts=new Map(),longues=[];
  for(let o=0;o<u.length;o+=T){const g=u[o+41],mur=u[o+45],i=rang.get(mur)||0;if(g!==10)rang.set(mur,i+1);if(!u[o+42])continue;
   B.push({m:u[o+42],g,mur,part:u[o+57],l:f[o+43],nom:A_COUPER[g]||NOMS[g],ou:mur<P_?lieux.get(mur)?.[i]||chose_(mur).M?.nom||'':''})}
@@ -2182,14 +2182,16 @@ function planDeCoupe(quoi=partie()){
   const L=B.filter(c=>c.m===m&&COUPES[q].includes(c.g)&&(q!==4||c.part)&&(c.mur===TOUT?a===TOUT:c.mur>=de&&c.mur<a)),P=Debit.debiter(L);
   if(Debit.compter(P).join()!==v.join())return{sur:false};if(!P.length)continue;
   const k=de===TOUT?null:de>=E_?de-E_:de>=P_?de-P_:Math.floor(de/256),dedans=k!=null&&de<P_&&de%256>=bati.niv[k].n,murs=dedans?'murs intérieurs':'murs du contour',
-   titre=q===1?'toit':q===3?`escalier du ${NIVEAU[k]} au ${NIVEAU[dessus(k)]}`:[q===0?murs:q===4?'poteaux à part, '+murs:q===2?'lisse d’assise':'blocs debout du plancher',plusieurs()&&NIVEAU[k]].filter(Boolean).join(', '),
+   // Les poteaux qui n'ont pas la longueur des autres : on les nomme comme la commande.
+   propres=q===4?'poteaux '+liste(['des murs à hauteur propre','sous une poutre'].filter((_,j)=>L.some(c=>!bati.niv[k].profils[c.mur%256]===!!j))):'',
+   titre=q===1?'toit':q===3?`escalier du ${NIVEAU[k]} au ${NIVEAU[dessus(k)]}`:[q===0?murs:q===4?propres+(dedans?', '+murs:''):q===2?'lisse d’assise':'blocs debout du plancher',plusieurs()&&NIVEAU[k]].filter(Boolean).join(', '),
    ordre_=(k==null?99:ordre().indexOf(k))*10+[dedans?4:2,0,0,6,dedans?5:3,1][q],cle=[ordre_,m].join(),g=parts.get(cle)||{ordre_,m,bois:`2 × ${m}`,titre,planches:[],pieces:0};
   g.planches.push(...P);g.pieces+=P.reduce((s,p)=>s+(p.format?p.coupes.length:0),0);parts.set(cle,g);
   const grandes=P.filter(p=>!p.format).map(p=>p.pris);if(grandes.length)longues.push({bois:`2 × ${m}`,titre,n:grandes.length,l:[...new Set(grandes.map(l=>Math.ceil(l*16-.01)/16))]})}
  const groupes=[...parts.values()].sort((a,b)=>a.ordre_-b.ordre_||a.m-b.m).map(g=>({...g,rangs:Debit.regrouper(g.planches),planches:g.planches.filter(p=>p.format).length})).filter(g=>g.planches),
   P=[...parts.values()].flatMap(g=>g.planches).filter(p=>p.format),achete=P.reduce((s,p)=>s+p.format,0),net=P.reduce((s,p)=>s+p.coupes.reduce((t,c)=>t+c.l,0),0),murs=quoi.K.filter(k=>bati.niv[k].tous.some(M=>M.i!=null&&!M.existant&&!M.z?.poutre&&(k!==SS||M.z)));
  return{sur:true,partie:quoi.nom,groupes,longues,planches:P.length,pieces:groupes.reduce((s,g)=>s+g.pieces,0),chute:achete?(1-net/achete)*100:0,perte:etat.perte.bois,formules:!!parFormules(),usine:lieux.size>0,
-  hors:[murs.some(precoupe)?'les poteaux précoupés':'',murs.some(k=>!precoupe(k))?'les poteaux ordinaires, un par planche':'',poutresDe(quoi.K).length?'les plis des poutres':'',quoi.ter?.length?'le bois des terrasses et des balcons':''].filter(Boolean)}}
+  hors:[murs.some(precoupe)?'les poteaux précoupés':'',murs.some(k=>!precoupe(k))?'les poteaux ordinaires, un par planche':'',poutresDe(quoi.K).length?'les plis des poutres':'',achats.some(l=>/^2 × 4 continu/.test(l.nom))?'le 2 × 4 continu sous les fermes de noue':'',quoi.ter?.length?'le bois des terrasses et des balcons':''].filter(Boolean)}}
 // Les mesures du plan que demandent les formules, en pieds et en pieds carrés. Elles portent sur tout le bâtiment.
 // Les murs du contour par hauteur, quand ils n'ont pas tous celle du niveau : longueur, coins et plus grande hauteur, en pieds.
 function mursParHauteur(N,k){if(!N.profils.some((p,i)=>p&&i<N.n))return null;const m=new Map();
