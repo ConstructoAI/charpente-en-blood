@@ -54,7 +54,8 @@ La page <https://constructoai.github.io/charpente-en-blood/> est une copie de `d
 python3 outils/construire.py
 git add -A && git commit -m "Ce qui change"
 git push
-git subtree push --prefix dist origin gh-pages
+git fetch origin gh-pages
+git push origin "$(git commit-tree HEAD:dist -p origin/gh-pages -m 'Page à jour'):refs/heads/gh-pages"
 ```
 
 ## Limites

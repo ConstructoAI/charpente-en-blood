@@ -605,7 +605,9 @@ fn finir_murs(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, r: Reglages, se
     for t in l {
         let p = repere_fini(niv[(t.mur / PAR_NIVEAU).to_u64()].c[(t.mur % PAR_NIVEAU).to_u64()], 0.0)
         f.lot(AUX_MURS)
-        if t.beton { f.mettre(AUX_MURS, caisse(p, t.a - 0.4, t.b + 0.4, -0.4, 0.3, t.z0, t.z1, .Perron), 768) } else { f.mettre(AUX_MURS, caisse(p, t.a - 0.08, t.b + 0.08, -DEHORS, -EP_MUR + 0.15, t.z0 - 0.08, t.z1 + 0.08, .Revetement), matiere) }
+        // Hors d'un sous-sol, le béton s'avance devant la charpente en retrait.
+        let e: f32 = if t.mur < PAR_NIVEAU { r.debord_beton } else { 0.0 }
+        if t.beton { f.mettre(AUX_MURS, caisse(p, t.a - 0.4 - e, t.b + 0.4 + e, -0.4 - e, 0.3 - e, t.z0, t.z1, .Perron), 768) } else { f.mettre(AUX_MURS, caisse(p, t.a - 0.08, t.b + 0.08, -DEHORS, -EP_MUR + 0.15, t.z0 - 0.08, t.z1 + 0.08, .Revetement), matiere) }
     }
     // Une moulure à chaque coin saillant, sur la hauteur des panneaux qui s'y rejoignent.
     for k in 0..r.niveaux {
