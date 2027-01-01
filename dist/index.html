@@ -395,14 +395,17 @@ body[data-barre] .barre{display:block;position:fixed;inset:auto 0 0;z-index:8;pa
 /* Sous la barre, la marge de l'écran d'un iPhone garde sa couleur. */
 .barre::after{content:"";position:absolute;inset:100% 0 auto;height:60px;background:inherit}
 /* Texte grossi du double : un tableau trop large défile dans son bloc, un long titre se coupe. La page garde la largeur de l'écran, et la barre y reste. */
-.quantites>.cadre,#m-coupe,#m-sections{overflow-x:auto}#m-coupe,#m-sections{margin-inline:-6px;padding-inline:6px}#projet small{overflow:hidden;text-overflow:ellipsis}h2,h3{overflow-wrap:anywhere}}
-.barre{-webkit-text-size-adjust:100%;text-size-adjust:100%}.barre>div{display:flex;max-width:620px;margin:0 auto}
+.quantites>.cadre,#m-coupe,#m-sections{overflow-x:auto}#m-coupe,#m-sections{margin-inline:-6px;padding-inline:6px}#projet small{overflow:hidden;text-overflow:ellipsis}h2,h3{overflow-wrap:anywhere}
+/* Le clavier de la page, la carte d'une ouverture et les boutons posés sur le dessin gardent leur taille, comme le clavier du téléphone : grossis, leurs mots se chevauchaient et le plan disparaissait. */
+.barre,.clavier,.outils,.niveaux,.loupe{-webkit-text-size-adjust:100%;text-size-adjust:100%}}
+.barre>div{display:flex;max-width:620px;margin:0 auto}
 .barre button{flex:1 1 auto;display:grid;justify-items:center;align-content:center;gap:5px;min-height:56px;padding:3px 0 0;border:0;background:none;font:600 clamp(11px,4.7vw,15px)/1 var(--titre);letter-spacing:.01em;white-space:nowrap;overflow:hidden}
 .barre button[aria-current]{background:#ffffff17;box-shadow:inset 0 3px var(--orange);color:#fff}.barre button:focus-visible{outline-offset:-3px}
 .barre svg{width:24px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
 .barre i{display:grid;place-items:center;min-width:22px;height:22px;padding:0 5px;background:var(--orange);color:var(--nuit);font:700 17px/1 var(--titre)}.barre i.bleue{background:var(--bleu);color:#fff}.barre i.neuve{animation:neuve .5s ease-out}@keyframes neuve{0%{transform:scale(1.55)}60%{transform:scale(.92)}}
 /* Dans le clavier d'une cote, la lettre du mur devient le bouton de sa fiche. Sur un écran large, la fiche vient d'elle-même à côté : la lettre ne change pas. */
 #k-lettre{border:0;padding:0;cursor:default}@media(max-width:959px){#k-lettre:enabled{align-content:center;gap:3px;width:46px;height:100%;cursor:pointer}#k-lettre:enabled::after{content:"Fiche";font:600 13px/1 var(--titre)}}@media(max-width:350px){.touches .suite{font-size:20px}}
+html.plein body[data-barre]{--bas:0px}
 body[data-barre] .avis{bottom:calc(12px + var(--bas,0px) + env(safe-area-inset-bottom))}body[data-barre] .pied .cadre{padding-bottom:calc(30px + var(--bas,0px) + env(safe-area-inset-bottom))}
 .clavier:not([hidden])~.barre.barre,body[data-ecrit] .barre.barre,html.plein .barre.barre{display:none}
 @media(max-height:500px) and (min-aspect-ratio:1/1) and (max-width:959px){html{scroll-padding-bottom:0}body[data-barre]{--bas:0px}body[data-barre] .barre{display:none}}
