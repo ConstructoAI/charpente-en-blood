@@ -628,6 +628,20 @@ pub fn poser_plancher(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, no: u32, d
                 au_mur1 = false
             }
         }
+        // Là où une poutre dessinée par l'entrepreneur commence, sur la même ligne, celle-ci s'arrête contre elle.
+        for w in porteurs {
+            if w.poutre is .None { continue }
+            if relais(w, f.sens, x, LARGE_POUTRE) is .Some(q) {
+                if q.1 <= s.appuis[i].p && q.1 > g {
+                    g = q.1
+                    au_mur0 = false
+                }
+                if q.0 >= dernier && q.0 < d {
+                    d = q.0
+                    au_mur1 = false
+                }
+            }
+        }
         // Au sous-sol, chaque bout entre de 3 1/2 po dans une niche du béton ; là où le béton manque, il reçoit une colonne.
         let (entre0, entre1) = (0.0f32, 0.0f32)
         if dessous.dalle < 0.0 {

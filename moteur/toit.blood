@@ -582,7 +582,8 @@ fn poser_rive(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, i: u64, reculs: [f32; 
             let (db, dz) = (L4 / t.biais, L4 * t.s / t.biais)
             let (nb, nz) = (EP * t.s / t.biais, -EP / t.biais)
             let coins: Vec<(f32, f32)> = [(b + nb, z + nz), (b + db + nb, z + dz + nz), (b + db, z + dz), (b, z)]
-            let appui = std.f32.min(recul, place + noue * std.f32.min(b, 0.0))
+            // Entre des fermes, la noue ne gêne que sous l'avant-toit : au-delà, la petite aile est posée par-dessus.
+            let appui = if serre && b > 0.0 { recul } else { std.f32.min(recul, place + noue * std.f32.min(b, 0.0)) }
             if croupe < 1.0e8 { appui = std.f32.min(appui, croupe - b - db - 0.06) }
             if appui > 2.0 {
                 let r = profil(p, coins, -appui, t.rive - EP, .Traverse, fil, 4, ETAPE_TOIT, rang)
@@ -728,17 +729,21 @@ fn part_de_versant(c: Vec<Cote>, h: Toiture, i: u64, a: f32, b: f32, ta: f32, tb
 pub fn couvrir(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, d: Vec<Assemblage>, i: u64, rang0: u32) -> u32 {
     let rang = rang0
     let q = c[i]
-    let traits = h.versants[i].haut
-    if traits.len() == 0 { return rang }
-    let coupes = coupes_de(t, c, h, i)
-    let plus_haut: f32 = 0.0
-    for a in traits { plus_haut = std.f32.max(plus_haut, std.f32.max(a.t0, a.t1)) }
+    let pan = nappe(t, c, d, i)
+    // Les côtés alignés d'un toit en fermes ont un seul versant : il se couvre avec le premier d'entre eux.
+    if pan.groupe[0].0 != i { return rang }
+    let plus_haut: f32 = -1.0
+    let bords: Vec<Vec<f32>> = []
+    for g in pan.groupe {
+        for a in h.versants[g.0].haut { plus_haut = std.f32.max(plus_haut, std.f32.max(a.t0, a.t1)) }
+        bords.push(if h.versants[g.0].haut.len() > 0 { coupes_de(t, c, h, g.0) } else { [] })
+    }
+    if plus_haut < 0.0 { return rang }
     let dessus = t.pente_de(q, EP_TOIT * t.biais)
     let (g0, sens) = q.repere()
     let pas = 48.0 / t.biais
     let r0 = -t.egout
     let impair = false
-    let pan = nappe(t, c, d, i)
     let joints: Vec<f32> = []
     while r0 < plus_haut - 0.3 {
         let ta = r0 + 0.05
@@ -747,8 +752,9 @@ pub fn couvrir(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, d: Vec<As
         let feuilles: Vec<(f32, f32)> = []
         if d.len() > 0 {
             joints = pan.joindre(t, c, h, ta, tb, impair, joints)
-            for k in 1..joints.len() { feuilles.push((joints[k - 1] - pan.ecart, joints[k] - pan.ecart)) }
+            for k in 1..joints.len() { feuilles.push((joints[k - 1], joints[k])) }
         } else {
+            let coupes = bords[0]
             let decale: f32 = if impair { 48.0 } else { 0.0 }
             let g_min = std.f32.min(g0 + sens * coupes[0], g0 + sens * coupes[coupes.len() - 1])
             let g_max = std.f32.max(g0 + sens * coupes[0], g0 + sens * coupes[coupes.len() - 1])
@@ -761,28 +767,32 @@ pub fn couvrir(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, d: Vec<As
         }
         for (u0, u1) in feuilles {
             let pose = false
-            for k in 1..coupes.len() {
-                if coupes[k] - coupes[k - 1] < 0.05 { continue }
-                let a = std.f32.max(coupes[k - 1], u0 + 0.06)
-                let b = std.f32.min(coupes[k], u1 - 0.06)
-                if b - a < 0.05 { continue }
-                let poly = part_de_versant(c, h, i, a, b, ta, tb, (coupes[k - 1] + coupes[k]) * 0.5)
-                if poly.len() < 3 || aire(poly) < 3.0 { continue }
-                // Un prisme compte au plus six côtés : une forme plus riche est coupée en deux.
-                let parts: Vec<Vec<(f32, f32)>> = []
-                if sommets(poly).len() > 6 {
-                    let milieu = (a + b) * 0.5
-                    parts.push(rogner(poly, 1.0, 0.0, milieu))
-                    parts.push(rogner(poly, -1.0, 0.0, -milieu))
-                } else {
-                    parts.push(poly)
-                }
-                for part in parts {
-                    let coins: Vec<(f32, f32)> = []
-                    for s in sommets(part) { coins.push(q.point(s.0, s.1)) }
-                    if coins.len() < 3 || coins.len() > 6 { continue }
-                    out.push(tranche(coins, dessus, EP_TOIT * t.biais, .PanneauToit, v3(q.ux, q.uy, 0.0), 0, ETAPE_PANNEAUX, rang))
-                    pose = true
+            for m in 0..pan.groupe.len() {
+                let (j, ecart) = pan.groupe[m]
+                let coupes = bords[m]
+                for k in 1..coupes.len() {
+                    if coupes[k] - coupes[k - 1] < 0.05 { continue }
+                    let a = std.f32.max(coupes[k - 1], u0 - ecart + 0.06)
+                    let b = std.f32.min(coupes[k], u1 - ecart - 0.06)
+                    if b - a < 0.05 { continue }
+                    let poly = part_de_versant(c, h, j, a, b, ta, tb, (coupes[k - 1] + coupes[k]) * 0.5)
+                    if poly.len() < 3 || aire(poly) < 3.0 { continue }
+                    // Un prisme compte au plus six côtés : une forme plus riche est coupée en deux.
+                    let parts: Vec<Vec<(f32, f32)>> = []
+                    if sommets(poly).len() > 6 {
+                        let milieu = (a + b) * 0.5
+                        parts.push(rogner(poly, 1.0, 0.0, milieu))
+                        parts.push(rogner(poly, -1.0, 0.0, -milieu))
+                    } else {
+                        parts.push(poly)
+                    }
+                    for part in parts {
+                        let coins: Vec<(f32, f32)> = []
+                        for s in sommets(part) { coins.push(c[j].point(s.0, s.1)) }
+                        if coins.len() < 3 || coins.len() > 6 { continue }
+                        out.push(tranche(coins, dessus, EP_TOIT * t.biais, .PanneauToit, v3(q.ux, q.uy, 0.0), 0, ETAPE_PANNEAUX, rang))
+                        pose = true
+                    }
                 }
             }
             if pose { rang += 1 }

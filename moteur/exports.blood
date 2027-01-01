@@ -81,7 +81,8 @@ pub fn c_utiles(cloisons: [f32], mut sortie: [f32]) {
     let l = lire_cloisons(cloisons)
     for i in 0..l.len() {
         let m = mur_de(l[i], 0)
-        let (g, d) = m.utile()
+        // Rien ne s'ouvre dans une poutre.
+        let (g, d) = if l[i].poutre is .None { m.utile() } else { (0.0f32, 0.0f32) }
         sortie[i * 3] = g
         sortie[i * 3 + 1] = d
         sortie[i * 3 + 2] = m.c.long
@@ -95,10 +96,10 @@ fn lire_baies(baies: [f32]) -> Vec<Baie> {
     b
 }
 
-/// Sept nombres par mur intérieur : ses deux bouts, sa profondeur, 1 s'il est porteur, son niveau.
+/// Sept nombres par mur intérieur : ses deux bouts, sa profondeur, 1 s'il est porteur ou 2 pour une poutre sur colonnes, son niveau.
 fn lire_cloisons(l: [f32]) -> Vec<Cloison> {
     let out: Vec<Cloison> = []
-    for i in 0..(l.len() / 7) { out.push(Cloison { x0: l[i * 7], y0: l[i * 7 + 1], x1: l[i * 7 + 2], y1: l[i * 7 + 3], prof: l[i * 7 + 4], porteur: l[i * 7 + 5] > 0.5, niveau: l[i * 7 + 6].to_u32() }) }
+    for i in 0..(l.len() / 7) { out.push(Cloison { x0: l[i * 7], y0: l[i * 7 + 1], x1: l[i * 7 + 2], y1: l[i * 7 + 3], prof: l[i * 7 + 4], porteur: l[i * 7 + 5] > 0.5, niveau: l[i * 7 + 6].to_u32(), poutre: if l[i * 7 + 5] > 1.5 { .Some(Portique {}) } else { .None } }) }
     out
 }
 
@@ -120,7 +121,7 @@ fn lire_escaliers(l: [f32]) -> Vec<Escalier> {
 /// débords aux égouts et aux pignons ; plancher des étages, nombre de niveaux, sens des poutrelles de chacun ;
 /// sous-sol, hauteur et épaisseur du béton, partie hors du sol ; longueur des poteaux du deuxième, puis du troisième niveau ;
 /// enfin, si le tableau compte 28 nombres : côtés du contour propre à chaque niveau, pente des toits bas, côtés du contour du toit principal,
-/// recul des fermes maîtresses de croupe.
+/// recul des fermes maîtresses de croupe. Au-delà, des enregistrements de cinq nombres : voir `regler_poutres`.
 fn lire_reglages(o: [f32]) -> Reglages {
     let plus = o.len() >= 28
     Reglages {
@@ -140,16 +141,17 @@ pub fn c_batir(
     contour: [f32], pignons: [u32], baies: [f32], cloisons: [f32], escaliers: [f32], options: [f32], mut pieces: [Piece], mut infos: [f32],
 ) -> u32 {
     let r = lire_reglages(options)
+    let niv = lire_niveaux(contour, pignons, r)
     let l = lire_cloisons(cloisons)
+    regler_poutres(mut l, options, [niv[0].c.len().to_u32(), niv[1].c.len().to_u32(), niv[2].c.len().to_u32(), niv[3].c.len().to_u32()])
     let e = lire_escaliers(escaliers)
-    let m = construire(contour, pignons, lire_baies(baies), l, e, r)
+    let m = batir(contour, pignons, lire_baies(baies), l, e, r, lire_saisies(options))
     let n = std.num.min(m.pieces.len(), pieces.len())
     let haut: f32 = 0.0
     for i in 0..n {
         pieces[i] = m.pieces[i]
         haut = std.f32.max(haut, m.pieces[i].haut.z)
     }
-    let niv = lire_niveaux(contour, pignons, r)
     let (x, y, creux) = (0.0f32, 0.0f32, 0.0f32)
     for k in r.ordre() {
         let (xk, yk) = etendue(niv[k.to_u64()].c)
@@ -214,6 +216,32 @@ pub fn c_metre(pieces: [Piece], de: u32, a: u32, mut sortie: [f32]) {
     }
 }
 
+/// Les poteaux d'une autre longueur que ceux de leur niveau, regroupés : largeur nominale, longueur en pouces, nombre. Les plus longs d'abord.
+/// Rend le nombre de groupes, même si la place manque.
+@export("c_poteaux")
+pub fn c_poteaux(pieces: [Piece], de: u32, a: u32, mut sortie: [f32]) -> u32 {
+    let l = poteaux_a_part(pieces, de, a)
+    for i in 0..std.num.min(l.len(), sortie.len() / 3) {
+        sortie[i * 3] = l[i].0
+        sortie[i * 3 + 1] = l[i].1
+        sortie[i * 3 + 2] = l[i].2
+    }
+    l.len().to_u32()
+}
+
+/// Pour chaque mur d'un niveau, le contour puis l'intérieur, le profil qui monte juste sous la charpente du toit : numéro, hauteur au départ, à
+/// l'arrivée, place de la pointe (0 : aucune), sa hauteur. Rend le nombre de murs, même si la place manque.
+@export("c_sous_toit")
+pub fn c_sous_toit(contour: [f32], pignons: [u32], cloisons: [f32], options: [f32], niveau: u32, mut sortie: [f32]) -> u32 {
+    let r = lire_reglages(options)
+    let l = sous_toit(lire_niveaux(contour, pignons, r), lire_cloisons(cloisons), r, niveau)
+    for i in 0..std.num.min(l.len(), sortie.len() / 5) {
+        let v: [f32; 5] = [l[i].mur.to_f32(), l[i].h0, l[i].h1, l[i].s, l[i].hs]
+        for j in 0..5u64 { sortie[i * 5 + j] = v[j] }
+    }
+    l.len().to_u32()
+}
+
 /// Planches à acheter en 2 × `nominal`, par longueur : 8, 10, 12, 14 et 16 pi, puis les pièces plus longues.
 @export("c_achat")
 pub fn c_achat(pieces: [Piece], nominal: u32, partie: u32, de: u32, a: u32, mut sortie: [u32]) {
@@ -227,7 +255,8 @@ pub fn c_achat(pieces: [Piece], nominal: u32, partie: u32, de: u32, a: u32, mut 
 pub fn c_poutrelles(contour: [f32], cloisons: [f32], escaliers: [f32], options: [f32], niveau: u32, mut sortie: [f32], mut nombres: [u32]) {
     let rien: Vec<u32> = []
     let r = lire_reglages(options)
-    let s = solivage(cotes(contour, rien), r.plancher(niveau), tremies(r, lire_escaliers(escaliers), niveau), porteurs_sous(r, lire_cloisons(cloisons), niveau))
+    let appuis = qui_portent(lire_cloisons(cloisons), lire_saisies(options), r, cotes_des_niveaux(r, contour.len() / 2))
+    let s = solivage(cotes(contour, rien), r.plancher(niveau), tremies(r, lire_escaliers(escaliers), niveau), porteurs_sous(r, appuis, niveau))
     let k: u64 = 0
     for groupe in 0..2u32 {
         let n: u32 = 0
@@ -346,14 +375,15 @@ pub fn c_fermes(contour: [f32], pignons: [u32], options: [f32], mut sortie: [f32
     n.to_u32()
 }
 
-/// Les pièces d'un mur vu de l'extérieur. Sept nombres chacune : genre, s0, s1, z0, z1, retrait, longueur de coupe.
+/// Les pièces d'un mur vu de l'extérieur. Neuf nombres chacune : genre, s0, s1, pied et tête au bout gauche, retrait, longueur de coupe, puis
+/// pied et tête au bout droit.
 @export("c_elevation")
 pub fn c_elevation(pieces: [Piece], mur: u32, mut sortie: [f32]) -> u32 {
     let n: u64 = 0
     for q in pieces {
-        if q.mur != mur || q.genre == .PanneauMur || (n + 1) * 7 > sortie.len() { continue }
-        let v: [f32; 7] = [q.genre.numero().to_f32(), q.s0, q.s1, q.z0, q.z1, q.creux, q.longueur]
-        for i in 0..7u64 { sortie[n * 7 + i] = v[i] }
+        if q.mur != mur || q.genre == .PanneauMur || (n + 1) * 9 > sortie.len() { continue }
+        let v: [f32; 9] = [q.genre.numero().to_f32(), q.s0, q.s1, q.z0, q.z1, q.creux, q.longueur, q.z0 + q.monte0, q.z1 + q.monte1]
+        for i in 0..9u64 { sortie[n * 9 + i] = v[i] }
         n += 1
     }
     n.to_u32()

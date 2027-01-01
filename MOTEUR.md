@@ -50,10 +50,13 @@ Un toit se fait tout en fermes préfabriquées, croupes comprises, chaque fois q
 
 - **Croupe.** Une ferme maîtresse tronquée, à deux plis, se pose à un sixième de la portée du mur d'about, arrondi aux 24 po supérieurs, de 48 à 96 po ; l'axe de son premier pli est sur la trame. Derrière elle, des fermes tronquées aux 24 po, puis les fermes régulières. Le plat de chacune est à la hauteur du versant de croupe, à sa face avant.
 - **Coin.** Un empannon faîtier en 2 × 8 va du coin à la ferme maîtresse. De chaque mur partent des empannons aux 24 po, mesurés du coin, par paires qui s'y rejoignent ; entre les deux coins, des empannons tous pareils vont du mur d'about à la ferme maîtresse. L'entrait d'un empannon de côté s'arrête au premier empannon du mur d'about.
-- **Trame.** Aux 24 po, mesurée des deux bouts de l'aile. L'entraxe réduit tombe sous le faîte, entre deux fermes régulières.
+- **Jonction d'ailes** (L, T, U, croix, avancée). Le toit est le plus haut des toits de ses ailes, qui sont les plus grands rectangles inscrits dans le contour. L'aile de plus grande portée règne et garde ses fermes sur toute sa longueur. Là où le mur lui manque, une ferme maîtresse à deux plis, au profil de la petite aile, franchit l'ouverture d'un coin rentrant à l'autre, juste hors de la grande : les fermes de la grande s'y accrochent. À portées égales, la plus longue règne.
+- **Noues.** Les fermes de la petite aile s'arrêtent à la jonction ; au-delà, des fermes de noue continuent sa trame, de niveau sur le versant de la grande, de plus en plus petites, jusqu'à 16 po de base. Elles ont des montants aux 48 po au plus, et un plat si la croupe de leur aile les tronque. Le moteur vérifie que chacune croise une ferme tous les 24 po. Sur la croupe de la grande aile, elle longe plutôt le plat d'une ferme tronquée, à 1 1/2 po près. Le 2 × 4 continu au pied de chacune, cloué à chaque ferme du dessous, n'est pas dessiné.
+- **Avancée courte.** Quand il ne resterait pas un entraxe entre la ferme maîtresse d'une croupe et celle de la jonction, celle-ci fait les deux : elle porte aussi les empannons. Les fermes de la grande aile ne se prolongent pas jusqu'au mur de l'avancée : avec un talon de 3 1/2 po, leur membrure du haut passerait sous la sablière.
+- **Trame.** Aux 24 po, mesurée des deux bouts de l'aile. L'entraxe réduit tombe sous le faîte, entre deux fermes régulières. Une aile qui finit dans une plus grande se mesure de son bout libre. À côté d'une ferme maîtresse, l'axe d'une ferme peut être à 25 1/2 po du pli le plus proche ; la portée libre des panneaux reste de 24 po.
 - **Appuis.** Toute ferme est posée à même la sablière (talon de 3 1/2 po, mesuré d'équerre à la pente) ou accrochée à une ferme maîtresse, avec un jeu de 1/16 po.
-- **Panneaux.** Leurs joints d'about tombent sur une membrure. Au-dessus d'une ferme maîtresse de croupe, les plats des fermes tronquées les portent en travers : leurs longs bords demandent un blocage, à confirmer.
-- **Ce qui garde des chevrons.** Un contour qui n'est pas d'équerre, un versant qui bute contre un mur (appentis), une aile de moins de 53 po de portée. `c_enveloppe` dit quelle aire reste en chevrons. Un toit est tout l'un ou tout l'autre : aucune croupe en fermes ne côtoie de chevrons.
+- **Panneaux.** Leurs joints d'about tombent sur une membrure ; deux côtés alignés d'un même toit n'ont qu'un versant, couvert d'un seul trait. Au-dessus d'une ferme maîtresse de croupe, les plats des fermes tronquées les portent en travers : leurs longs bords demandent un blocage, à confirmer.
+- **Ce qui garde des chevrons.** Un contour qui n'est pas d'équerre ; un versant qui bute contre un mur (appentis) ; une aile de moins de 53 po de portée ; une avancée trop basse pour sa ferme maîtresse (1 pi de profondeur, pente de 4/12 ou moins) ; deux ailes qui ne se recouvrent qu'à moitié, comme dans un Z. `c_enveloppe` dit quelle aire reste en chevrons. Un toit est tout l'un ou tout l'autre : aucune croupe en fermes ne côtoie de chevrons.
 
 Un toit à deux pignons, déjà tout en fermes, ne change pas.
 
@@ -155,8 +158,9 @@ Chaque point est suivi de l'œil vers la lumière. Les lignes sont réparties pa
 
 - **Où la mettre.** À la suite des pièces de charpente, dans le tampon des ouvriers seulement : `c_finir(pp, n, …, pp + n × taille, place − n)`, puis `c_assembler(pp, n + finies, …)`. `c_total`, `c_posees`, `c_metre` et `c_achat` ne reçoivent que les `n` premières.
 - **Moments.** Ils suivent ceux du chantier : toit de 1,00 à 1,06, ouvertures jusqu'à 1,11, revêtement jusqu'à 1,17, moulures jusqu'à 1,20, corniches jusqu'à 1,23, abords jusqu'à 1,25. À 1,00 et avant, rien ne paraît : l'image est la même, au bit près, avec ou sans cette liste.
-- **Genres.** De 32 à 42, à la suite des autres : `Revetement`, `Bardeau`, `Faitage`, `Corniche`, `Moulure`, `Cadre`, `Vitre`, `Vantail`, `Store`, `Perron`, `Ferrure`. `nominal` porte la couleur (8 bits), le motif (8 bits) et le numéro du lot.
+- **Genres.** De 32 à 43, à la suite des autres : `Revetement`, `Bardeau`, `Faitage`, `Corniche`, `Moulure`, `Cadre`, `Vitre`, `Vantail`, `Store`, `Perron`, `Ferrure`, `Gazon`. `nominal` porte la couleur (8 bits), le motif (8 bits) et le numéro du lot.
 - **Vitres.** Elles laissent passer le soleil et la lampe. Un rayon de l'œil y perd sa part de reflet, puis continue derrière, où la charpente paraît peinte. `Vue.allumee` vaut alors 2 ou 3 : la pièce est éclairée le soir, ou reste sombre.
+- **Terrain.** Un gazon couvre la terre du chantier. Le rendu le traite comme le terrain : mêmes herbes, même neige, sans la terre.
 - **D'où viennent les formes.** Chaque panneau de toit donne son bardeau ; ses bords libres, là où il n'y a ni autre panneau ni mur, donnent les fascias et les soffites. Chaque panneau mural donne son revêtement. Rien ne dépend donc de la façon dont le toit est charpenté.
 
 | Tableau | Contenu |
@@ -166,6 +170,7 @@ Chaque point est suivi de l'œil vers la lumière. Les lignes sont réparties pa
 | `choix[1]`, pose | 0 clin horizontal, 1 planches verticales à couvre-joints |
 | `choix[2]`, bardeaux | 0 noir, 1 gris, 2 brun |
 | `choix[3]`, cadres, moulures et corniches | 0 blanc, 1 noir |
+| `choix[4]`, bas des murs, jusqu'à 33 po du plancher du rez-de-chaussée | 0 comme le reste, 1 pierre, 2 brique |
 
 `choix` peut être vide ou incomplet : ce qui manque, ou ce qui dépasse, prend la valeur d'usage, soit clin blanc, bardeaux noirs et cadres noirs.
 

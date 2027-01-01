@@ -10,8 +10,11 @@ pub struct Cloison {
     pub y1: f32
     /// Profondeur des poteaux : 3,5 ou 5,5 po.
     pub prof: f32
+    /// Vrai si un plancher peut s'y appuyer : un mur porteur, ou une poutre.
     pub porteur: bool
     pub niveau: u32 = 0
+    /// Une poutre sur colonnes au lieu d'un mur, avec ses réglages ; `prof` en est alors la largeur (voir `poutres`).
+    pub poutre: Option<Portique> = .None
 }
 
 /// Le mur correspondant, vu de sa face droite quand on va du départ à l'arrivée.

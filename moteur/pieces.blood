@@ -58,8 +58,10 @@ pub enum Genre {
     /// Toile ou rideau, derrière une vitre.
     Store
     Perron
-    /// Seuils, poignées et luminaires.
+    /// Seuils et poignées.
     Ferrure
+    /// Le terrain refait autour de la maison.
+    Gazon
 }
 
 /// Les genres que les quantités comptent.
@@ -110,6 +112,7 @@ pub fn Genre.numero(g: Genre) -> u64 {
         .Store => 40
         .Perron => 41
         .Ferrure => 42
+        .Gazon => 43
     }
 }
 
@@ -161,6 +164,11 @@ pub struct Piece {
     /// Rang dans son étape. Les membrures d'une même ferme partagent le même rang.
     pub rang: u32
     pub etape: u32
+    /// Dans l'élévation, ce que gagnent le pied et la tête d'une pièce en pente, de `s0` à `s1`.
+    pub monte0: f32 = 0.0
+    pub monte1: f32 = 0.0
+    /// 1 pour un poteau d'une autre longueur que ceux de son niveau.
+    pub a_part: u32 = 0
 }
 
 const INACTIF: f32 = 1.0e6

@@ -12,4 +12,12 @@ const N=+process.argv[2]||20000;for(let k=0;k<N&&vus<5;k++){const a=24*(15+R(10)
   const i=P.findIndex((p,i)=>i&&p-P[i-1]>o[5]+.02&&!T.some(t=>u>t[0]-3.6&&u<t[1]+3.6&&p>t[2]&&P[i-1]<t[3]));suite=i<0?0:suite+1;
   if(suite===4){vus++;console.log("cas",k,"L",L,a,b,"sens",sens,"entraxe",o[5],"portée",o[6],"trémies",T.map(t=>t.map(v=>v.toFixed(1)).join()).join(" | "),"mur",cl.slice(0,4).join(),"\n   écart de",(P[i]-P[i-1]).toFixed(2),"jusqu'à",u,"entre",P[i-1].toFixed(2),"et",P[i].toFixed(2));break}}}
 console.log("cas",cas,"poutrelles en conflit ou trop écartées",vus);
+// De chaque côté d'une cage d'escalier, deux poutrelles côte à côte sur toute sa longueur (9.23.9.6. 1)), sauf là où un mur ne laisse pas la place.
+let cotes=0,simples=0;for(let k=0;k<N/4;k++){const a=24*(14+R(10)),b=24*(12+R(7)),contour=[0,0,a,0,a,b,0,b],o=OPT({prof:[9.5,11.875,14,16][R(4)],ep:[12,16,19.2,24][R(4)],portee:[168,192,240][R(3)],etages:1+R(2),niveaux:2,s1:R(2),poteau:R(2)?104.625:92.625}),e=ESC({x:6+R(300),y:6+R(250),sens:R(4),forme:R(3),gauche:R(2),large:36}),s=escalier(e,o),q=s.emprise;
+ if(!(q.x0>=5.5&&q.y0>=5.5&&q.x1<=a-5.5&&q.y1<=b-5.5))continue;const S=solivage(contour,[],e,o,1),d=o[9]===1?1.75:1.25,sens=o[12],prof=sens?a:b,T=s.trous.map(t=>sens?[t.y0,t.y1,t.x0,t.x1]:[t.x0,t.x1,t.y0,t.y1]);
+ for(const t of T){const[s0,s1,p0,p1]=t;for(const[bord,w]of[[p0,-1],[p1,1]]){if(w<0?bord<5.5+4*d:bord>prof-5.5-4*d)continue;
+  // Le bord qui donne sur l'autre trémie du même escalier n'a rien à porter.
+  if(T.some(u=>u!==t&&Math.min(u[1],s1)-Math.max(u[0],s0)>1&&bord+w*3>u[2]&&bord+w*3<u[3]))continue;
+  const couvre=p=>{let x=s0;for(const q of S.poutrelles.filter(q=>Math.abs(q[0]-p)<.1).sort((u,v)=>u[1]-v[1]))if(q[1]<=x+8)x=Math.max(x,q[2]);return x>=s1-8};cotes++;if(!couvre(bord+w*d)||!couvre(bord+w*(3*d+.02)))simples++}}}
+console.log("côtés de cage",cotes,"sans poutrelles jumelées",simples);vus+=simples;
 if(vus)process.exit(1);

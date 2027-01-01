@@ -41,6 +41,9 @@ struct Ambiance {
     ciel_moyen: V3
     nuit: f32
     pose: f32
+    /// Maison finie (voir `finition`) : le clair de lune, et si elle est achevée.
+    lune: V3
+    finie: bool
 }
 
 @derive(Copy)
@@ -74,7 +77,7 @@ fn ambiance(v: Vue) -> Ambiance {
         + 0.33 * (ciel_moyen.x + ciel_moyen.y + ciel_moyen.z) + 0.40 * feu
     // Au sous-sol, l'œil s'habitue à la lampe, pas au ciel.
     if v.allumee != 0 { clarte = 0.95 }
-    Ambiance { soleil, zenith, horizon, braise, lampe, ciel_moyen, nuit: 1.0 - jour, pose: v.gain * (0.90 - 0.15 * v.neige * jour) / (clarte + 0.02) }
+    Ambiance { soleil, zenith, horizon, braise, lampe, ciel_moyen, nuit: 1.0 - jour, pose: v.gain * (0.90 - 0.15 * v.neige * jour) / (clarte + 0.02), lune: v3(0.0, 0.0, 0.0), finie: false }
 }
 
 /// Couleur du ciel dans une direction.
@@ -520,6 +523,15 @@ fn directe(
             if !masque(noeuds, prismes, q, s, dist) { l = l.plus(a.lampe.fois(k / (d2 + 400.0))) }
         }
     }
+    // Maison finie : le soir, la lune, et un peu de ciel partout.
+    if a.lune.z > 0.0 {
+        l = l.plus(a.lune.fois(0.24 + 0.10 * n.z))
+        let k = n.scalaire(LUNE)
+        if k > 0.0 {
+            c.rayons += 1
+            if !masque(noeuds, prismes, q, LUNE, GRAND) { l = l.plus(a.lune.fois(k)) }
+        }
+    }
     l
 }
 
@@ -615,6 +627,9 @@ fn suivre(v: Vue, a: Ambiance, noeuds: [Noeud], prismes: [Prisme], d: V3, b: [f3
     if tsol < GRAND && v.creuse(noeuds, prismes, o.plus(d.fois(tsol))) { tsol = GRAND }
     c.rayons += 1
     let r = plus_proche(noeuds, prismes, o, d, tsol)
+    // Maison finie : le gazon se rend comme le terrain, sans la terre du chantier.
+    let gazon = r.i != 0xffff_ffff && prismes[r.i.to_u64()].genre == .Gazon
+    if gazon { r.i = 0xffff_ffff }
     // L'ampoule elle-même.
     if a.lampe.x > 1.0 {
         let w = v.lampe.moins(o)
@@ -658,7 +673,7 @@ fn suivre(v: Vue, a: Ambiance, noeuds: [Noeud], prismes: [Prisme], d: V3, b: [f3
             teinte = fini
         }
     } else {
-        teinte = terrain(v, q)
+        teinte = terrain(if gazon { Vue { longueur: -1.0e6, ..v } } else { v }, q)
         if v.neige > 0.3 && r.t < 2600.0 {
             // Légères ondulations du manteau, de plus en plus fondues avec la distance.
             let k = 0.10 * v.neige * (1.0 - seuil_doux(500.0, 2600.0, r.t))
@@ -674,8 +689,9 @@ fn suivre(v: Vue, a: Ambiance, noeuds: [Noeud], prismes: [Prisme], d: V3, b: [f3
     let voile = if brume > 0.0005 { ciel(a, v, v3(d.x, d.y, std.f32.max(d.z, 0.012)), false) } else { v3(0.0, 0.0, 0.0) }
     let p = q.plus(nm.fois(0.012 + r.t * 2.0e-6))
     let nette = directe(v, a, noeuds, prismes, p, nm, b[2], b[3], b[6], b[7], mut c)
-    // Maison finie : le soir, les pièces qu'on voit par les fenêtres sont éclairées.
+    // Maison finie : le soir, les pièces qu'on voit par les fenêtres sont éclairées ; et sous un soleil roux, un noir reste noir.
     if v.allumee >= PAR_LA_VITRE { nette = nette.plus(veiller(v, a, nm)) }
+    if touche && prismes[r.i.to_u64()].genre.fini() { nette = assagir(nette, teinte) }
     // Aperçu : ombres franches et ambiance estimée, sans aucun grain.
     let floue = if n > 0.0 { douce(v, a, noeuds, prismes, p, nm, b, std.f32.sqrt(n) + 0.6, mut c) } else { diffuse(a, v, nm).fois(if touche { 0.62 } else { 0.86 }) }
     let m = teinte.fois(1.0 - brume)
@@ -691,6 +707,7 @@ pub fn rendre(
     v: Vue, tuile: [f32], noeuds: [Noeud], prismes: [Prisme], echantillon: u32, de: u32, jusqu_a: u32, mut somme: [f32], mut empreintes: [Empreinte],
 ) -> u64 {
     let a = ambiance(v)
+    a.accueillir(prismes)
     let c = Compteur { rayons: 0 }
     let fin = echantillon > 0
     let n = echantillon.to_f32()

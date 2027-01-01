@@ -114,11 +114,13 @@ fn a_couper(q: Piece, partie: u32) -> bool {
         1 => q.genre is .Chevron | .Aretier | .Noue | .Faitiere | .Traverse | .Bordure
         2 => q.genre == .Assise
         3 => q.genre is .Limon | .Marche | .CadrePalier
+        4 => q.genre == .Poteau && q.a_part == 1
         _ => false
     }
 }
 
-/// Achat des 2 × `nominal` d'une partie : 0 pour les murs, 1 pour le toit, 2 pour la lisse d'assise, 3 pour l'escalier.
+/// Achat des 2 × `nominal` d'une partie : 0 pour les murs, 1 pour le toit, 2 pour la lisse d'assise, 3 pour l'escalier, 4 pour les poteaux
+/// d'une autre longueur que ceux de leur niveau.
 pub fn liste_achat(pieces: [Piece], nominal: u32, partie: u32, de: u32, a: u32) -> [u32; 6] {
     let l: Vec<f32> = []
     for q in pieces { if q.nominal == nominal && a_couper(q, partie) && q.des_murs(de, a) { l.push(q.longueur) } }

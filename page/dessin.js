@@ -273,7 +273,7 @@ function poserCloisons(r,liste,ep=PROF){
   // Distance d'un point à la première face rencontrée dans la direction `u`.
   const tirer=(p,u)=>{let t=1e9,f=null;for(const F of faces){const v=[F.q[0]-F.p[0],F.q[1]-F.p[1]],d=u[0]*v[1]-u[1]*v[0];if(Math.abs(d)<1e-9)continue;const w=[F.p[0]-p[0],F.p[1]-p[1]],a=(w[0]*v[1]-w[1]*v[0])/d,b=(w[0]*u[1]-w[1]*u[0])/d;if(a>-1e-6&&b>-1e-6&&b<1+1e-6&&a<t){t=a;f=F}}return{t,f}};
   liste.forEach((c,k)=>{
-    const g=c.g*Math.PI/180,u=c.g%90?[Math.cos(g),Math.sin(g)]:c.g===0?[1,0]:[0,1],m=[-u[1],u[0]],e=c.e||3.5;
+    const g=c.g*Math.PI/180,u=c.g%90?[Math.cos(g),Math.sin(g)]:c.g===0?[1,0]:[0,1],m=[-u[1],u[0]],e=c.p===2?c.pt?.e||4.5:c.e||3.5;
     let P=[(c.f[0]+c.f[2])/2*mx,(c.f[1]+c.f[3])/2*my];const demi=Math.abs((c.f[2]-c.f[0])*mx*u[0]+(c.f[3]-c.f[1])*my*u[1])/2;
     if(c.d!=null){const h=tirer(P,[m[0]*c.s,m[1]*c.s]);if(h.f){const x=h.t-e/2-c.d;P=[P[0]+m[0]*c.s*x,P[1]+m[1]*c.s*x]}}
     // Un bout collé va jusqu'à la face d'en face ; en biais, il s'arrête à la première arête touchée.
@@ -282,7 +282,7 @@ function poserCloisons(r,liste,ep=PROF){
     if(c.l!=null){if(c.c[0]&&!c.c[1])b=Math.min(c.l-a,B.t);else if(c.c[1]&&!c.c[0])a=Math.min(c.l-b,A.t);else if(!c.c[0]&&!c.c[1]){const h=c.l/2;a=Math.min(h,A.t);b=Math.min(h,B.t)}}
     const G=tirer(P,m),D=tirer(P,[-m[0],-m[1]]),x0=P[0]-u[0]*a,y0=P[1]-u[1]*a,x1=P[0]+u[0]*b,y1=P[1]+u[1]*b,L=a+b,ok=L>=12&&L<1e5&&dansPoly(C,P);
     const q=(s,t)=>[x0+u[0]*s+m[0]*t,y0+u[1]*s+m[1]*t],coins=[q(0,-e/2),q(L,-e/2),q(L,e/2),q(0,e/2)];
-    sortie.push({x0,y0,x1,y1,e,porteur:!!c.p,L,u,m,P,ok,coins,colle:[c.c[0]||a>=A.t-.01,c.c[1]||b>=B.t-.01],touche:[A.f,B.f].map((f,i)=>f&&(i?b>=B.t-.01:a>=A.t-.01)?f:null),dist:[{s:1,v:G.t-e/2,nom:G.f?.nom},{s:-1,v:D.t-e/2,nom:D.f?.nom}],nom:String(k+1)});
+    sortie.push({x0,y0,x1,y1,e,porteur:c.p===1,poutre:c.p===2,L,u,m,P,ok,coins,colle:[c.c[0]||a>=A.t-.01,c.c[1]||b>=B.t-.01],touche:[A.f,B.f].map((f,i)=>f&&(i?b>=B.t-.01:a>=A.t-.01)?f:null),dist:[{s:1,v:G.t-e/2,nom:G.f?.nom},{s:-1,v:D.t-e/2,nom:D.f?.nom}],nom:String(k+1)});
     if(ok){faces.push({p:coins[0],q:coins[1],nom:String(k+1),cloison:k},{p:coins[3],q:coins[2],nom:String(k+1),cloison:k})}
   });
   return sortie;

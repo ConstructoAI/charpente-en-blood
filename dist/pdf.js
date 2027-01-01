@@ -12,7 +12,7 @@ const f=v=>(Math.round(v*100)/100).toString();
 const coul=c=>{const n=parseInt(c.slice(1),16);return[n>>16,n>>8&255,n&255].map(v=>f(v/255)).join(' ')};
 
 class Pdf{
-  constructor(titre){this.titre=titre;this.pages=[];this.o=null;this.L=612;this.H=792}
+  constructor(titre){this.titre=titre;this.pages=[];this.images=[];this.o=null;this.L=612;this.H=792}
   page(){this.o=[];this.pages.push(this.o);return this}
   // Options : c couleur du trait, f remplissage, e épaisseur, d tirets.
   _style({c='#000000',f:r,e=.7,d}){this.o.push(`${c?coul(c)+' RG ':''}${r?coul(r)+' rg ':''}${f(e)} w ${d?`[${d.join(' ')}] 0 d`:'[] 0 d'}`)}
@@ -23,14 +23,17 @@ class Pdf{
   // Options : t taille, g gras, a alignement (g, c, d), c couleur, v texte vertical.
   texte(x,y,t,{t:s=10,g=false,a='g',c='#000000',v=false}={}){const w=largeur(t,s,g),r=a==='c'?w/2:a==='d'?w:0;
     this.o.push(`${coul(c)} rg BT /${g?'G':'N'} ${f(s)} Tf ${v?`0 1 -1 0 ${f(x)} ${f(this.H-y-r)}`:`1 0 0 1 ${f(x-r)} ${f(this.H-y)}`} Tm <${hex(t)}> Tj ET`);return this}
+  // Une image JPEG, telle quelle : {octets, w, h}, posée dans le rectangle donné. Chaque page dit lesquelles elle montre.
+  image(im,x,y,w,h){let k=this.images.indexOf(im);if(k<0)k=this.images.push(im)-1;(this.o.images||=new Set()).add(k);this.o.push(`q ${f(w)} 0 0 ${f(h)} ${f(x)} ${f(this.H-y-h)} cm /I${k} Do Q`);return this}
   octets(){
     const enc=new TextEncoder(),parts=[],pos=[];let n=0;const w=s=>{const b=typeof s==='string'?enc.encode(s):s;parts.push(b);n+=b.length},obj=(i,s)=>{pos[i]=n;w(`${i} 0 obj\n${s}\nendobj\n`)};
     w('%PDF-1.4\n');w(new Uint8Array([37,226,227,207,211,10]));
     const P=this.pages.length;obj(1,'<< /Type /Catalog /Pages 2 0 R /Lang (fr-CA) >>');obj(2,`<< /Type /Pages /Count ${P} /Kids [${this.pages.map((_,i)=>`${6+i*2} 0 R`).join(' ')}] >>`);
     for(const[i,b]of[[3,'Helvetica'],[4,'Helvetica-Bold']])obj(i,`<< /Type /Font /Subtype /Type1 /BaseFont /${b} /Encoding /WinAnsiEncoding >>`);
     obj(5,`<< /Title <feff${[...this.titre].map(c=>c.charCodeAt(0).toString(16).padStart(4,'0')).join('')}> /Producer (Constructo AI) >>`);
-    this.pages.forEach((o,i)=>{obj(6+i*2,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${this.L} ${this.H}] /Resources << /Font << /N 3 0 R /G 4 0 R >> >> /Contents ${7+i*2} 0 R >>`);const s=o.join('\n');obj(7+i*2,`<< /Length ${s.length} >>\nstream\n${s}\nendstream`)});
-    const m=6+P*2,x=n;w(`xref\n0 ${m}\n0000000000 65535 f \n${Array.from({length:m-1},(_,i)=>String(pos[i+1]).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<< /Size ${m} /Root 1 0 R /Info 5 0 R >>\nstartxref\n${x}\n%%EOF`);
+    this.pages.forEach((o,i)=>{obj(6+i*2,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${this.L} ${this.H}] /Resources << /Font << /N 3 0 R /G 4 0 R >>${o.images?` /XObject << ${[...o.images].map(k=>`/I${k} ${6+P*2+k} 0 R`).join(' ')} >>`:''} >> /Contents ${7+i*2} 0 R >>`);const s=o.join('\n');obj(7+i*2,`<< /Length ${s.length} >>\nstream\n${s}\nendstream`)});
+    this.images.forEach((im,k)=>{const i=6+P*2+k;pos[i]=n;w(`${i} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.octets.length} >>\nstream\n`);w(im.octets);w('\nendstream\nendobj\n')});
+    const m=6+P*2+this.images.length,x=n;w(`xref\n0 ${m}\n0000000000 65535 f \n${Array.from({length:m-1},(_,i)=>String(pos[i+1]).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<< /Size ${m} /Root 1 0 R /Info 5 0 R >>\nstartxref\n${x}\n%%EOF`);
     const r=new Uint8Array(n);let k=0;for(const p of parts){r.set(p,k);k+=p.length}return r;
   }
 }

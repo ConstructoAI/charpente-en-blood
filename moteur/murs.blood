@@ -76,6 +76,11 @@ pub struct Mur {
     pub nominal: u32
     /// Vrai pour un mur de bois qui porte un plancher ou un toit.
     pub porteur: bool
+    /// Sa hauteur propre, s'il en a une.
+    pub haut: Profil = Profil {}
+    /// Vrai si sa sablière ne croise pas celle du mur voisin, au départ, à l'arrivée : leurs hauteurs diffèrent.
+    pub seul0: bool = false
+    pub seul1: bool = false
 }
 
 /// À un angle droit, le mur le plus proche de l'axe est-ouest passe.
@@ -193,8 +198,8 @@ pub fn Mur.barre(m: Mur, a: f32, ka: f32, b: f32, kb: f32, d0: f32, d1: f32, z0:
 /// Départ et arrivée des pièces couchées, avec la coupe d'onglet de chaque bout.
 fn Mur.bouts(m: Mur, croise: bool) -> (f32, f32, f32, f32) {
     // Au second rang de la sablière, le mur qui passait bute, et l'inverse.
-    let c0: f32 = if !croise { 0.0 } else if m.fin0 == .Passe { m.prof } else if m.fin0 == .Bute { -m.prof } else { 0.0 }
-    let c1: f32 = if !croise { 0.0 } else if m.fin1 == .Passe { m.prof } else if m.fin1 == .Bute { -m.prof } else { 0.0 }
+    let c0: f32 = if !croise || m.seul0 { 0.0 } else if m.fin0 == .Passe { m.prof } else if m.fin0 == .Bute { -m.prof } else { 0.0 }
+    let c1: f32 = if !croise || m.seul1 { 0.0 } else if m.fin1 == .Passe { m.prof } else if m.fin1 == .Bute { -m.prof } else { 0.0 }
     let (a, ka) = if m.fin0 == .Onglet { (0.0f32, m.c.biais0) } else { (m.s0 + c0, 0.0f32) }
     let (b, kb) = if m.fin1 == .Onglet { (m.c.long, m.c.biais1) } else { (m.s1 - c1, 0.0f32) }
     (a, ka, b, kb)
@@ -238,7 +243,7 @@ pub fn baies_du_mur(baies: [Baie], m: Mur) -> Vec<Baie> {
         let n = bon.len()
         if n == 0 || b.a >= bon[n - 1].b + (m.jambage(bon[n - 1]) + m.jambage(b)) - 0.01 { bon.push(b) }
     }
-    bon
+    if m.haut.actif { m.sous_le_dessus(bon) } else { bon }
 }
 
 /// Une cloison qui rejoint un mur : sa position le long du mur, et vrai si elle arrive du côté de la profondeur.
@@ -247,6 +252,7 @@ pub struct Jonction { pub mur: u32, pub s: f32, pub dedans: bool }
 
 /// Monte un mur : lisse, coins, poteaux courants, ouvertures, jonctions, sablière double.
 pub fn lever_mur(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, jonctions: Vec<Jonction>, etapes: [u32; 3]) {
+    if m.haut.actif { return lever_profil(mut out, p, m, trous, jonctions, etapes) }
     let zp = p.haut_poteaux()
     let (a0, ka, b0, kb) = m.bouts(false)
 
@@ -458,7 +464,7 @@ pub fn revetir_pan(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, z: Pa
             let g = std.f32.max(u, t.a)
             let d = std.f32.min(b, t.b)
             if t.bas > pied + 0.01 { morceau(mut out, m, g, d, pied, t.bas, rang) }
-            morceau(mut out, m, g, d, p.tete(t, true), haut, rang)
+            morceau(mut out, m, g, d, m.tete(p, t), haut, rang)
             u = d
         }
         if b > u + 0.1 { morceau(mut out, m, u, b, pied, haut, rang) }
@@ -469,6 +475,7 @@ pub fn revetir_pan(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, z: Pa
 }
 
 fn morceau(mut out: Vec<Piece>, m: Mur, a: f32, b: f32, z0: f32, z1: f32, rang: u32) {
+    if z1 == AU_DESSUS { return morceau_en_pente(mut out, m, a, b, z0, rang) }
     out.push(Piece { rang, ..m.piece(a, b, -EP_MUR, 0.0, z0, z1, .PanneauMur, ETAPE_PANNEAUX) })
 }
 

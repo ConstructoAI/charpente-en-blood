@@ -2,7 +2,7 @@
 (function(racine){
 'use strict';
 const D=typeof module!=='undefined'?require('./dessin.js'):racine.Dessin,Pdf=typeof module!=='undefined'?require('./pdf.js'):racine.Pdf,{dansBoite}=typeof module!=='undefined'?require('./implantation.js'):racine.Implantation,Fe=typeof module!=='undefined'?require('./fermes.js'):racine.Fermes;
-const M=36,L=612,W=L-2*M,GRIS='#4a5c73',ORANGE='#f97316',ROUGE='#b42318',BLEU='#0078d4',MARINE='#00204f';
+const M=36,L=612,L_=L-M,W=L-2*M,GRIS='#4a5c73',ORANGE='#f97316',ROUGE='#b42318',BLEU='#0078d4',MARINE='#00204f';
 const TEINTE=['#ffffff','#e3c79c','#f3e2c2','#dcb27c','#f7ecd6','#c79a62','#e3c79c','#e3c79c'];TEINTE[16]='#c9a36c';TEINTE[22]='#d5dbe1';TEINTE[28]='#a87440';
 
 // La marque de Constructo AI, en `t` points de côté.
@@ -12,6 +12,7 @@ function marque(p,x,y,t){const k=t/134,q=(a,b,c,d)=>p.trait(x+a*k,y+b*k,x+c*k,y+
 const carre=(p,x,y,r,s)=>p.rect(x-r,y-r,2*r,2*r,s);
 
 function entete(d,p,titre,sous){
+  (p.titres||=[]).push([titre,p.pages.length+1]);
   const E=d.entreprise||{},I=d.infos||{},projet=[I.client,I.adresse].filter(Boolean).join(', ');p.page();
   if(E.nom){p.texte(M,33,tenir(E.nom,W*.5,11,true),{t:11,g:true,c:MARINE}).texte(M,44.5,tenir([E.contact,E.rbq&&'RBQ '+E.rbq].filter(Boolean).join('   '),W*.5,8.5),{t:8.5,c:GRIS})}
   else{marque(p,M,24,20);p.texte(M+26,33,'CONSTRUCTO AI',{t:9,g:true,c:MARINE})}
@@ -34,7 +35,7 @@ function plan(d,p,N,premier){
   // Le bâtiment existant, en gris, au dehors du contour.
   for(const q of g.existants||[])p.poly([q.map(P)],{f:'#b6c2cf',c:null});
   for(const e of g.escaliers)dessus(p,e,X,Y);
-  for(const c of g.cloisons||[])p.poly([c.q.map(P)],{f:MARINE,c:null});
+  for(const c of g.cloisons||[])if(c.colonnes)poutreVue(p,c.q,c.colonnes,P);else p.poly([c.q.map(P)],{f:MARINE,c:null});
   for(const o of g.ouvertures){p.poly([o.q.map(P)],{f:'#ffffff',c:null});if(o.vitre){const a=P(o.q[0]),b=P(o.q[1]),c=P(o.q[2]),e=P(o.q[3]);p.trait((a[0]+e[0])/2,(a[1]+e[1])/2,(b[0]+c[0])/2,(b[1]+c[1])/2,{c:BLEU,e:1.2})}
     for(const l of o.traits||[])l.p.slice(1).forEach((q,i)=>p.trait(...P(l.p[i]),...P(q),{c:MARINE,e:l.v?1.3:.5,...(l.d?{d:[2,2]}:{})}))}
   for(const[x0,y0,x1,y1,s]of g.lignes)p.trait(X(x0),Y(y0),X(x1),Y(y1),{c:'#5b9bd0',e:.7,d:s===2?[1.5,3]:[5,3]});
@@ -49,6 +50,8 @@ function plan(d,p,N,premier){
   y+=lig*19+10;for(const l of d.reglages){p.texte(M,y,l,{t:10});y+=14}
   for(const t of d.alertes){p.texte(M,y+6,t,{t:10.5,g:true,c:ROUGE});y+=14}
 }
+// Une poutre vue de dessus : deux traits interrompus, et un carré plein à chaque colonne.
+function poutreVue(p,q,colonnes,P){const t=Math.max(2.2,Math.hypot(P(q[0])[0]-P(q[3])[0],P(q[0])[1]-P(q[3])[1])*.55);p.poly([q.map(P)],{f:'#fde3d0',c:null}).trait(...P(q[0]),...P(q[1]),{c:MARINE,e:.8,d:[5,3]}).trait(...P(q[3]),...P(q[2]),{c:MARINE,e:.8,d:[5,3]});for(const c of colonnes)carre(p,...P(c),t,{f:MARINE,c:null})}
 // Les lettres des murs du contour et leurs cotes.
 const lettres=(p,g,y)=>g.places.forEach(m=>{const gx=M+m.gx,gy=y+m.gy;carre(p,gx,gy,g.R,{f:ORANGE,c:null}).texte(gx,gy+g.R*.36,m.nom,{t:g.R*1.05,g:true,a:'c'});if(m.texte)p.texte(M+m.tx,y+m.ty,m.texte,{t:10.5,g:true,a:m.col?'c':'g'})});
 
@@ -144,7 +147,7 @@ function dessinerImplantation(p,I,G,beton){
   for(const t of I.tremies)p.trait(X(t.x0),Y(t.y1),X(t.x1),Y(t.y0),{e:.4,c:GRIS}).trait(X(t.x0),Y(t.y0),X(t.x1),Y(t.y1),{e:.4,c:GRIS});
   for(const t of I.tremies)for(const[v,a,b,k]of[[t.x0,t.y0,t.y1,0],[t.x1,t.y0,t.y1,0],[t.y0,t.x0,t.x1,1],[t.y1,t.x0,t.x1,1]]){let r=[[a,b]];for(const o of I.tremies){const[u,w,c,f]=k?[o.y0,o.y1,o.x0,o.x1]:[o.x0,o.x1,o.y0,o.y1];if(o!==t&&v>u-.1&&v<w+.1)r=r.flatMap(([a,b])=>[[a,Math.min(b,c)],[Math.max(a,f),b]]).filter(([a,b])=>b-a>.1)}
     for(const[a,b]of r)p.trait(...P(k?[a,v]:[v,a]),...P(k?[b,v]:[v,b]),{e:1.3})}
-  for(const w of I.murs){p.poly([w.coins.map(P)],{f:w.porteur?'#7f98b5':'#e9eff6',c:MARINE,e:.6});const q=(k,s)=>P([w.coins[k][0]+w.u[0]*s,w.coins[k][1]+w.u[1]*s]);for(const o of w.portes)p.poly([[q(0,o.g),q(0,o.d),q(3,o.d),q(3,o.g)]],{f:'#ffffff',c:MARINE,e:.4})}
+  for(const w of I.murs){if(w.poutre){poutreVue(p,w.coins,w.colonnes.map(c=>[(w.coins[0][0]+w.coins[3][0])/2+w.u[0]*c.s,(w.coins[0][1]+w.coins[3][1])/2+w.u[1]*c.s]),P);continue}p.poly([w.coins.map(P)],{f:w.porteur?'#7f98b5':'#e9eff6',c:MARINE,e:.6});const q=(k,s)=>P([w.coins[k][0]+w.u[0]*s,w.coins[k][1]+w.u[1]*s]);for(const o of w.portes)p.poly([[q(0,o.g),q(0,o.d),q(3,o.d),q(3,o.g)]],{f:'#ffffff',c:MARINE,e:.4})}
   // Les ouvertures : un point marque le départ du ruban ; en gras, le centre et la longueur du mur.
   for(const k of G.chaines){const pt=(q,t)=>k.v?[t,q]:[q,t],face=k.base-k.sg*(k.o-1.5),a=k.base+k.sg*6;p.trait(...pt(k.B[k.v?1:0],k.base),...pt(k.B[k.v?3:2],k.base),{e:.5,c:GRIS});
     for(const m of k.l){if(!m.g||m.fin)p.trait(...pt(m.q,face),...pt(m.q,k.base),{e:.3,c:'#8fa3ba'});p.trait(...pt(m.q,k.base-2.5),...pt(m.q,k.base+2.5),{e:.8}).trait(...pt(m.q,k.base+k.sg*2.5),...pt(m.r,k.base+k.sg*5.2),{e:.35,c:GRIS});
@@ -166,9 +169,9 @@ function dessousDuPlan(d,p,N,y,{echelle,tableau,chaines}){
   for(const t of d.alertes)ligne(t,{t:9.5,g:true,c:ROUGE});
   if(I.approche)ligne('≈ : mesure prise du dessin, à confirmer. Une distance saisie dans la page la fixe.',{t:9.5,g:true,c:ROUGE});
   const filet=()=>p.trait(M,y,L-M,y,{e:.4,c:'#b4cbe2'}),titre=(t,h=52)=>{y+=9;place(h);p.texte(M,y+4,t,{t:12,g:true});y+=10};
-  if(I.murs.length){const col=[M+20,M+84,M+148,M+244,M+332],tete=()=>{for(const[i,t]of[[1,'Longueur'],[2,'De la face extérieure'],[3,'Du côté opposé'],[4,'Distances libres']])p.texte(col[i],y+4,t,{t:8,c:GRIS});y+=9};titre('Murs intérieurs');tete();
-    for(const w of I.murs){const notes=[...(w.biais?[`${Math.abs(w.u[0]*w.u[1])>.002?'En biais':'Sans mur extérieur parallèle'}. Ses bouts, au milieu de son épaisseur : ${w.biais.map(b=>`${coter(b.x,false)} ${w.reperes[0]?`de ${w.reperes[0]}, à gauche,`:'du point le plus à gauche'} et ${coter(b.y,false)} ${w.reperes[1]?`de ${w.reperes[1]}, en bas`:'du point le plus bas'}`).join(' ; ')}.`]:[]),...w.bouts.map(b=>`Bout ${b.nom} libre, à ${coter(b.v,b.fixe)} de ${b.de}.`),...(w.portes.length?[`Porte${w.portes.length>1?'s':''}, du bout ${w.couche?'gauche':'du bas'} : ${w.portes.map(o=>`${coter(o.g)} à ${coter(o.d)}, centre ${coter(o.c)}`).join(' ; ')}.`]:[])],l=notes.length?couper(notes.join(' '),W-20,8):[];
-      if(y+15+l.length*10>748){suite();tete()}filet();carre(p,M+7,y+7.5,5.5,{f:BLEU,c:null}).texte(M+7,y+10.2,String(w.no),{t:7.5,g:true,a:'c',c:'#ffffff'}).texte(col[0],y+11,`${w.porteur?'Porteur':'Cloison'} 2 × ${w.e===3.5?4:6}`,{t:9}).texte(col[1],y+11,coter(w.L,w.longueur.fixe),{t:9});
+  if(I.murs.length){const col=[M+20,M+84,M+148,M+244,M+332],tete=()=>{for(const[i,t]of[[1,'Longueur'],[2,'De la face extérieure'],[3,'Du côté opposé'],[4,'Distances libres']])p.texte(col[i],y+4,t,{t:8,c:GRIS});y+=9};titre(I.murs.some(w=>w.poutre)?I.murs.every(w=>w.poutre)?'Poutres':'Murs intérieurs et poutres':'Murs intérieurs');tete();
+    for(const w of I.murs){const notes=[...(w.poutre?[`Poutre de ${w.nom}.${w.colonnes.length?` Colonne${w.colonnes.length>1?'s':''} (${w.fut}), à l’axe, du bout ${w.couche?'gauche':'du bas'} : ${w.colonnes.map(c=>coter(c.s,w.longueur.fixe)).join(' ; ')}.`:' Sans colonne.'}`]:[]),...(w.biais?[`${Math.abs(w.u[0]*w.u[1])>.002?'En biais':'Sans mur extérieur parallèle'}. Ses bouts, au milieu de son épaisseur : ${w.biais.map(b=>`${coter(b.x,false)} ${w.reperes[0]?`de ${w.reperes[0]}, à gauche,`:'du point le plus à gauche'} et ${coter(b.y,false)} ${w.reperes[1]?`de ${w.reperes[1]}, en bas`:'du point le plus bas'}`).join(' ; ')}.`]:[]),...w.bouts.map(b=>`Bout ${b.nom} libre, à ${coter(b.v,b.fixe)} de ${b.de}.`),...(w.portes.length?[`Porte${w.portes.length>1?'s':''}, du bout ${w.couche?'gauche':'du bas'} : ${w.portes.map(o=>`${coter(o.g)} à ${coter(o.d)}, centre ${coter(o.c)}`).join(' ; ')}.`]:[])],l=notes.length?couper(notes.join(' '),W-20,8):[];
+      if(y+15+l.length*10>748){suite();tete()}filet();carre(p,M+7,y+7.5,5.5,{f:BLEU,c:null}).texte(M+7,y+10.2,String(w.no),{t:7.5,g:true,a:'c',c:'#ffffff'}).texte(col[0],y+11,w.poutre?'Poutre':`${w.porteur?'Porteur':'Cloison'} 2 × ${w.e===3.5?4:6}`,{t:9}).texte(col[1],y+11,coter(w.L,w.longueur.fixe),{t:9});
       if(w.pres)p.texte(col[2],y+11,`${coter(w.pres.v,w.pres.fixe)} de ${w.pres.nom}`,{t:9.5,g:true});if(w.loin)p.texte(col[3],y+11,`${coter(w.loin.v,w.loin.fixe)} de ${w.loin.nom}`,{t:9,c:GRIS});w.libres.slice(0,2).forEach((o,i)=>p.texte(col[4]+i*106,y+11,`${coter(o.v,o.fixe)} jusqu’à ${o.nom}`,{t:9}));y+=15;for(const t of l){p.texte(col[0],y+7,t,{t:8,c:GRIS});y+=10}}
     filet();y+=6}
   const de=m=>m.length?m.map(q=>`à ${coter(q.v,q.fixe)} de ${q.nom}`).join(' et '):'loin de tout mur d’équerre : à situer sur place',faits=[...I.tremies.map((t,i)=>[`Trémie de l’escalier du ${N.implantation.arrive}${I.tremies.length>1?`, partie ${'ab'[i]}`:''}`,`${coter(t.l)} × ${coter(t.h)}, ${de(t.mesures)}.${I.defaut?' À corriger : voir sa fiche.':''}`]),...(I.escalier?[[`Escalier vers le ${I.monte}`,`${coter(I.escalier.l)} × ${coter(I.escalier.h)} au plancher, ${de(I.escalier.mesures)}. Sa trémie se cote au niveau du dessus.`]]:[])];
@@ -250,13 +253,13 @@ function plancher(d,p,N){
   const f=N.plancher;let y=entete(d,p,f.titre,N.sous);p.texte(M,y+2,f.texte,{t:10});y+=14;
   const h=430,g=N.mettre(W,h,{mb:46}),X=v=>M+g.X(v),Y=v=>y+g.Y(v),V=(a,q)=>f.sens?[X(q),Y(a)]:[X(a),Y(q)];
   for(const e of g.escaliers)if(e.vide)dessus(p,e,X,Y);
-  for(const[q,a,b]of f.rangs){const u=V(a,q),v=V(b,q);p.trait(...u,...v,{c:BLEU,e:.8})}
+  for(const r of f.rangs){const[q,a,b]=r,u=V(a,q),v=V(b,q);p.trait(...u,...v,{c:f.doubles.has(r)?ORANGE:BLEU,e:.8})}
   for(const c of f.chevetres)p.rect(X(c.x0),Y(c.y1),X(c.x1)-X(c.x0),Math.max(Y(c.y0)-Y(c.y1),.6),{f:ORANGE,c:null});
   for(const[a,q0,q1]of f.appuis){const u=V(a,q0-f.ep/2),v=V(a,q1+f.ep/2);p.trait(...u,...v,{c:ROUGE,e:2,d:[6,4]})}
   p.poly([g.pts.map(q=>[X(q[0]),Y(q[1])]),D.decaler(g.pts,1.2/g.z).map(q=>[X(q[0]),Y(q[1])]).reverse()],{f:MARINE,c:null});
   lettres(p,g,y);
   y+=h+16;p.texte(M,y,'Premier rang à un entraxe du bord, mesuré de la face extérieure.'+(f.appuis.length?' En rouge, les appuis intérieurs : poutre ou mur porteur, à confirmer.':''),{t:8.5,c:GRIS});
-  if(f.chevetres.length){y+=11;p.texte(M,y,'En orange, les chevêtres au bord de la trémie ; poutrelles jumelées de chaque côté. Sections et étriers à confirmer avec le fabricant.',{t:8.5,c:GRIS})}
+  if(f.chevetres.length){y+=11;p.texte(M,y,`En orange, la cage d’escalier : ${f.doubles.size?`${f.doubles.size} poutrelles jumelées et `:''}des chevêtres doubles. Étriers et calcul à confirmer avec le fabricant.`,{t:8.5,c:GRIS})}
   if(f.colonnes&&f.appuis.length){y+=11;p.texte(M,y,'Sous ces appuis, au sous-sol : colonnes d’acier aux 8 pi au plus, avec leur semelle, à confirmer.',{t:8.5,c:GRIS})}y+=20;
   const n=new Map();for(const[,a,b]of f.rangs){const c=Math.round((b-a)*16)/16;n.set(c,(n.get(c)||0)+1)}const l=[...n].sort((a,b)=>b[0]-a[0]),cols=l.length>12?4:3,lig=Math.ceil(l.length/cols),pas=Math.min(17,(744-y)/Math.max(1,lig));
   l.forEach(([c,k],i)=>{const x=M+Math.floor(i/lig)*W/cols,yy=y+(i%lig)*pas;p.texte(x+22,yy,String(k),{t:11,g:true,a:'d'}).texte(x+28,yy,'× '+D.pieds(c),{t:11})});
@@ -334,10 +337,25 @@ function selonLeCode(d,p){
   for(const c of d.code.liste){const l=couper(c.t,W-16,10.5,c.g===2);if(y+l.length*14+14>736)y=entete(d,p,nom+' (suite)','')+6;p.rect(M,y-9,3,l.length*14+13,{f:c.g===2?ROUGE:ORANGE,c:null});for(const t of l){p.texte(M+12,y,t,{t:10.5,g:c.g===2,c:c.g===2?ROUGE:'#000000'});y+=14}p.texte(M+12,y,`${c.g===2?'À corriger':'À confirmer'}, ${c.a}`,{t:8.5,c:GRIS});y+=20}
   y+=4;for(const t of[d.code.neige,'La page vérifie les linteaux, l’entraxe des poteaux, les murs de béton et les appuis. Le reste du Code, les charges, le sol et les règlements de la municipalité sont à vérifier.'])for(const l of couper(t,W,9.5)){p.texte(M,y,l,{t:9.5,c:GRIS});y+=12.5}}
 
+// La page couverture : la maison finie, sa charpente de face et de l'arrière, l'essentiel du projet et ce que contiennent les fiches.
+const LEGENDES=['Aperçu de la maison finie','Charpente, vue de face','Charpente, vue de l’arrière'];
+function couverture(d,p){
+  entete(d,p,tenir(d.infos?.client||d.nom,W*.62,24,true),d.resume);const[a,...b]=d.images,h=W*a.h/a.w;let y=98;p.titres.length=0;
+  p.image(a,M,y,W,h).rect(M,y,W,h,{e:.5,c:'#b4cbe2'}).texte(M,y+h+12,LEGENDES[0]+', couleurs à titre d’exemple',{t:8.5,c:GRIS});y+=h+22;
+  const w=(W-12)/2;let bas=0;b.forEach((im,i)=>{const x=M+i*(w+12),k=w*im.h/im.w;p.image(im,x,y,w,k).rect(x,y,w,k,{e:.5,c:'#b4cbe2'}).texte(x,y+k+12,LEGENDES[i+1],{t:8.5,c:GRIS});bas=Math.max(bas,k)});return y+bas+32}
+// Le contenu se remplit quand toutes les pages sont faites : une ligne par partie, avec sa première page.
+function sommaire(d,p,y){
+  const L=[];for(const[t,n]of p.titres){const s=t.replace(/ \(suite\)$/,''),c=s.replace(/^Mur (?!de béton)(?:intérieur )?\S+/,'Murs').replace(/^(Plan de montage des fermes|Fermes à fabriquer).*/,'Fermes de toit');if(!L.some(o=>o[0]===c))L.push([c,n])}
+  p.o=p.pages[0];const w=(W-24)/2,max=Math.floor((746-y-16)/13);p.texte(M,y,'Le projet',{t:12,g:true,c:MARINE}).texte(M+w+24,y,'Dans ces fiches',{t:12,g:true,c:MARINE});
+  // Une phrase entre au complet ou pas du tout.
+  let z=y+16,n_=0;for(const t of[...(d.infos?.adresse?[d.infos.adresse]:[]),...d.reglages]){const l=couper(t,w,9);if(n_+l.length>max)continue;n_+=l.length;for(const s of l){p.texte(M,z,s,{t:9,c:GRIS});z+=13}}
+  // Trop long : les pages de détail sortent de la liste en premier, jamais la commande.
+  let R=L;for(const d of[/^Implantation/,/^Escalier/,/^Plancher/,/^Murs de béton/,/^Murs/])if(R.length>max)R=R.filter(o=>!d.test(o[0]));z=y+16;for(const[t,n]of R.slice(0,max)){p.texte(M+w+24,z,tenir(t,w-26,9),{t:9}).texte(L_,z,String(n),{t:9,g:true,a:'d'});z+=13}}
+
 function finir(d,p){p.pages.forEach((o,i)=>{p.o=o;p.trait(M,758,L-M,758,{e:.4,c:'#b4cbe2'}).texte(M,769,'Aide au dessin et au compte. Ne remplace ni un plan pour construction ni un calcul de structure.',{t:8,c:GRIS}).texte(M,780,'Gracieuseté de Constructo AI, constructoai.ca',{t:8,g:true,c:MARINE}).texte(L-M,770,`${i+1} / ${p.pages.length}`,{t:9,a:'d',c:GRIS})});return p.octets()}
 
 const api={
-  chantier(d){const p=new Pdf(d.nom);let dit=false;d.niveaux.forEach((N,i)=>{plan(d,p,N,!i);if(N.implantation)implantation(d,p,N);if(N.plancher)plancher(d,p,N);if(N.escalier)escalier(d,p,N.escalier);for(const T of N.montage||[]){montage(d,p,N,T);modelesFermes(d,p,T)}const B=N.murs.filter(m=>m.beton);if(B.length)beton(d,p,N,B);for(const m of N.murs)if(!m.beton){const note=m.revetu&&!dit?noteFeuilles(m):'';mur(d,p,m,note);dit||=!!note}});if(d.code?.liste.length)selonLeCode(d,p);commande(d,p);return finir(d,p)},
+  chantier(d){const p=new Pdf(d.nom),bas=d.images?couverture(d,p):0;let dit=false;d.niveaux.forEach((N,i)=>{plan(d,p,N,!i);if(N.implantation)implantation(d,p,N);if(N.plancher)plancher(d,p,N);if(N.escalier)escalier(d,p,N.escalier);for(const T of N.montage||[]){montage(d,p,N,T);modelesFermes(d,p,T)}const B=N.murs.filter(m=>m.beton);if(B.length)beton(d,p,N,B);for(const m of N.murs)if(!m.beton){const note=m.revetu&&!dit?noteFeuilles(m):'';mur(d,p,m,note);dit||=!!note}});if(d.code?.liste.length)selonLeCode(d,p);commande(d,p);if(bas)sommaire(d,p,bas);return finir(d,p)},
   commande(d){const p=new Pdf('Commande, '+d.nom);commande(d,p);return finir(d,p)}
 };
 if(typeof module!=='undefined')module.exports=api;else racine.Fiches=api;

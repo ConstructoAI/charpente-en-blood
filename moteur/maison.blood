@@ -96,7 +96,12 @@ pub fn porteurs_sous(r: Reglages, interieurs: [Cloison], k: u32) -> Vec<Cloison>
 /// Le milieu de la plus grande pièce d'un niveau, et son dégagement.
 pub fn coeur_de(r: Reglages, c: Vec<Cote>, interieurs: [Cloison], escaliers: [Escalier], k: u32) -> (f32, f32, f32) {
     let genes: Vec<Gene> = []
-    for q in interieurs { if q.niveau == k { genes.push(Gene { x0: q.x0, y0: q.y0, x1: q.x1, y1: q.y1, demi: q.prof * 0.5 }) } }
+    for q in interieurs {
+        if q.niveau != k { continue }
+        // On passe sous une poutre, entre ses colonnes.
+        for s in colonnes_prevues(q) { genes.push(Gene { x0: s.0, y0: s.1, x1: s.0, y1: s.1, demi: L6 * 0.5 }) }
+        if q.poutre is .None { genes.push(Gene { x0: q.x0, y0: q.y0, x1: q.x1, y1: q.y1, demi: q.prof * 0.5 }) }
+    }
     for e in escaliers {
         if e.niveau != k && (if e.niveau == SOUS_SOL { 0 } else { e.niveau + 1 }) != k { continue }
         let m = tracer_escalier(e, r.montee(e.niveau), r.f.prof)
@@ -237,7 +242,7 @@ fn coiffer(mut out: Vec<Piece>, o: Couvert, c: Vec<Cote>, i: u64, no: u32, rang0
 
 /// Sous la pente d'un mur rampant, des poteaux courts montent de la sablière à la charpente du toit, à l'entraxe de ceux du mur, dont ils
 /// portent le numéro. Une ferme posée contre ce mur en tient lieu.
-fn garnir_rampants(mut out: Vec<Piece>, o: Couvert, c: Vec<Cote>, p: Plan, no0: u32, rang0: u32) -> u32 {
+fn garnir_rampants(mut out: Vec<Piece>, o: Couvert, c: Vec<Cote>, p: Plan, no0: u32, hauteurs: Vec<Saisie>, rang0: u32) -> u32 {
     let rang = rang0
     let t = o.t
     let n = o.brut.len()
@@ -252,7 +257,8 @@ fn garnir_rampants(mut out: Vec<Piece>, o: Couvert, c: Vec<Cote>, p: Plan, no0: 
             if f.role is .Reguliere | .Tronquee && std.f32.abs(q.mesurer(a.0, a.1).1) < 3.0 && std.f32.abs(q.mesurer(b.0, b.1).1) < 3.0 { garni = true }
         }
         if garni { continue }
-        let m = Mur { no: no0 + i.to_u32(), ..mur_bati(c, i, L6) }
+        let mur_droit = Mur { no: no0 + i.to_u32(), ..mur_bati(c, i, L6) }
+        let m = mur_droit.a_hauteur(hauteurs, t.zt)
         let depart = m.c.mesurer(q.x, q.y).0
         // Au pied du mur de l'étage, la lambourde occupe la place.
         let g: f32 = if o.brut[(k + n - 1) % n].butee is .Etage | .Existant { 2.9 } else { 1.0 }
@@ -277,12 +283,14 @@ fn garnir_rampants(mut out: Vec<Piece>, o: Couvert, c: Vec<Cote>, p: Plan, no0: 
                     hauts[j] = std.f32.min(hauts[j], if en_face < 0.02 { z - L8 * t.biais } else { z - 0.06 - std.f32.max(EP * t.s + L10 * std.f32.sqrt(1.0 + pente * pente * t.s * t.s), L6 * en_face * t.s + L8 * t.biais) })
                 }
             }
-            if hauts[0] > 1.0e8 || std.f32.min(hauts[0], hauts[1]) - t.zt < 6.0 { continue }
-            let r = planche(m.repere(), [s + depart - EP * 0.5, s + depart + EP * 0.5, s + depart + EP * 0.5, s + depart - EP * 0.5], [t.zt, t.zt, hauts[1], hauts[0]], 0.0, L6, .PetitPoteau, 6, ETAPE_TOIT, rang)
+            let pieds: [f32; 2] = [m.hauteur(s + depart - EP * 0.5, t.zt), m.hauteur(s + depart + EP * 0.5, t.zt)]
+            let pied = std.f32.min(pieds[0], pieds[1])
+            if hauts[0] > 1.0e8 || std.f32.min(hauts[0] - pieds[0], hauts[1] - pieds[1]) < 6.0 { continue }
+            let r = planche(m.repere(), [s + depart - EP * 0.5, s + depart + EP * 0.5, s + depart + EP * 0.5, s + depart - EP * 0.5], [pieds[0], pieds[1], hauts[1], hauts[0]], 0.0, L6, .PetitPoteau, 6, ETAPE_TOIT, rang)
             let haut = std.f32.max(hauts[0], hauts[1])
             r.fil = v3(0.0, 0.0, 1.0)
-            r.longueur = haut - t.zt
-            m.marquer(mut r, s + depart - EP * 0.5, s + depart + EP * 0.5, 0.0, t.zt, haut)
+            r.longueur = haut - pied
+            m.marquer(mut r, s + depart - EP * 0.5, s + depart + EP * 0.5, 0.0, pied, haut)
             out.push(r)
             rang += 1
         }
@@ -340,12 +348,21 @@ fn cime_existante(niv: Vec<Niveau>, toits: Vec<Couvert>, k: u32, i: u64, r: Regl
 }
 
 pub fn construire(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cloison], escaliers: [Escalier], r: Reglages) -> Maison {
+    let rien: Vec<Saisie> = []
+    batir(contour, pignons, baies, interieurs, escaliers, r, rien)
+}
+
+/// Bâtit la maison ; `hauteurs` : celles des murs qui ont la leur.
+pub fn batir(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cloison], escaliers: [Escalier], r: Reglages, hauteurs: Vec<Saisie>) -> Maison {
     let out = Vec.with_capacity<Piece>(2048)
     let niv = lire_niveaux(contour, pignons, r)
     let toits = couverts(niv, r)
     let nombre: [u32; 30] = [0; 30]
     let panneaux: u32 = 0
     let dernier = r.niveaux - 1
+    let appuis = qui_portent(interieurs, hauteurs, r, [niv[0].c.len().to_u32(), niv[1].c.len().to_u32(), niv[2].c.len().to_u32(), niv[3].c.len().to_u32()])
+    // Les poutres dessinées au niveau précédent.
+    let dessinees: Vec<Poutrage> = []
     for k in r.ordre() {
         let c = niv[k.to_u64()].c
         let n = c.len()
@@ -364,7 +381,7 @@ pub fn construire(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cl
             } else {
                 if k == 0 && !r.sous_sol { fonder(mut out, c, r.sol(), -EP_PLANCHER - f.prof - EP) }
                 let dessous = Portage { assise: k == 0, mur: if k == 0 && r.sous_sol { r.ep_beton } else { L6 }, dalle: if k == 0 && r.sous_sol { r.cote(SOUS_SOL) } else { 0.0 }, creux: [] }
-                let porteurs = porteurs_sous(r, interieurs, k)
+                let porteurs = porteurs_sous(r, appuis, k)
                 if k > 0 && niv[k.to_u64()].source != niv[(k - 1).to_u64()].source {
                     dessous.creux = interieur_de(niv[(k - 1).to_u64()].c, L6)
                     porter(mut out, c, niv[(k - 1).to_u64()].c, porteurs, f, k, r.montee(k - 1))
@@ -375,6 +392,7 @@ pub fn construire(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cl
                 nombre[e0.to_u64()] = a
                 nombre[(e0 + 1).to_u64()] = b
                 if partiel { for g in a_decouvert(niv[0], niv[SOUS_SOL.to_u64()].c) { daller(mut out, g, r.sol(), -EP_PLANCHER - f.prof - EP) } }
+                ceder_la_place(mut out, debut, dessinees)
             }
         }
         // Un bâtiment existant se dresse derrière ses côtés, de la fondation jusqu'au toit qui s'appuie contre lui.
@@ -389,18 +407,23 @@ pub fn construire(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cl
         // Les murs : le contour, puis l'intérieur.
         let murs: Vec<Mur> = []
         for i in 0..n { murs.push(Mur { no: no0 + i.to_u32(), ..mur_bati(c, i, r.ep_mur(k)) }) }
+        if k != SOUS_SOL { regler_hauteurs(mut murs, hauteurs, p.haut_murs()) }
         let l: Vec<Cloison> = []
         let tous: Vec<Mur> = []
         for m in murs { tous.push(m) }
         for q in interieurs {
             if q.niveau != k { continue }
-            tous.push(mur_de(q, no0 + tous.len().to_u32()))
+            tous.push(mur_de(q, no0 + tous.len().to_u32()).a_hauteur(hauteurs, p.haut_murs()))
             l.push(q)
         }
-        let j = jonctions(tous, l)
+        let j = jonctions(tous, sans_poutres(l))
+        let rien: Vec<Cote> = []
+        let pose = disposer_poutres(mut out, p, tous, l, baies, if k < dernier { niv[(k + 1).to_u64()].c.clone() } else { rien }, k == SOUS_SOL)
         let aux_murs = out.len()
-        if k != SOUS_SOL { for m in murs { if m.c.butee != .Existant { lever_mur(mut out, p, m, baies_du_mur(baies, m), j, [e0 + 2, e0 + 3, e0 + 4]) } } }
-        for i in 0..l.len() { lever_cloison(mut out, p, tous[n + i], baies, j, e0 + 5) }
+        if k != SOUS_SOL { for m in murs { if m.c.butee != .Existant { lever_sous_poutres(mut out, p, m, baies_du_mur(baies, m), j, [e0 + 2, e0 + 3, e0 + 4], pose.entailles) } } }
+        for i in 0..l.len() { if l[i].poutre is .None { lever_sous_poutres(mut out, p, tous[n + i], baies_du_mur(baies, tous[n + i]), j, [e0 + 5; 3], pose.entailles) } }
+        for o in pose.poutres { poser_poutre(mut out, o, e0 + 5) }
+        dessinees = pose.poutres
         for i in aux_murs..out.len() {
             let e = out[i].etape.to_u64()
             out[i].rang = nombre[e]
@@ -414,7 +437,7 @@ pub fn construire(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cl
             for i in 0..n {
                 let m = murs[i]
                 if m.c.butee == .Existant { continue }
-                for z in pans_de(m, k, niv, toits, r) { panneaux = revetir_pan(mut out, p, m, baies_du_mur(baies, m), z, panneaux) }
+                for z in m.portions(pans_de(m, k, niv, toits, r)) { panneaux = revetir_pan(mut out, p, m, baies_du_mur(baies, m), z, panneaux) }
                 for o in toits { if o.niveau == k { panneaux = coiffer(mut out, o, c, i, m.no, panneaux) } }
             }
         }
@@ -427,7 +450,7 @@ pub fn construire(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cl
     for o in toits {
         let debut = out.len()
         rangs = o.charpenter(mut out, rangs)
-        rangs = garnir_rampants(mut out, o, niv[o.niveau.to_u64()].c, r.plan_de(o.niveau), o.niveau * PAR_NIVEAU, rangs)
+        rangs = garnir_rampants(mut out, o, niv[o.niveau.to_u64()].c, r.plan_de(o.niveau), o.niveau * PAR_NIVEAU, hauteurs, rangs)
         let z = r.cote(o.niveau)
         if z != 0.0 { for i in debut..out.len() { out[i].hisser(z) } }
     }

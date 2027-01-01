@@ -2,7 +2,7 @@
 import fs from "node:fs"; import path from "node:path"; import {fileURLToPath} from "node:url";
 export const RACINE=path.join(path.dirname(fileURLToPath(import.meta.url)),"..",".."),dossier=d=>path.join(RACINE,d,"charpente.wasm");
 export const image=n=>{const d=path.join(RACINE,"essais","images");fs.mkdirSync(d,{recursive:true});return path.join(d,n)};
-export const GENRES=["Dalle","Lisse","Poteau","Huisserie","PetitPoteau","Linteau","Appui","Sabliere","Ferme","PanneauToit","PanneauMur","Pied","Chevron","Aretier","Noue","Faitiere","Blocage","Poutrelle","SousPlancher","Rive","Assise","Poutre","Fondation","Limon","Marche","Contremarche","Palier","CadrePalier","Chevetre","Colonne","Traverse","Bordure","Revetement","Bardeau","Faitage","Corniche","Moulure","Cadre","Vitre","Vantail","Store","Perron","Ferrure"];
+export const GENRES=["Dalle","Lisse","Poteau","Huisserie","PetitPoteau","Linteau","Appui","Sabliere","Ferme","PanneauToit","PanneauMur","Pied","Chevron","Aretier","Noue","Faitiere","Blocage","Poutrelle","SousPlancher","Rive","Assise","Poutre","Fondation","Limon","Marche","Contremarche","Palier","CadrePalier","Chevetre","Colonne","Traverse","Bordure","Revetement","Bardeau","Faitage","Corniche","Moulure","Cadre","Vitre","Vantail","Store","Perron","Ferrure","Gazon"];
 export function charger(chemin,CP=40000){
  const x=new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(chemin)),{}).exports;if(x.__wasm_call_ctors)x.__wasm_call_ctors();
  const al=t=>{const p=x.blood_alloc(t,16)>>>0;if(!p)throw new Error("mémoire");new Uint8Array(x.memory.buffer,p,t).fill(0);return p},F=(p,n)=>new Float32Array(x.memory.buffer,p,n),U=(p,n)=>new Uint32Array(x.memory.buffer,p,n);

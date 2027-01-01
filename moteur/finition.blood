@@ -13,6 +13,8 @@ pub struct Choix {
     pub toit: u32 = 0
     /// Fenêtres, corniches et moulures : 0 blanc, 1 noir.
     pub cadre: u32 = 1
+    /// Bas des murs : 0 comme le reste, 1 en pierre, 2 en brique.
+    pub base: u32 = 0
 }
 
 /// Le choix de rang `i`, ou `sinon` s'il manque ou s'il dépasse le tableau.
@@ -20,7 +22,7 @@ fn choisir(l: [u32], i: u64, nombre: u32, sinon: u32) -> u32 { if i < l.len() &&
 
 pub fn lire_choix(l: [u32]) -> Choix {
     let d = Choix {}
-    Choix { mur: choisir(l, 0, 6, d.mur), pose: choisir(l, 1, 2, d.pose), toit: choisir(l, 2, 3, d.toit), cadre: choisir(l, 3, 2, d.cadre) }
+    Choix { mur: choisir(l, 0, 6, d.mur), pose: choisir(l, 1, 2, d.pose), toit: choisir(l, 2, 3, d.toit), cadre: choisir(l, 3, 2, d.cadre), base: choisir(l, 4, 3, d.base) }
 }
 
 /// Face du revêtement, au-delà du nu des murs : le panneau, la fourrure de 3/4 po et le clin.
@@ -112,6 +114,7 @@ pub fn finir(pieces: [Piece], niv: Vec<Niveau>, baies: [Baie], sortes: [u32], r:
     finir_ouvertures(mut f, niv, baies, sortes, r)
     finir_murs(mut f, pieces, niv, r)
     finir_dessous(mut f, niv, r)
+    engazonner(mut f, niv[0].c, r.sol())
     for q in mut f.out {
         let e = q.etape.to_u64() - ETAPES
         let lots = f.lots[e].to_f32()
@@ -450,6 +453,14 @@ fn poser_faitage(mut f: Atelier, l: Vec<Bord>, i: u64) {
     q.face(4, v3(-b.autre.px, -b.autre.py, 1.0), v3(b.x0, b.y0, b.autre.en(b.x0, b.y0) + 0.80))
     f.lot(AU_TOIT)
     f.mettre(AU_TOIT, q, f.choix.toit)
+    // Sur un long faîte, un ventilateur de toit, du côté de la cour.
+    let arriere = if b.dessus.py < b.autre.py { b.dessus } else { b.autre }
+    let r = arriere.raideur()
+    if std.f32.abs(m) > 0.02 || b.long() < 150.0 || r < 0.1 { return }
+    let (x, y) = (b.x0 + ux * b.long() * 0.36 - arriere.px / r * 26.0, b.y0 + uy * b.long() * 0.36 - arriere.py / r * 26.0)
+    let p = Plan2 { o: v3(x, y, arriere.en(x, y)), u: v3(ux, uy, 0.0), e: v3(-uy, ux, 0.0) }
+    f.mettre(AU_TOIT, caisse(p, -6.0, 6.0, -6.0, 6.0, -8.0, 19.0, .Ferrure), 0)
+    f.mettre(AU_TOIT, caisse(p, -8.5, 8.5, -8.5, 8.5, 9.0, 21.0, .Ferrure), 0)
 }
 
 // ── Les murs ────────────────────────────────────────────────────────────────────────────────
@@ -463,7 +474,7 @@ fn repere_fini(c: Cote, z: f32) -> Plan2 { Plan2 { o: v3(c.x, c.y, z), u: v3(c.u
 
 /// Le revêtement : chaque panneau mural est repris au dehors. Les morceaux droits qui se suivent n'en font qu'un.
 fn finir_murs(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, r: Reglages) {
-    let matiere = f.choix.mur + 256 * f.choix.pose
+    let matiere = f.choix.mur + 256 * f.choix.pose + 512 * f.choix.base
     let l: Vec<Carreau> = []
     for i in 0..pieces.len() {
         let q = pieces[i]
@@ -546,7 +557,7 @@ fn finir_murs(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, r: Reglages) {
             let g: f32 = 3.9
             let coins = [(x - a.ux * g, y - a.uy * g), (x, y), (x + b.ux * g, y + b.uy * g), (x + b.ux * g - a.ux * g, y + b.uy * g - a.uy * g)]
             f.lot(AUX_MOULURES)
-            f.mettre(AUX_MOULURES, entre_deux(coins, de_niveau(z1 + 0.1), de_niveau(z0 - 0.1), .Moulure, v3(0.0, 0.0, 1.0)), f.choix.mur)
+            f.mettre(AUX_MOULURES, entre_deux(coins, de_niveau(z1 + 0.1), de_niveau(z0 - 0.1), .Moulure, v3(0.0, 0.0, 1.0)), f.choix.mur + 512 * f.choix.base)
         }
     }
 }
@@ -662,7 +673,7 @@ fn poser_porte(mut f: Atelier, p: Plan2, t: Baie, haut: f32, sorte: u32, beton: 
     let z0 = t.bas
     if sorte == GARAGE {
         cadrer_baie(mut f, AUX_BAIES, p, t.a + 0.1, t.b - 0.1, z0, haut - 0.1, -DEHORS + 0.35, 3.2, 0.8, false, .Cadre, m)
-        f.mettre(AUX_BAIES, caisse(p, t.a + 0.1, t.b - 0.1, 0.9, 2.9, z0, haut, .Vantail), f.choix.cadre + 512)
+        f.mettre(AUX_BAIES, caisse(p, t.a + 0.1, t.b - 0.1, 0.9, 2.9, z0 - 0.6, haut, .Vantail), f.choix.cadre + 512)
         // Une rangée de hublots dans la section du haut.
         let pas = (t.b - t.a) / std.f32.round((t.b - t.a) / 24.0)
         let h = (haut - z0) / 4.0
@@ -723,21 +734,58 @@ fn poser_perron(mut f: Atelier, p: Plan2, t: Baie, sorte: u32, sol: f32) {
         f.mettre(AUX_ABORDS, caisse(p, t.a - 2.0, t.b + 2.0, -prof - 11.0 * k, 0.1 - prof, fond, -1.75 + (sol + 1.75) * k / n, .Perron), m)
         k += 1.0
     }
+    // Une allée de dalles, de la dernière marche vers la rue.
+    if !bois { f.mettre(AUX_ABORDS, caisse(p, t.a - 3.0, t.b + 3.0, -prof - 11.0 * n - 190.0, -prof, fond, sol + 0.4, .Perron), 1024) }
+}
+
+/// Le gazon, posé sur la terre du chantier, tout autour de la maison.
+fn engazonner(mut f: Atelier, c: Vec<Cote>, sol: f32) {
+    let (x0, y0) = origine_de(c)
+    let (x1, y1) = etendue(c)
+    let g: f32 = 270.0
+    let pre = Niveau { c: cotes([x0 - g, y0 - g, x1 + g, y0 - g, x1 + g, y1 + g, x0 - g, y1 + g], []), drapeaux: [0, 0, 0, 0], source: 0 }
+    f.lot(AUX_ABORDS)
+    for r in a_decouvert(pre, c) {
+        for q in trapezes(r) {
+            let coins = sommets([q[0], q[1], q[2], q[3]])
+            if coins.len() > 2 { f.mettre(AUX_ABORDS, entre_deux(coins, de_niveau(sol + 0.06), de_niveau(sol - 1.0), .Gazon, v3(1.0, 0.0, 0.0)), 0) }
+        }
+    }
 }
 
 // ── Les matières ────────────────────────────────────────────────────────────────────────────
 
 const TEINTES_MUR: [V3; 6] = [
-    V3 { x: 0.76, y: 0.755, z: 0.73 }, V3 { x: 0.45, y: 0.46, z: 0.46 }, V3 { x: 0.085, y: 0.092, z: 0.104 },
-    V3 { x: 0.56, y: 0.48, z: 0.36 }, V3 { x: 0.16, y: 0.225, z: 0.29 }, V3 { x: 0.43, y: 0.215, z: 0.095 },
+    V3 { x: 0.76, y: 0.755, z: 0.73 }, V3 { x: 0.45, y: 0.46, z: 0.46 }, V3 { x: 0.070, y: 0.077, z: 0.088 },
+    V3 { x: 0.56, y: 0.48, z: 0.36 }, V3 { x: 0.185, y: 0.232, z: 0.272 }, V3 { x: 0.34, y: 0.190, z: 0.100 },
 ]
-const TEINTES_TOIT: [V3; 3] = [V3 { x: 0.047, y: 0.0505, z: 0.053 }, V3 { x: 0.145, y: 0.150, z: 0.154 }, V3 { x: 0.122, y: 0.084, z: 0.058 }]
-const TEINTES_CADRE: [V3; 2] = [V3 { x: 0.74, y: 0.74, z: 0.73 }, V3 { x: 0.026, y: 0.027, z: 0.029 }]
-/// Abords : béton, asphalte, bois traité, crépi.
-const TEINTES_ABORDS: [V3; 4] = [V3 { x: 0.46, y: 0.45, z: 0.43 }, V3 { x: 0.060, y: 0.061, z: 0.064 }, V3 { x: 0.33, y: 0.215, z: 0.125 }, V3 { x: 0.50, y: 0.495, z: 0.475 }]
+const TEINTES_TOIT: [V3; 3] = [V3 { x: 0.0255, y: 0.0280, z: 0.0310 }, V3 { x: 0.078, y: 0.082, z: 0.086 }, V3 { x: 0.088, y: 0.064, z: 0.047 }]
+const TEINTES_CADRE: [V3; 2] = [V3 { x: 0.74, y: 0.74, z: 0.73 }, V3 { x: 0.0150, y: 0.0160, z: 0.0175 }]
+/// Abords : béton, asphalte, bois traité, crépi, dalles.
+const TEINTES_ABORDS: [V3; 5] = [V3 { x: 0.39, y: 0.38, z: 0.36 }, V3 { x: 0.060, y: 0.061, z: 0.064 }, V3 { x: 0.33, y: 0.215, z: 0.125 }, V3 { x: 0.50, y: 0.495, z: 0.475 }, V3 { x: 0.40, y: 0.385, z: 0.36 }]
+
+/// Direction de la lune : haute, au sud-ouest.
+pub const LUNE: V3 = V3 { x: -0.41, y: -0.60, z: 0.687 }
+
+/// Ce que la maison finie change à l'ambiance : le soir, la lune se lève avec ses premières pièces ; une fois les abords faits, elle est achevée.
+pub fn Ambiance.accueillir(mut a: Ambiance, prismes: [Prisme]) {
+    let n: f32 = 0.0
+    for i in 0..prismes.len() {
+        if prismes[i].genre.fini() { n += 1.0 }
+        if prismes[i].genre == .Gazon { a.finie = true }
+    }
+    a.lune = v3(0.040, 0.052, 0.080).fois(std.f32.min(n / 60.0, 1.0) * seuil_doux(0.5, 1.0, a.nuit))
+}
+
+/// Sous un soleil bas et roux, un noir virerait au brun. L'œil compare, et le voit toujours noir : plus une matière est sombre, moins la
+/// lumière la teinte.
+pub fn assagir(l: V3, teinte: V3) -> V3 {
+    let g = l.clarte()
+    l.vers(v3(g, g, g), 0.92 * (1.0 - std.f32.sqrt(borne(teinte.clarte(), 0.0, 1.0))))
+}
 
 /// Vrai pour une pièce de la maison finie.
-@inline pub fn Genre.fini(g: Genre) -> bool { g is .Revetement | .Bardeau | .Faitage | .Corniche | .Moulure | .Cadre | .Vitre | .Vantail | .Store | .Perron | .Ferrure }
+@inline pub fn Genre.fini(g: Genre) -> bool { g.numero() >= GENRES }
 
 /// Un prisme garde la couleur et le motif de la pièce finie dans `reserve`.
 @inline fn Prisme.motif(p: Prisme) -> u32 { (p.reserve[0] >> 8) & 0xff }
@@ -750,9 +798,10 @@ pub fn teinte_finie(p: Prisme) -> V3 {
         .Moulure => if p.fil.z > 0.5 { TEINTES_MUR[k].fois(0.97) } else { TEINTES_CADRE[k] }
         .Bardeau | .Faitage => TEINTES_TOIT[k]
         .Vitre => v3(0.10, 0.12, 0.13)
+        .Gazon => v3(0.16, 0.18, 0.08)
         .Store => v3(0.62, 0.60, 0.55)
         .Perron => TEINTES_ABORDS[p.motif().to_u64()]
-        .Vantail => TEINTES_CADRE[k].fois(if k == 1 { 2.0 } else { 1.0 })
+        .Vantail => TEINTES_CADRE[k].fois(if k == 1 { 1.9 } else { 1.0 })
         .Ferrure => if k == 1 { v3(0.42, 0.42, 0.42) } else { v3(0.05, 0.05, 0.052) }
         _ => TEINTES_CADRE[k]
     }
@@ -788,9 +837,10 @@ fn nuance(x: f32, y: f32, z: f32) -> f32 { bruit(v3(x, y, z)) }
 /// point de l'image à cette distance.
 pub fn habiller(p: Prisme, q: V3, n: V3, bord: f32, pas: f32, d: V3, soleil: V3) -> (V3, V3) {
     if !p.genre.fini() { return (n, habiter(p, n)) }
+    if p.genre is .Revetement | .Moulure && p.motif() > 1 && q.z < HAUT_BASE && std.f32.abs(n.z) < 0.5 { return maconner(p, q, n, pas, d, soleil) }
     let base = teinte_finie(p)
     match p.genre {
-        .Revetement => if std.f32.abs(n.z) > 0.5 || std.f32.abs(n.scalaire(p.fil)) > 0.5 { (n, base.fois(0.7)) } else if p.motif() == 1 { planches_verticales(p, q, n, pas, d, soleil, base) } else { clin(p, q, n, pas, d, soleil, base) }
+        .Revetement => if std.f32.abs(n.z) > 0.5 || std.f32.abs(n.scalaire(p.fil)) > 0.5 { (n, base.fois(0.7)) } else if p.motif() & 1 == 1 { planches_verticales(p, q, n, pas, d, soleil, base) } else { clin(p, q, n, pas, d, soleil, base) }
         .Bardeau => if n.z > 0.05 { (n, bardeaux(p, q, n, pas, d, soleil, base)) } else { (n, v3(0.05, 0.05, 0.052)) }
         .Faitage => {
             let e = etirer(d, n, p.fil, pas)
@@ -809,13 +859,14 @@ pub fn habiller(p: Prisme, q: V3, n: V3, bord: f32, pas: f32, d: V3, soleil: V3)
         .Vantail => (n, vantail(p, q, n, pas, base))
         .Perron => {
             // Les planches d'une terrasse ; ailleurs, le grain du béton, du crépi ou de l'asphalte.
-            let joints = if p.motif() == 2 { rayures(q.scalaire(if n.z > 0.5 { v3(-p.fil.y, p.fil.x, 0.0) } else { v3(0.0, 0.0, 1.0) }), 5.6, 0.3, pas * 1.5) } else { 0.0 }
+            let travers = if n.z > 0.5 { v3(-p.fil.y, p.fil.x, 0.0) } else { v3(0.0, 0.0, 1.0) }
+            let joints = if p.motif() == 2 { rayures(q.scalaire(travers), 5.6, 0.3, pas * 1.5) } else if p.motif() == 4 { rayures(q.scalaire(travers), 24.0, 0.7, pas * 1.5) } else { 0.0 }
             (n, base.fois((1.0 - 0.7 * joints) * (0.80 + 0.22 * nuance(q.x * 0.9, q.y * 0.9, q.z * 0.9) + 0.18 * nuance(q.x * 0.05, q.y * 0.05, q.z * 0.05))))
         }
         _ => {
             // Une arête adoucie sépare les membrures : elle ombre un cadre blanc et fait luire un cadre noir.
             let trait = (1.0 - seuil_doux(0.0, std.f32.max(0.18, pas * 0.6), bord)) * borne(0.6 / (pas + 0.02), 0.15, 1.0)
-            let k = 1.0 + trait * (if base.x > 0.3 { -0.38 } else { 1.1 })
+            let k = 1.0 + trait * (if p.fil.z > 0.5 { -0.15 } else if base.x > 0.3 { -0.38 } else { 0.7 })
             (n, base.fois(k))
         }
     }
@@ -843,12 +894,43 @@ fn clin(p: Prisme, q: V3, n: V3, pas: f32, d: V3, soleil: V3, base: V3) -> (V3, 
     (n.plus(v3(0.0, 0.0, 0.085)).unitaire(), teinte)
 }
 
+/// Dessus de la maçonnerie, juste sous les allèges du rez-de-chaussée.
+const HAUT_BASE: f32 = 33.4
+
+/// Pierre ou brique : des rangs décalés, leur mortier, et chaque élément un peu de travers sous la lumière ; une tablette les coiffe.
+@inline(never) @overflow(wrap)
+fn maconner(p: Prisme, q: V3, n: V3, pas: f32, d: V3, soleil: V3) -> (V3, V3) {
+    let z = HAUT_BASE - q.z
+    if z < 2.2 { return (n, v3(0.50, 0.48, 0.45)) }
+    let brique = p.motif() > 3
+    let (haut, large, joint): (f32, f32, f32) = if brique { (2.66, 8.2, 0.38) } else { (4.7, 19.0, 0.34) }
+    let axe = v3(-n.y, n.x, 0.0)
+    let (u, eu, ez) = (q.scalaire(axe), etirer(d, n, axe, pas), etirer(d, n, v3(0.0, 0.0, 1.0), pas))
+    let j = std.f32.floor(z / haut).to_i32()
+    let x = u / large + (if brique { 0.5 * (j & 1).to_f32() } else { 9.0 * sommet(j, 41, 2) })
+    let i = std.f32.floor(x).to_i32()
+    let fx = x - i.to_f32()
+    // Chaque longueur de pierre est coupée en deux, jamais au même endroit.
+    let coupe = if brique { 1.0f32 } else { 0.25 + 0.5 * sommet(i, j, 43) }
+    let bord = std.f32.min(fx, 1.0 - fx)
+    if fx > coupe { i += 7919 }
+    if !brique { bord = std.f32.min(bord, std.f32.abs(fx - coupe)) }
+    let libre = seuil_doux(joint * 0.5 - eu * 0.6, joint * 0.5 + eu * 0.6, bord * large) * (1.0 - rayures(z, haut, joint, ez))
+    let net = borne(1.5 - std.f32.max(eu / 7.0, ez / haut) * 1.2, 0.0, 1.0)
+    let t = 0.5 + (sommet(i, j, 47) - 0.5) * net
+    let c = (if brique { v3(0.25, 0.085, 0.055).vers(v3(0.42, 0.19, 0.13), t) } else { v3(0.17, 0.165, 0.16).vers(v3(0.50, 0.45, 0.385), t) }).fois(0.78 + 0.44 * nuance(u * 0.55, z * 0.9, t * 30.0))
+    let relief = (if brique { 0.10 } else { 0.34 }) * net
+    // La tablette porte ombre sur le premier rang.
+    let ombre = if z < 3.4 && n.scalaire(soleil) > 0.0 { 0.45 } else { 1.0 }
+    (n.plus(axe.fois((sommet(i, j, 53) - 0.5) * relief)).plus(v3(0.0, 0.0, (sommet(i, j, 59) - 0.4) * relief)).unitaire(), v3(0.36, 0.35, 0.33).vers(c, libre).fois(ombre))
+}
+
 /// Le fil d'un revêtement de bois teint : une veine par planche, et des planches plus ou moins rousses.
 fn veiner(c: V3, u: f32, z: f32, rang: i32, t: f32, pas: f32, net: f32) -> V3 {
     let fine = borne(1.2 - pas * 1.6, 0.0, 1.0)
     let g = nuance(u * 0.045 + rang.to_f32() * 7.3, z * 1.9, t * 50.0) - 0.5
     let w = nuance(u * 0.5, z * 9.0, t * 90.0) - 0.5
-    c.filtre(v3(1.0, 1.0, 1.0).vers(v3(1.14, 1.0, 0.86), (t - 0.5) * 1.6 * net)).fois(1.0 + 0.42 * (t - 0.5) * net + 0.30 * g * net + 0.22 * w * fine)
+    c.filtre(v3(1.0, 1.0, 1.0).vers(v3(1.10, 1.0, 0.90), (t - 0.5) * 1.6 * net)).fois(1.0 + 0.32 * (t - 0.5) * net + 0.30 * g * net + 0.22 * w * fine)
 }
 
 /// Des planches verticales aux 12 po, et un couvre-joint sur chaque joint.
@@ -898,7 +980,7 @@ fn bardeaux(p: Prisme, q: V3, n: V3, pas: f32, d: V3, soleil: V3, base: V3) -> V
     c *= 1.0 - 0.42 * rayures(v + 0.16, r, 0.32, ev)
     if k > 0.02 {
         let portee = std.f32.min(0.30 * std.f32.abs(m) / k, 2.2)
-        if m > 0.0 && portee > 0.03 { c *= 1.0 - 0.50 * rayures(v + portee, r, portee, ev) } else if m < 0.0 { c *= 1.0 + 0.35 * std.f32.min(portee * 3.0, 1.0) * rayures(v, r, 0.3, ev) }
+        if m > 0.0 && portee > 0.03 { c *= 1.0 - 0.50 * rayures(v + portee, r, portee, ev) } else if m < 0.0 { c *= 1.0 + 0.22 * std.f32.min(portee * 3.0, 1.0) * rayures(v, r, 0.3, ev) }
     }
     c *= 0.90 + 0.20 * nuance(u * 0.09, v * 0.13, 4.0)
     c *= 0.92 + 0.16 * nuance(u * 0.011, v * 0.017, 9.0)
@@ -987,7 +1069,7 @@ fn vitrer(v: Vue, a: Ambiance, noeuds: [Noeud], prismes: [Prisme], p: Prisme, t:
     let part = 0.12 + 0.88 * k * k * k * k * k
     // Le soir, trois fenêtres sur quatre sont éclairées.
     let eclairee = hasard(p.reserve[0] >> 16) < 0.75
-    let derriere = Vue { oeil: q.plus(d.fois(0.05)), pixel: v.pixel * (1.0 + t / 150.0), allumee: if !entre { v.allumee } else if eclairee { PAR_LA_VITRE } else { SANS_LUMIERE }, ..v }
+    let derriere = Vue { oeil: q.plus(d.fois(0.05)), pixel: v.pixel * (1.0 + t / 150.0), allumee: if !entre { 0 } else if eclairee { PAR_LA_VITRE } else { SANS_LUMIERE }, ..v }
     // Du dedans, la pièce qui s'y reflète ne se voit pas à côté du jour.
     if !entre { return Reflet { couleur: v3(0.0, 0.0, 0.0), passe: v3(0.88, 0.91, 0.90).fois(1.0 - part), derriere } }
     // Aucune vitre n'est tout à fait plane ni d'aplomb : un léger bombé, et un rien de biais propre à chacune.
