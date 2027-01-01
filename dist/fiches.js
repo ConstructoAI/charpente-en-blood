@@ -478,7 +478,14 @@ function finir(d,p){p.pages.forEach((o,i)=>{p.o=o;p.trait(M,758,L-M,758,{e:.4,c:
 
 const api={
   chantier(d){const p=new Pdf(d.nom),bas=d.images?couverture(d,p):0;let dit=false;d.niveaux.forEach((N,i)=>{plan(d,p,N,!i);if(N.implantation)implantation(d,p,N);if(N.plancher)plancher(d,p,N);if(N.escalier)escalier(d,p,N.escalier);for(const T of N.montage||[]){montage(d,p,N,T);if(T.modeles.length)modelesFermes(d,p,T)}const B=N.murs.filter(m=>m.beton);if(B.length)beton(d,p,N,B);if(N.sections)sections(d,p,N);for(const m of N.murs)if(!m.beton){const note=m.revetu&&!dit?noteFeuilles(m):'';mur(d,p,m,note);dit||=!!note}});if(d.coupe)Coupe.dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,BLEU,ECHELLES,Pdf,D});if(d.charges)charges(d,p);if(d.code?.liste.length)selonLeCode(d,p);if(d.pieces?.length)parPiece(d,p);commande(d,p);if(bas)sommaire(d,p,bas);return finir(d,p)},
-  commande(d){const p=new Pdf('Commande, '+d.nom);commande(d,p);return finir(d,p)}
+  commande(d){const p=new Pdf('Commande, '+d.nom);commande(d,p);return finir(d,p)},
+  // Des étiquettes à coller sur les sections de murs : dix par feuille, de 2 × 4 po chacune. Le nom se lit du sol quand la section est levée.
+  etiquettes(d){const p=new Pdf('Étiquettes, '+d.nom),E=d.entreprise||{},I=d.infos||{},projet=[d.nom,I.client,I.no&&'projet '+I.no].filter(Boolean).join(', ');
+    d.niveaux.flatMap(N=>(N.sections?.liste||[]).map((s,i,l)=>({...s,rang:`${i+1} de ${l.length}`,niveau:N.titre||''}))).forEach((s,i)=>{const k=i%10;if(!k)p.page();const x=11.25+(k%2)*301.5,y=36+(k>>1)*144,t=[60,50,42].find(t=>Pdf.largeur(s.nom,t,true)<=112)||34,a=x+138,w=x+276-a;
+      p.rect(x,y,288,144,{c:'#c9d3df',e:.3}).texte(x+14,y+66,s.nom,{t,g:true,c:MARINE}).texte(a,y+30,tenir(s.long,w,15,true),{t:15,g:true}).texte(a,y+46,'sur '+s.haut,{t:11}).texte(a,y+66,'environ '+s.poids,{t:13,g:true});
+      p.trait(x+14,y+84,x+274,y+84,{e:.8,c:ORANGE});if(s.niveau)p.texte(x+14,y+99,s.niveau[0].toUpperCase()+s.niveau.slice(1),{t:10.5,g:true});p.texte(x+274,y+99,s.rang,{t:10.5,a:'d',c:GRIS}).texte(x+14,y+114,tenir(projet,260,9.5),{t:9.5}).texte(x+14,y+128,tenir([E.nom,I.adresse].filter(Boolean).join(', ')||'Constructo AI',228,9.5),{t:9.5,c:GRIS});
+      // La flèche montre le haut du mur.
+      p.poly([[[x+262,y+108],[x+268,y+117],[x+256,y+117]]],{f:MARINE,c:null}).texte(x+274,y+128,'Haut',{t:9,g:true,a:'d',c:MARINE})});return finir(d,p)}
 };
 if(typeof module!=='undefined')module.exports=api;else racine.Fiches=api;
 })(typeof window!=='undefined'?window:globalThis);

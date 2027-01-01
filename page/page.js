@@ -1359,8 +1359,8 @@ const toutesSections=(K=bati.ordre)=>K.flatMap(k=>bati.niv[k].tous.flatMap(M=>(s
 function horsCamion(L){const dit=(c,mot)=>{const l=L.filter(o=>o.d.includes(c)).map(o=>o.nom);return l.length?[`${liste(l)} ${l.length>1?'ont':'a'} plus de ${D.pieds(etat.bat[c])} de ${mot}`]:[]},T=[...dit('long','long'),...dit('haut','haut')];return T.length?`Transport : ${T.join(' ; ')}.`:''}
 const transport=K=>usine()?horsCamion(toutesSections(K).filter(o=>o.d.length).map(o=>({d:o.d,nom:o.s.nom+(plusieurs()?` (${COURT[o.k]})`:'')}))):'';
 function ditUsine(){
- const b=etat.bat;$('m-usine').hidden=$('n-usine').hidden=!b.usine;if(!b.usine)return;for(const c of['long','haut'])$('b-'+c).lastElementChild.textContent=D.pieds(b[c]);
- const L=etat.forme&&bati?toutesSections():[],lourde=L.reduce((m,o)=>o.s.poids>(m?.s.poids||0)?o:m,null);
+ const b=etat.bat;$('m-usine').hidden=$('n-usine').hidden=!b.usine;$('m-etiquettes').hidden=true;if(!b.usine)return;for(const c of['long','haut'])$('b-'+c).lastElementChild.textContent=D.pieds(b[c]);
+ const L=etat.forme&&bati?toutesSections():[];$('m-etiquettes').hidden=!L.length||$('f-pdf').hidden;const lourde=L.reduce((m,o)=>o.s.poids>(m?.s.poids||0)?o:m,null);
  $('n-usine').textContent=insecable(lourde?`${L.length} section${L.length>1?'s':''} de mur à transporter ; la plus lourde, ${lourde.s.nom}${plusieurs()?` (${COURT[lourde.k]})`:''}, pèse environ ${nf(lourde.s.poids)} lb. Les joints se règlent dans la fiche de chaque mur.`:'Les murs plus longs se coupent en sections, hors des ouvertures.')}
 function ficheSections(M,k){
  const S=sectionsDe(M,k)?.sections,vu=!!S?.length;$('m-sections').hidden=!vu;if(!vu)return;const J=jointsDe(M,k),f=S.map(s=>Sections.defauts(s,etat.bat)),dits=jointsDits(M,k),perdus=(dits||[]).filter(s=>!J.some(j=>Math.abs(j-s)<.1)),td=(trop,v)=>`<td${trop?' class="trop"':''}>${v}</td>`;
@@ -2024,7 +2024,7 @@ let dernier=null;
 const envoyable=()=>{try{if(!dernier||!seule||!doigts_)return null;const f=new File([dernier.octets],dernier.nom,{type:typeDe(dernier.nom)});return navigator.canShare?.({files:[f]})?f:null}catch{return null}};
 const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1,installee=()=>matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
 async function livrer(nom,octets,quoi){
- if(!telecharger&&!seule)return;dernier={nom,octets};$('f-envoyer').hidden=!envoyable();$('f-envoyer').textContent='Envoyer '+(/\.xlsx$/.test(nom)?'le classeur Excel':/\.dxf$/.test(nom)?'le plan en DXF':/\.jpg$/.test(nom)?'l’image':/^Commande/.test(nom)?'la commande':'les fiches');
+ if(!telecharger&&!seule)return;dernier={nom,octets};$('f-envoyer').hidden=!envoyable();$('f-envoyer').textContent='Envoyer '+(/\.xlsx$/.test(nom)?'le classeur Excel':/\.dxf$/.test(nom)?'le plan en DXF':/\.jpg$/.test(nom)?'l’image':/^Commande/.test(nom)?'la commande':/^Étiquettes/.test(nom)?'les étiquettes':'les fiches');
  // Dans l'application installée d'un iPhone, un téléchargement mène à un aperçu sans retour : la feuille d'envoi sert alors à enregistrer.
  if(ios&&installee()){const f=envoyable();if(f)try{await navigator.share({files:[f]});dit(`${quoi} est prêt.`);return}catch(e){if(e?.name==='AbortError'){dit('Enregistrement annulé.');return}
    // Le toucher qui a tout lancé est trop loin : l'appareil en veut un autre.
@@ -2033,12 +2033,12 @@ async function livrer(nom,octets,quoi){
  try{await telecharger.save({filename:nom,data:octets.buffer});dit(`${quoi} est prêt.`)}catch(e){dit({declined:'Enregistrement annulé.',rate_limited:'Une demande est déjà ouverte : réessayez dans un instant.',host_unavailable:'Cette application ne peut pas enregistrer de fichier : ouvrez la page dans un navigateur.'}[e?.code]||'Le fichier n’a pas pu être enregistré ici.')}
 }
 $('f-envoyer').onclick=()=>{const f=envoyable();if(f)navigator.share({files:[f],title:f.name.replace(/\.\w+$/,'')}).catch(e=>{if(e?.name!=='AbortError')dit('L’envoi a été refusé par l’appareil : le fichier reste dans vos téléchargements.')})};
-const nomFichier=(quoi,d,ext)=>propre((quoi==='commande'?'Commande':'Fiches de chantier')+' - '+[d.nom,quoi==='commande'?d.partie:partie().nom].filter(Boolean).join(' - '))+'.'+ext;
+const nomFichier=(quoi,d,ext)=>propre(({commande:'Commande',etiquettes:'Étiquettes des sections'}[quoi]||'Fiches de chantier')+' - '+[d.nom,quoi==='commande'?d.partie:partie().nom].filter(Boolean).join(' - '))+'.'+ext;
 let enCours=false;
 async function pdf(quoi){if(enCours)return;enCours=true;
  try{let images=null;if(quoi==='chantier'&&entreprise().images!=='0'&&equipe.length){dit('Les images 3D se préparent…');images=await photos()}
   const d=donnees();livrer(nomFichier(quoi,d,'pdf'),Fiches[quoi]({...d,images}),'Le fichier PDF')}finally{enCours=false}}
-$('c-pdf').onclick=()=>pdf('commande');$('f-pdf').onclick=()=>pdf('chantier');
+$('c-pdf').onclick=()=>pdf('commande');$('f-pdf').onclick=()=>pdf('chantier');$('b-etiquettes').onclick=()=>pdf('etiquettes');
 // ── Images ── Une image à part, pour un document : la maison vue du dehors, à la taille voulue. Rend un canevas, ou rien si elle tarde trop.
 function photographier({w,h,av,tour}){
  if(!equipe.length||!filtre||!bati)return Promise.resolve(null);
