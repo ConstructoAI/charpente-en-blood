@@ -1,0 +1,105 @@
+/// L'ouverture que les fabricants laissent à mi-portée d'une poutrelle ajourée, pour les conduits de chauffage et de ventilation : deux montants
+/// encadrent un vide rectangulaire, d'une membrure à l'autre (Cecobois, guide sur les poutrelles ajourées, 2023, 3.4). Le fabricant en confirme
+/// la grandeur et la place.
+namespace charpente
+
+/// Largeur d'usage, qui est aussi la limite courante : 24 po.
+const CONDUIT: f32 = 24.0
+/// Ce qu'il faut de diagonales entre le montant d'un bout et celui de l'ouverture.
+const TREILLIS: f32 = 24.0
+/// Le premier nombre de son enregistrement, à la suite des 28 options.
+const NUMERO_CONDUIT: f32 = 262144.0
+
+/// La largeur demandée ; 0 : aucune ouverture. Sans enregistrement, ou si le nombre est absurde, celle d'usage.
+pub fn lire_conduit(o: [f32]) -> f32 {
+    let large = CONDUIT
+    let i = SUITE_OPTIONS
+    while i + 5 <= o.len() {
+        if o[i] == NUMERO_CONDUIT && (o[i + 1] == 0.0 || o[i + 1] >= 6.0 && o[i + 1] <= 48.0) { large = o[i + 1] }
+        i += 5
+    }
+    large
+}
+
+/// La plus longue travée d'une poutrelle, d'un appui à l'autre : celle qui passe d'un trait sur un mur porteur en a deux.
+fn travee(f: Plancher, q: Portee, appuis: Vec<Portee>, porteurs: Vec<Cloison>) -> Portee {
+    let l: Vec<f32> = [q.b]
+    for (x, _demi) in sur_les_murs(f, porteurs, q.p) { if x > q.a + 1.0 && x < q.b - 1.0 { l.push(x) } }
+    for s in appuis { if s.p == q.p && s.a > q.a + 1.0 && s.a < q.b - 1.0 { l.push(s.a) } }
+    l.sort_by { a, b => if a < b { Ordering.Less } else if a > b { Ordering.Greater } else { Ordering.Equal } }
+    let out = Portee { p: q.p, a: q.a, b: q.a }
+    let ici = q.a
+    for x in l {
+        if x - ici > out.b - out.a + 0.1 {
+            out.a = ici
+            out.b = x
+        }
+        ici = x
+    }
+    out
+}
+
+/// De combien l'ouverture peut s'écarter du milieu d'une travée : elle reste dans le tiers du milieu, à 1/2 po près, avec ses diagonales de
+/// chaque côté. Un nombre négatif : elle ne tient pas.
+fn ecart_permis(f: Plancher, t: Portee) -> f32 {
+    let long = t.b - t.a
+    // La moitié du vide et son montant ; puis les diagonales, le montant du bout et le jeu de 1/16 po.
+    std.f32.min(long / 6.0 + 0.5, long * 0.5 - f.conduit * 0.5 - EP - TREILLIS - EP - 0.0615)
+}
+
+/// Ce que vaut la ligne `x` pour une travée : 2 en son milieu, 1 au bord de son tiers du milieu, 0 là où l'ouverture ne va pas. La valeur baisse
+/// de plus en plus vite : mieux vaut s'écarter un peu du milieu de toutes que beaucoup du milieu de quelques-unes. Il faut du bois plein là
+/// où un chevêtre s'accroche.
+fn voix(f: Plancher, t: Portee, x: f32, chevetres: Vec<Carre>) -> f32 {
+    let (ecart, bord) = (std.f32.abs(x - (t.a + t.b) * 0.5), f.conduit * 0.5 + EP)
+    if ecart > ecart_permis(f, t) + 0.001 { return 0.0 }
+    for q in chevetres {
+        let (s0, s1, p0, p1) = q.tourne(f.sens)
+        if x + bord > s0 && x - bord < s1 && t.p > p0 - 4.0 * f.demi() && t.p < p1 + 4.0 * f.demi() { return 0.0 }
+    }
+    let r = ecart * 6.0 / (t.b - t.a)
+    2.0 - r * r
+}
+
+/// Ce que vaut une ligne pour toutes les travées qui n'ont pas encore la leur.
+fn voix_de_tous(f: Plancher, t: Vec<Portee>, faites: Vec<Option<f32>>, x: f32, chevetres: Vec<Carre>) -> f32 {
+    let s = 0.0f32
+    for i in 0..t.len() { if faites[i] is .None { s += voix(f, t[i], x, chevetres) } }
+    s
+}
+
+/// Où passe l'ouverture de chaque poutrelle : le milieu du vide, ou rien. Un conduit traverse le plancher tout droit : les poutrelles prennent donc
+/// la même ligne, celle qui convient au plus grand nombre et passe au plus près de leur milieu, pourvu qu'elle tombe dans le tiers du milieu
+/// de leur propre travée. Celles qu'elle ne sert pas s'entendent entre elles de la même façon ; une poutrelle seule de son espèce garde son
+/// propre milieu.
+pub fn aligner_conduits(f: Plancher, l: Vec<Portee>, appuis: Vec<Portee>, porteurs: Vec<Cloison>, chevetres: Vec<Carre>) -> Vec<Option<f32>> {
+    let out: Vec<Option<f32>> = []
+    let t: Vec<Portee> = []
+    for q in l {
+        out.push(.None)
+        if f.sorte == 1 && f.conduit > 0.0 { t.push(travee(f, q, appuis, porteurs)) }
+    }
+    while t.len() > 0 {
+        let (ligne, total) = (0.0f32, 0.0f32)
+        let vues: Vec<f32> = []
+        // On essaie le milieu de chaque travée et les deux bords de ce qu'elle permet, sauf devant ses chevêtres.
+        for i in 0..t.len() {
+            let (m, e) = ((t[i].a + t[i].b) * 0.5, ecart_permis(f, t[i]))
+            if out[i] is .Some(_) || e < 0.0 { continue }
+            for x in [m, m - e, m + e] {
+                let vue = voix(f, t[i], x, chevetres) == 0.0
+                for y in vues { if y == x { vue = true } }
+                if vue { continue }
+                vues.push(x)
+                let s = voix_de_tous(f, t, out, x, chevetres)
+                if s > total + 0.001 {
+                    ligne = x
+                    total = s
+                }
+            }
+        }
+        if total == 0.0 { break }
+        for j in 0..t.len() { if out[j] is .None && voix(f, t[j], ligne, chevetres) > 0.0 { out[j] = .Some(ligne) } }
+    }
+    out
+}
