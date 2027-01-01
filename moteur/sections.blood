@@ -70,7 +70,8 @@ pub fn Mur.en_sections(m: Mur, c: Coupes, trous: Vec<Baie>, genes: Vec<Entrave>,
         saisi = true
         if m.joint_possible(q.s, trous) { bons.push(q.s) }
     }
-    if !saisi && c.long > 0.0 && m.s1 - m.s0 > c.long + 0.01 { bons = m.choisir_joints(c.long, entraxe, trous, genes) }
+    let (g, d) = m.bords()
+    if !saisi && c.long > 0.0 && d - g > c.long + 0.01 { bons = m.choisir_joints(c.long, entraxe, trous, genes) }
     bons.sort_by { a, b => if a < b { Ordering.Less } else if a > b { Ordering.Greater } else { Ordering.Equal } }
     let j = Joints {}
     for s in bons {
@@ -80,6 +81,13 @@ pub fn Mur.en_sections(m: Mur, c: Coupes, trous: Vec<Baie>, genes: Vec<Entrave>,
         j.n += 1
     }
     Mur { joints: j, ..m }
+}
+
+/// D'un bout à l'autre de sa charpente. À un coin en biais, l'onglet des pièces couchées va plus loin que le dernier poteau.
+fn Mur.bords(m: Mur) -> (f32, f32) {
+    let g = if m.fin0 == .Onglet { std.f32.min(m.c.biais0 * m.prof, 0.0) } else { m.s0 }
+    let d = if m.fin1 == .Onglet { m.c.long + std.f32.max(-m.c.biais1 * m.prof, 0.0) } else { m.s1 }
+    (g, d)
 }
 
 /// Vrai si un joint peut se faire à `s` : ses deux poteaux ne touchent ni un coin ni les poteaux d'une ouverture.
@@ -97,7 +105,8 @@ struct Endroit { s: f32, cout: f32 }
 /// sinon sur un poteau courant, et en dernier recours contre une ouverture ; à l'écart de ce qui gêne ; enfin, des sections de longueurs
 /// voisines. Entre deux ouvertures trop éloignées, une section dépasse, et la page le dit.
 fn Mur.choisir_joints(m: Mur, long: f32, entraxe: f32, trous: Vec<Baie>, genes: Vec<Entrave>) -> Vec<f32> {
-    let l: Vec<Endroit> = [Endroit { s: m.s0, cout: 0.0 }]
+    let (debut, bout) = m.bords()
+    let l: Vec<Endroit> = [Endroit { s: debut, cout: 0.0 }]
     let c = entraxe
     while c < m.s1 {
         if m.joint_possible(c, trous) { l.push(Endroit { s: c, cout: if std.f32.abs(c / 48.0 - std.f32.round(c / 48.0)) < 0.001 { 0.0 } else { 20.0 } }) }
@@ -105,8 +114,8 @@ fn Mur.choisir_joints(m: Mur, long: f32, entraxe: f32, trous: Vec<Baie>, genes: 
     }
     for t in trous { for s in [t.a - m.jambage(t) - EP, t.b + m.jambage(t) + EP] { if m.joint_possible(s, trous) { l.push(Endroit { s, cout: 200.0 }) } } }
     l.sort_by { a, b => if a.s < b.s { Ordering.Less } else if a.s > b.s { Ordering.Greater } else { Ordering.Equal } }
-    for q in mut l { if q.s > m.s0 { for g in genes { if q.s + EP > g.a && q.s - EP < g.b { q.cout += g.cout } } } }
-    l.push(Endroit { s: m.s1, cout: 0.0 })
+    for q in mut l { if q.s > debut { for g in genes { if q.s + EP > g.a && q.s - EP < g.b { q.cout += g.cout } } } }
+    l.push(Endroit { s: bout, cout: 0.0 })
     // Le meilleur chemin du début du mur à chaque endroit : ce qu'il coûte, et d'où il vient.
     let n = l.len()
     let cout: Vec<f32> = [0.0]
