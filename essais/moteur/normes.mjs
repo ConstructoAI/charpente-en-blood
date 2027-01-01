@@ -1,6 +1,6 @@
 // Les règles du Code que le moteur applique de lui-même, vérifiées sur des maisons entières : un essai par article.
 // CNB 2020, Division B, en vigueur au Québec. Chaque mesure vient des pièces.  node essais/moteur/normes.mjs
-import {maison,conflits,dans,OPT,ESC,MUR} from "./etages.mjs";
+import {maison,conflits,dans,OPT,ESC,MUR} from "./etages.mjs"; import fs from "node:fs"; import vm from "node:vm";
 const MM=25.4,f=v=>+v.toFixed(2),rect=(x0,y0,x1,y1)=>[x0,y0,x1,y0,x1,y1,x0,y1];let rates=0;
 const regle=(article,texte,essayer)=>{let n=0,ratees=0;const fautes=[];essayer((bon,detail)=>{n++;if(!bon&&ratees++<4)fautes.push(detail)});if(ratees||!n)rates++;console.log(`${ratees||!n?"ÉCHOUÉ":"réussi"}  ${article} ${texte} : ${n} vérifications${ratees?`, ${ratees} en défaut`:""}`);for(const t of fautes)console.log("        "+t)};
 
@@ -12,6 +12,14 @@ regle("9.23.10.6.","poteaux de chaque côté d'une ouverture",ok=>{
   for(const [cote,x] of [["gauche",a-1.5*n],["droite",b+1.5*n]])ok(T.some(q=>Math.abs((cote==="gauche"?q.s1:q.s0)-x)<.02),`${cas} : pas de poteau de pleine hauteur à ${cote}`);
   // Le linteau porte sur ses huisseries : 76 mm au-delà de 3 m, 38 mm en deçà.
   const appui=Math.min(...L.map(q=>Math.min(a-q.s0,q.s1-b)))*MM;ok(L.length>0&&appui>=(nom!=="cloison"&&large*MM>3000?76:38),`${cas} : linteau appuyé sur ${f(appui)} mm`)}});
+
+// La portée des solives d'une terrasse, contre les nombres du Code : épinette-pin-sapin no 1 ou 2, la plus courte du plancher à entretoises (tableau -A, 1,9 kPa) et du
+// toit sous la neige (tableaux -D et -E), en mètres, aux 300, 400 et 600 mm.
+regle("9.23.4.2.","portée des solives d'une terrasse, tableaux -A, -D et -E",ok=>{const w={};vm.runInContext(fs.readFileSync(new URL("../../page/normes.js",import.meta.url),"utf8"),vm.createContext({window:w}));const N=w.Normes;
+ const A={5.5:[3.14,2.85,2.49],7.25:[3.81,3.58,3.27],9.25:[4.44,4.17,3.92],11.25:[5.01,4.71,4.42]},
+  T={1:{5.5:[3.89,3.53,3.08],7.25:[5.11,4.64,4.05],9.25:[6.52,5.93,5.18],11.25:[7.94,7.21,6.3]},2:{5.5:[3.08,2.8,2.45],7.25:[4.05,3.68,3.22],9.25:[5.18,4.7,4.11],11.25:[6.3,5.73,5]},3:{5.5:[2.69,2.45,2.14],7.25:[3.54,3.22,2.81],9.25:[4.52,4.11,3.59],11.25:[5.5,5,4.37]}};
+ for(const[S,t]of Object.entries(T))for(const[h,l]of Object.entries(t))l.forEach((v,i)=>{const e=[12,16,24][i],m=N.solive({S:+S,h:+h,entraxe:e})*MM/1000,q=Math.min(v,A[h][i]);ok(Math.abs(m-q)<.005,`${h} po aux ${e}, ${S} kPa : ${m.toFixed(3)} m au lieu de ${q}`)});
+ ok(N.solive({S:3.2,h:9.25,entraxe:16})===0,"au-delà de 3 kPa, le Code ne donne rien")});
 
 regle("9.23.8.1.","bouts des poutres du sous-sol, sur 89 mm de béton avec 12 mm d'air (9.23.2.2.), ou sur une colonne",ok=>{
  const C={"rectangle":[rect(0,0,480,336)],"en L":[[0,0,480,0,480,200,300,200,300,336,0,336]],"pan coupé":[[0,0,480,0,480,240,380,336,0,336]],"sous-sol partiel":[rect(0,0,480,336),null,null,rect(0,0,300,336)],"sous-sol en retrait de 4 po":[rect(0,0,480,336),null,null,rect(4,4,476,332)]};
