@@ -71,9 +71,16 @@ function filante({planchers,solives=0,dedans=false,ep=8}){const w=FILANTES[dedan
 // Portée d'un chevron de toit 2 × 10 d'épinette-pin-sapin no 1 ou 2, en pouces (tableaux 9.23.4.2.-F et -G), selon la neige et l'entraxe ; 0 au-delà de 3 kPa.
 const CHEVRON={12:[8.22,7.18,6.52,6.06,5.59],16:[7.47,6.52,5.82,5.27,4.84],24:[6.38,5.39,4.75,4.3,3.96]};
 const chevron=({S=3,entraxe=24}={})=>{const c=colonne(S);return c<0?0:po(CHEVRON[entraxe][c])};
+// Portée des solives d'une terrasse, en mètres, d'épinette-pin-sapin no 1 ou 2. Une plate-forme extérieure porte 1,9 kPa, ou la neige du toit si elle est plus grande
+// (9.4.2.3. 1)) : on prend donc la plus petite de la portée d'un plancher à entretoises (tableau 9.23.4.2.-A) et de celle d'un toit sous cette neige (tableaux
+// 9.23.4.2.-D et -E). Par hauteur de solive : les entraxes de 300, 400 et 600 mm, puis les mêmes pour 1, 1,5, 2, 2,5 et 3 kPa.
+const TERRASSE={5.5:['3.14 2.85 2.49','3.89 3.53 3.08','3.40 3.08 2.69','3.08 2.80 2.45','2.86 2.60 2.27','2.69 2.45 2.14'],7.25:['3.81 3.58 3.27','5.11 4.64 4.05','4.46 4.05 3.54','4.05 3.68 3.22','3.76 3.42 2.99','3.54 3.22 2.81'],
+  9.25:['4.44 4.17 3.92','6.52 5.93 5.18','5.70 5.18 4.52','5.18 4.70 4.11','4.81 4.37 3.82','4.52 4.11 3.59'],11.25:['5.01 4.71 4.42','7.94 7.21 6.30','6.94 6.30 5.50','6.30 5.73 5.00','5.85 5.31 4.64','5.50 5.00 4.37']};
+// En pouces ; 0 au-delà de 3 kPa, où le Code ne donne plus rien.
+const solive=({S=3,h,entraxe})=>{const c=colonne(S),i=[12,16,24].indexOf(entraxe),t=TERRASSE[h];return c<0||i<0||!t?0:po(Math.min(...[t[0],t[c+1]].map(l=>+l.split(' ')[i])))};
 // Les localités où le contreventement demande plus que le revêtement d'usage (9.23.13.).
 const seisme=ville=>(VILLES.get(ville)?.Sa??0)>.7;
 
-const api={VILLES,neige,linteau,poteaux,hautPoteaux,appuiSolive,ISOLANT,VOLEE,beton,ancrage,boulons,poutre,appuiPoutre,semelle,filante,poteau,chevron,seisme,po};
+const api={VILLES,neige,linteau,poteaux,hautPoteaux,appuiSolive,ISOLANT,VOLEE,beton,ancrage,boulons,poutre,appuiPoutre,semelle,filante,poteau,chevron,solive,seisme,po};
 if(typeof module!=='undefined')module.exports=api;else racine.Normes=api;
 })(typeof window!=='undefined'?window:globalThis);
