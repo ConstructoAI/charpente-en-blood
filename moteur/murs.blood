@@ -83,6 +83,8 @@ pub struct Mur {
     /// Vrai si sa sablière ne croise pas celle du mur voisin, au départ, à l'arrivée : leurs hauteurs diffèrent.
     pub seul0: bool = false
     pub seul1: bool = false
+    /// Là où il se coupe en sections, s'il arrive du fabricant en morceaux.
+    pub joints: Joints = Joints {}
 }
 
 /// À un angle droit, le mur le plus proche de l'axe est-ouest passe.
@@ -232,6 +234,20 @@ pub fn poser_longue(mut out: Vec<Piece>, m: Mur, a: f32, ka: f32, b: f32, kb: f3
     }
 }
 
+/// La même chose pour un mur en sections : la pièce se coupe aussi à chaque joint.
+fn poser_par_sections(mut out: Vec<Piece>, m: Mur, a: f32, ka: f32, b: f32, kb: f32, z: f32, genre: Genre, etape: u32, entraxe: f32) {
+    let debut = a
+    let k = ka
+    for i in 0..m.joints.n.to_u64() {
+        let s = m.joints.s[i]
+        if s < debut + 0.5 || s > b - 0.5 { continue }
+        poser_longue(mut out, m, debut, k, s, 0.0, z, genre, etape, entraxe, LONGUEUR_MAX)
+        debut = s
+        k = 0.0
+    }
+    poser_longue(mut out, m, debut, k, b, kb, z, genre, etape, entraxe, LONGUEUR_MAX)
+}
+
 /// Garde les ouvertures d'un mur qui y tiennent vraiment avec leurs poteaux, de gauche à droite.
 pub fn baies_du_mur(baies: [Baie], m: Mur) -> Vec<Baie> {
     let (g, d) = m.utile()
@@ -264,12 +280,12 @@ pub fn lever_mur(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, jonctio
     let k0 = ka
     for t in trous {
         if t.bas == 0.0 {
-            poser_longue(mut out, m, debut, k0, t.a, 0.0, 0.0, .Lisse, etapes[0], p.entraxe, LONGUEUR_MAX)
+            poser_par_sections(mut out, m, debut, k0, t.a, 0.0, 0.0, .Lisse, etapes[0], p.entraxe)
             debut = t.b
             k0 = 0.0
         }
     }
-    poser_longue(mut out, m, debut, k0, b0, kb, 0.0, .Lisse, etapes[0], p.entraxe, LONGUEUR_MAX)
+    poser_par_sections(mut out, m, debut, k0, b0, kb, 0.0, .Lisse, etapes[0], p.entraxe)
 
     let e = etapes[1]
     let debout: Vec<Piece> = []
@@ -318,6 +334,12 @@ pub fn lever_mur(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, jonctio
         c += p.entraxe
     }
     for t in trous { encadrer(mut debout, m, p, t, zp, e) }
+    // Deux sections se rejoignent sur deux poteaux, un à chacune.
+    for i in 0..m.joints.n.to_u64() {
+        let s = m.joints.s[i]
+        debout.push(m.piece(s - EP, s, 0.0, m.prof, EP, zp, .Poteau, e))
+        debout.push(m.piece(s, s + EP, 0.0, m.prof, EP, zp, .Poteau, e))
+    }
 
     // Près du dernier coin, le poteau courant peut manquer de place : on l'accote alors à l'assemblage d'angle.
     let fin = if m.fin1 == .Passe && m.c.rentrant1 { m.c.long - EP * 0.5 } else { m.s1 - EP * 0.5 }
@@ -333,10 +355,43 @@ pub fn lever_mur(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, jonctio
     debout.sort_by { a, b => if a.s0 + a.s1 < b.s0 + b.s1 { Ordering.Less } else if a.s0 + a.s1 > b.s0 + b.s1 { Ordering.Greater } else { Ordering.Equal } }
     for q in debout { out.push(q) }
 
-    // Sablière double : le rang du haut croise les angles.
-    poser_longue(mut out, m, a0, ka, b0, kb, zp, .Sabliere, etapes[2], p.entraxe, LONGUEUR_MAX)
+    // Sablière double : le rang du haut croise les angles, et passe par-dessus les joints des sections.
+    let avant = out.len()
+    poser_par_sections(mut out, m, a0, ka, b0, kb, zp, .Sabliere, etapes[2], p.entraxe)
     let (a1, k1, b1, k2) = m.bouts(true)
-    poser_longue(mut out, m, a1, k1, b1, k2, zp + EP, .Sabliere, etapes[2], p.entraxe, LONGUEUR_MAX * 0.5)
+    if m.joints.n == 0 { return poser_longue(mut out, m, a1, k1, b1, k2, zp + EP, .Sabliere, etapes[2], p.entraxe, LONGUEUR_MAX * 0.5) }
+    let dessous: Vec<f32> = []
+    for i in avant..out.len() { dessous.push(out[i].s0) }
+    poser_en_liaison(mut out, m, a1, k1, b1, k2, zp + EP, etapes[2], p.entraxe, dessous)
+}
+
+/// Le rang du haut d'un mur en sections : chacun de ses joints tombe sur un poteau courant, à un entraxe au moins de ceux du rang du dessous
+/// (CNB 2020, 9.23.11.4. 1)). Il se pose au chantier, une fois les sections debout.
+pub fn poser_en_liaison(mut out: Vec<Piece>, m: Mur, a: f32, ka: f32, b: f32, kb: f32, z: f32, etape: u32, entraxe: f32, dessous: Vec<f32>) {
+    let debut = a
+    let k = ka
+    let plus = std.f32.max(-kb * m.prof, 0.0)
+    while debut < b - 0.01 {
+        let avant = std.f32.max(-k * m.prof, 0.0)
+        let fin = if b + plus - debut + avant > LONGUEUR_MAX + 0.001 { joint_en_liaison(debut, debut - avant + LONGUEUR_MAX, b, entraxe, dessous) } else { b }
+        out.push(m.barre(debut, k, fin, if fin == b { kb } else { 0.0 }, 0.0, m.prof, z, z + EP, .Sabliere, etape))
+        debut = fin
+        k = 0.0
+    }
+}
+
+/// Où finit une longueur du rang du haut partie de `debut`, sans dépasser `loin` : le plus loin possible, à un entraxe au moins des joints du
+/// dessous et à 2 pi au moins des bouts. Faute de mieux, sur le dernier poteau courant qu'elle atteint ; `b`, le bout du mur, s'il n'y en a pas.
+pub fn joint_en_liaison(debut: f32, loin: f32, b: f32, entraxe: f32, dessous: Vec<f32>) -> f32 {
+    let premier = std.f32.floor(std.f32.min(loin, b - 24.0) / entraxe) * entraxe
+    let s = premier
+    while s >= debut + 24.0 {
+        let libre = true
+        for d in dessous { if std.f32.abs(d - s) < entraxe - 0.01 { libre = false } }
+        if libre { return s }
+        s -= entraxe
+    }
+    if premier < debut + 12.0 { b } else { premier }
 }
 
 /// Là où une cloison arrive entre deux poteaux, des blocages à plat lui donnent prise, ainsi qu'au gypse : tous les 2 pi, et jamais
@@ -373,6 +428,25 @@ fn echelles(mut debout: Vec<Piece>, m: Mur, trous: Vec<Baie>, jonctions: Vec<Jon
 /// S'il empiète sur un poteau extérieur sans le dépasser, on l'accote à celui-ci : autrement,
 /// l'écart avec le poteau voisin dépasserait l'entraxe.
 fn axe_libre(m: Mur, trous: Vec<Baie>, c: f32) -> Option<f32> {
+    let .Some(axe) = axe_hors_joints(m, trous, c) else { return .None }
+    // Accoté à une ouverture, il ne doit pas entrer dans les deux poteaux d'un joint.
+    for i in 0..m.joints.n.to_u64() { if std.f32.abs(axe - m.joints.s[i]) < EP * 1.5 - 0.01 { return .None } }
+    .Some(axe)
+}
+
+/// La même chose avant de regarder si l'axe obtenu tombe dans un joint. Un poteau courant qui empiète sur les deux poteaux d'un joint s'accote
+/// à eux ; entre eux, ils en tiennent lieu.
+fn axe_hors_joints(m: Mur, trous: Vec<Baie>, c: f32) -> Option<f32> {
+    for i in 0..m.joints.n.to_u64() {
+        let s = m.joints.s[i]
+        if std.f32.abs(c - s) >= EP * 1.5 - 0.01 { continue }
+        if std.f32.abs(c - s) < EP * 0.5 + 0.01 { return .None }
+        let axe = if c < s { s - EP * 1.5 } else { s + EP * 1.5 }
+        for o in trous {
+            if axe + EP * 0.5 > o.a - m.jambage(o) + 0.01 && axe - EP * 0.5 < o.b + m.jambage(o) - 0.01 { return .None }
+        }
+        return .Some(axe)
+    }
     for t in trous {
         let g = t.a - m.jambage(t)
         let d = t.b + m.jambage(t)
@@ -458,15 +532,17 @@ pub fn revetir_pan(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, z: Pa
         _ => m.c.long - 0.06
     }
     let s: f32 = 0.0
+    // Le départ de la trame des feuilles : le coin gauche du mur, puis chaque joint de sections qui tombe sur un poteau courant.
+    let trame: f32 = 0.0
     while s < m.c.long - 0.5 {
+        let fin = if m.joints.n == 0 { s + 48.0 } else { m.joints.premier(s, trame + (std.f32.floor((s - trame + 0.01) / 48.0) + 1.0) * 48.0) }
         let a = if s == 0.0 { debut } else { s + 0.06 }
-        let b = if s + 48.0 >= m.c.long - 0.5 { bout } else { s + 48.0 - 0.06 }
+        let b = if fin >= m.c.long - 0.5 { bout } else { fin - 0.06 }
         if z.a > 0.01 { a = std.f32.max(a, z.a + 0.06) }
         if z.b < m.c.long - 0.01 { b = std.f32.min(b, z.b - 0.06) }
-        if b - a < 0.1 {
-            s += 48.0
-            continue
-        }
+        s = fin
+        if m.joints.n > 0 && m.joints.est_un(fin) && std.f32.abs(fin / p.entraxe - std.f32.round(fin / p.entraxe)) * p.entraxe < 0.01 { trame = fin }
+        if b - a < 0.1 { continue }
         let u = a
         for t in trous {
             if t.b <= u || t.a >= b { continue }
@@ -479,7 +555,6 @@ pub fn revetir_pan(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, z: Pa
         }
         if b > u + 0.1 { morceau(mut out, m, u, b, pied, haut, rang) }
         rang += 1
-        s += 48.0
     }
     rang
 }

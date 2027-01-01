@@ -189,7 +189,7 @@ function lever(N,toits,S,G,O){
  for(const b of baies){b.sous=sousSabliere(N,b,k!==SS);b.tete=teteDe(k,null,b);b.toit=toitDevant(N,b.i,b.a,b.a+b.l,toits)}for(let i=0;i<n;i++)verifier(baies.filter(b=>b.i===i),...plages[i],k!==SS);
  for(const b of baies)if(enterre(b))b.hors='Ce bout de mur est enterré sous la dalle du rez-de-chaussée : rien ne s’y ouvre. Elle n’est pas comptée.';
  if(ct.length)x.c_utiles(mem.k,ct.length,mem.t,bonnes.length*3);const ut=ct.length?F(mem.t,bonnes.length*3).slice():[];
- Z.forEach((z,j)=>{z.src=q.cloisons[j];z.k=j;z.i=z.ok?n+bonnes.indexOf(z):null;if(!z.ok)return;const u=z.i-n;plages[z.i]=[ut[u*3],ut[u*3+1]];if(z.poutre){z.pt=Poutres.lire(z.src.pt);z.dit=Poutres.dire(z.pt)}const l=(z.poutre?[]:z.src.portes||[]).map((p,w)=>{
+ Z.forEach((z,j)=>{z.src=q.cloisons[j];z.k=j;z.i=z.ok?n+bonnes.indexOf(z):null;if(z.poutre){z.pt=Poutres.lire(z.src.pt);z.dit=Poutres.dire(z.pt)}if(!z.ok)return;const u=z.i-n;plages[z.i]=[ut[u*3],ut[u*3+1]];const l=(z.poutre?[]:z.src.portes||[]).map((p,w)=>{
    // Une porte garde sa distance au bout de mur d'où on l'a mesurée : `a` au départ du mur, `z` à l'autre bout.
    const t=SORTES[p.t]?p.t:'battante',a=p.z!=null?z.L-p.z-p.l:p.a,b={c:j,j:w,i:z.i,t,a,l:p.l,n:p.n!==undefined?p.n:SORTES[t].n.find(n=>Math.abs(brute(t,n)-p.l)<.01)??null,o:p.o??sensPorte(z,a,p.l),su:p.o!=null,bas:p.bas||0,haut:p.haut};
    b.sous=sousSabliere(N,b,z.porteur);b.tete=teteDe(k,z,b);return b});verifier(l,...plages[z.i],z.porteur);portes.push(...l);
