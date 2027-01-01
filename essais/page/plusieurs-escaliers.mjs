@@ -13,6 +13,7 @@ const ouvre=async(q,{w=1280,h=900,dpr=1,theme="light",avant,url="/"}={})=>{const
  const lus=()=>releve(p),garde=async()=>{await p.waitForTimeout(450);return p.evaluate(()=>{const q=JSON.parse(localStorage.getItem("charpente-projets"));return JSON.stringify(q.P[q.courant].plan.niveaux.map(n=>({esc:n.esc,...(n.escs?{escs:n.escs}:{})})))})};
  const t=async s=>net(await p.textContent(s)),niveau=async k=>{await p.click(`#n-plan [data-n="${k}"]`);await p.waitForTimeout(150)},voir=async()=>{await p.click('[data-vue="escalier"]');await p.waitForTimeout(150)},fermer=async()=>{if(await p.isVisible("#avis .fermer"))await p.click("#avis .fermer")};
  await fermer();return{p,c,fin,lus,garde,t,niveau,voir,fermer}};
+const t_=async p=>net(await p.textContent("#c-etat"));
 const combien=N=>N.map(n=>n.escs.length).join(),places=n=>n.escs.map(e=>[e.volees[0].o.map(Math.round).join("/"),e.volees.length].join(":"));
 
 // ── Un seul escalier : rien ne change dans ce que la page garde ni dans ce qu'elle montre. ──
@@ -64,6 +65,9 @@ if(partie(3)){const un=plan({3:{esc:esc(10,20)},0:{esc:esc(10,20)},1:{esc:esc(10
  verifier("DXF : deux escaliers par niveau",dessins(B.dxf[1])===2*a.dxf,[a.dxf,dessins(B.dxf[1])]);
  // L'Excel et le lien.
  const n0=await p.evaluate(()=>window.__fichiers.length);await p.click("#c-excel");await p.waitForTimeout(700);const x=await p.evaluate(()=>window.__fichiers.at(-1).filename);verifier("l'Excel se fait",/\.xlsx$/.test(x)&&await p.evaluate(()=>window.__fichiers.length)===n0+1,x);
+ // Le plan de coupe du bois et celui des panneaux ne sortent que si leur compte égale la commande.
+ verifier("le plan de coupe suit la commande, dans le classeur",!/n’y est pas/.test(await t_(p)),await t_(p));await p.click("#c-decoupe");await p.waitForFunction(n=>window.__fichiers.length>n,n0+1,{timeout:60000}).catch(()=>{});await p.waitForTimeout(300);
+ {const f=await p.evaluate(()=>window.__fichiers.at(-1).filename);verifier("le plan de coupe se fait, panneaux compris",/coupe.*\.pdf$/i.test(f)&&!/n’y est pas/.test(await t_(p)),[f,await t_(p)])}
  const g=await B.garde(),lien=await p.evaluate(async q=>Partage.lien({nom:"Essai",de:"autre",maj:9,plan:q}),{...deux,niveaux:JSON.parse(g).map((n,k)=>({...deux.niveaux[k],...n}))});{const r=await ouvre(null,{url:"/"+lien.slice(lien.indexOf("#"))}),h=await r.garde();verifier("le lien porte tous les escaliers",h===g&&combien(await r.lus())==="2,2,2,0",[g,h]);await r.fin()}
  // La visite : deux escaliers à monter, deux vides à ne pas franchir. Les numéros des poutrelles jumelées suivent.
  await p.click('[data-o="maison"]');await p.waitForTimeout(1500);await p.click('#vues [data-v="1"]');await p.waitForFunction(()=>window.__M,null,{timeout:30000}).catch(()=>{});
