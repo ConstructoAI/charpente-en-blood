@@ -51,6 +51,8 @@ function plan(graine) {
   };
   // Une maison sur quatre a ses murs extérieurs en 2 × 4. Ce tirage vient en dernier : le reste de la maison ne change pas pour une même graine.
   if (t.oui(.25)) q.bat.murs = 3.5;
+  // Des pièces nommées ou sans chauffage, tirées en dernier : les maisons des graines d’avant restent les mêmes.
+  for (const N of q.niveaux) if (t.oui(.45)) N.pieces = Array.from({ length: t.n(1, 5) }, () => ({ p: [t.r(), t.r()], nom: t.un(["", "Chambre", "Chambre 2", "Cuisine", "Salle de bain", "Garage", "Atelier", "Salon & <b>bar</b>", "Rangement des outils d’hiver"]), froid: t.oui(.35) ? 1 : 0 }));
   return q;
 }
 const SALE = /NaN|undefined|Infinity|\[object|\bnull\b/;

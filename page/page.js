@@ -1480,8 +1480,8 @@ function inscrire(k,p,o){const M=D.cadreDe(resolu),e={p:Pieces.rectangle(p).c.ma
  const r=l.filter(q=>q.nom||q.froid);poser(k,{pieces:r.length?r:undefined})}
 // Sa carte s'ouvre d'un toucher, dans la vue des murs intérieurs. `choisie.piece` : un point d'elle, en fractions du plan.
 const pieceElue=()=>{const q=choisie?.piece;if(!q||!bati)return null;const M=D.cadreDe(resolu),p=Pieces.en(bati.ici.P.pieces,[q[0]*M[0],q[1]*M[1]]);return p&&!p.gaine?p:null};
-// Dans une pièce étroite, la prise de ses murs et de ses fenêtres couvre tout : son milieu la choisit quand même.
-const auMilieu=q=>{const c=enPouces(q),p=Pieces.en(bati.ici.P.pieces,c);if(!p||p.gaine)return false;const r=Pieces.rectangle(p);return Pieces.loin(p,c)>.3*Math.min(r.w,r.h)};
+// Dans une pièce étroite, la prise de ses murs et de ses fenêtres couvre tout : son milieu, ou son nom, la choisit quand même.
+const auMilieu=q=>{const c=enPouces(q),p=Pieces.en(bati.ici.P.pieces,c);if(!p||p.gaine)return false;if(noms_?.b.some(b=>q[0]>b[0]&&q[0]<b[2]&&q[1]>b[1]&&q[1]<b[3]))return true;const r=Pieces.rectangle(p);return Pieces.loin(p,c)>.3*Math.min(r.w,r.h)};
 function toucherPiece(q){const p=Pieces.en(bati.ici.P.pieces,enPouces(q));if(!p||p.gaine||p===pieceElue()){if(choisie)fermerClavier();if(p?.gaine){statut();$('stat').textContent='Cet espace est trop petit pour porter un nom.'}return}
  choisie={piece:partDe(Pieces.rectangle(p).c)};autre_=false;montrerCarte()}
 // D'une face à l'autre : plancher et plafond sans les trémies, murs sans les ouvertures, plinthes sans les portes.
@@ -1520,13 +1520,13 @@ const placerNoms=(L,X,Y,s,larg,pris,doux=[])=>L.flatMap(p=>{const V=ecritures(p,
 const boiteDe=P=>[0,1].map(k=>Math.min(...P.map(p=>p[k]))).concat([0,1].map(k=>Math.max(...P.map(p=>p[k])))),boiteR=(b,f=p=>p)=>boiteDe([f([b.x0,b.y0]),f([b.x1,b.y1])]),poutresEn=(N,pt)=>N.Z.filter(z=>z.ok&&z.poutre).map(z=>boiteDe(z.coins.map(pt))),nommees=k=>{const L=bati.niv[k].P.pieces.filter(p=>!p.gaine);return L.some(p=>p.nom)?L:[]};
 let noms_=null;
 function tracerNoms(m,pt){
- const L=bati.ici.P.pieces.filter(p=>!p.gaine),nommee=L.some(p=>p.e||p.nom);if(!svg.clientWidth||!nommee&&(m==='contour'||L.length<2))return;const cle=[bati.cle,m,G.z,G.X(0),G.Y(0)].join();
+ const L=bati.ici.P.pieces.filter(p=>!p.gaine),nommee=L.some(p=>p.e||p.nom);if(!svg.clientWidth||!nommee&&(m==='contour'||L.length<2)){noms_=null;return}const cle=[bati.cle,m,G.z,G.X(0),G.Y(0)].join();
  if(traits.length&&noms_?.cle===cle){svg.append(noms_.g);return}
  const b=svg.getBoundingClientRect(),B=e=>{const q=e.getBBox();return[q.x,q.y,q.x+q.width,q.y+q.height]},lire=s=>[...svg.querySelectorAll(s)].map(B),
   pris=[...lire('g[data-mur],g[data-cl],g[data-champ],.escalier,.vantail,.balaye,.refus,.charge .case,.charge .pied,.colonne,.pente,.dit-pente'),...['z-plan','n-plan','v-photo','z-retour','outils'].map(i=>$(i).getBoundingClientRect()).filter(r=>r.width).map(r=>[r.left-b.left,r.top-b.top,r.right-b.left,r.bottom-b.top])],poutres=lire('.poutre'),
-  X=v=>pt([v,0])[0],Y=v=>pt([0,v])[1],g=el('g',{class:'noms-pieces'});
- for(const{x,lignes}of placerNoms(L,X,Y,15,largeurNom,pris,poutres))for(const{t,s,c,y}of lignes)g.append(el('text',{class:c,x,y,style:`font-size:${s}px`},t));
- noms_={cle,g};svg.append(g)}
+  X=v=>pt([v,0])[0],Y=v=>pt([0,v])[1],g=el('g',{class:'noms-pieces'}),N=placerNoms(L,X,Y,15,largeurNom,pris,poutres);
+ for(const{x,lignes}of N)for(const{t,s,c,y}of lignes)g.append(el('text',{class:c,x,y,style:`font-size:${s}px`},t));
+ noms_={cle,g,b:N.map(({x,y,w,h})=>[x-w/2-3,y-h/2-3,x+w/2+3,y+h/2+3])};svg.append(g)}
 
 // Les mesures de chaque pièce, par niveau. Rien tant que le bâtiment n'en a qu'une, sans nom. Les espaces trop petits pour un nom comptent ensemble.
 const SURFACES=['plancher','plafond','murs','plinthes'];
@@ -1658,7 +1658,7 @@ function lister(){
 for(const c of['canexel','trappes'])$('q-'+c).onclick=e=>{const b=e.target.closest('button');if(b){etat.reponses={...etat.reponses,[c]:+b.dataset.x};lister();memoriser()}};
 const liste_a_commander=()=>parFormules()?commandeFormules():{groupes:etat.liste==='article'?parArticle():commande(),questions:[],colonnes:['Net','À commander'],perte:`Perte comprise : bois ${etat.perte.bois} %, panneaux ${etat.perte.panneaux} %, enveloppe ${etat.perte.enveloppe} %.${etat.liste==='article'?' Appliquée au total de chaque article.':''}`};
 // De la note sur le garage à son réglage.
-$('q-achat').onclick=e=>{if(!e.target.closest('.vers'))return;$('l-garage').scrollIntoView({block:'center',behavior:'smooth'});$('b-garage').querySelector('[aria-pressed="true"]')?.focus({preventScroll:true})};
+$('q-achat').onclick=e=>{if(!e.target.closest('.vers'))return;const r=$('l-garage').getBoundingClientRect(),f=document.querySelector('.fixe'),h=!large.matches&&getComputedStyle(f).position==='sticky'?f.offsetHeight:0;scrollTo({top:scrollY+r.top-(h+innerHeight-r.height)/2,behavior:'smooth'});$('b-garage').querySelector('[aria-pressed="true"]')?.focus({preventScroll:true})};
 $('q-liste').onclick=e=>{const b=e.target.closest('button');if(b){etat.liste=b.dataset.x;lister();memoriser()}};
 $('q-regles').onclick=()=>{regles=!regles;lister()};
 // Une ligne de la commande : quantité nette `n`, quantité à commander `t`, unité `u`, perte `p` en pour cent, rayon `r`. Les nombres
