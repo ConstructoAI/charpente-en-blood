@@ -10,7 +10,7 @@ for(const[w,h,port]of[[390,844,8720],[320,640,8721],[1280,900,8722]]){
  verifier("sur place, rien ne change",await p.isHidden("#m-sections")&&await p.isHidden("#m-usine")&&!await p.locator("#plan .joint").count());
  await T('#b-usine [data-x="1"]');await pause(600);await mur(0);
  const A=await liste(),J=await joints();verifier("le mur de 40 pi part en sections d’au plus 20 pi",A.length>1&&A.every(l=>po(l[1])<=240)&&A.reduce((s,l)=>s+po(l[1]),0)===480,A);
- verifier("nommées de gauche à droite",A.map(l=>l[0]).join()===A.map((_,i)=>"A"+(i+1)).join(),A);verifier("avec un poids plausible",A.every(l=>{const v=+l[3].replace(/\D/g,"");return v>po(l[1])/12*12&&v<po(l[1])/12*60}),A);
+ verifier("nommées de gauche à droite",A.map(l=>l[0]).join()===A.map((_,i)=>"A"+(i+1)).join(),A);verifier("avec un poids plausible",A.every(l=>{const v=+l.at(-1).replace(/\D/g,"");return v>po(l[1])/12*12&&v<po(l[1])/12*60}),A);
  verifier("chaque joint sur le plan et dans l’élévation",await p.locator("#elev .joint").count()===J.length&&await p.locator("#plan .joint").count()>J.length,J);
  // Un joint déplacé reste où on l'a mis ; les autres ne bougent pas.
  const O=(await plan()).niveaux[0].baies?.filter(b=>b.m===0)||[];
