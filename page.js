@@ -1259,7 +1259,7 @@ function constats(K=partie().K){
  for(const k of K){const L=k&&k!==SS?lignesAppui(bati.niv[k]):[];if(L.length)dire(1,`Plancher du ${NIVEAU[k]} : ses poutrelles demandent un appui au ${NIVEAU[dessous(k)]}, sur ${D.pieds(Math.round(L.reduce((s,l)=>s+l[2]-l[1]+etat.sol.ep,0)/12)*12)}. Le plan des poutrelles le montre en orange : « + Mur porteur » ou « + Poutre » l’y pose.`,'9.23.9.8.')}
  for(const k of K){const E=bati.niv[k].esc,n=E?bati.semelles.filter(s=>s.k===k&&s.C.some(c=>c.origine===Charges.OFFICE)&&E.corps.some(b=>s.x>b.x0-2&&s.x<b.x1+2&&s.y>b.y0-2&&s.y<b.y1+2)).length:0;if(n)dire(1,`${n>1?`${n} colonnes`:'Une colonne'} de la poutre d’appui ${MOTS.appui(k)} ${n>1?'tombent':'tombe'} dans l’escalier du ${NIVEAU[k]}. Déplacez l’escalier, ou tracez la poutre ailleurs.`,'hors des tableaux')}
  for(const r of Charges.dire(bati.charges.filter(c=>K.includes(Charges.fin(c).k)&&Charges.gravite(c)&&!(c.origine===Charges.FERME&&c.etapes.length===1)),MOTS))dire(r.g===2&&Charges.fin(r.C[0]).recu===Charges.RIEN?2:1,`${r.de}${r.n>1?`, ${r.n} fois`:''} : ${r.vers.at(-1)}.`,'hors des tableaux');
- for(const k of K){const e=bati.niv[k].esc;if(e&&e.large<35.5)dire(1,`Escalier de ${D.pouces(e.large)} : il en faut 33 7/8 une fois le gypse posé.`,'9.8.2.1.')}
+ for(const k of K){const e=bati.niv[k].esc;if(e&&e.large<35.5)dire(e.large<Normes.po(.86)-.01?2:1,`Escalier de ${D.pouces(e.large)} : il en faut 33 7/8 une fois le gypse posé.`,'9.8.2.1.')}
  // Le garage attaché au logement, ce qui sépare une pièce non chauffée du reste, et les chambres sans fenêtre.
  {const T=toutesPieces(),G=T.filter(({k,p})=>p.garage&&K.includes(k)),F=T.filter(({k,p})=>p.froid&&!p.garage&&K.includes(k)),loge=T.filter(({p})=>!p.garage),chaud=!!etat.bat.chauffe,nom=p=>p.nom||'une pièce',ou=k=>plusieurs()?` du ${NIVEAU[k]}`:'';
   if(G.length&&loge.length){dire(1,'Garage attaché au logement : les gaz d’échappement ne doivent pas y entrer. Murs et plafond entre les deux étanches à l’air, joints scellés et appuyés ; chaque porte entre les deux, étanche et munie d’un ferme-porte.','9.10.9.18. et 9.10.13.15.');
@@ -1271,10 +1271,63 @@ function constats(K=partie().K){
   const sans=T.filter(({k,p})=>chambre_(p)&&K.includes(k)&&!Pieces.dehors(p,bati.niv[k]).length);if(sans.length)dire(1,`${liste(sans.map(({k,p})=>p.nom+ou(k)))} : aucune fenêtre dessinée. Le Code veut du jour dans toutes les chambres, et une fenêtre ou une porte par où sortir, sauf si l’étage a sa propre issue.`,'9.7.2.3. et 9.9.10.1.')}
  if(Normes.seisme(ville))dire(1,`${ville} est en zone sismique forte : les panneaux de contreventement des murs sont à faire vérifier.`,'9.23.13.');
  return r.sort((p,q)=>q.g-p.g)}
-const bilan=L=>{const n=L.filter(c=>c.g===2).length,m=L.length-n,points=n=>`${n} point${n>1?'s':''}`;return L.length?[n?`${points(n)} à corriger`:'',m?`${n?m:points(m)} à confirmer`:''].filter(Boolean).join(', '):'rien à signaler'};
-function selonLeCode(){const L=constats(ordre()),v=Normes.VILLES.get(etat.ville);$('code-titre').textContent=insecable('Selon le Code : '+bilan(L));$('code').classList.toggle('grave',L.some(c=>c.g===2));
- $('code-liste').innerHTML=L.map(c=>`<li${c.g===2?' class="faux"':''}>${html_(insecable(mesure_(c.t)))} <small>${c.a}</small></li>`).join('');
- $('code-neige').textContent=insecable(v?`Neige à ${v.nom} : Ss ${nf(v.Ss,1)} kPa, Sr ${nf(v.Sr,1)} kPa. Soit ${nf(Normes.neige(v.nom),1)} kPa sur le toit, avant les accumulations.`:'Sans municipalité, les linteaux sont jugés pour 3 kPa de neige, la colonne la plus sévère du Code.')}
+// ── Conformité ── Les règles sont dans conformite.js ; ici, ce que la page sait de la maison, en mesures simples, pour la partie `P` du bâtiment.
+const TOUTE=()=>({K:ordre(),toit:true,tout:true});
+function dossier({K,toit,tout}=TOUTE()){
+ const b=etat.bat,v=Normes.VILLES.get(etat.ville),sol=terrain(),pos=(N,i)=>D.lettre(N.c.noms[i]),ouvertures=(N,L)=>L.map(o=>({sorte:o.bas>0?'fenetre':o.t==='garage'?'garage':o.l>60?'patio':'porte',l:o.l,h:o.tete-o.bas,bas:o.bas})),tous=toutesPieces(),G=tous.filter(({k,p})=>p.garage&&K.includes(k)),loge=tous.filter(({p})=>!p.garage),
+  logement=loge.length>0&&(!!b.chauffe||loge.some(({p})=>Conformite.usage(p.nom).principale)),SSk=K.includes(SS),sureau=K.includes(0)&&!sorteDe(0),moitie=K.includes(0)&&partiel(),etages=(k,z)=>etagesSur(k,[(z.x0+z.x1)/2,(z.y0+z.y1)/2]),long=(...P)=>i=>metre(...P)(i)[1]*12;
+ const niveaux=K.map(k=>{const N=bati.niv[k],ss=k===SS,Z=N.Z.filter(z=>z.ok&&z.porteur),P=polyDe(k),h=poteauDe(k),E=N.esc,g=gros(),de=(z,o)=>({b:o,z,...linteauDe(k,z,o)}),
+   n=ss?0:Math.max(0,...P.map((p,i)=>{if(N.existants[N.c.noms[i]])return 0;const q=P[(i+1)%P.length],l=Math.hypot(q[0]-p[0],q[1]-p[1])||1;return etagesSur(k,[(p[0]+q[0])/2-(q[1]-p[1])/l*12,(p[1]+q[1])/2+(q[0]-p[0])/l*12])})),
+   L=[...(ss?[]:N.baies.filter(o=>!o.hors).map(o=>de(null,o))),...N.portes.filter(o=>!o.hors&&N.Z[o.c].porteur).map(o=>de(N.Z[o.c],o))].map(o=>({...o,max:Math.min(96.01,o.max)})),bons=L.filter(o=>o.b.l<=o.max+.01).sort((p,q)=>p.max-p.b.l-q.max+q.b.l),
+   appui=ss&&bati.semelles.some(s=>s.k===SS&&s.C.some(c=>c.origine===Charges.OFFICE)),poutres=N.Z.filter(z=>z.ok&&z.poutre).map(z=>z.pt.h),groupes=new Map();
+  for(const z of Z){const e=z.e===3.5?4:6,m=etages(k,z),c=e+'|'+m;groupes.set(c,[...groupes.get(c)||[],String(z.k+1)])}
+  return{k,ss,nom:NIVEAU[k],du:plusieurs()?` du ${NIVEAU[k]}`:'',haut:hauteurDedans(k),cote:bati.infos[6+6*k]-sol,existant:N.existants.some(Boolean),
+   sousPoutre:ss&&(appui||poutres.length)?hauteurDedans(k)-Math.max(...poutres,appui?9.25:0):null,
+   pieces:N.P.pieces.filter(p=>!p.gaine).map(p=>{const q=Pieces.rectangle(p);return{nom:p.nom||'',chambre:chambre_(p),garage:!!p.garage,froid:!!p.froid,aire:p.aire,etroit:Math.min(q.w,q.h),baies:ouvertures(N,Pieces.dehors(p,N))}}),
+   // Une porte de chambre ou de salle de bain : celle par où l'on y entre, pas celle de son placard.
+   portes:N.portes.filter(o=>!o.hors&&o.n&&!sansPorte(o)).map(o=>{const c=Pieces.deChaque(N.P,o),u=c.map(p=>p&&!p.gaine?Conformite.usage(p.nom):null),placard=c.some(p=>!p||p.gaine||/garde-robe|placard|rangement|penderie/i.test(p.nom));return{n:o.n,chambre:!placard&&c.some(p=>p&&chambre_(p))&&!u.some(q=>q?.bain)&&!c.every(p=>p&&chambre_(p)),bain:!placard&&u.some(q=>q?.bain)}}),
+   poteaux:ss||!P.some((_,i)=>!N.existants[N.c.noms[i]])?null:{g,n:metre(contourDe(k))(2)[0],etages:n,max:Normes.poteaux({e:g,etages:n}),h,hMax:Normes.hautPoteaux({e:g,etages:n})},
+   porteurs:[...groupes].map(([c,nos])=>{const[e,m]=c.split('|').map(Number);return{nos,e,etages:m,max:Normes.poteaux({e,etages:m,dedans:true}),h,hMax:Normes.hautPoteaux({e,dedans:true})}}),
+   linteaux:{n:L.length,bons:bons.length,pire:bons[0]&&{l:bons[0].b.l,max:bons[0].max,mur:bons[0].z?`mur porteur ${bons[0].z.k+1}`:`mur ${pos(N,bons[0].b.i)}`}},
+   plancher:sorteDe(k)?{n:N.poutrelles.length,doubles:jumelees(k).size,portee:porteeMax(k),chevetre:Math.max(0,...N.chevetres.map(c=>Math.max(c.x1-c.x0,c.y1-c.y0))),appui:appuisCourts(k).length?null:epDe(k)-1.1875}:null,portesPar:sorteDe(k)?Z.map(z=>({no:String(z.k+1),soutenu:!!soutenu(z,k)})):[],
+   esc:E&&{large:E.large,r:E.r,giron:E.giron,n:E.n,volees:E.volees.map(v=>v.n),vers:NIVEAU[dessus(k)],palier:E.palier&&[E.palier.x1-E.palier.x0+(E.volees[0].u[0]?.75:0),E.palier.y1-E.palier.y0+(E.volees[0].u[1]?.75:0)]},
+   bas:N.c.noms.flatMap((l,i)=>{const p=N.profils[i],v=p&&!N.existants[l]?Hauteurs.bornes(p,N.long(i))[0]:1e9;return v<Normes.po(2.1)+2?[{nom:D.lettre(l),h:v}]:[]})}});
+ // Chaque façade : percée ou non, et la part de sa longueur en bouts de mur assez larges pour la contreventer, là où le séisme compte.
+ const facades=K.filter(k=>k!==SS).flatMap(k=>{const N=bati.niv[k],P=polyDe(k);return N.c.noms.flatMap((l,i)=>{if(N.existants[l])return[];const B=N.baies.filter(o=>!o.hors&&o.i===i).sort((p,q)=>p.a-q.a),L_=N.long(i),p=P[i],q=P[(i+1)%P.length],w=Math.hypot(q[0]-p[0],q[1]-p[1])||1,n=etagesSur(k,[(p[0]+q[0])/2-(q[1]-p[1])/w*12,(p[1]+q[1])/2+(q[0]-p[0])/w*12]);
+   let s=0,plein=0;for(const o of[...B,{a:L_,l:0}]){if(o.a-s>=Normes.po(.75)-.01)plein+=o.a-s;s=Math.max(s,o.a+o.l)}
+   return[{k,mur:D.lettre(l),du:plusieurs()?` du ${NIVEAU[k]}`:'',percee:B.length>0,part:plein/L_,exige:!Normes.seisme(etat.ville)||L_<48||!n&&B.some(o=>o.t==='garage')?0:[.25,.25,.4,.75][Math.min(3,n)]}]})});
+ // L'enveloppe chauffée hors du sol : l'aire de ses murs, et celle de ses portes et de ses fenêtres.
+ let murs=0,perce=0;for(const k of K){const N=bati.niv[k];for(const p of N.P.pieces){if(p.froid||p.garage&&!b.chauffe)continue;for(const f of p.faces)if(f.z<0)murs+=(f.a-f.de)*(k===SS?b.hors:hauteurDedans(k));for(const o of Pieces.dehors(p,N))if(o.t!=='garage')perce+=o.l*(o.tete-o.bas)}}
+ const office=K.flatMap(k=>{const q=bati.semelles.filter(s=>s.k===k&&s.C.some(c=>c.origine===Charges.OFFICE));if(!q.length)return[];const e=q.reduce((m,s)=>s.ecart>m.ecart?s:m),c=e.C.find(c=>c.origine===Charges.OFFICE);return[{k,ou:MOTS.appui(k),libre:e.ecart-3,max:Normes.poutre({plis:3,hauteur:9.25,solives:solivesSur(c,Charges.fin(c)).demi,planchers:e.planchers})||0,article:tableauPoutre(e.planchers)}]}),
+  attenant=G.length>0&&loge.length>0&&logement,plafond=bati.toits.reduce((s,T)=>s+T.plafond,0)-(b.chauffe?bati.ordre.reduce((s,k)=>s+(froideur(k)?.comble||0),0):0);
+ return{tout,logement,chauffe:!!b.chauffe,etages:b.n,partiel:SSk&&partiel(),existant:niveaux.some(n=>n.existant),aire:bati.aire*144,ville:etat.ville,sa:v?.Sa??0,dj:Conformite.degres(etat.ville),E:etat.E,gros:gros(),niveaux,facades,murs,perce,office,
+  sol:{prof:FR_PROF[etat.sol.prof],ep:etat.sol.ep,portee:etat.sol.portee,ajouree:sorteDe(planchers()[0]??0)===1},
+  garage:G.length?{attenant,aire:G.reduce((s,{p})=>s+p.aire,0),haut:Math.min(...G.map(({k})=>hauteurDedans(k))),portes:G.flatMap(({k,p})=>bati.niv[k].portes.filter(o=>!o.hors).flatMap(o=>{const c=Pieces.deChaque(bati.niv[k].P,o),q=c.find(o=>o&&o!==p);return c.includes(p)&&q&&!q.garage?[{nom:q.nom||'',chambre:chambre_(q)}]:[]}))}:null,
+  poutres:poutresDe(K).map(o=>{const q=poutreSelon(o.k,o.z);return{nom:`Poutre ${o.z.k+1}${plusieurs()?` du ${NIVEAU[o.k]}`:''}`,dit:o.z.dit,libre:q.libre,max:q.max,article:tableauPoutre(q.n)}}),
+  toit:toit&&bati.toits.length?{pentes:[...new Set(bati.toits.map(T=>T.pente))].sort((p,q)=>p-q),chevrons:bati.toits.filter(T=>T.sortes.includes(3)).map(jugerSeule),fermes:bati.dispo.length,plafond:plafond*144}:null,
+  beton:SSk?{haut:b.beton,ep:b.ep,hors:b.hors,tour:bati.niv[SS].E.neuf,semelle:Normes.filante({...surSemelle(),ep:b.ep})?.ep||4,...Normes.beton({haut:b.beton,ep:b.ep,hors:b.hors}),max10:Normes.beton({haut:b.beton,ep:10,hors:b.hors}).max20}:null,
+  fondations:SSk||K.includes(0),dalle:SSk||sureau||moitie,filante:SSk?Normes.filante({...surSemelle(),ep:b.ep}):null,
+  boulons:[...(SSk?[SS]:[]),...(sureau?[0]:[])].reduce((s,k)=>{const N=bati.niv[k];return s+Normes.boulons(N.c.noms.filter(l=>!N.existants[l]).map(l=>N.r.L[N.r.cote.indexOf(l)]),b.n)},0)+(moitie?Normes.boulons(horsSS(),b.n):0),
+  // Le bois couché sur le béton, et sa hauteur au-dessus du sol.
+  lisses:[...(SSk?[{nom:'les murs de béton',l:long(plancherDe(0))(20),h:b.hors},{nom:'la dalle du sous-sol',l:long(dedansDe(SS))(1),h:0}]:[]),...(sureau||moitie?[{nom:'la dalle',l:sureau?long(contourDe(0),dedansDe(0))(1):horsSS().reduce((s,v)=>s+v,0),h:bati.infos[6]-sol}]:[])],
+  comptes:{semelles:[...bati.semelles.filter(s=>K.includes(s.k)||s.k===SS&&K.includes(0)).reduce((m,s)=>{const c=s.c?`${s.c}|${s.ep}`:'0|0';return m.set(c,(m.get(c)||0)+1)},new Map())].map(([c,n])=>{const[q,ep]=c.split('|').map(Number);return{n,c:q,ep}}),
+   colonnes:metre(...planchers().filter(k=>K.includes(k)).map(plancherDe))(29)[0]+K.flatMap(k=>bati.niv[k].Z).filter(z=>z.ok&&z.poutre&&z.pt.c===0).reduce((s,z)=>s+z.colonnes.length,0),cales:planchers().filter(k=>K.includes(k)).reduce((s,k)=>s+cales(k),0)}}}
+const conformite=(P=TOUTE())=>!bati||!etat.forme?[]:Conformite.relever({...dossier(P),constats:constats(P.K)}),
+ // L'article du Code, et la fiche technique de GCR qui en traite, d'un seul tenant. Un nombre garde son unité au bout d'une ligne.
+ referer=p=>insecable(p.article)+(p.fiche?` · <span class="fiche">fiche GCR ${p.fiche}</span>`:''),uni=t=>insecable(mesure_(t)).replace(/(\d) (?=(mm|m|m²|kPa|MPa|%)(?![\wà-ÿ²]))/g,'$1\u00a0');
+// Les mêmes points pour les PDF, avec ce qui se vérifie au chantier.
+function codeDe(P){const v=Normes.VILLES.get(etat.ville),L=conformite(P).map(p=>({...p,quoi:uni(p.quoi),plan:uni(p.plan),exige:uni(p.exige),dit:uni(p.dit)}));return{liste:L,bilan:Conformite.bilan(L),etapes:L.length?Conformite.chantier(dossier(P)).map(e=>({...e,lignes:e.lignes.map(l=>({...l,dit:uni(l.dit)}))})):[],
+ neige:uni(v?`Neige à ${v.nom} : Ss ${nf(v.Ss,1)} kPa, Sr ${nf(v.Sr,1)} kPa, soit ${nf(Normes.neige(v.nom),1)} kPa sur le toit avant les accumulations.`:'Municipalité à choisir : les linteaux sont jugés pour 3 kPa de neige, la colonne la plus sévère du Code.')}}
+let points_=[];
+function selonLeCode(){const P=points_=conformite(),v=Normes.VILLES.get(etat.ville),n=P.filter(p=>p.etat==='ok').length,dire=t=>html_(uni(t)),li=p=>`<li${p.etat==='faux'?' class="faux"':p.etat==='ok'?' class="suit"':''}>${p.quoi?`<b>${dire(p.quoi)}</b>`+dire(p.dit.slice(p.quoi.length)):dire(p.dit)} <small>${referer(p)}</small>${p.corrige?`<button class="bouton" data-corrige="${html_(p.id)}">Corriger : ${insecable(mesure_(p.corrige.dit))}</button>`:''}</li>`;
+ $('code-titre').textContent=insecable('Conformité : '+Conformite.bilan(P));$('code').classList.toggle('grave',P.some(p=>p.etat==='faux'));
+ const parSujet=e=>Conformite.groupes(P.filter(p=>p.etat===e)).map(g=>`<h4>${g.titre}</h4><ul>${g.points.map(li).join('')}</ul>`).join(''),F=P.filter(p=>p.etat==='faux');
+ $('code-liste').innerHTML=(F.length?`<ul>${F.map(li).join('')}</ul>`:'')+parSujet('voir');$('code-respecte').hidden=!n;$('code-combien').textContent=`Ce qui est respecté : ${n} point${n>1?'s':''}`;
+ $('code-ok').innerHTML=parSujet('ok');
+ $('code-neige').textContent=uni(v?`Neige à ${v.nom} : Ss ${nf(v.Ss,1)} kPa, Sr ${nf(v.Sr,1)} kPa. Soit ${nf(Normes.neige(v.nom),1)} kPa sur le toit, avant les accumulations.`:'Sans municipalité, les linteaux sont jugés pour 3 kPa de neige, la colonne la plus sévère du Code.')}
+// Un point se corrige d'un seul réglage, et seulement quand on le demande : « Annuler » ramène le plan d'avant.
+const CORRIGER={E:c=>{etat.E=c.v},beton:c=>{etat.bat={...etat.bat,beton:c.v}},ep:c=>{etat.bat={...etat.bat,ep:c.v}},pente:c=>{if(etat.S===c.de)etat.S=c.v;if(etat.Sb===c.de)etat.Sb=c.v},large:c=>{const E=bati.niv[c.k].esc;poser(c.k,{esc:{...E.src,p:partDe(E.c),large:c.v,auto:0}})}};
+$('code').onclick=e=>{const c=points_.find(p=>p.id===e.target.closest('[data-corrige]')?.dataset.corrige)?.corrige;if(!c)return;if(choisie||cible)fermerClavier();CORRIGER[c.cle](c);montrer();calculer();memoriser();annoncer(`Corrigé : ${c.dit}.`,'Annuler',()=>revenir(passe,futur))};
 // Un mur porteur du niveau du dessous passe-t-il sous celui-ci ?
 const porteAuDessous=(z,k)=>{const N=bati.niv[dessous(k)];return!!N&&N.Z.some(w=>w.ok&&(w.porteur||w.poutre)&&Math.abs(w.u[0]*z.u[1]-w.u[1]*z.u[0])<.01&&Math.abs((z.x0-w.x0)*w.m[0]+(z.y0-w.y0)*w.m[1])<6)};
 const vueDe=M=>M.z?(M.z.u[0]>.5?'Vue du bas du plan':'Vue de la droite du plan'):'Vue de l’extérieur';
@@ -1641,7 +1694,7 @@ $('q-garder').onclick=e=>{if(!e.target.closest('button'))return;for(const k of p
 // `p` : proposées encore ; une seule qu'on change ne dit rien des autres.
 const garder=(k,p)=>poser(k,{baies:etat.niveaux[k].baies&&!p?etat.niveaux[k].baies.map(sure):bati.niv[k].baies.map(b=>({m:b.m,a:b.a,l:b.l,bas:b.bas,...(p?{p:1}:{})}))});
 // Ce qui reste provisoire, en clair, pour les documents.
-const alertes=()=>{const est=estimees(),pr=proposees(partie().K),L=constats();return[...(L.some(c=>c.g===2)?[`Selon le Code : ${bilan(L)}.`]:[]),...(est.length?[`Provisoire : ${liste(est)} ${est.length>1?'sont encore estimés':'est encore estimé'} d’après le dessin.`]:[]),...(pr.length?[`Portes et fenêtres proposées par la page, à confirmer${plusieurs()?` : ${liste(pr.map(k=>NIVEAU[k]))}`:''}.`]:[])]};
+const alertes=()=>{const est=estimees(),pr=proposees(partie().K),L=conformite();return[...(L.some(p=>p.etat==='faux')?[`Conformité au Code : ${Conformite.bilan(L)}.`]:[]),...(est.length?[`Provisoire : ${liste(est)} ${est.length>1?'sont encore estimés':'est encore estimé'} d’après le dessin.`]:[]),...(pr.length?[`Portes et fenêtres proposées par la page, à confirmer${plusieurs()?` : ${liste(pr.map(k=>NIVEAU[k]))}`:''}.`]:[])]};
 // Combien de fermes de chaque sorte, sauf les régulières, qui vont de soi.
 const detailFermes=(F,sortes=[3,4,1,2,7,8,5,6])=>{const n=Fermes.SORTES.map((_,i)=>F.filter(f=>f.sorte===i).length),l=sortes.filter(i=>n[i]).map(i=>`${n[i]} ${(n[i]>1?Fermes.SORTES[i].plusieurs:Fermes.SORTES[i].nom).toLowerCase().replace(/^fermes? (?!de (?!pignon|noue))/,'')}`);return l.length?`, dont ${liste(l)}`:''};
 // La liste à commander, telle qu'affichée : pièces du plan, ou formules de métré.
@@ -1840,7 +1893,7 @@ function donnees(){
    plancher:sorteDe(k)&&K.length?{titre:'Plancher'+de,sens:N.sens,rangs:N.poutrelles,doubles:jumelees(k),appuis:lignesAppui(N),chevetres:N.chevetres,ep:etat.sol.ep,colonnes:k===0&&!!etat.bat.ss,dalle:k===0&&partiel()?{au:D.coeurHors(r.pts,formes[SS].pts)?.p,bord:D.horsDe(formes[SS].pts,r.pts,6),aire:nf(bati.aire-bati.niv[SS].aire)}:null,texte:`${nomPoutrelle(k)}, aux ${nf(etat.sol.ep,etat.sol.ep%1?1:0)} po. Portée permise retenue : ${etat.sol.portee} pi, à confirmer avec le fabricant.`}:null,
    escalier:E&&K.length?{titre:`Escalier du ${NIVEAU[k]} au ${NIVEAU[dessus(k)]}`,E:{...E,plancher:etat.sol.prof+.72},faits:faitsEsc(E),defauts:E.defauts}:null}}),
   charges:partie().tout&&bati.charges.length?pageCharges():null,coupe:partie().tout&&!fautes.length?coupeDe():null,
-  code:{bilan:bilan(constats()),liste:constats(),neige:(v=>v?`Neige à ${v.nom} : Ss ${nf(v.Ss,1)} kPa, Sr ${nf(v.Sr,1)} kPa, soit ${nf(Normes.neige(v.nom),1)} kPa sur le toit avant les accumulations.`:'Municipalité à choisir : les linteaux sont jugés pour 3 kPa de neige, la colonne la plus sévère du Code.')(Normes.VILLES.get(etat.ville))},
+  code:codeDe(partie()),
   pieces:parPiece(),notePieces:notePieces(),perte:A.perte,partie:parFormules()?'':partie().nom,parArticle:!parFormules()&&etat.liste==='article',commande:A.groupes,colonnes:A.colonnes,questions:A.questions.map(q=>`${q.code} : ${q.texte}`)}}
 // Le mur que suit un côté d'un toit, par sa lettre ; rien quand ce côté longe un mur de l'étage.
 const nomCote=(T,i)=>{const l=T.de[i]<1000?bati.niv[T.niveau].c.noms[T.de[i]]:null;return l==null?'':D.lettre(l)};
@@ -1882,7 +1935,7 @@ let telecharger=null;
 const seule=(()=>{try{return window.top===window}catch{return false}})();
 const TYPE={jpg:'image/jpeg',pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',json:'application/json',dxf:'application/dxf'},typeDe=nom=>TYPE[nom.split('.').pop()];
 function enregistrer(nom,octets){const u=URL.createObjectURL(new Blob([octets],{type:typeDe(nom)})),a=document.createElement('a');a.href=u;a.download=nom;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4)}
-const boutonsPdf=()=>{const ok=!!telecharger||seule;$('c-pdf').hidden=$('f-pdf').hidden=$('c-excel').hidden=$('c-dxf').hidden=!ok;$('c-sans').hidden=ok};boutonsPdf();
+const boutonsPdf=()=>{const ok=!!telecharger||seule;$('c-pdf').hidden=$('f-pdf').hidden=$('c-excel').hidden=$('c-dxf').hidden=$('n-pdf').hidden=!ok;$('c-sans').hidden=ok};boutonsPdf();
 const propre=t=>t.replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/ +/g,' ').trim(),doigts_=matchMedia('(pointer:coarse)').matches;
 // Un fichier prêt s'enregistre ; sur un téléphone ou une tablette, il peut aussi partir aussitôt par courriel ou par message.
 let dernier=null;
@@ -1898,12 +1951,12 @@ async function livrer(nom,octets,quoi){
  try{await telecharger.save({filename:nom,data:octets.buffer});dit(`${quoi} est prêt.`)}catch(e){dit({declined:'Enregistrement annulé.',rate_limited:'Une demande est déjà ouverte : réessayez dans un instant.',host_unavailable:'Cette application ne peut pas enregistrer de fichier : ouvrez la page dans un navigateur.'}[e?.code]||'Le fichier n’a pas pu être enregistré ici.')}
 }
 $('f-envoyer').onclick=()=>{const f=envoyable();if(f)navigator.share({files:[f],title:f.name.replace(/\.\w+$/,'')}).catch(e=>{if(e?.name!=='AbortError')dit('L’envoi a été refusé par l’appareil : le fichier reste dans vos téléchargements.')})};
-const nomFichier=(quoi,d,ext)=>propre((quoi==='commande'?'Commande':'Fiches de chantier')+' - '+[d.nom,quoi==='commande'?d.partie:partie().nom].filter(Boolean).join(' - '))+'.'+ext;
+const nomFichier=(quoi,d,ext)=>propre(({commande:'Commande',conformite:'Conformité'}[quoi]||'Fiches de chantier')+' - '+[d.nom,quoi==='commande'?d.partie:partie().nom].filter(Boolean).join(' - '))+'.'+ext;
 let enCours=false;
 async function pdf(quoi){if(enCours)return;enCours=true;
  try{let images=null;if(quoi==='chantier'&&entreprise().images!=='0'&&equipe.length){dit('Les images 3D se préparent…');images=await photos()}
   const d=donnees();livrer(nomFichier(quoi,d,'pdf'),Fiches[quoi]({...d,images}),'Le fichier PDF')}finally{enCours=false}}
-$('c-pdf').onclick=()=>pdf('commande');$('f-pdf').onclick=()=>pdf('chantier');
+$('c-pdf').onclick=()=>pdf('commande');$('f-pdf').onclick=()=>pdf('chantier');$('n-pdf').onclick=()=>pdf('conformite');
 // ── Images ── Une image à part, pour un document : la maison vue du dehors, à la taille voulue. Rend un canevas, ou rien si elle tarde trop.
 function photographier({w,h,av,tour}){
  if(!equipe.length||!filtre||!bati)return Promise.resolve(null);
