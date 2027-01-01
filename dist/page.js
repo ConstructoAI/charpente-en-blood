@@ -2081,8 +2081,8 @@ function longues(quoi,m,plages){const r=new Map(),T=mem.tp/4,u=U(mem.p,pieces*T)
   const p=l>288.01?0:Math.ceil((l-.01)/24)*2,q=r.get(p)||{p,n:0,l:0,court:l};q.n++;q.l=Math.max(q.l,l);q.court=Math.min(q.court,l);r.set(p,q)}
  return[...r.values()].sort((a,b)=>(a.p||99)-(b.p||99))}
 // La commande : ce qui s'achète, net puis avec la perte, pour la partie choisie. Sert au tableau, au texte copié et au PDF.
-// `hf` marque ce que les formules de métré ne comptent pas.
-function commande(quoi=partie()){
+// `hf` marque ce que les formules de métré ne comptent pas. `releve`, s'il est donné, reçoit les planches que le module a comptées, plage par plage.
+function commande(quoi=partie(),releve){
  const{K,toit,ter=[]}=quoi,hors=K.filter(k=>k!==SS),fl=K.filter(sorteDe),der=bati.der,P=etat.perte,chaud=!!etat.bat.chauffe,G=[],T=bati.toit,V=bati.niv[SS]?.E,V0=bati.niv[0].E;
  const groupe=(titre,r,lignes)=>{if(lignes.length)G.push({titre,lignes:lignes.map(l=>({r,...l}))})};
  const piece=(nom,n,p,o={})=>ligne(nom,n,avecPerte(n,p),'',{p,...o}),mesure=(nom,v,u,o={},d=0)=>ligne(nom,v,avecPerte(v,P.enveloppe,d),u,{p:P.enveloppe,...o},d),tel=(nom,v,u,o,d)=>ligne(nom,v,v,u,o,d),manque=(nom,note)=>ligne(nom,null,null,'',{note,doute:1});
@@ -2090,7 +2090,7 @@ function commande(quoi=partie()){
  const auDela=(quoi,m,plages,n,o)=>{const L=longues(quoi,m,plages),rive=quoi===1&&m===4;return L.reduce((s,q)=>s+q.n,0)!==n?[piece(`2 × ${m} de plus de 16 pi`,n,P.bois,{...o,note:'longueur à confirmer',doute:1})]:
   L.map(q=>piece(`2 × ${m} ${q.p?`× ${q.p} pi`:'de plus de 24 pi'}`,q.n,P.bois,{...o,note:[o.note,`longueur nette de ${D.pieds(Math.ceil(q.l-.01))}${q.l-q.court>1?' au plus':''}, ${q.p?`sur commande spéciale${rive?', ou en deux bouts joints sur une traverse de rive':''}`:rive?'en bouts joints sur des traverses de rive':`à faire fabriquer${quoi===1?' ou à joindre sur un appui':''}`}`].filter(Boolean).join('\u00a0; '),doute:1}))};
  // Les pièces courtes se regroupent dans les longueurs du commerce, partie par partie.
- const bois=(quoi,plages,o_)=>[4,6,8,10,12].flatMap(m=>{let o=typeof o_==='function'?o_(m):o_;const t=Array(6).fill(0);for(const[de,a]of plages){x.c_achat(mem.p,pieces,m,quoi,de,a,mem.t,6);U(mem.t,6).forEach((v,i)=>t[i]+=v)}return[...t.slice(0,5).flatMap((n,k)=>{if(!n)return[];const l=piece(`2 × ${m} × ${8+2*k} pi`,n,P.bois,o);if(typeof o_==='function')o={};return[l]}),...(t[5]?auDela(quoi,m,plages,t[5],o):[])]});
+ const bois=(quoi,plages,o_)=>[4,6,8,10,12].flatMap(m=>{let o=typeof o_==='function'?o_(m):o_;const t=Array(6).fill(0);for(const[de,a]of plages){x.c_achat(mem.p,pieces,m,quoi,de,a,mem.t,6);const v=[...U(mem.t,6)];v.forEach((n,i)=>t[i]+=n);releve?.push({quoi,m,de,a,v})}return[...t.slice(0,5).flatMap((n,k)=>{if(!n)return[];const l=piece(`2 × ${m} × ${8+2*k} pi`,n,P.bois,o);if(typeof o_==='function')o={};return[l]}),...(t[5]?auDela(quoi,m,plages,t[5],o):[])]});
  const somme=(l,f)=>{const m=new Map();for(const o of l){const[c,v]=f(o);m.set(c,(m.get(c)||0)+v)}return m};
  const composite=plages=>{const q=metre(...plages)(28);return q[0]?[tel('Linteau composite 3 1/2 × 9 1/4 po',q[1],'pi',{r:2,hf:1,note:'plus de 8 pi de large, '+conf,doute:1},1)]:[]};
  // Des linteaux de 2 × 10 plus longs que ne le permet le Code : leur section est à confirmer.
@@ -2167,6 +2167,29 @@ function parArticle(quoi=partie()){
  const R=RAYONS.map(()=>new Map()),ordre_=n=>{const m=/^2 × (\d+)(?: × (\d+) pi)?/.exec(n);return m?+m[1]*1000+(m[2]?100+ +m[2]:/précoupé/.test(n)?0:/plus de/.test(n)?900:50):0};
  for(const g of commande(quoi))for(const l of g.lignes){if(l.dit)continue;const c=l.nom+'|'+l.u+(l.r===5?l.note:''),o=R[l.r].get(c);if(!o)R[l.r].set(c,{...l,ou:[g.titre],notes:l.note?[l.note]:[]});else{if(o.propre){o.notes=[];o.propre=0}if(l.propre)l.note='';o.n+=l.n;if(o.plus||l.plus)o.plus=(o.plus||0)+(l.plus||0);o.doute||=l.doute;if(!o.ou.includes(g.titre))o.ou.push(g.titre);if(l.note&&!o.notes.includes(l.note))o.notes.push(l.note)}}
  return R.map((m,r)=>({titre:RAYONS[r],lignes:[...m.values()].sort((a,b)=>ordre_(a.nom)-ordre_(b.nom)).map(l=>ligne(l.nom,l.n,l.n==null?null:l.surface?Math.max(l.n,avecPerte(l.surface,l.p)):Math.max(l.p?avecPerte(l.n,l.p,l.d):l.n,l.n+(l.plus||0)),l.u,{p:l.p,r,doute:l.doute,note:[...(r<2?[liste(l.ou).toLowerCase().replace(/ t(\d)/g,' T$1')]:[]),...l.notes].join(' ; ')},l.d))})).filter(g=>g.lignes.length)}
+// ── Plan de coupe ── Dans quelle planche se coupe chaque pièce. Il lit les plages que `commande` vient de compter, refait le même partage pièce par
+// pièce, et le compare à celui du module. Au moindre écart, pas de plan : rend `{sur: false}`, et la page renvoie à la liste de coupe de chaque mur.
+const A_COUPER={12:'Chevron',13:'Arêtier',14:'Noue',15:'Faîtière',20:'Lisse d’assise',23:'Limon',24:'Marche',27:'Cadre du palier',30:'Traverse de rive',31:'Chevron de rive',44:'Bloc debout'};
+// Le mur, ou la section, de chaque pièce d'un mur monté en usine, dans l'ordre du module. Le rang du haut et le pignon se posent au chantier.
+function sectionsDesPieces(K){const r=new Map();for(const k of K)for(const M of bati.niv[k].tous){const S=sectionsDe(M,k);if(!S)continue;const Q=elevation(M.i,k),H=Sections.dessus(Q),G=Sections.pignon(Q,H);
+  r.set(256*k+M.i,Q.map(q=>H.has(q)?M.nom+' haut':G.has(q)?M.nom+' pignon':(S.sections.find(s=>(q[1]+q[2])/2<s.a)||S.sections.at(-1))?.nom||M.nom))}return r}
+function planDeCoupe(quoi=partie()){
+ const R=[];commande(quoi,R);
+ const lieux=sectionsDesPieces(quoi.K),rang=new Map(),T=mem.tp/4,u=U(mem.p,pieces*T),f=F(mem.p,pieces*T),B=[],parts=new Map(),longues=[];
+ for(let o=0;o<u.length;o+=T){const g=u[o+41],mur=u[o+45],i=rang.get(mur)||0;if(g!==10)rang.set(mur,i+1);if(!u[o+42])continue;
+  B.push({m:u[o+42],g,mur,part:u[o+57],l:f[o+43],nom:A_COUPER[g]||NOMS[g],ou:mur<P_?lieux.get(mur)?.[i]||chose_(mur).M?.nom||'':''})}
+ for(const{quoi:q,m,de,a,v}of R){
+  const L=B.filter(c=>c.m===m&&COUPES[q].includes(c.g)&&(q!==4||c.part)&&(c.mur===TOUT?a===TOUT:c.mur>=de&&c.mur<a)),P=Debit.debiter(L);
+  if(Debit.compter(P).join()!==v.join())return{sur:false};if(!P.length)continue;
+  const k=de===TOUT?null:de>=E_?de-E_:de>=P_?de-P_:Math.floor(de/256),dedans=k!=null&&de<P_&&de%256>=bati.niv[k].n,murs=dedans?'murs intérieurs':'murs du contour',
+   titre=q===1?'toit':q===3?`escalier du ${NIVEAU[k]} au ${NIVEAU[dessus(k)]}`:[q===0?murs:q===4?'poteaux à part, '+murs:q===2?'lisse d’assise':'blocs debout du plancher',plusieurs()&&NIVEAU[k]].filter(Boolean).join(', '),
+   ordre_=(k==null?99:ordre().indexOf(k))*10+[dedans?4:2,0,0,6,dedans?5:3,1][q],cle=[ordre_,m].join(),g=parts.get(cle)||{ordre_,m,bois:`2 × ${m}`,titre,planches:[],pieces:0};
+  g.planches.push(...P);g.pieces+=P.reduce((s,p)=>s+(p.format?p.coupes.length:0),0);parts.set(cle,g);
+  const grandes=P.filter(p=>!p.format).map(p=>p.pris);if(grandes.length)longues.push({bois:`2 × ${m}`,titre,n:grandes.length,l:[...new Set(grandes.map(l=>Math.ceil(l*16-.01)/16))]})}
+ const groupes=[...parts.values()].sort((a,b)=>a.ordre_-b.ordre_||a.m-b.m).map(g=>({...g,rangs:Debit.regrouper(g.planches),planches:g.planches.filter(p=>p.format).length})).filter(g=>g.planches),
+  P=[...parts.values()].flatMap(g=>g.planches).filter(p=>p.format),achete=P.reduce((s,p)=>s+p.format,0),net=P.reduce((s,p)=>s+p.coupes.reduce((t,c)=>t+c.l,0),0),murs=quoi.K.filter(k=>bati.niv[k].tous.some(M=>M.i!=null&&!M.existant&&!M.z?.poutre&&(k!==SS||M.z)));
+ return{sur:true,partie:quoi.nom,groupes,longues,planches:P.length,pieces:groupes.reduce((s,g)=>s+g.pieces,0),chute:achete?(1-net/achete)*100:0,perte:etat.perte.bois,formules:!!parFormules(),usine:lieux.size>0,
+  hors:[murs.some(precoupe)?'les poteaux précoupés':'',murs.some(k=>!precoupe(k))?'les poteaux ordinaires, un par planche':'',poutresDe(quoi.K).length?'les plis des poutres':'',quoi.ter?.length?'le bois des terrasses et des balcons':''].filter(Boolean)}}
 // Les mesures du plan que demandent les formules, en pieds et en pieds carrés. Elles portent sur tout le bâtiment.
 // Les murs du contour par hauteur, quand ils n'ont pas tous celle du niveau : longueur, coins et plus grande hauteur, en pieds.
 function mursParHauteur(N,k){if(!N.profils.some((p,i)=>p&&i<N.n))return null;const m=new Map();
