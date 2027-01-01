@@ -66,6 +66,72 @@ function avis(T,{po,pi}){
   if(o('lambourde')&&!T.seule)dire(2,'La lambourde n’a pas 5 po de rive de plancher ou de béton derrière elle : changez la hauteur du platelage, ou choisissez « Autoportante ».');
   return r}
 
-const api={MAX,PREMIERE,SOLIVES,nomSolive,BORNES,lire,saisir,nombres,lireModule,SIGNES:S,EXIGE,gardeDe,regler,avis,LAMBOURDE,RIVE,SOLIVE,POUTRE,APPUI,GARDE,ENTRETOISE,NEZ};
+// ── Fiche de chantier ── Deux feuilles : les appuis et le plan de charpente, pour qui pose les pieux ; puis la coupe, l'escalier et la liste de coupe.
+// `t` : { T, titre, cote, mur, niveau, L (longueur du mur), portes, coupe, avis }. Le reste vient des fiches : écriture, couleurs et échelles.
+function dessiner(d,p,t,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,ECHELLES,Pdf,D}){
+  const T=t.T,E=T.E,v=T.v,rond=v=>Math.round(v*16)/16,po=v=>D.pouces(rond(v)),pi=v=>D.pieds(rond(v)),pl=v=>D.plan(rond(v)).replace(/'-(?=\d+\/)/,"'-0 ").replace(/ /g,'\u00a0'),L=k=>E[k]||[],
+   BOIS='#c4883f',FONCE='#8a5524',CLAIR='#f7ecd6',sous=`${t.cote}, mur ${t.mur}, ${t.niveau}`,sd=([x,y])=>[T.ux*(x-T.ox)+T.uy*(y-T.oy),T.uy*(x-T.ox)-T.ux*(y-T.oy)],unique=l=>[...new Set(l.map(v=>Math.round(v*16)/16))].sort((a,b)=>a-b);
+  let y=entete(d,p,t.titre,sous);const suite=()=>{y=entete(d,p,t.titre+' (suite)',sous)+8},phrases=(l,o={})=>{for(const s of l)for(const q of couper(s,W,o.t||9,o.g)){if(y>744)suite();p.texte(M,y,q,{t:9,c:GRIS,...o});y+=(o.t||9)*1.36}};
+  // ── Le plan, la maison en haut. Un coin proche entre dans le dessin ; un mur plus long s'y coupe.
+  const bouts=[...Object.values(E).flat().flatMap(e=>[[e.s0,e.d0],[e.s1,e.d1]]),[T.a,0],[T.b,T.prof]],s0=Math.min(...bouts.map(q=>q[0])),s1=Math.max(...bouts.map(q=>q[0])),d1=Math.max(...bouts.map(q=>q[1])),
+   ga=s0<84?Math.min(0,s0):s0-18,dr=t.L-s1<84?Math.max(t.L,s1):s1+18,S=unique(L(5).map(e=>e.s0)),Dp=unique(L(5).map(e=>e.d0)),serre=S.length>1&&Math.min(...S.slice(1).map((s,i)=>s-S[i])),
+   [pieds,echelle]=ECHELLES.find(([k])=>(dr-ga)*k/12<=W-62&&d1*k/12<=(L(5).length>8?225:300))||ECHELLES.at(-1),z=pieds/12,ox=M+(W-62-(dr-ga)*z)/2,X=s=>ox+(s-ga)*z,haut=y+26,Y=d=>haut+d*z,ligne=(e,s)=>p.trait(X(e.s0),Y(e.d0),X(e.s1),Y(e.d1),s),ep=Math.max(.9,1.5*z);
+  const mur0=Math.max(0,ga),mur1=Math.min(t.L,dr);p.rect(X(mur0),haut-7,(mur1-mur0)*z,7,{f:MARINE,c:null});
+  for(const b of t.portes){const a=Math.max(mur0,b.a),c=Math.min(mur1,b.a+b.l);if(c>a)p.rect(X(a),haut-7,(c-a)*z,7,{f:'#ffffff',c:MARINE,e:.6}).texte(X((a+c)/2),haut-10,'porte',{t:7.5,a:'c',c:GRIS})}
+  for(const[s,nom]of[[0,'coin gauche'],[t.L,'coin droit']]){if(s>=ga-.1&&s<=dr+.1)p.texte(X(s),haut-11,nom,{t:8,g:true,a:s?'d':'g',c:MARINE});else{const x=X(s?mur1:mur0);for(const e of[-2.2,2.2])p.trait(x+e-2,haut+1.5,x+e+2,haut-8.5,{c:'#ffffff',e:1.3});p.texte(x+(s?-6:6),haut-11,'vers le '+nom,{t:7.5,a:s?'d':'g',c:GRIS})}}
+  p.rect(X(T.a),Y(0),(T.b-T.a)*z,T.prof*z,{f:'#fdf8ef',c:null});for(const e of L(4))p.rect(X(e.s0),Y(e.d0)-Math.max(1.6,.75*e.n*z),(e.s1-e.s0)*z,Math.max(3.2,1.5*e.n*z),{f:'#efd3a8',c:FONCE,e:.5});
+  for(const k of[7,3,2,1])for(const e of L(k))ligne(e,{c:k===1?FONCE:BOIS,e:k===7?ep*.7:ep});
+  if(T.esc){const c=T.esc.coins.map(sd);p.poly([c.map(q=>[X(q[0]),Y(q[1])])],{f:'#ffffff',c:MARINE,e:.8});for(const e of L(8))ligne(e,{c:MARINE,e:.5})}
+  // Les appuis, numérotés ligne par ligne, de gauche à droite. Le numéro a un fond blanc.
+  const A=[...L(5)].sort((a,b)=>a.d0-b.d0||a.s0-b.s0);A.forEach((e,i)=>{const x=X(e.s0),q=Y(e.d0),r=Math.max(3.4,(T.pilier?5:2.4)*z),n=String(i+1),w=Pdf.largeur(n,8.5,true);p.disque(x,q,r,{f:'#ffffff',c:MARINE,e:1.4}).rect(x+r+1.2,q-r-9,w+2.4,9,{f:'#ffffff',c:null}).texte(x+r+2.4,q-r-1.8,n,{t:8.5,g:true,c:ROUGE})});
+  // Les cotes : sous le plan, les appuis le long du mur, puis la largeur ; à droite, du mur à chaque ligne de poutre et au bord.
+  let b=Y(d1)+(T.esc?.cote===1?12:16);const bas=(q,l,g)=>{const vert=!g&&serre*z<Math.max(...l.map(s=>Pdf.largeur(pl(s),7.5)))+6;p.trait(X(Math.min(...l)),b,X(Math.max(...l)),b,{e:.5});for(const s of l)p.trait(X(s)-2,b+2,X(s)+2,b-2,{e:.9});for(const s of l)p.texte(X(s),b+(vert?3+Pdf.largeur(pl(s),7.5)/2:9.5),s?pl(s):'0',{t:7.5,g,a:'c',v:vert});b+=vert?8+Math.max(...l.map(s=>Pdf.largeur(pl(s),7.5))):18};
+  bas(0,unique([...(ga<=0?[0]:[]),...S]));const bl=b;p.trait(X(T.a),bl,X(T.b),bl,{e:.6}).trait(X(T.a),bl-4,X(T.a),bl+4,{e:.9}).trait(X(T.b),bl-4,X(T.b),bl+4,{e:.9});const w=Pdf.largeur(pl(T.b-T.a),10,true)+8;p.rect(X((T.a+T.b)/2)-w/2,bl-6,w,12,{f:'#ffffff',c:null}).texte(X((T.a+T.b)/2),bl+3.6,pl(T.b-T.a),{t:10,g:true,a:'c'});
+  const xd=X(dr)+10;p.trait(xd,Y(0),xd,Y(T.prof),{e:.5});let der=-99;for(const q of unique([0,...Dp,T.prof])){p.trait(xd-2,Y(q)+2,xd+2,Y(q)-2,{e:.9});const f=q===rond(T.prof),yy=Math.max(der+9,Y(q)+2.8);if(q){p.texte(xd+6,yy,pl(q),{t:f?9.5:8,g:f});der=yy}}
+  y=bl+20;phrases([`Échelle : ${echelle} po = 1 pi. Vue de dessus, la maison en haut ; les cotes du bas partent du coin gauche du mur, et celles de droite, du mur. Solives ${nomSolive(v.hs)} aux ${v.ep} po, de gauche à droite ; la dernière travée peut être plus courte.`]);
+  // ── Les appuis, en chiffres.
+  y+=10;p.texte(M,y,`${T.appuis} ${T.pilier?'piliers de béton de 10 po':'pieux vissés'}`,{t:14,g:true});y+=14;
+  phrases(['Tout se mesure de la face extérieure des poteaux du mur, à la hauteur du plancher : par-dessus un parement, ajoutez son épaisseur. Les deux dernières distances se prennent au ruban, des coins du mur.']);y+=2;
+  const C=[['N°',M+14,'d'],['Le long du mur,|du coin gauche',M+112,'d'],['Du mur|au centre',M+186,'d'],['Ruban, du|coin gauche',M+262,'d'],['Ruban, du|coin droit',M+338,'d'],['Tête, au-dessus|du sol',M+434,'d'],['Tête, sous le plancher|du rez-de-chaussée',L_,'d']],tete=()=>{for(const[n,x,a]of C)n.split('|').forEach((q,i)=>p.texte(x,y+i*9.5,q,{t:8,c:GRIS,a}));y+=14};tete();
+  A.forEach((e,i)=>{if(y>728){suite();tete()}p.trait(M,y-1,L_,y-1,{e:.4,c:'#b4cbe2'});y+=12.5;
+   [String(i+1),pl(e.s0),pl(e.d0),pl(Math.hypot(e.s0,e.d0)),pl(Math.hypot(t.L-e.s0,e.d0)),po(e.m),(e.z1>0?'+':'')+po(Math.abs(e.z1))].forEach((q,j)=>p.texte(C[j][1],y,q,{t:10,g:j===0||j<5,a:'d',c:j?'#000000':ROUGE}));y+=5});p.trait(M,y-1,L_,y-1,{e:.4,c:'#b4cbe2'});y+=12;
+  const poteaux=L(5).filter(e=>e.longueur>.5),seules=A.map(e=>e.z1-T.zb);
+  phrases([...(poteaux.length?[`Sur chaque ${T.pilier?'pilier':'pieu'}, un poteau 6 × 6 dont le pied reste à 6 po du sol porte la poutre.`]:T.mode===2?['La poutre est dans le plan des solives : la tête de chaque appui arrive à son dessous.']:['La poutre se pose sur la tête des appuis.']),
+   `À confirmer avec l’installateur : la charge de chaque appui, ${T.pilier?'le diamètre de sa base et sa profondeur':'le type de pieu et sa profondeur'}, sous le gel${T.seule?'':' puisque la terrasse est fixée à la maison'} (9.12.2.2.).`]);
+  if(t.avis.length){y+=4;phrases(t.avis,{t:10.5,g:true,c:ROUGE})}
+
+  // ── Deuxième feuille : la coupe d'équerre au mur, l'escalier, le bois.
+  if(y>190)suite();else y+=14;const zk=T.dessus+v.bas,R=T.esc,devant=R?.cote===1,nez=L(8),dMax=Math.max(T.prof+6,...(devant?nez.map(e=>e.d0):[]))+(devant?R.prof||11:0)+10,zMax=Math.max(8,zk+6,T.dessus+(T.hgarde||0)+3),zMin=T.sol-14,
+   e=Math.min((W-170)/(dMax+34),230/(zMax-zMin)),xo=M+34*e+4,Xc=q=>xo+q*e,hautC=y+14,Yc=q=>hautC+(zMax-q)*e,boite=(a,b,c,f,s)=>p.rect(Xc(a),Yc(f),(b-a)*e,Math.max(.6,(f-c)*e),s);
+  p.texte(M,y+4,'Coupe d’équerre au mur',{t:12,g:true});
+  // Le terrain, la maison, puis la charpente, tranchée au milieu.
+  p.rect(Xc(0),Yc(T.sol),(dMax-0)*e,(T.sol-zMin)*e,{f:'#efe9df',c:null}).trait(Xc(-8),Yc(T.sol),Xc(dMax),Yc(T.sol),{c:'#6b5a45',e:1.2});
+  boite(-6,0,zMin,zMax,{f:'#dfe6ee',c:GRIS,e:.5});for(const h of unique([0,zk]))p.trait(Xc(-34),Yc(h),Xc(-6),Yc(h),{c:MARINE,e:1.4}).texte(Xc(-32),Yc(h)-4,'plancher',{t:8,c:MARINE});
+  const milieu=(T.a+T.b)/2,un=l=>l.length?l.reduce((m,q)=>Math.abs((q.s0+q.s1)/2-milieu)<Math.abs((m.s0+m.s1)/2-milieu)?q:m):null,BL={c:FONCE,e:.5};
+  const A_=unique(L(5).map(q=>q.d0)).map(q=>un(L(5).filter(o=>Math.abs(o.d0-q)<.05)));
+  for(const q of A_){const r=T.pilier?5:1.5;boite(q.d0-r,q.d0+r,zMin,q.z1,{f:T.pilier?'#d5dbe1':'#8d99a8',c:GRIS,e:.5});if(q.longueur>.5)boite(q.d0-2.75,q.d0+2.75,q.z1,T.zb,{f:CLAIR,...BL})}
+  for(const q of L(4))boite(q.d0-.75*q.n,q.d0+.75*q.n,q.z0,q.z1,{f:'#e3c79c',...BL});
+  const s_=un(L(3));if(s_)for(const q of L(3))if(Math.abs(q.s0-s_.s0)<2)boite(Math.min(q.d0,q.d1),Math.max(q.d0,q.d1),q.z0,q.z1,{f:CLAIR,...BL});
+  for(const k of[1,2,7])for(const q of L(k))if(Math.abs(q.d0-q.d1)<.1&&(k!==2||q.s0<=milieu&&q.s1>=milieu||L(2).length<3))boite(q.d0-.75,q.d0+.75,q.z0,q.z1,{f:k===7?'#f3e2c2':'#dcb27c',...BL});
+  boite(1,T.prof+1,T.haut,T.dessus,{f:BOIS,c:null});
+  if(T.hgarde){const g=T.dessus+T.hgarde;if(!devant||T.esc.place>6)boite(T.prof+.2,T.prof+3.7,T.bas,g-1.5,{f:CLAIR,...BL});boite(T.prof-2.3,T.prof+4,g-1.5,g,{f:'#dcb27c',...BL});p.trait(Xc(2),Yc(g),Xc(T.prof),Yc(g),{c:GRIS,e:.4,d:[3,2]})}
+  // Les limons, taillés en escalier sous les marches, jusqu'au sol.
+  if(devant&&R.n>1){const N=nez.filter(q=>q.n>0).sort((a,b)=>a.n-b.n),pente=R.r/R.g,h0=T.dessus-R.r-1.5,d0=N[0].d0-1-R.g,fond=d=>h0-5*Math.hypot(1,pente)-(d-d0)*pente,C=N.flatMap(q=>{const h=T.dessus-q.n*R.r-1.5;return[[q.d0-1-R.g,h],[q.d0-1,h]]}),bout=C.at(-1)[0],base=Math.min(bout,d0+(h0-5*Math.hypot(1,pente)-T.sol)/pente);
+   p.poly([[...C,[bout,T.sol],[base,T.sol],[d0,fond(d0)]].map(q=>[Xc(q[0]),Yc(q[1])])],{f:'#ecd0a0',...BL})}
+  if(devant)for(const q of nez){const h=T.dessus-q.n*R.r;if(q.n>0){boite(q.d0-(R.prof||10.5),q.d0,h-1.5,h,{f:BOIS,c:null});p.trait(Xc(q.d0),Yc(h),Xc(q.d0),Yc(h-R.r),{c:GRIS,e:.4})}}
+  // Les niveaux, à droite, écartés d'au moins une ligne ; et la hauteur du platelage au-dessus du sol.
+  const niveaux=[['plancher du rez-de-chaussée',0],...(t.niveau==='rez-de-chaussée'?[]:[[`plancher du ${t.niveau}`,zk]]),['dessus du platelage',T.dessus],['dessous des solives',T.bas],...(T.mode===2?[]:[['dessous de la poutre',T.zb]]),['tête des appuis',Math.max(...A_.map(q=>q.z1))],['sol',T.sol],...(T.hgarde?[['dessus du garde-corps',T.dessus+T.hgarde]]:[])].sort((a,b)=>b[1]-a[1]);
+  let yy=-99;const xn=Xc(dMax)+12;for(const[n,q]of niveaux){const f=Yc(q);yy=Math.max(yy+10.5,f+3);p.trait(Xc(dMax),f,xn-2,yy-3,{c:GRIS,e:.4});p.texte(xn,yy,`${n}, ${Math.abs(q)<.03?'0':(q>0?'+':'-')+po(Math.abs(q))}`,{t:8.5,g:/plancher|sol$|platelage/.test(n)})}
+  const xh=Xc(dMax)-4;p.trait(xh,Yc(T.sol),xh,Yc(T.dessus),{e:.5}).trait(xh-3,Yc(T.sol),xh+3,Yc(T.sol),{e:.9}).trait(xh-3,Yc(T.dessus),xh+3,Yc(T.dessus),{e:.9});
+  y=Yc(zMin)+14;phrases([`Le platelage est à ${po(T.hauteur)} du sol${T.hgarde?`, avec un garde-corps de ${Math.round(T.hgarde)} po`:''}. Portée des solives : ${pi(T.portee)}${T.debord>.5?`, plus ${po(T.debord)} en porte-à-faux`:''}. ${L(4).length>1?'Chaque poutre':'La poutre'} : ${v.plis===1?'un':{2:'deux',3:'trois',4:'quatre'}[v.plis]||v.plis} ${nomSolive(v.hp)} cloués ensemble, joints au-dessus d’un appui.`]);
+  if(R&&R.n>1){y+=8;p.texte(M,y,'Escalier',{t:12,g:true});y+=14;const th=Math.hypot(R.g,R.r);phrases([`${R.n} contremarches de ${po(R.r)}, giron de ${po(R.g)}, ${po(R.large)} de large ; ${R.limons} limons ${R.limon>192?'2 × 12 de '+pi(R.limon):'dans un 2 × 12 de '+pi(Math.ceil(R.limon/24)*24)}.`,`Traçage : équerre à ${po(R.r)} et ${po(R.g)}, soit un pas de ${po(th)} le long du bois. Le pied du limon se coupe de ${po(1.5)} de moins, pour la planche de la marche.`,...(T.dalle?[`Au pied, une dalle de ${pi(T.dalle)} sur ${pi(T.fond)}, de 4 po, ou des pierres sur un lit compacté.`]:[])],{t:10,c:'#000000'})}
+  // La liste de coupe, sur deux colonnes si elle est longue.
+  y+=12;p.texte(M,y,'Liste de coupe',{t:14,g:true});y+=18;const n=t.coupe.length,c=(744-y)/n<14&&n>1?2:1,lg=(W-24*(c-1))/c,rangs=Math.ceil(n/c);if((744-y)/rangs<11){suite();y+=18}const pas=Math.min(19,(744-y)/rangs),tt=pas<15?9.5:11;
+  const xl=lg-34,xq=xl-14-Math.max(Pdf.largeur('Longueur',8.5),...t.coupe.map(l=>Pdf.largeur(l.long,tt,true)));
+  for(let k=0;k<c;k++){const x=M+k*(lg+24);let q=y;p.texte(x+xl,q-4,'Longueur',{t:8.5,c:GRIS,a:'d'}).texte(x+xq,q-4,'Quantité',{t:8.5,c:GRIS,a:'d'}).texte(x+lg,q-4,'Coupé',{t:8.5,c:GRIS,a:'d'});
+   for(const l of t.coupe.slice(k*rangs,(k+1)*rangs)){p.trait(x,q,x+lg,q,{e:.4,c:'#b4cbe2'});const w=xq-8-Pdf.largeur(String(l.n),tt,true),tn=[tt,tt-1,tt-1.5,tt-2].find(s=>Pdf.largeur(l.nom,s)<=w)||tt-2;p.texte(x,q+pas*.7,l.nom,{t:tn}).texte(x+xq,q+pas*.7,String(l.n),{t:tt,g:true,a:'d'}).texte(x+xl,q+pas*.7,l.long,{t:tt,g:true,a:'d'}).rect(x+lg-11,q+pas*.22,9,9,{e:.7});q+=pas}p.trait(x,q,x+lg,q,{e:.4,c:'#b4cbe2'})}
+}
+
+const api={MAX,PREMIERE,SOLIVES,nomSolive,BORNES,lire,saisir,nombres,lireModule,SIGNES:S,EXIGE,gardeDe,regler,avis,dessiner,LAMBOURDE,RIVE,SOLIVE,POUTRE,APPUI,GARDE,ENTRETOISE,NEZ};
 if(typeof module!=='undefined')module.exports=api;else racine.Terrasses=api;
 })(typeof window!=='undefined'?window:globalThis);
