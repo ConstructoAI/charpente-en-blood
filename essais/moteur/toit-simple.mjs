@@ -1,7 +1,7 @@
 // Un toit principal plus simple que les murs : les fermes passent tout droit par-dessus les renfoncements.  node toit-simple.mjs [nombre] [première]
 // Pour chaque maison au hasard : le toit a bien le contour demandé, ses fermes y tombent, ses panneaux font la surface annoncée, le plafond est
 // celui des murs, et aucune pièce n'en traverse une autre.
-import {conflits,reunir} from "./etages.mjs"; import {batir,toitsDe,enveloppeDe,fermesDe,rect,ADMIS} from "./niveaux.mjs"; import {pathToFileURL} from "node:url";
+import {conflits,reunir} from "./etages.mjs"; import {batir,toitsDe,enveloppeDe,fermesDe,dispositionDe,rect,ADMIS} from "./niveaux.mjs"; import {pathToFileURL} from "node:url";
 const hasard=graine=>{let g=BigInt(graine);const H=n=>{g=(g*6364136223846793005n+1442695040888963407n)&0xffffffffffffffffn;return Number((g>>33n)%BigInt(n))};for(let i=0;i<4;i++)H(7);return H};
 // Un rectangle ou un L dont certains côtés ont un renfoncement de 1 à 6 pi ; parfois un étage plus bas avec son garage.
 export function simple(k){const H=hasard(k*104729+7),a=24*(14+H(8)),b=24*(12+H(5)),L=H(3)===0,p=24*(5+H(3)),q=24*(4+H(3)),garage=H(3)===0,toit=L?[0,0,a,0,a,b,a-p,b,a-p,b+q,0,b+q]:rect(0,0,a,b),murs=[],n=toit.length/2;
@@ -22,7 +22,7 @@ if(import.meta.url===pathToFileURL(process.argv[1]??"").href){
   if(f.length){dire("conflits",f.length,f.slice(0,3).map(([t,p])=>t+" @"+p.join()).join("\n     "));continue}
   const surface=m.P.reduce((s,q)=>s+(q.genre==="PanneauToit"?q.surface:0),0)/144,voulue=E.toits.reduce((s,e)=>s+e[1],0);if(Math.abs(surface-voulue)>.02*voulue){dire("panneaux",surface.toFixed(1),"au lieu de",voulue.toFixed(1));continue}
   if(Math.abs(E.toits.at(-1)[4]-E.niveaux[haut][3])>.05){dire("plafond",E.toits.at(-1)[4],"au lieu de",E.niveaux[haut][3]);continue}
-  const posees=new Set(m.P.filter(q=>q.genre==="Ferme").map(q=>q.rang)).size;if(posees!==F.length){dire("fermes",F.length,"posées",posees);continue}
+  const posees=new Set(m.P.filter(q=>q.genre==="Ferme").map(q=>q.rang)).size;const D=dispositionDe(r.contour,m.pignons,m.options);if(posees!==D.length){dire("fermes",D.length,"posées",posees);continue}
   // Sur un rectangle, toutes les fermes franchissent la maison d'un égout à l'autre.
   if(c.toit.length===8){const l=Math.min(c.toit[2],c.toit[5]),g=F.filter(q=>q[2]===T.length-1);if(!g.length||g.some(q=>Math.abs(q[0]-l)>.05))dire("portées",[...new Set(g.map(q=>q[0]))].join(),"au lieu de",l)}}
  console.log("maisons",N,"dont",simples,"à toit simplifié, pièces",pieces,"ratées",rates);if(rates)process.exit(1)}

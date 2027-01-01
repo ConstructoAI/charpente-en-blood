@@ -1,4 +1,4 @@
-// Se déplacer dans la 3D : clic droit, roulette, Maj, molette et flèches à l'ordinateur ; deux doigts et mode « Se déplacer » au téléphone ; la marche à l'intérieur.
+// Se déplacer dans la 3D : clic droit, roulette, Maj, molette et flèches à l'ordinateur ; deux doigts et mode « Se déplacer » au téléphone.
 import {ouvrir} from "./commun.mjs";
 const verifier=(quoi,ok,d="")=>console.log(ok?"juste ":"ERREUR",quoi,ok?"":"| "+JSON.stringify(d));
 // La dernière image demandée aux ouvriers dit où l'œil se trouve.
@@ -17,10 +17,7 @@ const pres=(a,b,e=.5)=>Math.abs(a-b)<=e,nul=v=>v.pas.every(t=>t===0);
  await p.mouse.move(...m);const y=await p.evaluate(()=>scrollY);await p.mouse.wheel(0,-240);const w=await vue();verifier("la molette grossit, la page ne défile pas",w.k>1.2&&await p.evaluate(()=>scrollY)===y,w);await p.click('#z-vue [data-z="0"]');
  const loin=await glisser("right",900,500),l2=await glisser("right",900,500);verifier("on ne perd pas la maison",loin.pas.concat(l2.pas).every(v=>Math.abs(v)<700),l2);await p.click('#z-vue [data-z="0"]');
  await p.focus("#scene");const k0=await vue();await p.keyboard.press("ArrowRight");const k1=await vue();await p.keyboard.press("Shift+ArrowRight");const k2=await vue();verifier("flèches : tourner ; avec Maj : déplacer",k1.tour!==k0.tour&&nul(k1)&&!nul(k2)&&k2.tour===k1.tour,[k0,k1,k2]);
- // À l'intérieur : on marche, puis on tourne la tête sans changer de place.
- await p.click('#vues [data-v="1"]');const i0=await vue();verifier("changer de vue remet à zéro",nul(i0),i0);const oeil=()=>p.evaluate(()=>window.__vue);
- await p.focus("#scene");for(let i=0;i<3;i++)await p.keyboard.press("ArrowUp");const i1=await vue();verifier("flèche vers le haut : on avance, à la même hauteur",Math.hypot(i1.pas[0],i1.pas[1])>30&&i1.pas[2]===0,i1);await p.waitForTimeout(1500);await p.screenshot({path:"deplacer-3.png"});
- const i2=await glisser("left",80,60);verifier("le bouton gauche tourne la tête et l’incline",i2.tour!==i1.tour&&i2.site!==i1.site,[i1,i2]);await p.click('#z-vue [data-z="0"]');const i3=await vue();verifier("« Tout voir » ramène au milieu",nul(i3)&&i3.site===i0.site,i3);await fin();}
+ await fin();}
 {const {p,c,fin}=await ouvrir({w:390,h:844,port:8281,avant:espion}),cdp=await c.newCDPSession(p);const vue=async()=>{await p.waitForTimeout(250);return p.evaluate(()=>window.__vue)};
  const T=(type,pts)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints:pts.map(([x,y],id)=>({x,y,id}))});
  await p.tap('[data-n="Rectangle"]');await p.tap("#k-fermer");await p.evaluate(()=>scrollTo(0,0));await p.tap('[data-o="maison"]');await p.waitForFunction(()=>window.__vue,null,{timeout:60000});await p.waitForTimeout(1500);

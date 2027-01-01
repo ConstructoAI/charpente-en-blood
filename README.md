@@ -10,10 +10,12 @@ On dessine le contour d'une maison au doigt ou à la souris, on entre les cotes 
 - des étages de formes différentes : garage d'un seul niveau avec son toit bas, étage en retrait ou en porte-à-faux, agrandissement contre un bâtiment existant ;
 - fenêtres, portes et portes de garage, à la largeur et à la hauteur voulues ;
 - portes et ouvertures des murs intérieurs, posées du doigt sur le plan : battante, double, pliante, escamotable, coulissante, passage libre ou passe-plat, avec le côté, les pentures et les distances ;
+- toit en fermes, croupes comprises : ferme maîtresse, empannons, étriers, avec le repère de chaque ferme sur le plan ;
 - fiche et liste de coupe de chaque mur ;
+- linteaux, entraxe des poteaux, appuis et murs de béton vérifiés selon le Code en vigueur au Québec, pour la neige de votre municipalité ;
 - quantités et liste à commander, par partie ou par article, pour toute la maison ou niveau par niveau, avec ce que le plan ne compte pas ;
 - fiches de chantier en PDF, au nom de votre entreprise, avec l'implantation de chaque niveau à l'échelle, et commande en Excel ;
-- vue 3D, avec le soleil à l'heure et à la date voulues.
+- vue 3D, avec le soleil à l'heure et à la date voulues, et visite à pied : on entre par la porte, on monte l'escalier, on regarde autour de soi.
 
 Un décroché ou une avancée s'ajoute à un mur sans tout redessiner. Sur un ordinateur, le dessin reste sous les yeux pendant qu'on règle le reste à droite.
 

@@ -61,6 +61,17 @@ pub fn Ferme.bouts(f: Ferme, c: Vec<Cote>) -> ((f32, f32), (f32, f32)) {
     if f.pignon { (q.point(0.0, 0.0), q.point(q.long, 0.0)) } else { (q.point(f.u, 0.0), q.point(f.u, f.portee)) }
 }
 
+/// Où le sommet d'une ferme tombe le long d'une ligne, s'il est dessus.
+fn Ferme.sur(f: Ferme, c: Vec<Cote>, r: Arete) -> Option<f32> {
+    let l = r.longueur()
+    let dx = (r.x1 - r.x0) / l
+    let dy = (r.y1 - r.y0) / l
+    let q = c[f.i]
+    let (x, y) = if f.pignon { q.point(f.portee * 0.5, EP * 0.5) } else { q.point(f.u, f.portee * 0.5) }
+    let s = (x - r.x0) * dx + (y - r.y0) * dy
+    if std.f32.abs((x - r.x0) * dy - (y - r.y0) * dx) < 1.0 && s > -1.0 && s < l + 1.0 { .Some(s) } else { .None }
+}
+
 /// Avant-toit au droit de `u`, écourté près d'une noue.
 fn Toit.queue(t: Toit, q: Cote, u: f32) -> f32 {
     let r = t.egout
@@ -354,7 +365,7 @@ fn arret(c: Vec<Cote>, x: f32, y: f32, dx: f32, dy: f32) -> f32 {
 }
 
 /// Là où le haut d'un versant bute contre un mur, une lambourde de 2 × 10, clouée à celui-ci, reçoit les chevrons.
-fn poser_lambourdes(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, rang0: u32) -> u32 {
+fn poser_lambourdes(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, fermes: Vec<Ferme>, rang0: u32) -> u32 {
     let rang = rang0
     // Bouts déjà posés, et la direction du mur qui les porte.
     let bouts: Vec<(f32, f32, f32, f32)> = []
@@ -373,6 +384,12 @@ fn poser_lambourdes(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, rang
         let l = Arete { x0: r.x0 + mx, y0: r.y0 + my, t0: r.t0, x1: r.x1 + mx, y1: r.y1 + my, t1: r.t1, sorte: .Faite, coin: 0 }
         let long = l.longueur()
         if long < 6.0 { continue }
+        // Quand la fente d'un anneau tombe sur le faîte, les fermes la traversent : il n'y a rien à clouer.
+        if o.butee == .Fente {
+            let traversee = false
+            for f in fermes { if f.sur(c, l) is .Some(_s) { traversee = true } }
+            if traversee { continue }
+        }
         // Dans un angle entre deux murs, la seconde lambourde s'arrête devant la première.
         let marges: [f32; 2] = [0.0, 0.0]
         for e in 0..2u64 {
@@ -432,9 +449,11 @@ pub fn poser_toit(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, rang0:
         }
         rang += 1
     }
-    if t.rive > 0.0 { for i in 0..n { if c[i].pignon { rang = poser_rive(mut out, t, c, h, i, rang) } } }
+    if t.rive > 0.0 {
+        for i in 0..n { if c[i].pignon { rang = poser_rive(mut out, t, c, i, [voisine(c, h, c[(i + n - 1) % n], false), voisine(c, h, c[(i + 1) % n], true)], 1.0e9, false, rang) } }
+    }
     if !t.mixte { return rang }
-    rang = poser_lambourdes(mut out, t, c, h, rang)
+    rang = poser_lambourdes(mut out, t, c, h, fermes, rang)
 
     for r in aretes(c, h) {
         let l = r.longueur()
@@ -445,15 +464,7 @@ pub fn poser_toit(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, rang0:
             .Faite => {
                 // La faîtière ne sert qu'entre les fermes : on repère celles qui portent ce faîte.
                 let marques: Vec<f32> = [0.0, l]
-                let dx = (r.x1 - r.x0) / l
-                let dy = (r.y1 - r.y0) / l
-                for f in fermes {
-                    let q = c[f.i]
-                    let (x, y) = if f.pignon { q.point(f.portee * 0.5, EP * 0.5) } else { q.point(f.u, f.portee * 0.5) }
-                    let s = (x - r.x0) * dx + (y - r.y0) * dy
-                    let e = std.f32.abs((x - r.x0) * dy - (y - r.y0) * dx)
-                    if e < 1.0 && s > -1.0 && s < l + 1.0 { marques.push(s) }
-                }
+                for f in fermes { if f.sur(c, r) is .Some(s) { marques.push(s) } }
                 marques.sort_by { a, b => if a < b { Ordering.Less } else if a > b { Ordering.Greater } else { Ordering.Equal } }
                 for k in 1..marques.len() {
                     let a = marques[k - 1] + (if k == 1 { 0.0 } else { EP * 0.5 })
@@ -538,8 +549,10 @@ fn voisine(c: Vec<Cote>, h: Toiture, q: Cote, au_depart: bool) -> f32 {
 }
 
 /// La corniche d'un pignon, en porte-à-faux. Des 2 × 4 à plat, aux 24 po le long de la pente, partent de la ferme voisine,
-/// passent par-dessus la ferme de pignon, abaissée de leur épaisseur, et portent un chevron de rive.
-fn poser_rive(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, i: u64, rang0: u32) -> u32 {
+/// passent par-dessus la ferme de pignon, abaissée de leur épaisseur, et portent un chevron de rive. `reculs` : distance du nu du pignon à
+/// cette ferme, sur chaque versant. `croupe` : distance de l'égout d'en face, si l'aile finit en croupe ; les 2 × 4 restent sous ce versant.
+/// `serre` : vrai pour ne jamais laisser plus de 24 po entre les deux derniers, près du faîte.
+fn poser_rive(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, i: u64, reculs: [f32; 2], croupe: f32, serre: bool, rang0: u32) -> u32 {
     let rang = rang0
     let n = c.len()
     let q = c[i]
@@ -553,7 +566,7 @@ fn poser_rive(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, i: u64, ra
         // Le premier versant part du bout gauche du pignon ; l'autre, en miroir, du bout droit.
         let p = if cote == 0 { Plan2 { o: v3(q.x, q.y, 0.0), u: v3(q.ux, q.uy, 0.0), e } } else { Plan2 { o: v3(q.x + q.ux * q.long, q.y + q.uy * q.long, 0.0), u: v3(-q.ux, -q.uy, 0.0), e } }
         let voisin = if cote == 0 { c[(i + n - 1) % n] } else { c[(i + 1) % n] }
-        let recul = voisine(c, h, voisin, cote == 1)
+        let recul = reculs[cote.to_u64()]
         // Au bout d'un petit mur qui finit dans un angle rentrant, la noue limite la place derrière le pignon.
         let noue: f32 = if cote == 0 && voisin.rentrant0 { -voisin.biais0 } else if cote == 1 && voisin.rentrant1 { -voisin.biais1 } else { 0.0 }
         let place = voisin.long - 3.0
@@ -570,6 +583,7 @@ fn poser_rive(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, i: u64, ra
             let (nb, nz) = (EP * t.s / t.biais, -EP / t.biais)
             let coins: Vec<(f32, f32)> = [(b + nb, z + nz), (b + db + nb, z + dz + nz), (b + db, z + dz), (b, z)]
             let appui = std.f32.min(recul, place + noue * std.f32.min(b, 0.0))
+            if croupe < 1.0e8 { appui = std.f32.min(appui, croupe - b - db - 0.06) }
             if appui > 2.0 {
                 let r = profil(p, coins, -appui, t.rive - EP, .Traverse, fil, 4, ETAPE_TOIT, rang)
                 r.longueur = t.rive - EP + appui
@@ -578,7 +592,7 @@ fn poser_rive(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, i: u64, ra
             }
             if l >= dernier { break }
             k += 1.0
-            if k * 24.0 > dernier - 6.0 { k = 1.0e6 }
+            if serre && k * 24.0 > dernier - L4 - 0.1 && k * 24.0 < dernier { k = (dernier - L4 - 0.1) / 24.0 } else if k * 24.0 > dernier - (if serre { L4 } else { 6.0 }) { k = 1.0e6 }
         }
         let b0 = if noue > 0.0 { std.f32.max(-t.egout, -(place + t.rive) / noue) } else { -t.egout }
         let zb = t.base + t.s * b0
@@ -651,14 +665,10 @@ pub fn aire(p: Vec<(f32, f32)>) -> f32 {
     r * 0.5
 }
 
-/// Couvre un versant de panneaux 4 × 8 perpendiculaires aux chevrons, joints décalés d'un rang à l'autre.
-pub fn couvrir(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, i: u64, rang0: u32) -> u32 {
-    let rang = rang0
+/// Les endroits, le long de l'égout, où les bords haut et bas d'un versant changent de direction, avant-toits compris.
+fn coupes_de(t: Toit, c: Vec<Cote>, h: Toiture, i: u64) -> Vec<f32> {
     let n = c.len()
     let q = c[i]
-    let traits = h.versants[i].haut
-    let noues = h.versants[i].bas
-    if traits.len() == 0 { return rang }
     let ua = h.versants[i].u0
     let ub = h.versants[i].u1
     // Au-delà d'un pignon voisin, le versant couvre le débord ; un autre versant le prolonge jusqu'au bout de l'avant-toit.
@@ -673,15 +683,54 @@ pub fn couvrir(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, i: u64, r
     // Près d'un angle rentrant, la noue atteint l'égout un peu plus loin le long du mur, si celui-ci est assez long.
     if k0 < 0.0 && -t.egout * k0 < fin { coupes.push(-t.egout * k0) }
     if k1 < 0.0 && q.long + t.egout * k1 > debut { coupes.push(q.long + t.egout * k1) }
-    for a in traits {
+    for a in h.versants[i].haut {
         coupes.push(a.u0)
         coupes.push(a.u1)
     }
-    for a in noues {
+    for a in h.versants[i].bas {
         coupes.push(a.u0)
         coupes.push(a.u1)
     }
     coupes.sort_by { a, b => if a < b { Ordering.Less } else if a > b { Ordering.Greater } else { Ordering.Equal } }
+    coupes
+}
+
+/// La part d'un versant comprise entre `a` et `b` le long de l'égout et entre `ta` et `tb` en s'en éloignant. `m` : le milieu du tronçon, où
+/// ses bords haut et bas sont droits.
+fn part_de_versant(c: Vec<Cote>, h: Toiture, i: u64, a: f32, b: f32, ta: f32, tb: f32, m: f32) -> Vec<(f32, f32)> {
+    let n = c.len()
+    let q = c[i]
+    let k0: f32 = if c[(i + n - 1) % n].pignon { 0.0 } else { q.biais0 }
+    let k1: f32 = if c[(i + 1) % n].pignon { 0.0 } else { q.biais1 }
+    let poly: Vec<(f32, f32)> = [(a, ta), (b, ta), (b, tb), (a, tb)]
+    // Bord haut : arêtier prolongé au-delà d'un coin saillant, ou faîte et arêtiers du versant.
+    if m < 0.0 && k0 > 0.0 {
+        poly = rogner(poly, -1.0 / k0, 1.0, 0.0)
+    } else if m > q.long && k1 > 0.0 {
+        poly = rogner(poly, 1.0 / k1, 1.0, q.long / k1)
+    } else {
+        let r = trait_en(h.versants[i].haut, m)
+        poly = rogner(poly, -r.pente(), 1.0, r.t0 - r.pente() * r.u0)
+    }
+    // Bord bas : la noue, prolongée sous l'avant-toit.
+    if (m < 0.0 && k0 < 0.0 || m > q.long && k1 < 0.0) && h.versants[i].bas.len() > 0 {
+        let r = trait_en(h.versants[i].bas, m)
+        poly = rogner(poly, r.pente(), -1.0, r.pente() * r.u0 - r.t0)
+    } else {
+        if k0 < 0.0 { poly = rogner(poly, 1.0 / k0, -1.0, 0.0) }
+        if k1 < 0.0 { poly = rogner(poly, -1.0 / k1, -1.0, -q.long / k1) }
+    }
+    poly
+}
+
+/// Couvre un versant de panneaux 4 × 8 perpendiculaires aux chevrons, joints décalés d'un rang à l'autre. `d` : la disposition des fermes ;
+/// là où il y en a une, les joints tombent sur ses membrures.
+pub fn couvrir(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, d: Vec<Assemblage>, i: u64, rang0: u32) -> u32 {
+    let rang = rang0
+    let q = c[i]
+    let traits = h.versants[i].haut
+    if traits.len() == 0 { return rang }
+    let coupes = coupes_de(t, c, h, i)
     let plus_haut: f32 = 0.0
     for a in traits { plus_haut = std.f32.max(plus_haut, std.f32.max(a.t0, a.t1)) }
     let dessus = t.pente_de(q, EP_TOIT * t.biais)
@@ -689,41 +738,35 @@ pub fn couvrir(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, i: u64, r
     let pas = 48.0 / t.biais
     let r0 = -t.egout
     let impair = false
+    let pan = nappe(t, c, d, i)
+    let joints: Vec<f32> = []
     while r0 < plus_haut - 0.3 {
         let ta = r0 + 0.05
         let tb = r0 + pas - 0.05
-        let decale: f32 = if impair { 48.0 } else { 0.0 }
-        let g_min = std.f32.min(g0 + sens * coupes[0], g0 + sens * coupes[coupes.len() - 1])
-        let g_max = std.f32.max(g0 + sens * coupes[0], g0 + sens * coupes[coupes.len() - 1])
-        let g = std.f32.floor((g_min - decale) / 96.0) * 96.0 + decale
-        while g < g_max {
-            let u0 = std.f32.min((g - g0) * sens, (g + 96.0 - g0) * sens)
-            let u1 = u0 + 96.0
+        // Le début et la fin de chaque feuille de ce rang.
+        let feuilles: Vec<(f32, f32)> = []
+        if d.len() > 0 {
+            joints = pan.joindre(t, c, h, ta, tb, impair, joints)
+            for k in 1..joints.len() { feuilles.push((joints[k - 1] - pan.ecart, joints[k] - pan.ecart)) }
+        } else {
+            let decale: f32 = if impair { 48.0 } else { 0.0 }
+            let g_min = std.f32.min(g0 + sens * coupes[0], g0 + sens * coupes[coupes.len() - 1])
+            let g_max = std.f32.max(g0 + sens * coupes[0], g0 + sens * coupes[coupes.len() - 1])
+            let g = std.f32.floor((g_min - decale) / 96.0) * 96.0 + decale
+            while g < g_max {
+                let u0 = std.f32.min((g - g0) * sens, (g + 96.0 - g0) * sens)
+                feuilles.push((u0, u0 + 96.0))
+                g += 96.0
+            }
+        }
+        for (u0, u1) in feuilles {
             let pose = false
             for k in 1..coupes.len() {
                 if coupes[k] - coupes[k - 1] < 0.05 { continue }
                 let a = std.f32.max(coupes[k - 1], u0 + 0.06)
                 let b = std.f32.min(coupes[k], u1 - 0.06)
                 if b - a < 0.05 { continue }
-                let m = (coupes[k - 1] + coupes[k]) * 0.5
-                let poly: Vec<(f32, f32)> = [(a, ta), (b, ta), (b, tb), (a, tb)]
-                // Bord haut : arêtier prolongé au-delà d'un coin saillant, ou faîte et arêtiers du versant.
-                if m < 0.0 && k0 > 0.0 {
-                    poly = rogner(poly, -1.0 / k0, 1.0, 0.0)
-                } else if m > q.long && k1 > 0.0 {
-                    poly = rogner(poly, 1.0 / k1, 1.0, q.long / k1)
-                } else {
-                    let r = trait_en(traits, m)
-                    poly = rogner(poly, -r.pente(), 1.0, r.t0 - r.pente() * r.u0)
-                }
-                // Bord bas : la noue, prolongée sous l'avant-toit.
-                if (m < 0.0 && k0 < 0.0 || m > q.long && k1 < 0.0) && noues.len() > 0 {
-                    let r = trait_en(noues, m)
-                    poly = rogner(poly, r.pente(), -1.0, r.pente() * r.u0 - r.t0)
-                } else {
-                    if k0 < 0.0 { poly = rogner(poly, 1.0 / k0, -1.0, 0.0) }
-                    if k1 < 0.0 { poly = rogner(poly, -1.0 / k1, -1.0, -q.long / k1) }
-                }
+                let poly = part_de_versant(c, h, i, a, b, ta, tb, (coupes[k - 1] + coupes[k]) * 0.5)
                 if poly.len() < 3 || aire(poly) < 3.0 { continue }
                 // Un prisme compte au plus six côtés : une forme plus riche est coupée en deux.
                 let parts: Vec<Vec<(f32, f32)>> = []
@@ -743,7 +786,6 @@ pub fn couvrir(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, i: u64, r
                 }
             }
             if pose { rang += 1 }
-            g += 96.0
         }
         r0 += pas
         impair = !impair

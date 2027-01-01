@@ -275,6 +275,31 @@ pub fn Piece.hisser(mut q: Piece, dz: f32) {
     q.haut.z += dz
 }
 
+/// Coupe la pièce de niveau : rien n'en reste au-dessus de `z`.
+pub fn Piece.raser(mut q: Piece, z: f32) {
+    if q.haut.z <= z + 0.001 { return }
+    q.trancher(v3(0.0, 0.0, 1.0), z)
+    q.haut.z = z
+}
+
+/// Coupe la pièce de niveau : rien n'en reste au-dessous de `z`.
+pub fn Piece.araser(mut q: Piece, z: f32) {
+    if q.bas.z >= z - 0.001 { return }
+    q.trancher(v3(0.0, 0.0, -1.0), -z)
+    q.bas.z = z
+}
+
+/// Ajoute une face à la première place libre.
+fn Piece.trancher(mut q: Piece, n: V3, d: f32) {
+    for i in 0..8u64 {
+        if q.d[i] == INACTIF {
+            q.n[i] = n
+            q.d[i] = d
+            return
+        }
+    }
+}
+
 /// Vrai si le point est dans la pièce, à plus de `marge` de chaque face.
 pub fn Piece.contient(q: Piece, p: V3, marge: f32) -> bool {
     for i in 0..8u64 { if q.d[i] - q.n[i].scalaire(p) < marge { return false } }

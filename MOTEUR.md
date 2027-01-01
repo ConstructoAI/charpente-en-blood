@@ -2,7 +2,7 @@
 
 Le moteur bâtit de un à trois niveaux hors sol, un sous-sol de béton et un escalier par niveau. Chaque niveau peut avoir son contour : là où l'étage ne couvre pas le niveau du dessous, un toit bas s'appuie contre lui ; là où il n'y a pas de sous-sol, le rez-de-chaussée est sur dalle. Un côté peut être un mur existant.
 
-Le moteur a 30 essais en Blood, dont 19 sur des maisons tirées au hasard, et six séries dans Node (`node essais/moteur/tout.mjs`). Sur 1 500 maisons d'un seul niveau, il donne exactement les quantités de la version d'avant les étages (`essais/moteur/pareil.mjs`), à une différence voulue près : le revêtement descend maintenant sur la rive du plancher.
+Le moteur a 35 essais en Blood, dont 21 sur des maisons tirées au hasard, et huit séries dans Node (`node essais/moteur/tout.mjs`) ; `normes.mjs` vérifie une règle du Code par essai. Sur 1 500 maisons d'un seul niveau, croupes et noues en chevrons, il donne exactement les quantités de la version d'avant les étages (`essais/moteur/pareil.mjs`).
 
 ## Compiler
 
@@ -25,7 +25,10 @@ cd moteur && blood test          # les essais de géométrie
 - Chaque niveau a ses ouvertures, ses murs intérieurs et sa hauteur de mur. Sans contour propre, il reprend celui du rez-de-chaussée et ses drapeaux.
 - Une ouverture garde la hauteur demandée, sauf si son linteau ne tient plus sous la sablière : il s'y arrête, et la page le dit. Au-delà de 8 pi de large, le linteau est une poutre composite (genre `Chevetre`, au numéro du mur), à faire calculer.
 - Sur un plancher de bois, le revêtement du rez-de-chaussée descend jusqu'au béton et couvre la rive.
+- De chaque côté d'une ouverture : un poteau de huisserie et un poteau de pleine hauteur, soit 3 po. Au-delà de 3 m (118 1/8 po) dans un mur porteur, une deuxième huisserie, soit 4 1/2 po (CNB 2020, 9.23.10.6. 1)). `Mur.jambage` donne cette place, `Mur.appui` celle du linteau.
+- Une ouverture qui n'a pas cette place n'est pas bâtie. Il faut donc 6 po entre deux ouvertures, 7 1/2 po si l'une dépasse 3 m, 9 po si les deux la dépassent ; et, au bout d'un mur, l'étendue utile que rendent `c_murs` et `c_utiles`, moins 1 1/2 po de chaque côté pour une ouverture de plus de 3 m.
 - Les murs porteurs d'un niveau portent les poutrelles du niveau au-dessus. Des appuis « à confirmer » ne s'ajoutent que là où la portée permise est dépassée.
+- L'écart entre deux poutrelles voisines ne dépasse jamais l'entraxe, d'axe en axe (CNB 2020, 9.23.15.5.). Au bord d'une trémie, deux jumelées tiennent lieu de la courante dont elles occupent la place, d'un appui à l'autre seulement ; là où l'écart dépasserait l'entraxe, une courante se serre contre elles. Les poutrelles coupées par la trémie reposent sur les mêmes lignes d'appui que les autres.
 
 ## Contours, toits et murs existants
 
@@ -38,6 +41,19 @@ cd moteur && blood test          # les essais de géométrie
 - **Sous-sol partiel.** Les poutrelles du rez-de-chaussée ne couvrent que le sous-sol. Le reste est une dalle de 9 po (genre `Dalle`, au numéro du plancher du rez-de-chaussée) sur un muret, de la fondation au dessous de la dalle. Le sous-sol doit rester sous le rez-de-chaussée.
 - **Toit plus simple que les murs.** Le toit principal peut avoir son propre contour, qui contient celui du dernier niveau : les fermes passent alors tout droit par-dessus un renfoncement. Rien n'est ajouté pour les porter : c'est à la page de le signaler.
 
+## Toits en fermes
+
+Un toit se fait tout en fermes préfabriquées, croupes comprises, chaque fois que sa forme s'y prête. C'est une proposition, à l'image d'un plan de montage de fabricant (guide de Cecobois, détail de coin de MiTek) : sections, plis, connecteurs et étriers restent à confirmer par le fabricant et son ingénieur.
+
+- **Croupe.** Une ferme maîtresse tronquée, à deux plis, se pose à un sixième de la portée du mur d'about, arrondi aux 24 po supérieurs, de 48 à 96 po ; l'axe de son premier pli est sur la trame. Derrière elle, des fermes tronquées aux 24 po, puis les fermes régulières. Le plat de chacune est à la hauteur du versant de croupe, à sa face avant.
+- **Coin.** Un empannon faîtier en 2 × 8 va du coin à la ferme maîtresse. De chaque mur partent des empannons aux 24 po, mesurés du coin, par paires qui s'y rejoignent ; entre les deux coins, des empannons tous pareils vont du mur d'about à la ferme maîtresse. L'entrait d'un empannon de côté s'arrête au premier empannon du mur d'about.
+- **Trame.** Aux 24 po, mesurée des deux bouts de l'aile. L'entraxe réduit tombe sous le faîte, entre deux fermes régulières.
+- **Appuis.** Toute ferme est posée à même la sablière (talon de 3 1/2 po, mesuré d'équerre à la pente) ou accrochée à une ferme maîtresse, avec un jeu de 1/16 po.
+- **Panneaux.** Leurs joints d'about tombent sur une membrure. Au-dessus d'une ferme maîtresse de croupe, les plats des fermes tronquées les portent en travers : leurs longs bords demandent un blocage, à confirmer.
+- **Ce qui garde des chevrons.** Un contour qui n'est pas d'équerre, un versant qui bute contre un mur (appentis), une aile de moins de 53 po de portée. `c_enveloppe` dit quelle aire reste en chevrons. Un toit est tout l'un ou tout l'autre : aucune croupe en fermes ne côtoie de chevrons.
+
+Un toit à deux pignons, déjà tout en fermes, ne change pas.
+
 ## Tableaux passés au module
 
 | Tableau | Contenu |
@@ -45,14 +61,14 @@ cd moteur && blood test          # les essais de géométrie
 | `contour`, 2 par côté | x, y du départ de chaque côté, dans le sens antihoraire. Les contours propres se suivent dans l'ordre : niveaux 0, 1, 2, 3, puis toit principal |
 | `pignons`, 1 par côté | le drapeau de chaque côté, dans la même disposition |
 | `options`, 20 ou 28 nombres | poteau du rez-de-chaussée ; entraxe ; pente ; plancher du rez-de-chaussée (0 dalle, 1 ajourées, 2 en I) ; profondeur, entraxe et portée des poutrelles ; corniche aux égouts, aux pignons ; plancher des étages (1, 2) ; nombre de niveaux ; sens des poutrelles des niveaux 0, 1, 2 ; sous-sol (0, 1) ; hauteur, épaisseur du béton ; partie hors du sol ; poteaux du 2e, du 3e niveau |
-| `options`, 20 à 27 | `[20..23]` nombre de côtés du contour des niveaux 0 à 3 (0 : celui du rez-de-chaussée ; `[20]` = 0 : tout ce que les autres ne prennent pas) ; `[24]` pente des toits bas (0 : celle du toit principal) ; `[25]` nombre de côtés du contour du toit principal (0 : celui du dernier niveau) ; `[26]` et `[27]` réservés, à 0 |
+| `options`, 20 à 27 | `[20..23]` nombre de côtés du contour des niveaux 0 à 3 (0 : celui du rez-de-chaussée ; `[20]` = 0 : tout ce que les autres ne prennent pas) ; `[24]` pente des toits bas (0 : celle du toit principal) ; `[25]` nombre de côtés du contour du toit principal (0 : celui du dernier niveau) ; `[26]` recul des fermes maîtresses de croupe, en pouces (0 : au calcul ; négatif : croupes et noues en chevrons) ; `[27]` réservé, à 0 |
 | `baies`, 5 par ouverture | mur (numéro complet), début, fin, hauteur de l'appui (0 pour une porte), dessous du linteau (0 : à la hauteur d'usage) |
 | `cloisons`, 7 par mur intérieur | x0, y0, x1, y1, profondeur des poteaux, 1 si porteur, niveau |
 | `escaliers`, 11 par escalier | niveau de départ, x, y, sens (0 est, 1 nord, 2 ouest, 3 sud), forme (0 droit, 1 quart tournant, 2 demi-tour), 1 si la largeur va à gauche, largeur, giron, contremarches et contremarches avant le palier (0 : au calcul), espace entre les volées |
 
 Deux sortes de fonctions reçoivent un contour :
 
-- celles de toute la maison, qui veulent tous les contours bout à bout : `c_proposer_pignons`, `c_pignons_possibles`, `c_batir`, `c_toits`, `c_toiture`, `c_fermes`, `c_enveloppe` ;
+- celles de toute la maison, qui veulent tous les contours bout à bout : `c_proposer_pignons`, `c_pignons_possibles`, `c_batir`, `c_toits`, `c_toiture`, `c_disposition`, `c_fermes`, `c_enveloppe` ;
 - celles d'un seul niveau, qui veulent le sien, et ignorent `[20..27]` : `c_proposer_baies`, `c_murs`, `c_poutrelles`.
 
 Au-dessus d'un sous-sol partiel, `c_poutrelles` veut pour le rez-de-chaussée le contour du sous-sol. Pour n'avoir aucune fenêtre dans un mur de sous-sol enterré sous la dalle voisine, passer le drapeau 2 à ce côté, dans l'appel de `c_proposer_baies` seulement.
@@ -71,15 +87,39 @@ Deux coins qui se suivent ne doivent pas être confondus : un côté de longueur
 | `infos`, 90 nombres | largeur, profondeur, faîte, terrain, cote du sous-sol, plus grand débord ; 6 par niveau (plancher, lampe x et y, cœur x, y et dégagement) ; début et fin des 30 étapes |
 | `c_toits(contour, pignons, options, sortie)` | rend le nombre de toits, les bas d'abord, le principal en dernier. Pour chacun : niveau, nombre de côtés, 0, 0 ; puis par côté : x, y, numéro, sorte |
 | `c_toiture(contour, pignons, options, toit, sortie, longueurs)` | les lignes d'un toit, le nombre en retour ; `longueurs` : faîtes, arêtiers, noues, égouts, rives, solins, en pieds |
-| `c_fermes(contour, pignons, options, sortie)` | 7 nombres par ferme : portée, 1 si pignon, numéro du toit, puis x0, y0, x1, y1, à la face extérieure des appuis |
+| `c_disposition(contour, pignons, options, sortie)` | toutes les fermes, toit par toit, 20 nombres chacune (voir plus bas) ; rend leur nombre, même s'il dépasse la place |
+| `c_fermes(contour, pignons, options, sortie)` | les fermes régulières et de pignon seulement ; 7 nombres par ferme : portée, 1 si pignon, numéro du toit, puis x0, y0, x1, y1, à la face extérieure des appuis |
 | `c_enveloppe(contour, pignons, baies, options, sortie)` | rend le nombre de toits. 10 nombres pour chacun des 4 niveaux, puis 12 par toit, à partir de 40 |
 | … par niveau | pourtours extérieur et intérieur (pi) ; aire hors tout, aire entre les murs, ouvertures, béton d'une face (pi²) ; béton des murs (pi³) ; aire en porte-à-faux au-delà du niveau du dessous (pi²) ; pourtours extérieur et intérieur des murs à bâtir (pi) |
-| … par toit | niveau ; aire en pente avec ses avant-toits, soffite, triangles de pignon et murs rampants, plafond entre les murs (pi²) ; faîtes, arêtiers, noues, égouts, rives, solins (pi) ; 0 |
+| … par toit | niveau ; aire en pente avec ses avant-toits, soffite, triangles de pignon et murs rampants, plafond entre les murs (pi²) ; faîtes, arêtiers, noues, égouts, rives, solins (pi) ; aire en pente dont la charpente est en chevrons (pi²), 0 quand tout est en fermes |
 | `c_escalier(escalier, options, sortie)` | 46 nombres, décrits dans `exports.blood` |
+
+Une ferme de `c_disposition`, en pouces :
+
+| Rang | Contenu |
+|---|---|
+| 0 | numéro du toit dans `c_toits` |
+| 1 | sorte : 0 régulière, 1 de pignon, 2 tronquée, 3 maîtresse de croupe, 4 maîtresse de jonction, 5 empannon, 6 empannon faîtier, 7 ferme de noue |
+| 2 | plis : 2 pour une ferme maîtresse, 1 ailleurs |
+| 3 | portée le long de la ferme, entre les faces extérieures des appuis ; pour un empannon, longueur de l'entrait |
+| 4 | hauteur hors tout, du dessous de l'entrait au plus haut point |
+| 5 | longueur du plat, 0 s'il n'y en a pas |
+| 6, 7 | hauteur au talon, au départ et à l'arrivée ; pour un empannon, l'arrivée est sa pleine hauteur |
+| 8 | pente le long de la ferme, en pouces par pouce (divisée par √2 pour l'empannon faîtier) |
+| 9, 10 | débord au départ et à l'arrivée, le long de la ferme |
+| 11 à 14 | x0, y0, x1, y1, dans l'axe de la ferme, tous plis compris |
+| 15, 16 | appui au départ et à l'arrivée : -1 un mur ; -2 le versant d'autres fermes ; 0 et plus, le rang, dans ce tableau, de la ferme qui porte ce bout |
+| 17 | modèle : le même nombre pour deux fermes identiques, miroir compris, dans toute la maison |
+| 18 | distance du départ au début du plat, ou au faîte ; pour un empannon, longueur de la membrure du haut |
+| 19 | hauteur du dessous de la ferme au-dessus de la sablière, pour une ferme de noue ; 0 sinon |
+
+Le porteur d'un empannon de coin est l'empannon faîtier (sorte 6), auquel se cloue sa membrure du haut, coupée à 45° ; s'il vient du mur d'about, son entrait continue jusqu'à la ferme maîtresse : sa portée est alors plus longue que sa membrure du haut. Une ferme porteuse vient toujours avant celles qu'elle porte. La ferme régulière qui tombe au bout du faîte a sa pointe rasée de 3/4 po d'avancée à la pose : elle garde le modèle des autres. Un pignon sous un débord est abaissé de l'épaisseur des traverses de rive : sa hauteur et ses talons en tiennent compte.
+
+Au métré, chaque ferme compte pour une unité, empannons compris, et une ferme à deux plis pour une seule. Les fermes de `c_batir` portent le genre `Ferme` ; les membrures d'une même ferme ont le même `rang`.
 
 Dans `c_toits`, le numéro d'un côté est son rang dans le contour de son niveau, ou dans celui du toit principal s'il a le sien ; `1000 + n` désigne le mur `n` de l'étage. La sorte est 0 pour un versant, 1 pour un pignon ou un mur rampant réellement retenu, 2 contre un mur. Un côté qui devrait buter contre un mur (numéro de 1000 et plus, ou drapeau 2) et dont la sorte est 0 signale un toit que le moteur n'a pas su adosser : il l'a fait en croupes, qui traversent l'étage, et la page doit le dire.
 
-Les pièces d'une dalle de rez-de-chaussée et celles d'un plancher portent le même numéro : `c_metre` les distingue par genre. `essais/moteur/etages.mjs` contient des appels tout faits, et `essais/moteur/niveaux.mjs` la lecture de `c_toits`, `c_fermes` et `c_enveloppe`.
+Les pièces d'une dalle de rez-de-chaussée et celles d'un plancher portent le même numéro : `c_metre` les distingue par genre. `essais/moteur/etages.mjs` contient des appels tout faits, `essais/moteur/niveaux.mjs` la lecture de `c_toits`, `c_fermes` et `c_enveloppe`, et `essais/moteur/fermes.mjs` celle de `c_disposition`.
 
 ## Limites
 
@@ -87,6 +127,7 @@ Les pièces d'une dalle de rez-de-chaussée et celles d'un plancher portent le m
 - Un étage très découpé peut laisser un toit bas impossible à adosser : environ 1 sur 1 000 dans des plans tirés au hasard.
 - Dans un décroché plus court que l'épaisseur du mur, les pièces des deux coins se chevauchent.
 - Un mur intérieur non porteur qui passe sous une poutre n'est pas entaillé.
+- Une ligne d'appui à moins d'un pied d'une trémie ne sert pas aux poutrelles que celle-ci coupe : si leur portée l'exige, elles en demandent une autre (environ 1 plancher à escalier sur 100).
 - Un chevron posé juste au-dessus du mur de retour d'un renfoncement entame le coin du panneau de ce mur ; un chevron à forte pente est entaillé plus bas que la sablière double.
 - Les parties en chevrons, les poutres et les colonnes sont schématiques : leurs sections sont à faire calculer.
 

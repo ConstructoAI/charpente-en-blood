@@ -1,0 +1,121 @@
+/// Vérifications des toits tout en fermes : croupes, fermes maîtresses, empannons, jonctions d'ailes et fermes de noue.
+namespace charpente
+
+/// Un contour d'équerre : un rectangle, ou deux à quatre ailes qui se croisent. Les mesures ne tombent pas toujours sur la trame.
+fn equerre_au_hasard(mut t: std.Tape) -> Vec<f32> {
+    let a = 24.0 * (10 + t.pick(14)).to_f32() + [0.0f32, 0.0f32, 7.0f32, 13.5f32][t.pick(4)]
+    let b = 24.0 * (6 + t.pick(8)).to_f32() + [0.0f32, 0.0f32, 6.0f32, 18.0f32][t.pick(4)]
+    let p = 24.0 * (4 + t.pick(4)).to_f32() + [0.0f32, 0.0f32, 5.0f32][t.pick(3)]
+    let q = 24.0 * (2 + t.pick(6)).to_f32() + [0.0f32, 0.0f32, 9.0f32][t.pick(3)]
+    let m = (a - p) * 0.5
+    match t.pick(5) {
+        // Une aile au bout.
+        0 => [0.0, 0.0, a, 0.0, a, b + q, a - p, b + q, a - p, b, 0.0, b]
+        // Une aile au milieu de la façade.
+        1 => [0.0, q, m, q, m, 0.0, m + p, 0.0, m + p, q, a, q, a, q + b, 0.0, q + b]
+        // Deux ailes aux bouts.
+        2 => [0.0, 0.0, a + 96.0, 0.0, a + 96.0, b + q, a + 96.0 - p, b + q, a + 96.0 - p, b, p, b, p, b + q, 0.0, b + q]
+        _ => [0.0, 0.0, a, 0.0, a, b, 0.0, b]
+    }
+}
+
+/// Une maison d'essai d'un seul toit, avec des pignons au hasard.
+fn toit_d_equerre_au_hasard(mut t: std.Tape) -> Vec<Couvert> {
+    let contour = equerre_au_hasard(mut t)
+    let pignons: Vec<u32> = []
+    for _i in 0..(contour.len() / 2) { pignons.push(if t.pick(3) == 0 { 1 } else { 0 }) }
+    t.show("contour", contour)
+    t.show("pignons", pignons)
+    let r = Reglages { niveaux: 1, sous_sol: false, nombres: [0, 0, 0, 0], ..reglages_au_hasard(mut t) }
+    couverts(lire_niveaux(contour, pignons, r), r)
+}
+
+/// Hauteur du squelette au-dessus d'un point, en pouces d'avancée ; rien hors de la maison.
+fn avancee(o: Couvert, x: f32, y: f32) -> Option<f32> {
+    for i in 0..o.c.len() {
+        if o.c[i].fixe() { continue }
+        let (u, e) = o.c[i].mesurer(x, y)
+        if o.h.versants[i].en(o.c[i].long, u) is .Some(r) { if e >= r.0 - 0.01 && e <= r.1 + 0.01 { return .Some(e) } }
+    }
+    .None
+}
+
+test "une maison de 40 x 24 pi à quatre versants demande 47 fermes, comme sur un plan de montage" {
+    let contour: [f32; 8] = [0.0, 0.0, 480.0, 0.0, 480.0, 288.0, 0.0, 288.0]
+    let r = Reglages { poteaux: [92.625; 3], plan: Plan { poteau: 92.625, entraxe: 16.0, pente: 0.5 }, f: SUR_DALLE }
+    let l = nomenclature(couverts(lire_niveaux(contour, [0, 0, 0, 0], r), r))
+    assert l.len() == 47
+    // Régulières, de pignon, tronquées, maîtresses de croupe, de jonction, empannons, empannons faîtiers, fermes de noue.
+    let n: [u32; 8] = [0; 8]
+    let modeles: f32 = 0.0
+    for f in l {
+        n[f[1].to_u64()] += 1
+        modeles = std.f32.max(modeles, f[17] + 1.0)
+        // Une ferme maîtresse a deux plis ; son premier est à 4 pi du mur d'about.
+        assert (f[2] == 2.0) == (f[1] == 3.0)
+        if f[1] == 3.0 { assert std.f32.abs(std.f32.min(f[11], 480.0 - f[11]) - 48.75) < 0.01 && std.f32.abs(f[5] - 193.5) < 0.01 }
+    }
+    assert n == [9, 0, 6, 2, 0, 26, 4, 0]
+    // Maîtresse, trois tronquées, régulière, faîtier, et au coin quatre empannons.
+    assert modeles == 10.0
+    // À trois versants, le pignon remplace une croupe.
+    let v = nomenclature(couverts(lire_niveaux(contour, [0, 1, 0, 0], r), r))
+    assert v.len() == 34
+    // En chevrons, sur demande : l'aire du toit entier y passe, hors des fermes régulières du milieu.
+    let s = Reglages { recul: -1.0, ..r }
+    let w = couverts(lire_niveaux(contour, [0, 0, 0, 0], s), s)
+    assert w[0].d.len() == 0 && w[0].en_chevrons() > 100000.0
+}
+
+test "chaque bout d'une ferme porte sur un mur, une ferme maîtresse ou un versant" (seed: u64, mut t: std.Tape) {
+    let l = toit_d_equerre_au_hasard(mut t)
+    let o = l[0]
+    for i in 0..o.d.len() {
+        let f = o.d[i]
+        t.show("ferme", "${i} ${f.role} de ${f.x}, ${f.y}, portée ${f.portee}, appuis ${f.appuis[0]} ${f.appuis[1]}")
+        for e in 0..2u64 {
+            let (x, y) = f.point(if e == 0 { 0.0 } else { f.portee }, f.axe())
+            match f.appuis[e] {
+                .Mur => {
+                    let bon = false
+                    for q in o.c {
+                        let (s, r) = q.mesurer(x, y)
+                        if !q.fixe() && std.f32.abs(r) < 1.0 && s > -0.1 && s < q.long + 0.1 { bon = true }
+                    }
+                    assert bon
+                }
+                .Maitresse => {
+                    // Celle qui porte vient avant ; le bout s'arrête à 1/16 po de sa face.
+                    let k = f.porteurs[e].to_u64()
+                    assert k < i && o.d[k].role is .Croupe | .Jonction
+                    let g = o.d[k]
+                    let s = (x - g.x) * g.ux + (y - g.y) * g.uy
+                    let r = std.f32.abs((x - g.x) * g.ex + (y - g.y) * g.ey - g.axe())
+                    assert std.f32.abs(r - EP * g.plis.to_f32() * 0.5 - JEU_ETRIER) < 0.05 && s > -0.1 && s < g.portee + 0.1
+                }
+                .Faitier => { assert f.porteurs[e].to_u64() < i && o.d[f.porteurs[e].to_u64()].role == .Faitier }
+                .Versant => { assert f.role == .Noue }
+            }
+        }
+    }
+}
+
+test "aucune membrure d'un toit en fermes ne dépasse son versant" (seed: u64, mut t: std.Tape) {
+    let l = toit_d_equerre_au_hasard(mut t)
+    let o = l[0]
+    if o.d.len() == 0 { return }
+    let ps: Vec<Piece> = []
+    let _ = o.charpenter(mut ps, 0)
+    for q in ps {
+        if q.genre != .Ferme { continue }
+        for k in 0..125u32 {
+            let (i, j, m) = ((k % 5).to_f32() * 0.25, (k / 5 % 5).to_f32() * 0.25, (k / 25).to_f32() * 0.25)
+            let p = v3(q.bas.x + (q.haut.x - q.bas.x) * i, q.bas.y + (q.haut.y - q.bas.y) * j, q.bas.z + (q.haut.z - q.bas.z) * m)
+            if !q.contient(p, -0.001) { continue }
+            if avancee(o, p.x, p.y) is .Some(e) {
+                t.show("pièce", "ferme ${q.rang}, en ${p.x}, ${p.y}, ${p.z} ; versant à ${o.t.base + o.t.s * e}")
+                assert p.z <= o.t.base + o.t.s * e + 0.03 && p.z >= o.t.zt - 0.01
+            }
+        }
+    }
+}

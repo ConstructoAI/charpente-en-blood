@@ -20,7 +20,7 @@ export function auHasard(k){const H=hasard(k*7919+13),d=()=>[12,24,36,48,72,96,3
  else if(sorte===6){const p=24*(4+H(3)),q=24*(4+H(3)),e=d();bas=[0,0,a,0,a,b-q,a-p,b,0,b];haut=H(2)?rect(0,0,a-p,b-q):[e,0,a,0,a,b-q,a-p,b,e,b]}
  else if(sorte===7){const c=24*(4+H(4)),g=24*(2+H(4)),w=24*(6+H(3));bas=[0,c,g,c,g,0,g+w,0,g+w,c,a+120,c,a+120,c+b,0,c+b];haut=rect(0,c,a+120,c+b)}
  else{bas=rect(0,0,a,b);haut=rect(H(2)?3:0,H(2)?5.5:0,a,b-(H(2)?4:d()))}
- const niveaux=[bas,haut];if(H(3)===0){const xs=haut.filter((_,i)=>i%2===0),ys=haut.filter((_,i)=>i%2);niveaux.push(haut.length===8?rect(Math.min(...xs)+(H(2)?d():0),Math.min(...ys)+(H(2)?d():0),Math.max(...xs)-(H(2)?d():0),Math.max(...ys)):haut)}
+ const niveaux=[bas,haut];if(H(3)===0){const xs=haut.filter((_,i)=>i%2===0),ys=haut.filter((_,i)=>i%2),q=haut.length===8?rect(Math.min(...xs)+(H(2)?d():0),Math.min(...ys)+(H(2)?d():0),Math.max(...xs)-(H(2)?d():0),Math.max(...ys)):haut;niveaux.push(q[2]-q[0]<72||q[5]-q[1]<72?haut:q)}
  const o={niveaux:niveaux.length,sorte:H(3),etages:1+H(2),ss:H(3)===0?1:0,pente:(3+H(10))/12,basse:H(2)?0:(2+H(5))/12,egout:4*H(9),rive:4*H(7),entraxe:[12,16,24][H(3)],prof:[9.5,11.875,14][H(3)],s0:H(2),s1:H(2),s2:H(2),poteau:H(2)?104.625:92.625,p1:92.625};
  // Un sous-sol sur deux, là où l'étage ne dépasse pas, n'est que sous l'étage, ou sous une partie de celui-ci.
  const K=hasard(k*6007+3);if(o.ss&&sorte!==5&&K(2)){const d=()=>K(3)?0:12*(1+K(6)),xs=haut.filter((_,i)=>i%2===0),ys=haut.filter((_,i)=>i%2);const[a0,b0,a1,b1]=[Math.min(...xs)+d(),Math.min(...ys)+d(),Math.max(...xs)-d(),Math.max(...ys)-d()],e=[0,0,3,5,12][K(5)],m=a0+48+12*K(4);
@@ -44,9 +44,11 @@ const horsDe=(A,B)=>{const ys=[...A,...B].filter((_,i)=>i%2).sort((p,q)=>p-q);le
  for(let k=1;k<ys.length;k++){const h=ys[k]-ys[k-1];if(h<.001)continue;const m=8;for(let t=0;t<m;t++){const y=ys[k-1]+h*(t+.5)/m,a=bande(A,y),b=bande(B,y);for(let i=0;i<a.length;i+=2){let s=a[i+1]-a[i];for(let j=0;j<b.length;j+=2)s-=Math.max(0,Math.min(a[i+1],b[j+1])-Math.max(a[i],b[j]));r+=s*h/m}}}return r};
 // Étendue d'un solide sur la verticale d'un point.
 const verticale=(q,X,Y)=>{let a=-1e9,b=1e9;for(let i=0;i<8;i++){if(q.d[i]>9e5)continue;const[n0,n1,n2]=q.n[i],r=q.d[i]-n0*X-n1*Y;if(Math.abs(n2)<1e-6){if(r<0)return null}else if(n2>0)b=Math.min(b,r/n2);else a=Math.max(a,r/n2)}return b-a>.05?[a,b]:null};
-const so=al(40000);
+const so=al(40000),sd=al(160000);
 export function toitsDe(contour,pignons,options){const n=x.c_toits(...mettre(0,contour),...mettre(1,pignons,true),...mettre(4,options),so,8000),v=F(so,8000),r=[];let i=0;for(let k=0;k<n;k++){const m=v[i+1],t={niveau:v[i],cotes:[]};i+=4;for(let j=0;j<m;j++,i+=4)t.cotes.push({x:v[i],y:v[i+1],de:v[i+2],sorte:v[i+3]});t.contour=t.cotes.flatMap(q=>[q.x,q.y]);r.push(t)}return r}
 export function enveloppeDe(contour,pignons,baies,options){const n=x.c_enveloppe(...mettre(0,contour),...mettre(1,pignons,true),...mettre(2,baies),...mettre(4,options),so,600),v=[...F(so,600)];return{niveaux:[0,1,2,3].map(k=>v.slice(k*10,k*10+10)),toits:Array.from({length:n},(_,i)=>v.slice(40+i*12,52+i*12))}}
+// Les fermes de la maison, vingt nombres chacune : voir MOTEUR.md.
+export function dispositionDe(contour,pignons,options){const n=x.c_disposition(...mettre(0,contour),...mettre(1,pignons,true),...mettre(4,options),sd,40000),v=F(sd,n*20);return Array.from({length:n},(_,i)=>[...v.slice(i*20,i*20+20)])}
 export function fermesDe(contour,pignons,options){const n=x.c_fermes(...mettre(0,contour),...mettre(1,pignons,true),...mettre(4,options),so,10000),v=F(so,n*7);return Array.from({length:n},(_,i)=>[...v.slice(i*7,i*7+7)])}
 // Bâtit une maison décrite par les contours de ses niveaux, avec les ouvertures d'usage de chacun.
 export function batir(c,pignons){const r=reunir(c.niveaux,c.toit),options=OPT({...c.o,cotes:r.cotes,toit:r.toit}),m0=maison({contour:r.contour,existants:c.existants??[],pignons,options});let d=0;const baies=[];c.niveaux.forEach((n,k)=>{if(!n)return;const f=n.length/2,g=[...m0.pignons.slice(d,d+f)];
@@ -108,7 +110,8 @@ if(import.meta.url===pathToFileURL(process.argv[1]??"").href){
    if(!haut){const s=L[i].reduce((s,q)=>s+q.surface,0)/144,e=E.toits[i][1],f=Math.abs(s-e)/e;ecarts.panneaux=Math.max(ecarts.panneaux,f);if(f>.04&&Math.abs(s-e)>12)pres(`panneaux du toit ${i}`,s,e,0)}});
   if(!bon)continue;
   // Les fermes comptées sont celles qui sont posées, et leurs bouts tombent sur le contour de leur toit.
-  const FE=fermesDe(r.contour,m.pignons,o),posees=new Set(m.P.filter(q=>q.genre==="Ferme").map(q=>q.rang)).size;if(FE.length!==posees)dire("fermes",FE.length,"posées",posees);
+  const FE=fermesDe(r.contour,m.pignons,o),DI=dispositionDe(r.contour,m.pignons,o),posees=new Set(m.P.filter(q=>q.genre==="Ferme").map(q=>q.rang)).size;if(DI.length!==posees)dire("fermes",DI.length,"posées",posees);
+  if(FE.length!==DI.filter(f=>f[1]<2).length)dire("fermes ordinaires",FE.length,"sur",DI.length);
   for(const f of FE){const t=T[f[2]];if(Math.abs(Math.hypot(f[5]-f[3],f[6]-f[4])-f[0])>.05||auBord(t.contour,f[3],f[4])>1||auBord(t.contour,f[5],f[6])>1){dire("ferme hors de son toit",f.map(v=>+v.toFixed(2)).join());break}}
   // Sous chaque mur d'étage : un mur, une poutre ou un bâtiment existant, sauf au-delà du niveau du dessous.
   for(let v=1;v<nv;v++){const dessus=cotes(v)-prof,A=m.P.filter(q=>q.haut[2]>dessus-.2&&q.haut[2]<dessus+.2&&(q.genre==="Sabliere"&&q.mur>>8===v-1||q.genre==="Poutre"&&q.mur===0xffff0000+v));let vides=0,vus=0,ou;

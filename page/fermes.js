@@ -17,8 +17,16 @@ function lire(v,n){
   const r=[];for(let i=0;i<n;i++){const o=i*NB;r.push({i,toit:v[o],sorte:v[o+1],plis:v[o+2],portee:v[o+3],haut:v[o+4],plat:v[o+5],talon:[v[o+6],v[o+7]],pente:v[o+8],debord:[v[o+9],v[o+10]],a:[v[o+11],v[o+12]],b:[v[o+13],v[o+14]],appui:[v[o+15],v[o+16]],modele:v[o+17],cime:v[o+18],base:v[o+19]})}
   return r}
 
+// Deux fermes de même sorte et de mêmes mesures à 3/8 po près : le fabricant n'en fait qu'un modèle.
+const pareilles=(a,b)=>a.toit===b.toit&&a.sorte===b.sorte&&a.plis===b.plis&&Math.abs(a.pente-b.pente)<1e-3&&[[a.portee,b.portee],[a.haut,b.haut],[a.plat,b.plat],[a.cime,b.cime],[a.base,b.base],...[0,1].flatMap(i=>[[a.talon[i],b.talon[i]],[a.debord[i],b.debord[i]]])].every(([u,v])=>Math.abs(u-v)<.375);
+
 // Un modèle par forme. Leur ordre : toit principal d'abord, puis du plus grand au plus petit ; un pignon porte le numéro de sa ferme régulière.
 function modeles(F,principal=0){
+  // Le modèle le plus nombreux donne ses mesures à ceux qui lui ressemblent.
+  const nombre=new Map();for(const f of F)nombre.set(f.modele,(nombre.get(f.modele)||0)+1);
+  const types=[...nombre.keys()].sort((a,b)=>nombre.get(b)-nombre.get(a)||a-b),un=new Map(types.map(m=>[m,F.find(f=>f.modele===m)])),vers=new Map(),tete=[];
+  for(const m of types){const o=tete.find(q=>pareilles(un.get(q),un.get(m)));if(o==null)tete.push(m);vers.set(m,o??m)}
+  for(const f of F)f.modele=vers.get(f.modele);F=[...F].sort((a,b)=>(un.get(b.modele)===b)-(un.get(a.modele)===a));
   const par=new Map();for(const f of F){const m=par.get(f.modele);if(m){m.n++;m.fermes.push(f)}else par.set(f.modele,{...f,n:1,fermes:[f]})}
   const rang=[1,2,3,0,0,4,5,6,7],L=[...par.values()].sort((a,b)=>(a.toit!==principal)-(b.toit!==principal)||b.toit-a.toit||rang[a.sorte]-rang[b.sorte]||b.portee-a.portee||b.haut-a.haut);
   const compte={},frere=m=>L.find(o=>o.sorte===REGULIERE&&o.toit===m.toit&&Math.abs(o.portee-m.portee)<.1&&Math.abs(o.pente-m.pente)<1e-4);
@@ -38,18 +46,22 @@ function decrire(m){
   if(m.plis>1)r.push(`${m.plis} plis, à confirmer`);
   return r.join(', ')}
 
-// Le contour d'un profil, `x` le long de la ferme et `y` depuis le dessous de l'entrait : le dessus des membrures, puis l'entrait.
+// Le contour d'un profil, `x` le long de la ferme et `y` depuis le dessous de l'entrait : le dessus des membrures, puis l'entrait. L'entrait d'un
+// empannon de coin dépasse sa membrure du haut, qui s'arrête à l'empannon faîtier : il continue jusqu'à la ferme maîtresse.
 function profil(m){
   const c=3.5*Math.hypot(1,m.pente),P=[[0,m.talon[0]]];
-  if(m.sorte===EMPANNON||m.sorte===FAITIER||m.sorte===DEMI)P.push([m.portee,m.talon[1]]);
+  if(m.sorte===EMPANNON||m.sorte===FAITIER||m.sorte===DEMI)P.push([m.cime>1?Math.min(m.cime,m.portee):m.portee,m.talon[1]]);
   else{P.push([m.cime,m.haut]);if(m.plat>.5)P.push([m.cime+m.plat,m.haut]);P.push([m.portee,m.talon[1]])}
   const bout=(p,q,d)=>d>.5?[p[0]+(p[0]<q[0]?-d:d),p[1]-Math.abs((q[1]-p[1])/(q[0]-p[0]))*d]:null,g=bout(P[0],P[1],m.debord[0]),d=bout(P[P.length-1],P[P.length-2],m.debord[1]);
   return{dessus:[...(g?[g]:[]),...P,...(d?[d]:[])],epais:c,entrait:[[0,0],[m.portee,0]],droite:m.talon[1]>m.talon[0]+6&&P.length===2}}
 
-// Ce qui attache les fermes : un étrier par bout porté, et le 2 × 4 continu au pied de chaque ferme de noue.
+// Ce qui attache les fermes : un étrier par bout que porte une ferme maîtresse, et le 2 × 4 continu au pied de chaque ferme de noue. La membrure
+// d'un empannon de coin se cloue à l'empannon faîtier ; son entrait, quand il continue jusqu'à la ferme maîtresse, y veut son étrier.
 function attaches(F){
   const r={empannon:0,ferme:0,faitier:0,lien:0};
-  for(const f of F){for(const a of f.appui)if(a>=0)r[f.sorte===FAITIER?'faitier':f.sorte===EMPANNON?'empannon':'ferme']+=1;if(f.sorte===NOUE)r.lien+=f.portee}
+  const g=new Map(F.map(f=>[f.i,f])),touche=(m,p)=>{const u=[m.b[0]-m.a[0],m.b[1]-m.a[1]],l=Math.hypot(...u)||1;return Math.abs((p[0]-m.a[0])*u[1]-(p[1]-m.a[1])*u[0])/l<m.plis*.75+.5};
+  const portee=(f,a,e)=>{const o=g.get(a);return!!o&&(maitresse(o)||f.sorte===EMPANNON&&o.sorte===FAITIER&&o.appui.some(k=>g.has(k)&&maitresse(g.get(k))&&touche(g.get(k),e?f.b:f.a)))};
+  for(const f of F){for(const[e,a]of f.appui.entries())if(a>=0&&portee(f,a,e))r[f.sorte===FAITIER?'faitier':f.sorte===EMPANNON?'empannon':'ferme']+=1;if(f.sorte===NOUE)r.lien+=f.portee}
   return r}
 
 // Les fermes de même modèle qui se suivent ne reçoivent qu'une étiquette : F2 (5).
@@ -62,17 +74,28 @@ function suites(F){
     r.push({repere:f.repere,sorte:f.sorte,n:l.length,fermes:l,milieu:l[(l.length-1)>>1]})}
   return r}
 
+// Où marquer les fermes sur la sablière de chaque mur, à leur axe, depuis le mur voisin : « 2 pi, 4 pi 3/4 po, puis aux 24 po de 6 pi à 34 pi ».
+// `cotes` : les côtés du toit, chacun de `p` à `q`, avec son nom. Les murs qui se marquent pareil depuis le même mur vont ensemble.
+function marques(F,cotes){
+  const r=[],n=cotes.length;
+  cotes.forEach((c,i)=>{const l=Math.hypot(c.q[0]-c.p[0],c.q[1]-c.p[1])||1,u=[(c.q[0]-c.p[0])/l,(c.q[1]-c.p[1])/l],envers=u[0]<-.01||Math.abs(u[0])<=.01&&u[1]<0,s=[];
+    for(const f of F){if(f.sorte===FAITIER)continue;[f.a,f.b].forEach((p,e)=>{if(f.appui[e]!==-1)return;const w=[p[0]-c.p[0],p[1]-c.p[1]],t=w[0]*u[0]+w[1]*u[1];if(Math.abs(w[0]*u[1]-w[1]*u[0])<1.1&&t>-.1&&t<l+.1)s.push(Math.round((envers?l-t:t)*16)/16)})}
+    if(!s.length)return;const v=[...new Set(s)].sort((a,b)=>a-b),de=cotes[envers?(i+1)%n:(i+n-1)%n].nom,cle=v.join()+de,o=r.find(o=>o.cle===cle);if(o)o.murs.push(c.nom);else r.push({cle,murs:[c.nom],de,v})});
+  for(const o of r){const t=[];for(let i=0;i<o.v.length;){let j=i;while(j+1<o.v.length&&Math.abs(o.v[j+1]-o.v[j]-24)<.04)j++;if(j-i>=2){t.push(`aux 24 po de ${D.pieds(o.v[i])} à ${D.pieds(o.v[j])}`);i=j+1}else t.push(D.pieds(o.v[i++]))}o.texte=t.join(', ')}
+  return r}
+
 // Place une étiquette par suite, sans qu'elles se touchent. `P` passe d'un point du plan à l'écran ; `taille` donne la largeur et la hauteur d'un
-// texte ; `pris`, les rectangles déjà occupés ; `dehors`, de combien sortir des murs, en pouces. Les petits empannons se nomment au dehors, près du coin.
-function etiqueter(S,P,taille,pris=[],dehors=30){
+// texte ; `pris`, les rectangles déjà occupés ; `dehors`, l'espace libre le long des murs, à l'écran. Les petits empannons se nomment au dehors,
+// près du coin, sur une deuxième ou une troisième colonne quand la première est prise.
+function etiqueter(S,P,taille,pris=[],dehors=4){
   const r=[],boites=pris.map(b=>[...b]),touche=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
   const ordre=[...S].sort((a,b)=>b.n-a.n||b.milieu.portee-a.milieu.portee);
-  for(const s of ordre){const f=s.milieu,t=s.repere+(s.n>1?` (${s.n})`:''),[w,h]=taille(t),petite=s.sorte===EMPANNON&&s.n<4||s.sorte===FAITIER,l=Math.hypot(f.b[0]-f.a[0],f.b[1]-f.a[1])||1,en=v=>[f.a[0]+(f.b[0]-f.a[0])*v,f.a[1]+(f.b[1]-f.a[1])*v];
-    const ou=(petite?[-dehors/l,-(dehors+14)/l,-(dehors+28)/l,.5]:s.sorte===EMPANNON?[.5,.4,.6]:[.3,.7,.22,.78,.4,.6,.5,.14,.86]).concat([.5]);let choix=null;
+  for(const s of ordre){const f=s.milieu,t=s.repere+(s.n>1?` (${s.n})`:''),[w,h]=taille(t),petite=s.sorte===EMPANNON&&s.n<4||s.sorte===FAITIER,en=v=>[f.a[0]+(f.b[0]-f.a[0])*v,f.a[1]+(f.b[1]-f.a[1])*v],A=P(f.a),B=P(f.b),l=Math.hypot(B[0]-A[0],B[1]-A[1])||1,e=(Math.abs(B[0]-A[0])*w+Math.abs(B[1]-A[1])*h)/l,hors=k=>-(dehors+e/2+k*(e+3))/l;
+    const ou=(petite?[hors(0),hors(1),hors(2),hors(3),.5]:s.sorte===EMPANNON?[.5,.4,.6]:[.3,.7,.22,.78,.4,.6,.5,.14,.86]).concat([.5]);let choix=null;
     for(const v of ou){const[x,y]=P(en(v)),b=[x-w/2-1,y-h/2-1,x+w/2+1,y+h/2+1];if(!choix)choix={x,y,b};if(!boites.some(o=>touche(o,b))){choix={x,y,b,libre:true};break}}
     boites.push(choix.b);r.push({...s,texte:t,x:choix.x,y:choix.y,w,h,serre:!choix.libre})}
   return r}
 
-const api={NB,SORTES,REGULIERE,PIGNON,TRONQUEE,CROUPE,JONCTION,EMPANNON,FAITIER,NOUE,DEMI,maitresse,lire,modeles,pente,decrire,profil,attaches,suites,etiqueter};
+const api={NB,SORTES,REGULIERE,PIGNON,TRONQUEE,CROUPE,JONCTION,EMPANNON,FAITIER,NOUE,DEMI,maitresse,lire,modeles,pente,decrire,profil,attaches,suites,marques,etiqueter};
 if(typeof module!=='undefined')module.exports=api;else racine.Fermes=api;
 })(typeof window!=='undefined'?window:globalThis);

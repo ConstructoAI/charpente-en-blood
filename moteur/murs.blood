@@ -28,6 +28,8 @@ pub const TETE: f32 = 84.875
 pub const TETE_CLOISON: f32 = 82.5
 /// Au-delà de cette largeur, deux 2 × 10 ne suffisent plus : le linteau est une poutre composite, à faire calculer.
 pub const LARGE_LINTEAU: f32 = 96.0
+/// Au-delà de 3 m, deux poteaux de huisserie par côté, au lieu d'un, portent le linteau d'un mur porteur (CNB 2020, 9.23.10.6. 1)).
+pub const LARGE_JAMBAGE: f32 = 118.11
 
 /// Dessous de la sablière double.
 @inline pub fn Plan.haut_poteaux(p: Plan) -> f32 { EP + p.poteau }
@@ -72,6 +74,8 @@ pub struct Mur {
     pub fin1: Bout
     pub prof: f32
     pub nominal: u32
+    /// Vrai pour un mur de bois qui porte un plancher ou un toit.
+    pub porteur: bool
 }
 
 /// À un angle droit, le mur le plus proche de l'axe est-ouest passe.
@@ -95,7 +99,8 @@ pub fn mur_epais(c: Vec<Cote>, i: u64, prof: f32) -> Mur {
         .Bute => if q.rentrant1 { q.long } else { q.long - prof }
         _ => q.long - std.f32.max(q.biais1 * prof, 0.0)
     }
-    Mur { c: q, no: i.to_u32(), s0, s1, fin0, fin1, prof, nominal: 6 }
+    // Plus épais qu'un 2 × 6, c'est un mur de béton : il n'a pas de poteaux.
+    Mur { c: q, no: i.to_u32(), s0, s1, fin0, fin1, prof, nominal: 6, porteur: prof <= L6 }
 }
 
 /// Un mur à bâtir. Là où il rejoint un bâtiment existant, ou le bord d'une région, il court jusqu'à la face de celui-ci.
@@ -128,7 +133,13 @@ fn coupe_au_mur(a: Cote, b: Cote) -> f32 {
 
 pub fn mur(c: Vec<Cote>, i: u64) -> Mur { mur_bati(c, i, L6) }
 
-/// Étendue où une ouverture et ses poteaux jumelés ne gênent aucun coin.
+/// Appui du linteau de chaque côté d'une ouverture : un poteau de huisserie, ou deux au-delà de 3 m dans un mur porteur.
+pub fn Mur.appui(m: Mur, t: Baie) -> f32 { if m.porteur && t.b - t.a > LARGE_JAMBAGE { 2.0 * EP } else { EP } }
+
+/// La place que prennent, de chaque côté d'une ouverture, ses poteaux de huisserie et son poteau extérieur.
+pub fn Mur.jambage(m: Mur, t: Baie) -> f32 { m.appui(t) + EP }
+
+/// Étendue où une ouverture et ses poteaux jumelés ne gênent aucun coin. Une ouverture à trois poteaux par côté y perd 1 1/2 po à chaque bout.
 pub fn Mur.utile(m: Mur) -> (f32, f32) {
     let a: f32 = if m.fin0 == .Passe { if m.c.rentrant0 { EP } else { EP + m.prof } } else { m.s0 + EP }
     let b: f32 = if m.fin1 == .Passe { m.c.long - (if m.c.rentrant1 { EP } else { EP + m.prof }) } else { m.s1 - EP }
@@ -213,16 +224,19 @@ pub fn poser_longue(mut out: Vec<Piece>, m: Mur, a: f32, ka: f32, b: f32, kb: f3
     }
 }
 
-/// Garde les ouvertures d'un mur qui y tiennent vraiment, de gauche à droite.
+/// Garde les ouvertures d'un mur qui y tiennent vraiment avec leurs poteaux, de gauche à droite.
 pub fn baies_du_mur(baies: [Baie], m: Mur) -> Vec<Baie> {
     let (g, d) = m.utile()
     let out: Vec<Baie> = []
-    for b in baies { if b.mur == m.no && b.a >= g - 0.01 && b.b <= d + 0.01 && b.b - b.a >= 12.0 { out.push(b) } }
+    for b in baies {
+        let plus = m.jambage(b) - 2.0 * EP
+        if b.mur == m.no && b.a >= g + plus - 0.01 && b.b <= d - plus + 0.01 && b.b - b.a >= 12.0 { out.push(b) }
+    }
     out.sort_by { p, q => if p.a < q.a { Ordering.Less } else if p.a > q.a { Ordering.Greater } else { Ordering.Equal } }
     let bon: Vec<Baie> = []
     for b in out {
         let n = bon.len()
-        if n == 0 || b.a >= bon[n - 1].b + 4.0 * EP - 0.01 { bon.push(b) }
+        if n == 0 || b.a >= bon[n - 1].b + (m.jambage(bon[n - 1]) + m.jambage(b)) - 0.01 { bon.push(b) }
     }
     bon
 }
@@ -232,7 +246,7 @@ pub fn baies_du_mur(baies: [Baie], m: Mur) -> Vec<Baie> {
 pub struct Jonction { pub mur: u32, pub s: f32, pub dedans: bool }
 
 /// Monte un mur : lisse, coins, poteaux courants, ouvertures, jonctions, sablière double.
-pub fn lever_mur(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, jonctions: Vec<Jonction>, porteur: bool, etapes: [u32; 3]) {
+pub fn lever_mur(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, jonctions: Vec<Jonction>, etapes: [u32; 3]) {
     let zp = p.haut_poteaux()
     let (a0, ka, b0, kb) = m.bouts(false)
 
@@ -281,14 +295,14 @@ pub fn lever_mur(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, jonctio
     // Poteaux courants, à l'entraxe mesuré depuis le coin gauche du mur.
     let c = p.entraxe
     while c < m.s1 {
-        if axe_libre(trous, c) is .Some(axe) {
+        if axe_libre(m, trous, c) is .Some(axe) {
             if axe - EP * 0.5 >= g && axe + EP * 0.5 <= d {
                 debout.push(m.piece(axe - EP * 0.5, axe + EP * 0.5, 0.0, m.prof, EP, zp, .Poteau, e))
             }
         }
         c += p.entraxe
     }
-    for t in trous { encadrer(mut debout, m, p, t, zp, porteur, e) }
+    for t in trous { encadrer(mut debout, m, p, t, zp, e) }
 
     // Près du dernier coin, le poteau courant peut manquer de place : on l'accote alors à l'assemblage d'angle.
     let fin = if m.fin1 == .Passe && m.c.rentrant1 { m.c.long - EP * 0.5 } else { m.s1 - EP * 0.5 }
@@ -315,7 +329,7 @@ fn echelles(mut debout: Vec<Piece>, m: Mur, trous: Vec<Baie>, jonctions: Vec<Jon
     for j in jonctions {
         if j.mur != m.no { continue }
         let prise = false
-        for t in trous { if j.s > t.a - 2.0 * EP && j.s < t.b + 2.0 * EP { prise = true } }
+        for t in trous { if j.s > t.a - m.jambage(t) && j.s < t.b + m.jambage(t) { prise = true } }
         let g: f32 = -1.0e9
         let d: f32 = 1.0e9
         for q in debout {
@@ -337,15 +351,15 @@ fn echelles(mut debout: Vec<Piece>, m: Mur, trous: Vec<Baie>, jonctions: Vec<Jon
 /// L'axe à donner au poteau courant prévu en `c`, ou rien si une ouverture en tient lieu.
 /// S'il empiète sur un poteau extérieur sans le dépasser, on l'accote à celui-ci : autrement,
 /// l'écart avec le poteau voisin dépasserait l'entraxe.
-fn axe_libre(trous: Vec<Baie>, c: f32) -> Option<f32> {
+fn axe_libre(m: Mur, trous: Vec<Baie>, c: f32) -> Option<f32> {
     for t in trous {
-        let g = t.a - 2.0 * EP
-        let d = t.b + 2.0 * EP
+        let g = t.a - m.jambage(t)
+        let d = t.b + m.jambage(t)
         if c + EP * 0.5 > g && c - EP * 0.5 < d {
             let axe = if c < g + EP * 0.5 { g - EP * 0.5 } else if c > d - EP * 0.5 { d + EP * 0.5 } else { return .None }
             // Entre deux ouvertures rapprochées, la place peut manquer.
             for o in trous {
-                if axe + EP * 0.5 > o.a - 2.0 * EP + 0.01 && axe - EP * 0.5 < o.b + 2.0 * EP - 0.01 { return .None }
+                if axe + EP * 0.5 > o.a - m.jambage(o) + 0.01 && axe - EP * 0.5 < o.b + m.jambage(o) - 0.01 { return .None }
             }
             return .Some(axe)
         }
@@ -353,31 +367,34 @@ fn axe_libre(trous: Vec<Baie>, c: f32) -> Option<f32> {
     .Some(c)
 }
 
-/// Une ouverture : poteaux extérieurs, poteaux de huisserie, linteau, appui et petits poteaux.
+/// Une ouverture : poteaux extérieurs, poteaux de huisserie, linteau, appui et petits poteaux. Le linteau repose sur toutes les huisseries.
 /// Le linteau compte deux 2 × 10 de chant dans un mur porteur, deux pièces à plat dans une simple cloison ; au-dessus d'une porte
 /// de garage, c'est une poutre composite.
-fn encadrer(mut out: Vec<Piece>, m: Mur, p: Plan, t: Baie, zp: f32, porteur: bool, e: u32) {
-    let tete = p.tete(t, porteur)
+fn encadrer(mut out: Vec<Piece>, m: Mur, p: Plan, t: Baie, zp: f32, e: u32) {
+    let tete = p.tete(t, m.porteur)
     let l = m.prof
-    out.push(m.piece(t.a - 2.0 * EP, t.a - EP, 0.0, l, EP, zp, .Poteau, e))
-    out.push(m.piece(t.a - EP, t.a, 0.0, l, EP, tete, .Huisserie, e))
-    out.push(m.piece(t.b, t.b + EP, 0.0, l, EP, tete, .Huisserie, e))
-    out.push(m.piece(t.b + EP, t.b + 2.0 * EP, 0.0, l, EP, zp, .Poteau, e))
-    let haut = if porteur { tete + L10 } else { tete + 2.0 * EP }
-    if porteur && t.b - t.a > LARGE_LINTEAU {
-        let q = m.piece(t.a - EP, t.b + EP, 0.0, std.f32.min(EP_CHEVETRE, l), tete, haut, .Chevetre, e)
+    let appui = m.appui(t)
+    let (a, b) = (t.a - appui, t.b + appui)
+    let huisseries: Vec<f32> = if appui > EP { [0.0, EP] } else { [0.0] }
+    out.push(m.piece(t.a - m.jambage(t), a, 0.0, l, EP, zp, .Poteau, e))
+    for k in huisseries { out.push(m.piece(t.a - k - EP, t.a - k, 0.0, l, EP, tete, .Huisserie, e)) }
+    for k in huisseries { out.push(m.piece(t.b + k, t.b + k + EP, 0.0, l, EP, tete, .Huisserie, e)) }
+    out.push(m.piece(b, t.b + m.jambage(t), 0.0, l, EP, zp, .Poteau, e))
+    let haut = if m.porteur { tete + L10 } else { tete + 2.0 * EP }
+    if m.porteur && t.b - t.a > LARGE_LINTEAU {
+        let q = m.piece(a, b, 0.0, std.f32.min(EP_CHEVETRE, l), tete, haut, .Chevetre, e)
         q.nominal = 0
         q.fil = v3(m.c.ux, m.c.uy, 0.0)
-        q.longueur = t.b - t.a + 2.0 * EP
+        q.longueur = t.b - t.a + 2.0 * appui
         out.push(q)
-    } else if porteur {
-        out.push(m.piece(t.a - EP, t.b + EP, 0.0, EP, tete, haut, .Linteau, e))
-        out.push(m.piece(t.a - EP, t.b + EP, l - EP, l, tete, haut, .Linteau, e))
+    } else if m.porteur {
+        out.push(m.piece(a, b, 0.0, EP, tete, haut, .Linteau, e))
+        out.push(m.piece(a, b, l - EP, l, tete, haut, .Linteau, e))
     } else {
-        out.push(m.piece(t.a - EP, t.b + EP, 0.0, l, tete, tete + EP, .Linteau, e))
-        out.push(m.piece(t.a - EP, t.b + EP, 0.0, l, tete + EP, haut, .Linteau, e))
+        out.push(m.piece(a, b, 0.0, l, tete, tete + EP, .Linteau, e))
+        out.push(m.piece(a, b, 0.0, l, tete + EP, haut, .Linteau, e))
     }
-    if zp - haut > EP { petits_poteaux(mut out, m, p, t.a - EP, t.b + EP, haut, zp, e) }
+    if zp - haut > EP { petits_poteaux(mut out, m, p, a, b, haut, zp, e) }
     if t.bas > 2.0 * EP {
         out.push(m.piece(t.a, t.b, 0.0, l, t.bas - EP, t.bas, .Appui, e))
         petits_poteaux(mut out, m, p, t.a, t.b, EP, t.bas - EP, e)

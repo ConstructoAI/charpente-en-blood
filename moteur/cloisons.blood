@@ -22,7 +22,7 @@ pub fn mur_de(q: Cloison, no: u32) -> Mur {
     let ux: f32 = if std.f32.abs(dx) < 0.001 { 0.0 } else { dx / long }
     let uy: f32 = if std.f32.abs(dy) < 0.001 { 0.0 } else { dy / long }
     let c = Cote { x: q.x0 + uy * q.prof * 0.5, y: q.y0 - ux * q.prof * 0.5, ux, uy, long, rentrant0: false, rentrant1: false, biais0: 0.0, biais1: 0.0, pignon: false }
-    Mur { c, no, s0: 0.0, s1: long, fin0: .Libre, fin1: .Libre, prof: q.prof, nominal: if q.prof > 4.0 { 6 } else { 4 } }
+    Mur { c, no, s0: 0.0, s1: long, fin0: .Libre, fin1: .Libre, prof: q.prof, nominal: if q.prof > 4.0 { 6 } else { 4 }, porteur: q.porteur }
 }
 
 /// Où les bouts des cloisons rejoignent les murs du contour et les autres cloisons.
@@ -43,6 +43,6 @@ pub fn jonctions(murs: Vec<Mur>, l: Vec<Cloison>) -> Vec<Jonction> {
     out
 }
 
-pub fn lever_cloison(mut out: Vec<Piece>, p: Plan, m: Mur, baies: [Baie], j: Vec<Jonction>, porteur: bool, etape: u32) {
-    lever_mur(mut out, p, m, baies_du_mur(baies, m), j, porteur, [etape, etape, etape])
+pub fn lever_cloison(mut out: Vec<Piece>, p: Plan, m: Mur, baies: [Baie], j: Vec<Jonction>, etape: u32) {
+    lever_mur(mut out, p, m, baies_du_mur(baies, m), j, [etape, etape, etape])
 }

@@ -105,7 +105,7 @@ test "les panneaux d'un toit bas couvrent tout le versant, sans trou ni doublon"
             for k in 0..200u32 { attendu += std.f32.max(q.long + (k0 + k1) * (k.to_f32() + 0.5) * o.t.egout / 200.0, 0.0) * o.t.egout / 200.0 }
         }
         let ps: Vec<Piece> = []
-        for i in 0..n { if !o.c[i].fixe() { let _ = couvrir(mut ps, o.t, o.c, o.h, i, 0) } }
+        for i in 0..n { if !o.c[i].fixe() { let _ = couvrir(mut ps, o.t, o.c, o.h, o.d, i, 0) } }
         let pose: f32 = 0.0
         for q in ps { pose += q.surface / o.t.biais }
         t.show("attendu", attendu / 144.0)
@@ -123,8 +123,8 @@ test "aucune pièce d'un toit bas ne traverse un mur, un plancher ou un panneau"
     let bas: Vec<Piece> = []
     for o in couverts(lire_niveaux(m.contour, m.pignons, m.r), m.r) {
         if o.niveau != 0 { continue }
-        let _ = poser_toit(mut bas, o.t, o.c, o.h, 0)
-        for i in 0..o.c.len() { if !o.c[i].fixe() { let _ = couvrir(mut bas, o.t, o.c, o.h, i, 0) } }
+        let _ = o.charpenter(mut bas, 0)
+        for i in 0..o.c.len() { if !o.c[i].fixe() { let _ = couvrir(mut bas, o.t, o.c, o.h, o.d, i, 0) } }
     }
     let baies: Vec<Baie> = []
     let rien: Vec<Cloison> = []

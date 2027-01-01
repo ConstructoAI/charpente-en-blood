@@ -271,7 +271,7 @@ function montage(d,p,N,T){
   for(const f of T.fermes)if(!gros(f))p.trait(...P(f.a),...P(f.b),{c:f.sorte>=Fe.EMPANNON?BLEU:MARINE,e:f.sorte===Fe.FAITIER||f.sorte===Fe.PIGNON?1.6:fine(f)?.8:.95,...(f.sorte===Fe.NOUE?{d:[5,2]}:{})});
   for(const f of T.fermes)if(gros(f))p.trait(...P(f.a),...P(f.b),{c:ORANGE,e:Math.max(2.6,f.plis*1.5*g.z)});
   const pris=g.places.flatMap(m=>{const x=M+m.gx,v=y+m.gy,r=[[x-g.R,v-g.R,x+g.R,v+g.R]];if(m.texte){const w=Pdf.largeur(m.texte,10.5,true),tx=M+m.tx-(m.col?w/2:0);r.push([tx,y+m.ty-10,tx+w,y+m.ty+3])}return r});
-  for(const e of Fe.etiqueter(T.suites,P,t=>[Pdf.largeur(t,8,true)+4,10.5],pris,13/g.z)){const m=Fe.SORTES[e.sorte].lettre==='FM';p.rect(e.x-e.w/2,e.y-e.h/2,e.w,e.h,{f:m?ORANGE:'#ffffff',c:m?null:'#9dbddb',e:.4}).texte(e.x,e.y+2.8,e.texte,{t:8,g:true,a:'c',c:m?'#ffffff':MARINE})}
+  for(const e of Fe.etiqueter(T.suites,P,t=>[Pdf.largeur(t,8,true)+4,10.5],pris,5)){const m=Fe.SORTES[e.sorte].lettre==='FM';p.rect(e.x-e.w/2,e.y-e.h/2,e.w,e.h,{f:m?ORANGE:'#ffffff',c:m?null:'#9dbddb',e:.4}).texte(e.x,e.y+2.8,e.texte,{t:8,g:true,a:'c',c:m?'#ffffff':MARINE})}
   lettres(p,g,y);y+=h+18;
   for(const[t,s={}]of T.notes)for(const l of couper(t,W,9.5,!!s.g)){if(y>744)y=entete(d,p,T.titre+' (suite)',T.sous)+4;p.texte(M,y,l,{t:9.5,c:GRIS,...s});y+=12.5}
 }
@@ -285,10 +285,10 @@ function modelesFermes(d,p,T){
     // Membrures de 2 × 4 : le dessus, puis l'entrait.
     const e=3.5*z,D1=q.dessus.map(G),bas=q.dessus.map(([a,b])=>G([a,b-q.epais]));
     p.poly([[...D1,...bas.reverse()]],{f:'#f3e2c2',c:'#5d4320',e:.5}).rect(gx,sol-e,long,e,{f:'#f3e2c2',c:'#5d4320',e:.5});
-    if(q.droite)p.rect(gx+long-e*.45,sol-m.talon[1]*z,e*.45,m.talon[1]*z-e*.9,{f:'#f3e2c2',c:'#5d4320',e:.5});
+    if(q.droite){const xd=D1[D1.length-1][0];p.rect(xd-e*.45,sol-m.talon[1]*z,e*.45,m.talon[1]*z-e*.9,{f:'#f3e2c2',c:'#5d4320',e:.5})}
     const yc=sol+9;p.trait(gx,yc,gx+long,yc,{e:.5,c:GRIS}).trait(gx,yc-3,gx,yc+3,{e:.7,c:GRIS}).trait(gx+long,yc-3,gx+long,yc+3,{e:.7,c:GRIS}).texte(gx+long/2,yc+10.5,D.pieds(m.portee),{t:9.5,g:true,a:'c'});
     const xh=gx+Math.max(long+m.debord[1]*z,0)+9;p.trait(xh,sol,xh,sol-m.haut*z,{e:.5,c:GRIS}).trait(xh-3,sol,xh+3,sol,{e:.7,c:GRIS}).trait(xh-3,sol-m.haut*z,xh+3,sol-m.haut*z,{e:.7,c:GRIS}).texte(xh+5,sol-m.haut*z/2+3,haute(m.haut),{t:8.5});
-    p.texte(x,y+haut-14,tenir([`Pente ${Fe.pente(m)}`,m.plat>1?`dessus plat de ${D.pieds(m.plat)}`:'',m.debord.some(v=>v>.5)?`débord de ${D.pouces(Math.max(...m.debord))}${m.debord.every(v=>v>.5)?' aux deux bouts':' à un bout'}`:'sans débord'].filter(Boolean).join(', '),larg,8.5),{t:8.5,c:GRIS});
+    p.texte(x,y+haut-14,tenir([`Pente ${Fe.pente(m)}`,m.plat>1?`plat de ${D.pieds(m.plat)}`:'',m.debord.some(v=>v>.5)?`${m.debord.every(v=>v>.5)?'débords':'débord'} de ${D.pouces(Math.max(...m.debord))}`:'sans débord',m.portee-m.cime>1&&m.sorte===Fe.EMPANNON?`membrure du haut de ${D.pieds(m.cime)}`:''].filter(Boolean).join(', '),larg,8.5),{t:8.5,c:GRIS});
     if(m.plis>1)p.texte(x,y+haut-3.5,`${m.plis} plis, à confirmer par le fabricant`,{t:8.5,c:ROUGE})});
   y+=haut+14;if(y>740)y=entete(d,p,nom+' (suite)',T.sous)+4;p.texte(M,y,'Profils à titre d’information : hauteur au talon, membrures, connecteurs et plis viennent des dessins du fabricant.',{t:9,g:true,c:ROUGE})}
 

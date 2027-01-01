@@ -31,6 +31,8 @@ pub struct Reglages {
     pub nombre_toit: u32 = 0
     /// Pente des toits bas ; 0 : celle du toit principal.
     pub pente_basse: f32 = 0.0
+    /// Recul des fermes maîtresses de croupe ; 0 : au calcul ; négatif : croupes et noues en chevrons.
+    pub recul: f32 = 0.0
 }
 
 /// Le plancher d'un niveau hors sol.
@@ -239,15 +241,15 @@ fn garnir_rampants(mut out: Vec<Piece>, o: Couvert, c: Vec<Cote>, p: Plan, no0: 
     let rang = rang0
     let t = o.t
     let n = o.brut.len()
-    let fermes = trouver_fermes(o.c, o.h)
+    let fermes = o.fermes()
     for k in 0..n {
         let q = o.brut[k]
         let i = mur_sous(q, c)
         if q.butee != .Rampant || i == c.len() { continue }
         let garni = false
         for f in fermes {
-            let (a, b) = f.bouts(o.c)
-            if !f.pignon && std.f32.abs(q.mesurer(a.0, a.1).1) < 3.0 && std.f32.abs(q.mesurer(b.0, b.1).1) < 3.0 { garni = true }
+            let (a, b) = (f.point(0.0, 0.0), f.point(f.portee, 0.0))
+            if f.role is .Reguliere | .Tronquee && std.f32.abs(q.mesurer(a.0, a.1).1) < 3.0 && std.f32.abs(q.mesurer(b.0, b.1).1) < 3.0 { garni = true }
         }
         if garni { continue }
         let m = Mur { no: no0 + i.to_u32(), ..mur_bati(c, i, L6) }
@@ -377,7 +379,13 @@ pub fn construire(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cl
         }
         // Un bâtiment existant se dresse derrière ses côtés, de la fondation jusqu'au toit qui s'appuie contre lui.
         let z_bas: f32 = if k == SOUS_SOL { -EP_DALLE_SS } else if k > 0 { -(EP_PLANCHER + r.f.prof) } else if r.sous_sol { -(EP_PLANCHER + r.f.prof + EP) } else if r.f.sorte == 0 { -EP_DALLE } else { r.sol() - 1.0 }
-        for i in 0..n { if c[i].butee == .Existant { adosser(mut out, c, i, z_bas, if k == SOUS_SOL { r.haut_beton() } else { cime_existante(niv, toits, k, i, r) }) } }
+        for i in 0..n {
+            if c[i].butee != .Existant { continue }
+            // Au-dessus d'un mur à bâtir, il commence au plancher : le panneau de ce mur couvre déjà la rive.
+            let pied = z_bas
+            if k > 0 && k != SOUS_SOL { for q in niv[(k - 1).to_u64()].c { if q.butee != .Existant && meme_ligne(c[i], q) is .Some(_s) { pied = 0.0 } } }
+            adosser(mut out, c, i, pied, if k == SOUS_SOL { r.haut_beton() } else { cime_existante(niv, toits, k, i, r) })
+        }
         // Les murs : le contour, puis l'intérieur.
         let murs: Vec<Mur> = []
         for i in 0..n { murs.push(Mur { no: no0 + i.to_u32(), ..mur_bati(c, i, r.ep_mur(k)) }) }
@@ -391,8 +399,8 @@ pub fn construire(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cl
         }
         let j = jonctions(tous, l)
         let aux_murs = out.len()
-        if k != SOUS_SOL { for m in murs { if m.c.butee != .Existant { lever_mur(mut out, p, m, baies_du_mur(baies, m), j, true, [e0 + 2, e0 + 3, e0 + 4]) } } }
-        for i in 0..l.len() { lever_cloison(mut out, p, tous[n + i], baies, j, l[i].porteur, e0 + 5) }
+        if k != SOUS_SOL { for m in murs { if m.c.butee != .Existant { lever_mur(mut out, p, m, baies_du_mur(baies, m), j, [e0 + 2, e0 + 3, e0 + 4]) } } }
+        for i in 0..l.len() { lever_cloison(mut out, p, tous[n + i], baies, j, e0 + 5) }
         for i in aux_murs..out.len() {
             let e = out[i].etape.to_u64()
             out[i].rang = nombre[e]
@@ -418,7 +426,7 @@ pub fn construire(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cl
     let rangs: u32 = 0
     for o in toits {
         let debut = out.len()
-        rangs = poser_toit(mut out, o.t, o.c, o.h, rangs)
+        rangs = o.charpenter(mut out, rangs)
         rangs = garnir_rampants(mut out, o, niv[o.niveau.to_u64()].c, r.plan_de(o.niveau), o.niveau * PAR_NIVEAU, rangs)
         let z = r.cote(o.niveau)
         if z != 0.0 { for i in debut..out.len() { out[i].hisser(z) } }
@@ -430,7 +438,7 @@ pub fn construire(contour: [f32], pignons: [u32], baies: [Baie], interieurs: [Cl
         for tour in 0..2u32 {
             for i in 0..o.c.len() {
                 if o.c[i].fixe() || (o.c[i].ux > 0.5) != (tour == 1) { continue }
-                panneaux = couvrir(mut out, o.t, o.c, o.h, i, panneaux)
+                panneaux = couvrir(mut out, o.t, o.c, o.h, o.d, i, panneaux)
             }
         }
         let z = r.cote(o.niveau)

@@ -248,9 +248,17 @@ fn atteint_le_bout(l: Vec<(f32, f32)>, long: f32) -> bool {
     false
 }
 
-/// Un rang à garnir : sa place en travers, son étendue libre. Une poutrelle jumelée ne sert que devant la trémie, de `t0` à `t1`.
+/// Ce qui garnit un rang : une poutrelle courante, à sa place ; une autre serrée contre les jumelées qui occupent cette place, et qui
+/// ne sert que devant elles ; une jumelée, qui ne sert que devant la trémie.
+@derive(Copy, Eq)
+enum Garniture { Courante, Serree, Jumelee }
+
+/// Un rang à garnir : sa place en travers, son étendue libre. Pour une jumelée : l'étendue de la trémie, de `t0` à `t1`, le côté de la
+/// trémie où elle se trouve (-1 ou 1), et si c'est elle qui touche la trémie. Pour une serrée : la place de la jumelée voisine.
 @derive(Copy)
-struct Rang { p: f32, a: f32, b: f32, jumelee: bool, t0: f32, t1: f32 }
+struct Rang { p: f32, a: f32, b: f32, sorte: Garniture, t0: f32, t1: f32, cote: f32, bord: bool, contre: f32 }
+
+@inline fn un_rang(p: f32, l: (f32, f32), sorte: Garniture) -> Rang { Rang { p, a: l.0, b: l.1, sorte, t0: 0.0, t1: 0.0, cote: 0.0, bord: false, contre: 0.0 } }
 
 /// Une poutrelle doit tenir dans le contour sur toute sa largeur.
 fn libres(r: Vec<Cote>, f: Plancher, p: f32) -> Vec<(f32, f32)> {
@@ -278,25 +286,23 @@ fn jumelles(r: Vec<Cote>, f: Plancher, trous: Vec<Carre>) -> Vec<Rang> {
                         deja = true
                     }
                 }
-                if !deja { out.push(Rang { p, a: l.0, b: l.1, jumelee: true, t0: s0, t1: s1 }) }
+                if !deja { out.push(Rang { t0: s0, t1: s1, cote: if k % 2 == 0 { -1.0 } else { 1.0 }, bord: k < 2, ..un_rang(p, l, .Jumelee) }) }
             }
         }
     }
     out
 }
 
-/// Place d'une poutrelle courante prévue en `p` : contre les jumelées si elle empiète sur elles du côté du plancher.
-fn ecarter(f: Plancher, paires: Vec<Rang>, trous: Vec<Carre>, p: f32) -> f32 {
+/// Là où la jumelée `q` occupe la place `p` d'une poutrelle courante, l'endroit où serrer celle-ci contre elle : du côté du plancher ou
+/// du côté de la trémie, selon l'axe que `p` dépasse. L'écart avec la voisine reste ainsi d'un entraxe au plus. Rien si la jumelée ne
+/// gêne pas, ou si elle tient lieu de la courante.
+fn serrer(f: Plancher, q: Rang, p: f32) -> Option<f32> {
     let large = 2.0 * f.demi()
-    for t in trous {
-        let (_s0, _s1, p0, p1) = t.tourne(f.sens)
-        for q in paires {
-            if std.f32.abs(q.p - p) > large - 0.02 { continue }
-            if p < q.p && q.p < p0 && p0 - q.p > large { return q.p - large - 0.02 }
-            if p > q.p && q.p > p1 && q.p - p1 > large { return q.p + large + 0.02 }
-        }
-    }
-    p
+    let e = (p - q.p) * q.cote
+    if std.f32.abs(e) > large - 0.02 { return .None }
+    if !q.bord && e > 0.0 { return .Some(q.p + q.cote * large + q.cote * 0.02) }
+    if q.bord && e < 0.0 { return .Some(q.p - q.cote * large - q.cote * 0.02) }
+    .None
 }
 
 /// Tous les rangs, triés d'un bord à l'autre.
@@ -314,8 +320,10 @@ fn rangs(c: Vec<Cote>, f: Plancher, trous: Vec<Carre>) -> Vec<Rang> {
     for q in out { paires.push(q) }
     let k = bas + f.entraxe
     while k < haut - 0.5 {
-        let p = ecarter(f, paires, trous, k)
-        for s in libres(r, f, p) { if s.1 - s.0 >= 12.0 { out.push(Rang { p, a: s.0, b: s.1, jumelee: false, t0: 0.0, t1: 0.0 }) } }
+        for s in libres(r, f, k) { if s.1 - s.0 >= 12.0 { out.push(un_rang(k, s, .Courante)) } }
+        for q in paires {
+            if serrer(f, q, k) is .Some(p) { for s in libres(r, f, p) { if s.1 - s.0 >= 12.0 { out.push(Rang { contre: q.p, ..un_rang(p, s, .Serree) }) } } }
+        }
         k += f.entraxe
     }
     if trous.len() > 0 { out.sort_by { a, b => if a.p < b.p { Ordering.Less } else if a.p > b.p { Ordering.Greater } else if a.a < b.a { Ordering.Less } else if a.a > b.a { Ordering.Greater } else { Ordering.Equal } } }
@@ -354,9 +362,9 @@ fn sur_les_murs(f: Plancher, porteurs: Vec<Cloison>, p: f32) -> Vec<f32> {
     out
 }
 
-/// Coupe une longueur libre plus grande que la portée permise : d'abord sur les murs porteurs, puis sur des appuis à prévoir,
-/// alignés sur ceux du rang précédent autant que possible.
-fn appuyer(g: f32, d: f32, portee: f32, murs: Vec<f32>, avant: Vec<f32>, mut coupes: Vec<f32>, mut neufs: Vec<f32>) {
+/// Coupe une longueur libre plus grande que la portée permise : d'abord sur les murs porteurs, puis sur les `lignes` d'appui que le
+/// plancher a déjà, puis sur des appuis à prévoir, alignés sur ceux du rang précédent autant que possible.
+fn appuyer(g: f32, d: f32, portee: f32, murs: Vec<f32>, lignes: Vec<f32>, avant: Vec<f32>, mut coupes: Vec<f32>, mut neufs: Vec<f32>) {
     coupes.push(g)
     let ici = g
     while d - ici > portee + 0.01 {
@@ -370,6 +378,14 @@ fn appuyer(g: f32, d: f32, portee: f32, murs: Vec<f32>, avant: Vec<f32>, mut cou
         if mur > ici {
             coupes.push(mur)
             ici = mur
+            continue
+        }
+        let ligne: f32 = -1.0e9
+        for x in lignes { if x > ici + 12.0 && x < suivant - 12.0 && x - ici <= portee + 0.01 { ligne = std.f32.max(ligne, x) } }
+        if ligne > ici {
+            coupes.push(ligne)
+            neufs.push(ligne)
+            ici = ligne
             continue
         }
         let l = suivant - ici
@@ -396,49 +412,68 @@ fn appuyer(g: f32, d: f32, portee: f32, murs: Vec<f32>, avant: Vec<f32>, mut cou
     coupes.push(d)
 }
 
+/// Ce qui reste d'une poutrelle hors des jumelées qui empiètent sur sa place.
+fn degager(f: Plancher, q: Portee, doubles: Vec<Portee>) -> Vec<(f32, f32)> {
+    let l: Vec<(f32, f32)> = [(q.a, q.b)]
+    for d in doubles { if std.f32.abs(d.p - q.p) < 2.0 * f.demi() - 0.02 { l = oter(l, d.a, d.b) } }
+    l
+}
+
 /// Dessine la charpente du plancher. `porteurs` : les murs porteurs du niveau du dessous.
 pub fn solivage(c: Vec<Cote>, f: Plancher, trous: Vec<Carre>, porteurs: Vec<Cloison>) -> Solivage {
     let courantes: Vec<Portee> = []
+    // Une poutrelle serrée, et la place de la jumelée qu'elle serre.
+    let serrees: Vec<(Portee, f32)> = []
     let doubles: Vec<Portee> = []
     // Un appui : `a` et `b` disent où il se trouve le long des poutrelles, `p` le rang qu'il porte.
     let appuis: Vec<Portee> = []
     let avant: Vec<f32> = []
     for r in rangs(c, f, trous) {
-        let ici: Vec<f32> = []
         let murs = sur_les_murs(f, porteurs, r.p)
+        // Les appuis du rang entier, comme si la trémie n'y était pas : ce qui reste de part et d'autre s'aligne dessus.
+        let entier: Vec<f32> = []
+        let lignes: Vec<f32> = []
+        appuyer(r.a, r.b, f.portee, murs, [], avant, mut entier, mut lignes)
         for l in percer(f, r, trous) {
-            let coupes: Vec<f32> = []
-            let neufs: Vec<f32> = []
-            appuyer(l.0, l.1, f.portee, murs, avant, mut coupes, mut neufs)
+            let coupes = entier.clone()
+            let neufs = lignes.clone()
+            if l.0 != r.a || l.1 != r.b {
+                coupes.clear()
+                neufs.clear()
+                appuyer(l.0, l.1, f.portee, murs, lignes, avant, mut coupes, mut neufs)
+            }
             for k in 1..coupes.len() {
                 let q = Portee { p: r.p, a: coupes[k - 1], b: coupes[k] }
-                if !r.jumelee { courantes.push(q) } else if std.f32.min(q.b, r.t1) - std.f32.max(q.a, r.t0) > 1.0 { doubles.push(q) }
-            }
-            for x in neufs {
-                // Une poutrelle jumelée ne demande un appui que là où elle s'arrête.
-                let utile = !r.jumelee
-                for q in doubles { if q.p == r.p && (q.a == x || q.b == x) { utile = true } }
-                if utile {
-                    ici.push(x)
-                    appuis.push(Portee { p: r.p, a: x, b: x })
+                match r.sorte {
+                    .Courante => { courantes.push(q) }
+                    .Serree => { serrees.push((q, r.contre)) }
+                    .Jumelee => { if std.f32.min(q.b, r.t1) - std.f32.max(q.a, r.t0) > 1.0 { doubles.push(q) } }
                 }
             }
+            for x in neufs {
+                // Une poutrelle jumelée ne demande un appui que là où elle s'arrête ; celle qui la serre a le même.
+                let utile = r.sorte == .Courante
+                if r.sorte == .Jumelee { for q in doubles { if q.p == r.p && (q.a == x || q.b == x) { utile = true } } }
+                if utile { appuis.push(Portee { p: r.p, a: x, b: x }) }
+            }
         }
-        if ici.len() > 0 { avant = ici }
+        if lignes.len() > 0 { avant = lignes }
     }
-    // Une jumelée tient lieu de la poutrelle courante qui occuperait sa place.
+    // Une jumelée tient lieu de la poutrelle courante dont elle occupe la place, mais seulement d'un appui à l'autre : au-delà, la
+    // courante reprend. L'écart entre deux poutrelles ne dépasse donc jamais l'entraxe (CNB 2020, 9.23.15.5.).
     let out: Vec<Portee> = []
-    let large = 2.0 * f.demi()
-    for c0 in courantes {
-        let q = c0
-        let libre = true
-        for d in doubles {
-            if std.f32.abs(d.p - q.p) >= large - 0.02 { continue }
-            let commun = std.f32.min(q.b, d.b) - std.f32.max(q.a, d.a)
-            // Bout à bout sur un même appui, on la raccourcit d'autant.
-            if commun > 2.5 { libre = false } else if commun > 0.0 { if q.a < d.a { q.b = d.a } else { q.a = d.b } }
+    for q in courantes { for l in degager(f, q, doubles) { if l.1 - l.0 >= 6.0 { out.push(Portee { p: q.p, a: l.0, b: l.1 }) } } }
+    // Une poutrelle serrée contre une jumelée ne sert que devant elle, là où rien d'autre ne prend la place.
+    let prises = doubles.clone()
+    for (q, contre) in serrees {
+        for l in degager(f, q, prises) {
+            for d in doubles {
+                let (a, b) = (std.f32.max(l.0, d.a), std.f32.min(l.1, d.b))
+                if std.f32.abs(d.p - contre) > 0.01 || b - a < RESTE { continue }
+                out.push(Portee { p: q.p, a, b })
+                prises.push(Portee { p: q.p, a, b })
+            }
         }
-        if libre && q.b - q.a >= 6.0 { out.push(q) }
     }
     for d in doubles { out.push(d) }
     if doubles.len() > 0 { out.sort_by { a, b => if a.p < b.p { Ordering.Less } else if a.p > b.p { Ordering.Greater } else if a.a < b.a { Ordering.Less } else if a.a > b.a { Ordering.Greater } else { Ordering.Equal } } }

@@ -2,7 +2,7 @@
 namespace charpente
 
 @export("c_version")
-pub fn version() -> u32 { 6 }
+pub fn version() -> u32 { 7 }
 
 /// Taille en octets d'une pièce, d'un prisme, d'un nœud, d'une vue et d'une arête.
 @export("c_tailles")
@@ -118,12 +118,13 @@ fn lire_escaliers(l: [f32]) -> Vec<Escalier> {
 /// Options : longueur des poteaux du rez-de-chaussée, entraxe, pente ; plancher du rez-de-chaussée, profondeur, entraxe et portée des poutrelles ;
 /// débords aux égouts et aux pignons ; plancher des étages, nombre de niveaux, sens des poutrelles de chacun ;
 /// sous-sol, hauteur et épaisseur du béton, partie hors du sol ; longueur des poteaux du deuxième, puis du troisième niveau ;
-/// enfin, si le tableau compte 28 nombres : côtés du contour propre à chaque niveau, pente des toits bas, côtés du contour du toit principal.
+/// enfin, si le tableau compte 28 nombres : côtés du contour propre à chaque niveau, pente des toits bas, côtés du contour du toit principal,
+/// recul des fermes maîtresses de croupe.
 fn lire_reglages(o: [f32]) -> Reglages {
     let plus = o.len() >= 28
     Reglages {
         nombres: if plus { [o[20].to_u32(), o[21].to_u32(), o[22].to_u32(), o[23].to_u32()] } else { [0, 0, 0, 0] },
-        pente_basse: if plus { o[24] } else { 0.0 }, nombre_toit: if plus { o[25].to_u32() } else { 0 },
+        pente_basse: if plus { o[24] } else { 0.0 }, nombre_toit: if plus { o[25].to_u32() } else { 0 }, recul: if plus { o[26] } else { 0.0 },
         plan: Plan { poteau: o[0], entraxe: o[1], pente: o[2], egout: o[7], rive: o[8] },
         f: Plancher { sorte: o[3].to_u32(), prof: o[4], entraxe: o[5], sens: o[11].to_u32(), portee: o[6] },
         etages: o[9].to_u32(), niveaux: o[10].to_u32(), sens: [o[11].to_u32(), o[12].to_u32(), o[13].to_u32()],
@@ -304,18 +305,28 @@ pub fn c_toits(contour: [f32], pignons: [u32], options: [f32], mut sortie: [f32]
     n
 }
 
-/// Les fermes à commander. Sept nombres chacune : portée en pouces, 1 pour une ferme de pignon, numéro du toit, puis ses deux bouts
-/// (x0, y0, x1, y1), à la face extérieure de ses appuis.
+/// Toutes les fermes de la maison, toit par toit : vingt nombres chacune, décrits dans MOTEUR.md. Rend leur nombre, même s'il dépasse la place.
+@export("c_disposition")
+pub fn c_disposition(contour: [f32], pignons: [u32], options: [f32], mut sortie: [f32]) -> u32 {
+    let r = lire_reglages(options)
+    let l = nomenclature(couverts(lire_niveaux(contour, pignons, r), r))
+    for i in 0..std.num.min(l.len(), sortie.len() / 20) { for j in 0..20u64 { sortie[i * 20 + j] = l[i][j] } }
+    l.len().to_u32()
+}
+
+/// Les fermes ordinaires, de pignon et régulières. Sept nombres chacune : portée en pouces, 1 pour une ferme de pignon, numéro du toit, puis
+/// ses deux bouts (x0, y0, x1, y1), à la face extérieure de ses appuis.
 @export("c_fermes")
 pub fn c_fermes(contour: [f32], pignons: [u32], options: [f32], mut sortie: [f32]) -> u32 {
     let r = lire_reglages(options)
     let toits = couverts(lire_niveaux(contour, pignons, r), r)
     let n: u64 = 0
     for i in 0..toits.len() {
-        for f in trouver_fermes(toits[i].c, toits[i].h) {
+        for f in toits[i].fermes() {
             if (n + 1) * 7 > sortie.len() { break }
-            let (a, b) = f.bouts(toits[i].c)
-            let v: [f32; 7] = [f.portee, if f.pignon { 1.0 } else { 0.0 }, i.to_f32(), a.0, a.1, b.0, b.1]
+            if !(f.role is .Reguliere | .Pignon) { continue }
+            let (a, b) = (f.point(0.0, 0.0), f.point(f.portee, 0.0))
+            let v: [f32; 7] = [f.portee, if f.role == .Pignon { 1.0 } else { 0.0 }, i.to_f32(), a.0, a.1, b.0, b.1]
             for j in 0..7u64 { sortie[n * 7 + j] = v[j] }
             n += 1
         }

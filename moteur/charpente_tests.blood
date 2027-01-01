@@ -119,7 +119,9 @@ test "chaque ouverture a la hauteur demandée, rien ne la traverse, et les panne
     let m = mur(cotes(contour, rien), 0)
     let (g, d) = m.utile()
     let large = 18.0 + 6.0 * t.pick(36).to_f32()
-    let a = g + (d - g - large) * t.pick(9).to_f32() / 8.0
+    // Trois poteaux par côté demandent plus de place au bout du mur que deux.
+    let plus = m.jambage(Baie { mur: 0, a: 0.0, b: large, bas: 0.0 }) - 2.0 * EP
+    let a = g + plus + (d - g - 2.0 * plus - large) * t.pick(9).to_f32() / 8.0
     let bas = if t.bool() { 0.0f32 } else { 12.0 + t.pick(36).to_f32() }
     let haut = if t.pick(4) == 0 { 0.0f32 } else { bas + 18.0 + t.pick(80).to_f32() * 0.875 }
     let trous = baies_du_mur([Baie { mur: 0, a, b: a + large, bas, haut }], m)
@@ -129,7 +131,7 @@ test "chaque ouverture a la hauteur demandée, rien ne la traverse, et les panne
     assert haut == 0.0 || tete == haut || tete == plan.haut_poteaux() - L10
     let ps: Vec<Piece> = []
     let seul: Vec<Jonction> = []
-    lever_mur(mut ps, plan, m, trous, seul, true, [0, 1, 2])
+    lever_mur(mut ps, plan, m, trous, seul, [0, 1, 2])
     // Sous un plancher de bois, les feuilles descendent jusqu'au béton.
     let pied = if t.bool() { 0.0f32 } else { -14.09375f32 }
     let _ = revetir(mut ps, plan, m, trous, pied, plan.haut_murs(), 0)
@@ -142,7 +144,7 @@ test "chaque ouverture a la hauteur demandée, rien ne la traverse, et les panne
         assert q.s1 < a + 0.01 || q.s0 > a + large - 0.01 || q.z1 < bas + 0.01 || q.z0 > tete - 0.01
         if q.genre is .Linteau | .Chevetre {
             linteaux += 1
-            assert std.f32.abs(q.z0 - tete) < 0.01 && std.f32.abs(q.longueur - large - 2.0 * EP) < 0.01
+            assert std.f32.abs(q.z0 - tete) < 0.01 && std.f32.abs(q.longueur - large - 2.0 * m.appui(trous[0])) < 0.01
             assert (q.genre == .Chevetre) == (large > LARGE_LINTEAU)
         }
         if q.genre == .PanneauMur { couvert += q.surface }
@@ -160,6 +162,67 @@ test "chaque ouverture a la hauteur demandée, rien ne la traverse, et les panne
     let plein = long * (plan.haut_murs() - pied) - large * (tete - bas)
     t.show("panneaux", "${couvert} pour ${plein}")
     assert couvert <= plein + 1.0 && couvert > plein - 0.25 * (plan.haut_murs() - pied) * (long / 48.0 + 4.0)
+}
+
+test "CNB 9.23.10.6. : au-delà de 3 m, deux huisseries par côté portent le linteau d'un mur porteur, et un poteau les borde" (seed: u64, mut t: std.Tape) {
+    let plan = plan_au_hasard(mut t)
+    let porteur = t.pick(3) > 0
+    let m = mur_de(Cloison { x0: 0.0, y0: 0.0, x1: 456.0 + 24.0 * t.pick(6).to_f32(), y1: 0.0, prof: if t.bool() { L4 } else { L6 }, porteur }, 0)
+    let (g, d) = m.utile()
+    let largeurs: [f32; 6] = [36.0, 96.0, 118.0, 118.25, 144.0, 192.0]
+    let (l1, l2) = (largeurs[t.pick(6)], largeurs[t.pick(6)])
+    let n1: u32 = if porteur && l1 > 118.11 { 2 } else { 1 }
+    let n2: u32 = if porteur && l2 > 118.11 { 2 } else { 1 }
+    // Au plus près du bout du mur et l'une de l'autre, ou avec un peu de jeu.
+    let (j1, j2) = ((n1 + 1).to_f32() * EP, (n2 + 1).to_f32() * EP)
+    let a1 = g - 2.0 * EP + j1 + 2.5 * t.pick(4).to_f32()
+    let a2 = a1 + l1 + j1 + j2 + 2.5 * t.pick(4).to_f32()
+    let trous = baies_du_mur([Baie { mur: 0, a: a1, b: a1 + l1, bas: 0.0 }, Baie { mur: 0, a: a2, b: a2 + l2, bas: 0.0 }], m)
+    assert trous.len() == 2 && a2 + l2 <= d
+    // Un peu plus près, les poteaux n'auraient plus leur place.
+    assert baies_du_mur([Baie { mur: 0, a: a1, b: a1 + l1, bas: 0.0 }, Baie { mur: 0, a: a1 + l1 + j1 + j2 - 0.1, b: a2 + l2, bas: 0.0 }], m).len() == 1
+    assert baies_du_mur([Baie { mur: 0, a: g - 2.0 * EP + j1 - 0.1, b: g - 2.0 * EP + j1 - 0.1 + l1, bas: 0.0 }], m).len() == 0
+    let ps: Vec<Piece> = []
+    let seul: Vec<Jonction> = []
+    lever_mur(mut ps, plan, m, trous, seul, [0, 1, 2])
+    let (huisseries, linteaux): (u32, u32) = (0, 0)
+    for q in ps {
+        if q.genre == .Huisserie { huisseries += 1 }
+        if !(q.genre is .Linteau | .Chevetre) { continue }
+        linteaux += 1
+        // Le linteau couvre les huisseries, et rien d'autre : 76 mm d'appui au-delà de 3 m.
+        let (b, n) = if q.s0 < a2 - 10.0 { (trous[0], n1) } else { (trous[1], n2) }
+        t.show("linteau", "${q.s0}..${q.s1} pour ${b.a}..${b.b}, ${n} huisseries")
+        assert std.f32.abs(q.s0 - (b.a - n.to_f32() * EP)) < 0.01 && std.f32.abs(q.s1 - (b.b + n.to_f32() * EP)) < 0.01
+    }
+    assert huisseries == 2 * (n1 + n2) && linteaux >= 2
+    for i in 0..2u64 {
+        let b = trous[i]
+        let n = if i == 0 { n1 } else { n2 }
+        let tete = plan.tete(b, porteur)
+        // De l'ouverture vers le mur : les huisseries, jusqu'au linteau, puis un poteau de pleine hauteur.
+        for k in 0..(n + 1) {
+            let e = k.to_f32() * EP
+            let (gauche, droite) = (false, false)
+            for q in ps {
+                if q.genre != (if k == n { Genre.Poteau } else { Genre.Huisserie }) || std.f32.abs(q.z0 - EP) > 0.01 || std.f32.abs(q.z1 - (if k == n { plan.haut_poteaux() } else { tete })) > 0.01 { continue }
+                if std.f32.abs(q.s1 - (b.a - e)) < 0.01 && std.f32.abs(q.s0 - (b.a - e - EP)) < 0.01 { gauche = true }
+                if std.f32.abs(q.s0 - (b.b + e)) < 0.01 && std.f32.abs(q.s1 - (b.b + e + EP)) < 0.01 { droite = true }
+            }
+            t.show("poteau", "ouverture ${i}, rang ${k} de ${n}")
+            assert gauche && droite
+        }
+    }
+    for i in 0..ps.len() {
+        for j in (i + 1)..ps.len() {
+            let (q, o) = (ps[i], ps[j])
+            let x = std.f32.min(q.haut.x, o.haut.x) - std.f32.max(q.bas.x, o.bas.x)
+            let y = std.f32.min(q.haut.y, o.haut.y) - std.f32.max(q.bas.y, o.bas.y)
+            let z = std.f32.min(q.haut.z, o.haut.z) - std.f32.max(q.bas.z, o.bas.z)
+            t.show("pièces", "${q.genre} ${q.s0}..${q.s1} et ${o.genre} ${o.s0}..${o.s1}")
+            assert x < 0.02 || y < 0.02 || z < 0.02
+        }
+    }
 }
 
 test "l'écart entre deux poteaux ne dépasse jamais l'entraxe" (seed: u64, mut t: std.Tape) {
@@ -573,6 +636,41 @@ test "autour d'une trémie, aucune poutrelle ne traverse, aucune ne se chevauche
     t.show("sous-plancher", pose / 144.0)
     t.show("attendu", attendu / 144.0)
     assert pose <= attendu * 1.001 && pose > attendu * 0.98
+}
+
+test "CNB 9.23.15.5. : jamais plus d'un entraxe, d'axe en axe, entre deux poutrelles voisines, même au bord d'une trémie" (seed: u64, mut t: std.Tape) {
+    let entraxes: [f32; 4] = [12.0, 16.0, 19.2, 24.0]
+    let f = Plancher { sorte: 1 + t.pick(2).to_u32(), prof: 11.875, entraxe: entraxes[t.pick(4)], sens: t.pick(2).to_u32(), portee: 120.0 + 24.0 * t.pick(8).to_f32() }
+    let (long, large) = (24.0 * (15 + t.pick(8)).to_f32(), 24.0 * (12 + t.pick(8)).to_f32())
+    let contour: Vec<f32> = if f.sens == 0 { [0.0, 0.0, long, 0.0, long, large, 0.0, large] } else { [0.0, 0.0, large, 0.0, large, long, 0.0, long] }
+    let c = cotes(contour, pignons_de(contour))
+    // Un bord de la trémie passe près d'un rang : c'est là que les jumelées prennent la place des poutrelles courantes.
+    let (s0, l) = (6.0 + (long - 160.0) * t.pick(60).to_f32() / 60.0, 36.0 + t.pick(100).to_f32())
+    let (p0, e) = (f.entraxe * (2 + t.pick(4)).to_f32() + 0.25 * (t.pick(31).to_f32() - 15.0), 34.0 + 0.5 * t.pick(40).to_f32())
+    let trous: Vec<Carre> = [carre_tourne(f.sens, s0, s0 + l, p0, p0 + e)]
+    let murs: Vec<Cloison> = []
+    let s = solivage(c, f, trous, murs)
+    t.show("plancher", "aux ${f.entraxe}, portée ${f.portee}, trémie de ${s0} à ${s0 + l}, en travers de ${p0} à ${p0 + e}")
+    // Un écart de moins d'un pied de long, entre deux appuis ou près d'un chevêtre, ne compte pas.
+    let suite: u32 = 0
+    let x = 2.0f32
+    while x < long - 2.0 {
+        let devant = x > s0 - 3.6 && x < s0 + l + 3.6
+        let trop = false
+        let avant = 0.0f32
+        for q in s.poutrelles {
+            if x < q.a - 0.1 || x > q.b + 0.1 { continue }
+            if q.p - avant > f.entraxe + 0.01 && !(devant && avant < p0 + e && q.p > p0) {
+                trop = true
+                t.show("écart", "en ${x} : de ${avant} à ${q.p}")
+            }
+            avant = q.p
+        }
+        if large - avant > f.entraxe + 0.01 { trop = true }
+        suite = if trop { suite + 1 } else { 0 }
+        assert suite < 4
+        x += 4.0
+    }
 }
 
 test "les étages s'empilent : chaque niveau repose sur le précédent, et le total des niveaux fait la maison" (seed: u64, mut t: std.Tape) {

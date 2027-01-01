@@ -417,6 +417,8 @@ pub struct Couvert {
     pub c: Vec<Cote>
     pub h: Toiture
     pub t: Toit
+    /// Ses fermes, quand croupes et noues en sont faites aussi. Vide pour un toit dont la partie irrégulière est en chevrons.
+    pub d: Vec<Assemblage>
 }
 
 /// Le contour à couvrir, avant d'en faire un toit. `reculs` : de combien s'écarter de chaque mur contre lequel le toit bute.
@@ -454,8 +456,20 @@ pub fn ebauches(niv: Vec<Niveau>, r: Reglages) -> Vec<Ebauche> {
 /// Tous les toits de la maison, les bas d'abord.
 pub fn couverts(niv: Vec<Niveau>, r: Reglages) -> Vec<Couvert> {
     let out: Vec<Couvert> = []
-    for e in ebauches(niv, r) { out.push(couvrir_ebauche(e, niv[e.source.to_u64()].drapeaux)) }
+    for e in ebauches(niv, r) { out.push(mettre_en_fermes(couvrir_ebauche(e, niv[e.source.to_u64()].drapeaux), r.recul)) }
     out
+}
+
+/// Là où le toit s'y prête, des fermes remplacent les chevrons, les arêtiers et les noues ; sa charpente se pose alors à même la sablière.
+fn mettre_en_fermes(move o: Couvert, recul: f32) -> Couvert {
+    if !o.t.mixte || recul < 0.0 { return o }
+    let t = Toit { mixte: false, base: o.t.zt + L4 * o.t.biais, ..o.t }
+    let d = disposer(o.c, o.h, t, recul)
+    if d.len() > 0 {
+        o.t = t
+        o.d = d
+    }
+    o
 }
 
 /// Le coin où deux droites se croisent, chacune écartée de son côté vers l'intérieur.
@@ -534,7 +548,7 @@ fn dresser(e: Ebauche, demande: Vec<bool>) -> Couvert {
     regler_pignons(mut nu)
     let h = toiture(nu)
     let t = toit(e.p, nu)
-    Couvert { niveau: e.niveau, p: e.p, brut: nu.clone(), c: nu, h, t }
+    Couvert { niveau: e.niveau, p: e.p, brut: nu.clone(), c: nu, h, t, d: [] }
 }
 
 /// Un toit qui bute contre au moins un mur : ce qui monte au grand air, les décrochés, puis les lignes et les hauteurs.
@@ -606,7 +620,7 @@ fn adosser_toit(e: Ebauche, demande: Vec<bool>) -> Couvert {
     }
     let h = toiture(c)
     let t = toit(e.p, c)
-    Couvert { niveau: e.niveau, p: e.p, brut, c, h, t }
+    Couvert { niveau: e.niveau, p: e.p, brut, c, h, t, d: [] }
 }
 
 /// Déplacement du bord d'un versant le long de son égout, pour un pouce d'avancée, là où il suit un mur : négatif si le mur s'écarte.
