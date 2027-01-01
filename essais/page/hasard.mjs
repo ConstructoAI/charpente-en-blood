@@ -65,7 +65,7 @@ const attendre = async (id, motif) => {
 };
 const textes = b => [...b.toString("latin1").matchAll(/<([0-9a-f]+)> Tj/g)].map(m => Buffer.from(m[1], "hex").toString("latin1")).join("\n");
 let faux = 0;
-const bilan = { fautes: 0, pages: 0, coupes: 0 };
+const bilan = { fautes: 0, pages: 0, coupes: 0, points: 0 };
 for (let g = de; g < de + combien; g++) {
   const q = plan(g), dits = [];
   erreurs.length = 0;
@@ -78,6 +78,8 @@ for (let g = de; g < de + combien; g++) {
     for (const o of ["plan", "formules", "article"]) { if (await p.isVisible(`#q-liste [data-x="${o}"]`)) { await p.click(`#q-liste [data-x="${o}"]`); await p.waitForTimeout(60); const t = await p.evaluate(() => document.body.innerText); if (SALE.test(t)) { const i = t.search(SALE); dits.push(`à l’écran (${o}) : ` + t.slice(Math.max(0, i - 90), i + 30).replace(/\s+/g, " ")) } } }
 const faute = await p.evaluate(() => document.querySelector('#s-quantites').hidden && document.querySelector('#stat').textContent.trim());
     if (faute) { bilan.fautes++; if (process.env.FAUTES) console.log(`graine ${g} : ${faute}`); if (!/réduisez|ne ferme|croisent|touchent/.test(faute)) dits.push("ni quantités ni raison : " + faute); throw 0 }
+    // Chaque point de conformité dit son article, ou que les tableaux du Code s'arrêtent avant lui.
+    const P = await p.$$eval("#code li", L => L.map(l => [l.querySelector("small")?.textContent || "", l.textContent])); bilan.points += P.length; for (const [a, t] of P) if (!/\d\.\d|tableau/.test(a)) dits.push("point sans article : " + t.slice(0, 120)); if (!P.length) dits.push("aucun point de conformité");
     const pdf = await attendre("#f-pdf", "pdf");
     if (!pdf?.t) dits.push("pas de PDF"); else {
       const brut = pdf.t.toString("latin1"), t = textes(pdf.t); bilan.pages += brut.split("/Type /Page /Parent").length - 1; if (t.includes(Buffer.from("Coupe du b\u00e2timent", "latin1").toString("latin1"))) bilan.coupes++;
@@ -92,6 +94,6 @@ const faute = await p.evaluate(() => document.querySelector('#s-quantites').hidd
   for (const e of new Set(erreurs)) dits.push("erreur : " + e);
   if (dits.length) { faux++; console.log(`ERREUR graine ${g} : ` + dits.join("\n    ")) }
 }
-console.log(`${combien} maisons, ${faux} à voir, ${bilan.fautes} qui ne ferment pas et le disent ; ${bilan.pages} pages, ${bilan.coupes} coupes`);
+console.log(`${combien} maisons, ${faux} à voir, ${bilan.fautes} qui ne ferment pas et le disent ; ${bilan.points} points de conformité, ${bilan.pages} pages, ${bilan.coupes} coupes`);
 await fin();
 process.exit(faux ? 1 : 0);
