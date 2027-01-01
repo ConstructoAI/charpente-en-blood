@@ -258,6 +258,15 @@ function sections(d,p,N){
 // Posées debout, des feuilles de la longueur courante s'arrêtent à un pouce du haut du mur : mieux vaut le savoir avant de commander.
 function noteFeuilles(m){if(m.profil)return'';const h=Math.max(...m.pieces.map(q=>q[4])),n=Math.floor(h/12+.001);return h-n*12>.06&&h-n*12<4?`Posées debout, des feuilles de 4 × ${n} ne couvrent pas ce mur de ${D.pouces(h)} : prévoyez des feuilles plus longues ou une rangée de plus. La commande compte la rangée de plus, en 4 × 8.`:''}
 
+// Les hauteurs à tracer sur les poteaux. Une même hauteur se dit une fois ; quand il y en a plusieurs, la largeur des ouvertures les départage, ou leur
+// place si deux pareilles n'ont pas la même hauteur.
+function hauteursDe(m){
+  const O=m.beton?[]:m.ouvertures.filter(o=>o.tete>0),F=O.filter(o=>o.bas>.01);if(!O.length)return'';
+  const dire=(c,L)=>{const G=new Map();for(const o of L){const v=Math.round(o[c]*16)/16;G.set(v,[...G.get(v)||[],o])}
+    const large=l=>[...new Set(l.map(o=>D.pouces(o.l).replace(/ po$/,'')))],tous=[...G.values()].flatMap(large),net=new Set(tous).size===tous.length;
+    return[...G].sort((a,b)=>b[1].length-a[1].length).map(([v,l])=>`à ${D.pouces(v)}`+(G.size<2?'':` (${l.length>1?'celles':'celle'} ${net?`de ${large(l).join(', ')} po de large`:`qui commence${l.length>1?'nt':''} à ${l.map(o=>D.pieds(Math.round(o.a*16)/16)).join(', ')}`})`)).join(', ')};
+  return`Hauteurs, du plancher brut : dessous ${O.length>1?'des linteaux':'du linteau'} ${dire('tete',O)}${F.length?` ; dessus ${F.length>1?'des appuis':'de l’appui'} ${dire('bas',F)}`:''}.`}
+
 function mur(d,p,m,note){
   let y=entete(d,p,m.titre,m.cote);const B=bandes(m),pieds=debout(m),lisses=m.pieces.filter(q=>q[0]===1),org=lisses.length?Math.min(...lisses.map(q=>q[1])):0,suite=()=>{y=entete(d,p,m.titre+' (suite)',m.cote)};
   // Traçage de la lisse : bord gauche de chaque poteau, mesuré du bout gauche de la lisse, là où s'accroche le ruban.
@@ -270,7 +279,7 @@ function mur(d,p,m,note){
   else{const E=elevation(p,m,y,225);y=E.y;tracer(E.X,pieds);y+=50;hors_tout(p,m,E.X,y);y+=20}
   p.texte(M,y,m.vue+'. Traçage : bord gauche de chaque pièce ; en gras, les pièces d’ouverture.',{t:8.5,c:GRIS});y+=11;
   p.texte(M,y,'Mesures prises du bout gauche de la lisse'+(Math.abs(org)<.02?'.':org>0?`, à ${D.pouces(org)} du coin.`:`, ${D.pouces(-org)} avant le coin.`)+(B?' Au raccord, le poteau orange est le même sur les deux bandes.':''),{t:8.5,c:GRIS});
-  for(const t of[m.reperes,note])if(t)for(const l of couper(t,W,10)){y+=14;p.texte(M,y,l,{t:10})}
+  for(const t of[hauteursDe(m),m.reperes,note])if(t)for(const l of couper(t,W,10)){y+=14;p.texte(M,y,l,{t:10})}
   // La liste de coupe passe sur deux colonnes quand elle serait trop serrée, puis sur une autre feuille.
   const n=Math.max(1,m.coupe.length),tient=c=>(690-y)/Math.ceil(n/c)>=13;let c=tient(1)?1:2;if(!tient(c)){suite();y-=10;c=tient(1)?1:2}
   y+=26;p.texte(M,y,'Liste de coupe',{t:14,g:true});y+=8;
@@ -404,15 +413,16 @@ function couper(t,w,s,g=false){const L=[];let l='';for(const m of t.split(' ')){
 // Coupe un texte au mot, pour qu'il tienne dans `w` points.
 function tenir(t,w,s,g=false){if(Pdf.largeur(t,s,g)<=w)return t;const m=t.split(' ');while(m.length&&Pdf.largeur(m.join(' ')+' …',s,g)>w)m.pop();return m.length?m.join(' ')+' …':''}
 
+// À droite, une case à cocher quand la livraison arrive.
 function commande(d,p){
-  const nom='Commande'+(d.parArticle?' par article':'')+(d.partie?', '+d.partie:'');let y=entete(d,p,nom,d.sousCommande);const suite=()=>{y=entete(d,p,nom+' (suite)',d.sousCommande)};
+  const TOTAL=L-M-34,NET=TOTAL-82,nom='Commande'+(d.parArticle?' par article':'')+(d.partie?', '+d.partie:'');let y=entete(d,p,nom,d.sousCommande);const suite=()=>{y=entete(d,p,nom+' (suite)',d.sousCommande)};
   p.texte(M,y+2,d.perte,{t:10,c:GRIS});y+=18;for(const t of d.alertes){p.texte(M,y,t,{t:10.5,g:true,c:ROUGE});y+=14}
   if(d.questions.length){p.texte(M,y,'Questions ouvertes',{t:11,g:true,c:ROUGE});y+=14;for(const q of d.questions){p.texte(M,y,q,{t:9.5});y+=12}y+=4}
-  for(const g of d.commande){const tete=t=>{y+=14;p.texte(M,y,t,{t:13,g:true}).texte(L-M-90,y,d.colonnes[0],{t:9,c:GRIS,a:'d'}).texte(L-M,y,d.colonnes[1],{t:9,c:GRIS,a:'d'});y+=6};if(y>670)suite();tete(g.titre);
+  for(const g of d.commande){const tete=t=>{y+=14;p.texte(M,y,t,{t:13,g:true}).texte(NET,y,d.colonnes[0],{t:9,c:GRIS,a:'d'}).texte(TOTAL,y,d.colonnes[1],{t:9,c:GRIS,a:'d'}).texte(L-M,y,'Reçu',{t:9,c:GRIS,a:'d'});y+=6};if(y>670)suite();tete(g.titre);
     for(const l of g.lignes){
      // Une note trop longue pour la place qui reste à droite du nom passe dessous, entière.
-     const x=M+Pdf.largeur(l.nom,10.5)+6,note={t:8.5,c:l.doute?ROUGE:GRIS},tient=!l.note||Pdf.largeur(l.note,8.5)<=L-M-90-Pdf.largeur(l.net,10.5)-8-x,dessous=tient?[]:couper(l.note,L-2*M-100,8.5);
-     if(y+dessous.length*10.5>732){suite();tete(g.titre+' (suite)')}p.trait(M,y,L-M,y,{e:.4,c:'#b4cbe2'}).texte(M,y+13,l.nom,{t:10.5});if(l.note&&tient)p.texte(x,y+13,l.note,note);dessous.forEach((t,i)=>p.texte(M,y+23.5+i*10.5,t,note));p.texte(L-M-90,y+13,l.net,{t:10.5,a:'d',c:GRIS}).texte(L-M,y+13,l.total,{t:l.t==null?10:11.5,g:true,a:'d',c:l.t==null?ROUGE:'#000000'});y+=18+dessous.length*10.5}
+     const x=M+Pdf.largeur(l.nom,10.5)+6,note={t:8.5,c:l.doute?ROUGE:GRIS},tient=!l.note||Pdf.largeur(l.note,8.5)<=NET-Pdf.largeur(l.net,10.5)-8-x,dessous=tient?[]:couper(l.note,NET-M-20,8.5);
+     if(y+dessous.length*10.5>732){suite();tete(g.titre+' (suite)')}p.trait(M,y,L-M,y,{e:.4,c:'#b4cbe2'}).texte(M,y+13,l.nom,{t:10.5});if(l.note&&tient)p.texte(x,y+13,l.note,note);dessous.forEach((t,i)=>p.texte(M,y+23.5+i*10.5,t,note));p.texte(NET,y+13,l.net,{t:10.5,a:'d',c:GRIS}).texte(TOTAL,y+13,l.total,{t:l.t==null?10:11.5,g:true,a:'d',c:l.t==null?ROUGE:'#000000'}).rect(L-M-11,y+3.5,10.5,10.5,{e:.7});y+=18+dessous.length*10.5}
     p.trait(M,y,L-M,y,{e:.4,c:'#b4cbe2'});y+=6}
 }
 
@@ -471,7 +481,14 @@ function finir(d,p){p.pages.forEach((o,i)=>{p.o=o;p.trait(M,758,L-M,758,{e:.4,c:
 
 const api={
   chantier(d){const p=new Pdf(d.nom),bas=d.images?couverture(d,p):0;let dit=false;d.niveaux.forEach((N,i)=>{plan(d,p,N,!i);if(N.implantation)implantation(d,p,N);if(N.plancher)plancher(d,p,N);if(N.escalier)escalier(d,p,N.escalier);for(const T of N.montage||[]){montage(d,p,N,T);if(T.modeles.length)modelesFermes(d,p,T)}const B=N.murs.filter(m=>m.beton);if(B.length)beton(d,p,N,B);if(N.sections)sections(d,p,N);for(const m of N.murs)if(!m.beton){const note=m.revetu&&!dit?noteFeuilles(m):'';mur(d,p,m,note);dit||=!!note}});if(d.coupe)Coupe.dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,BLEU,ECHELLES,Pdf,D});if(d.charges)charges(d,p);if(d.code?.liste.length)selonLeCode(d,p);if(d.pieces?.length)parPiece(d,p);commande(d,p);if(bas)sommaire(d,p,bas);return finir(d,p)},
-  commande(d){const p=new Pdf('Commande, '+d.nom);commande(d,p);return finir(d,p)}
+  commande(d){const p=new Pdf('Commande, '+d.nom);commande(d,p);return finir(d,p)},
+  // Des étiquettes à coller sur les sections de murs : dix par feuille, de 2 × 4 po chacune. Le nom se lit du sol quand la section est levée.
+  etiquettes(d){const p=new Pdf('Étiquettes, '+d.nom),E=d.entreprise||{},I=d.infos||{},projet=[d.nom,I.client,I.no&&'projet '+I.no].filter(Boolean).join(', ');
+    d.niveaux.flatMap(N=>(N.sections?.liste||[]).map((s,i,l)=>({...s,rang:`${i+1} de ${l.length}`,niveau:N.titre||''}))).forEach((s,i)=>{const k=i%10;if(!k)p.page();const x=11.25+(k%2)*301.5,y=36+(k>>1)*144,t=[60,50,42].find(t=>Pdf.largeur(s.nom,t,true)<=112)||34,a=x+138,w=x+276-a;
+      p.rect(x,y,288,144,{c:'#c9d3df',e:.3}).texte(x+14,y+66,s.nom,{t,g:true,c:MARINE}).texte(a,y+30,tenir(s.long,w,15,true),{t:15,g:true}).texte(a,y+46,'sur '+s.haut,{t:11}).texte(a,y+66,'environ '+s.poids,{t:13,g:true});
+      p.trait(x+14,y+84,x+274,y+84,{e:.8,c:ORANGE});if(s.niveau)p.texte(x+14,y+99,s.niveau[0].toUpperCase()+s.niveau.slice(1),{t:10.5,g:true});p.texte(x+274,y+99,s.rang,{t:10.5,a:'d',c:GRIS}).texte(x+14,y+114,tenir(projet,260,9.5),{t:9.5}).texte(x+14,y+128,tenir([E.nom,I.adresse].filter(Boolean).join(', ')||'Constructo AI',228,9.5),{t:9.5,c:GRIS});
+      // La flèche montre le haut du mur.
+      p.poly([[[x+262,y+108],[x+268,y+117],[x+256,y+117]]],{f:MARINE,c:null}).texte(x+274,y+128,'Haut',{t:9,g:true,a:'d',c:MARINE})});return finir(d,p)}
 };
 if(typeof module!=='undefined')module.exports=api;else racine.Fiches=api;
 })(typeof window!=='undefined'?window:globalThis);
