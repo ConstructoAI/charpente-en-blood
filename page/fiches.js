@@ -210,7 +210,7 @@ function chaineDe(m,e,B){
   const S=T.slice(1).map((b,i)=>{const a=T[i],g=i%2===1,t=D.pieds(b-a),w=Pdf.largeur(t,8,g);return{a,b,g,t,w,c:(a+b)/2*e,vide:b-a<=.01,couche:w<=(b-a)*e}}).filter(s=>!s.vide);
   S.forEach((s,i)=>{const libre=o=>!o?.couche||Math.abs(o.c-s.c)>=(o.w+s.w)/2+3;if(!s.couche&&s.w<(s.b-s.a)*e+10&&libre(S[i-1])&&libre(S[i+1]))s.couche=true});
   return{baies,S,v:baies.length?20+Math.max(0,...S.filter(s=>!s.couche).map(s=>Pdf.largeur(s.t,7)-6)):0}}
-const hauteurs=m=>[Math.min(0,...m.pieces.map(q=>q[3])),Math.max(...m.pieces.map(q=>Math.max(q[4],q[8])),m.beton?80:97)];
+const hauteurs=m=>[Math.min(0,...m.pieces.map(q=>q[3])),Math.max(...m.pieces.map(q=>Math.max(q[4],q[8])),m.pignon?0:m.beton?80:97)];
 
 // L'élévation d'un mur, sur `max` points de haut, avec la chaîne de cotes de ses ouvertures au-dessus. `B` : n'en dessiner qu'une bande.
 function elevation(p,m,y,max,B){
@@ -248,6 +248,7 @@ function sections(d,p,N){
   // Mur par mur : l'équipe qui pose les sections sait quelle longueur va où.
   if(S.haute.length){y+=3;ligne('À poser au chantier, par-dessus les joints, le rang du haut de la sablière, de gauche à droite de chaque mur.',9.5);
     for(const int of[false,true])for(const b of new Set(S.haute.filter(o=>o.interieur===int).map(o=>o.bois)))ligne(`${int?'Murs intérieurs':'Murs du contour'} en ${b} : ${S.haute.filter(o=>o.interieur===int&&o.bois===b).map(o=>`${o.mur}, ${o.dit.map(t=>t.replace(/ /g,'\u00a0')).join(' + ')}`).join('\u00a0; ')}.`,9.5)}
+  if(S.pignon){y+=3;ligne(S.pignon,9.5)}
   y+=8;let i=0;const pas=16;
   while(i<n){if(i){y=entete(d,p,titre+' (suite)',sous)+4}
     const libre=Math.max(1,Math.floor((744-y-16)/pas)),c=Math.min(3,Math.ceil((n-i)/libre)),larg=(W-22*(c-1))/c,rangs=Math.min(libre,Math.ceil((n-i)/c)),T=c>2?9:10.5,G=c>2?36:46,R=c>2?7.5:8.5,haut=y+14;
@@ -268,7 +269,7 @@ function hauteursDe(m){
   return`Hauteurs, du plancher brut : dessous ${O.length>1?'des linteaux':'du linteau'} ${dire('tete',O)}${F.length?` ; dessus ${F.length>1?'des appuis':'de l’appui'} ${dire('bas',F)}`:''}.`}
 
 function mur(d,p,m,note){
-  let y=entete(d,p,m.titre,m.cote);const B=bandes(m),pieds=debout(m),lisses=m.pieces.filter(q=>q[0]===1),org=lisses.length?Math.min(...lisses.map(q=>q[1])):0,suite=()=>{y=entete(d,p,m.titre+' (suite)',m.cote)};
+  let y=entete(d,p,m.titre,m.cote);const B=bandes(m),pieds=debout(m),lisses=m.pieces.filter(q=>q[0]===(m.pignon?7:1)),org=lisses.length?Math.min(...lisses.map(q=>q[1])):0,suite=()=>{y=entete(d,p,m.titre+' (suite)',m.cote)};
   // Traçage de la lisse : bord gauche de chaque poteau, mesuré du bout gauche de la lisse, là où s'accroche le ruban.
   const tracer=(X,L,R=[])=>{let der=-1e9;for(const q of L){const x=X((q[1]+q[2])/2),r=R.includes(q),g=q[0]!==2||r,t=coter(Math.max(0,q[1]-org));p.trait(x,y+1,x,y+5,{e:.5});if(x-der>7.4||r){p.texte(x+2.4,y+8+Pdf.largeur(t,6.8,g),t,{t:6.8,g,v:true});der=x}}};
   if(B){
@@ -278,7 +279,7 @@ function mur(d,p,m,note){
     const E=elevation(p,m,y,max,b);y=E.y;tracer(E.X,pieds.filter(q=>(!b.de||q[1]>b.de[1]-.01)&&(!b.a||q[1]<b.a[1]+.01)),[b.de,b.a]);y+=66});y+=6}
   else{const E=elevation(p,m,y,225);y=E.y;tracer(E.X,pieds);y+=50;hors_tout(p,m,E.X,y);y+=20}
   p.texte(M,y,m.vue+'. Traçage : bord gauche de chaque pièce ; en gras, les pièces d’ouverture.',{t:8.5,c:GRIS});y+=11;
-  p.texte(M,y,'Mesures prises du bout gauche de la lisse'+(Math.abs(org)<.02?'.':org>0?`, à ${D.pouces(org)} du coin.`:`, ${D.pouces(-org)} avant le coin.`)+(B?' Au raccord, le poteau orange est le même sur les deux bandes.':''),{t:8.5,c:GRIS});
+  p.texte(M,y,`Mesures prises du bout gauche de la ${m.pignon?'sablière':'lisse'}`+(Math.abs(org)<.02?'.':org>0?`, à ${D.pouces(org)} du coin.`:`, ${D.pouces(-org)} avant le coin.`)+(B?' Au raccord, le poteau orange est le même sur les deux bandes.':''),{t:8.5,c:GRIS});
   for(const t of[hauteursDe(m),m.reperes,note])if(t)for(const l of couper(t,W,10)){y+=14;p.texte(M,y,l,{t:10})}
   // La liste de coupe passe sur deux colonnes quand elle serait trop serrée, puis sur une autre feuille.
   const n=Math.max(1,m.coupe.length),tient=c=>(690-y)/Math.ceil(n/c)>=13;let c=tient(1)?1:2;if(!tient(c)){suite();y-=10;c=tient(1)?1:2}
