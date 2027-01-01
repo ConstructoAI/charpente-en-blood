@@ -12,7 +12,7 @@ function bandes(rangs,ep){
   for(const[q,,,o]of rangs.filter(([,a,b])=>a<s&&b>s).sort((a,b)=>a[0]-b[0]))if(o!==s)b=null;else if(b&&q-b.q1<ep+1){b.q1=q;b.n++}else r.push(b={s,q0:q,q1:q,n:1})}
  return r.sort((a,b)=>b.n-a.n)}
 // Ce que l'on écrit au fabricant. L'ouverture va d'une membrure à l'autre, en 2 × 4 à plat : la profondeur, moins 3 po.
-const phrase=(large,prof)=>`Ouverture centrale pour les conduits (« chase ») : ${D.pouces(large)} de large et ${D.pouces(prof-3)} de haut, alignée d’une poutrelle à l’autre. À indiquer au fabricant, qui en confirme la grandeur et la place.`;
+const phrase=(large,prof)=>`Ouverture pour les conduits (« chase ») : ${D.pouces(large)} de large et ${D.pouces(prof-3)} de haut, alignée d’une poutrelle à l’autre. À indiquer au fabricant, qui en confirme la grandeur et la place.`;
 
 // La place d'un mot dans une des bandes, sans rien couvrir de `pris` : au plus près du milieu, dans la plus longue. `B` : des rectangles
 // [x0, y0, x1, y1] ; `mots` : [texte, longueur, hauteur], du plus long au plus court. Rien si aucun ne tient.
