@@ -4,7 +4,7 @@
 
 <img src="page/affiche.jpg" alt="Une maison à garage, finie, devant la forêt d'automne, dessinée par l'outil" width="480">
 
-On dessine le contour d'une maison au doigt ou à la souris, ou l'on choisit parmi plus de cinquante modèles (bungalows, maisons à étages, logements, chalets, garages et dépendances, petits commerces, agrandissements), on entre les cotes en pieds, pouces et fractions, et la page donne la charpente :
+On dessine le contour d'une maison au doigt ou à la souris, ou l'on choisit parmi plus de cinquante modèles (bungalows, maisons à étages, immeubles de 2 à 12 logements, chalets, garages et dépendances, petits commerces, agrandissements), on entre les cotes en pieds, pouces et fractions, et la page donne la charpente :
 
 - murs, planchers de poutrelles, escaliers et toit, d'un à trois étages, avec ou sans sous-sol, à angle droit ou en biais ;
 - murs extérieurs en 2 × 6 ou en 2 × 4, de 8 ou 9 pieds ou à la hauteur voulue, niveau par niveau ou mur par mur, droits, en angle ou en pointe ;
