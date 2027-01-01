@@ -12,21 +12,6 @@ const SORTES={battante:[1,2.5],double:[1,2.5],pliante:[1,1],escamotable:[2,1],co
 const mur=(x0,y0,x1,y1,portes=[],o={})=>({x0,y0,x1,y1,portes,...o});
 // Un escalier droit qui part de ce niveau : le centre de son emprise, en pieds ; il monte vers l'est (0), le nord (1), l'ouest (2) ou le sud (3).
 const esc=(x,y,sens=0,o)=>({sens,forme:0,gauche:1,large:36,giron:10.25,n:0,avant:0,jour:0,p:[x,y],x:null,y:null,...o});
-// Deux maisons de 20 × 36 pi : l'escalier le long du mur de droite, derrière un mur porteur, et leurs pièces de jour ou de nuit.
-const SEJOUR20=[mur(15.9,0,15.9,36,[['pliante',36,.5],['libre',36,4.5],['libre',36,18.94],['battante',30,23,0],['pliante',48,29.3]],{p:1,e:5.5}),mur(15.9,4.6,20,4.6),mur(15.9,22.65,20,22.65),mur(15.9,28.8,20,28.8)],
- CHAMBRES20=[mur(0,22.65,20,22.65,[['battante',30,6.5,3],['battante',30,10,1]]),mur(10,22.65,10,36),mur(0,25.15,6.5458,25.15,[['coulissante',60,.5]],{c:[1,0]}),mur(6.4,22.65,6.4,25.15),mur(13.5542,25.15,20,25.15,[['coulissante',60,.5]],{c:[0,1]}),mur(13.7,22.65,13.7,25.15),
-  mur(12.7,0,12.7,18.5,[['battante',30,8.9,3],['battante',30,13.8,1]],{c:[1,0]}),mur(0,18.5,12.8458,18.5,[],{c:[1,0]}),mur(6.3,18.5,6.3,22.65,[['pliante',36,.38]]),mur(0,13,12.7,13,[['battante',24,.6,1]]),mur(4.15,13,4.15,18.5),mur(12.7,8.85,20,8.85,[['battante',30,.5,0]])],
- NOMS20=[['Chambre principale',6,6],['Garde-robe',2,16],['Salle de bain',8,16],['Buanderie',3,21],['Corridor',14.5,15],['Bureau',16,4],['Chambre',5,30],['Garde-robe 2',3,23.9],['Chambre 2',15,30],['Garde-robe 3',17,23.9]];
-// Le côté des chambres d'un logement du duplex, pareil aux deux étages.
-const LOGEMENT28=[mur(14,24.5,28,24.5,[['battante',30,3.5,1]]),mur(18.3,10.75,28,10.75,[['battante',30,.4,2],['coulissante',48,4.2]]),mur(21.75,10.75,21.75,24.5,[['battante',30,3.1,0],['battante',32,10.19,0]]),mur(21.75,13.25,28,13.25),mur(21.75,20.55,28,20.55),mur(16.7,27.2042,16.7,36,[['coulissante',60,1.2]],{c:[0,1]}),mur(14,27.35,16.7,27.35)],
- NOMS28=[['Cuisine et salon',7,18],['Escalier',16,12],['Corridor',20,18],['Chambre principale',23,5],['Garde-robe',24,12],['Salle de bain',24,17],['Buanderie',24,22],['Chambre',22,30],['Garde-robe 2',15.5,32]];
-// Une maison de 32 × 28 pi à deux étages, l'escalier au milieu : ses murs du rez-de-chaussée, puis ceux de ses quatre chambres.
-const JOUR32=[mur(16,0,16,17.6,[['libre',48,.6]],{c:[1,0],p:1,e:5.5}),mur(16,17.8,16,28,[],{p:2,c:[0,1],pt:{m:1,n:3,h:11.875,o:132,c:2}}),
-  mur(22.6042,17.6,32,17.6,[['battante',32,5.68,0]],{c:[0,1]}),mur(22.75,0,22.75,17.6,[['battante',30,.6,0],['pliante',30,9.9],['battante',30,13.8,0]]),mur(22.75,9.75,32,9.75),mur(22.75,13.7,27.8958,13.7,[],{c:[1,0]}),mur(27.75,13.7,27.75,17.6),mur(25.25,9.75,25.25,13.7)],
- LIEUX32=[['Cuisine et salon',8,8],['Bureau',28,5],['Vestiaire',24,12],['Salle d’eau',25,16],['Buanderie',28,12]],
- NUIT32=[mur(12.4,0,12.4,28,[['battante',30,1.5,1],['battante',30,17,1]]),mur(19.4,0,19.4,28,[['battante',30,1.5,0],['battante',30,17,0]]),mur(12.4,20.75,19.4,20.75,[['battante',30,.6,1]]),
-  mur(0,12.6,12.4,12.6,[['coulissante',48,.8]]),mur(0,15.15,12.4,15.15,[['coulissante',48,6.9]]),mur(6.35,12.6,6.35,15.15),mur(19.4,12.6,32,12.6,[['coulissante',48,7.1]]),mur(19.4,15.15,32,15.15,[['coulissante',48,.9]]),mur(25.55,12.6,25.55,15.15)],
- NOMS32=[['Corridor',14.5,10],['Chambre',6,6],['Garde-robe',3.5,13.9],['Chambre 2',6,21],['Garde-robe 2',9.5,13.9],['Chambre 3',26,6],['Garde-robe 3',28.5,13.9],['Chambre principale',26,21],['Garde-robe 4',22.5,13.9],['Salle de bain',16,24]];
 // Les pièces d'un étage de 32 × 26 pi, escalier au centre, servent aux deux maisons à étage.
 const LISTE=[
  {nom:'Bungalow',dit:'40 × 28 pi, sous-sol, trois chambres',cadre:[40,28],v:[40,28,0,0],bat:{n:1,ss:1},niveaux:{
@@ -60,6 +45,24 @@ const LISTE=[
       murs:[mur(0,12,28,12,[['battante',30,7,1],['battante',28,11.8,1],['battante',30,17.9,1]],{p:1,e:5.5,haut:{t:1}}),mur(10.8,12,10.8,24),mur(17.2,12,17.2,24)]}}},
  {nom:'Agrandissement',dit:'16 × 14 pi, contre la maison existante',cadre:[16,14],v:[16,14,0,0],bat:{n:1,ss:0},reglages:{sol:{t:1,prof:11.875,ep:16,portee:20}},niveaux:{
    0:{exi:[null,null,1,null],baies:[fen(0,2,60),fen(0,9,60),porte(1,4,60.5),fen(3,4.5,60)]}}},
+];
+// Les suivantes se rangent après ces six-là : le rang d'un modèle ne change plus. `pieces` : le nom de chaque pièce et un point qui est dedans ; un garage se reconnaît à sa porte.
+// Deux maisons de 20 × 36 pi : l'escalier le long du mur de droite, derrière un mur porteur, et leurs pièces de jour ou de nuit.
+const SEJOUR20=[mur(15.9,0,15.9,36,[['pliante',36,.5],['libre',36,4.5],['libre',36,18.94],['battante',30,23,0],['pliante',48,29.3]],{p:1,e:5.5}),mur(15.9,4.6,20,4.6),mur(15.9,22.65,20,22.65),mur(15.9,28.8,20,28.8)],
+ CHAMBRES20=[mur(0,22.65,20,22.65,[['battante',30,6.5,3],['battante',30,10,1]]),mur(10,22.65,10,36),mur(0,25.15,6.5458,25.15,[['coulissante',60,.5]],{c:[1,0]}),mur(6.4,22.65,6.4,25.15),mur(13.5542,25.15,20,25.15,[['coulissante',60,.5]],{c:[0,1]}),mur(13.7,22.65,13.7,25.15),
+  mur(12.7,0,12.7,18.5,[['battante',30,8.9,3],['battante',30,13.8,1]],{c:[1,0]}),mur(0,18.5,12.8458,18.5,[],{c:[1,0]}),mur(6.3,18.5,6.3,22.65,[['pliante',36,.38]]),mur(0,13,12.7,13,[['battante',24,.6,1]]),mur(4.15,13,4.15,18.5),mur(12.7,8.85,20,8.85,[['battante',30,.5,0]])],
+ NOMS20=[['Chambre principale',6,6],['Garde-robe',2,16],['Salle de bain',8,16],['Buanderie',3,21],['Corridor',14.5,15],['Bureau',16,4],['Chambre',5,30],['Garde-robe 2',3,23.9],['Chambre 2',15,30],['Garde-robe 3',17,23.9]];
+// Le côté des chambres d'un logement du duplex, pareil aux deux étages.
+const LOGEMENT28=[mur(14,24.5,28,24.5,[['battante',30,3.5,1]]),mur(18.3,10.75,28,10.75,[['battante',30,.4,2],['coulissante',48,4.2]]),mur(21.75,10.75,21.75,24.5,[['battante',30,3.1,0],['battante',32,10.19,0]]),mur(21.75,13.25,28,13.25),mur(21.75,20.55,28,20.55),mur(16.7,27.2042,16.7,36,[['coulissante',60,1.2]],{c:[0,1]}),mur(14,27.35,16.7,27.35)],
+ NOMS28=[['Cuisine et salon',7,18],['Escalier',16,12],['Corridor',20,18],['Chambre principale',23,5],['Garde-robe',24,12],['Salle de bain',24,17],['Buanderie',24,22],['Chambre',22,30],['Garde-robe 2',15.5,32]];
+// Une maison de 32 × 28 pi à deux étages, l'escalier au milieu : ses murs du rez-de-chaussée, puis ceux de ses quatre chambres.
+const JOUR32=[mur(16,0,16,17.6,[['libre',48,.6]],{c:[1,0],p:1,e:5.5}),mur(16,17.8,16,28,[],{p:2,c:[0,1],pt:{m:1,n:3,h:11.875,o:132,c:2}}),
+  mur(22.6042,17.6,32,17.6,[['battante',32,5.68,0]],{c:[0,1]}),mur(22.75,0,22.75,17.6,[['battante',30,.6,0],['pliante',30,9.9],['battante',30,13.8,0]]),mur(22.75,9.75,32,9.75),mur(22.75,13.7,27.8958,13.7,[],{c:[1,0]}),mur(27.75,13.7,27.75,17.6),mur(25.25,9.75,25.25,13.7)],
+ LIEUX32=[['Cuisine et salon',8,8],['Bureau',28,5],['Vestiaire',24,12],['Salle d’eau',25,16],['Buanderie',28,12]],
+ NUIT32=[mur(12.4,0,12.4,28,[['battante',30,1.5,1],['battante',30,17,1]]),mur(19.4,0,19.4,28,[['battante',30,1.5,0],['battante',30,17,0]]),mur(12.4,20.75,19.4,20.75,[['battante',30,.6,1]]),
+  mur(0,12.6,12.4,12.6,[['coulissante',48,.8]]),mur(0,15.15,12.4,15.15,[['coulissante',48,6.9]]),mur(6.35,12.6,6.35,15.15),mur(19.4,12.6,32,12.6,[['coulissante',48,7.1]]),mur(19.4,15.15,32,15.15,[['coulissante',48,.9]]),mur(25.55,12.6,25.55,15.15)],
+ NOMS32=[['Corridor',14.5,10],['Chambre',6,6],['Garde-robe',3.5,13.9],['Chambre 2',6,21],['Garde-robe 2',9.5,13.9],['Chambre 3',26,6],['Garde-robe 3',28.5,13.9],['Chambre principale',26,21],['Garde-robe 4',22.5,13.9],['Salle de bain',16,24]];
+LISTE.push(
  {nom:'Petit bungalow',dit:'36 × 24 pi, sous-sol, deux chambres',cadre:[36,24],v:[36,24,0,0],bat:{n:1,ss:1},niveaux:{
    3:{esc:esc(9.25,13.7292)},
    0:{baies:[fen(0,4.5,72,24),porte(0,15.4),fen(0,26.5,60),fen(1,4,48),fen(1,16,48),fen(2,3,48),fen(2,13.6,30,54),fen(2,20.6,48,44),porte(2,27.4,60.5),fen(3,15.5,48)],
@@ -90,11 +93,11 @@ const LISTE=[
  {nom:'Plain-pied en L',dit:'52 × 28 pi sur dalle, trois chambres, bureau, garage double de 24 × 24 pi',cadre:[52,52],d:[0,3,0,1,0,1,2,3],cotes:[24,24,24,24,4,28,52,28],v:[24,24,24,24,4,28,0,0],bat:{n:1,ss:0},niveaux:{
    0:{baies:[fen(0,2.6,48),fen(0,12.6,48),porte(0,19.8),porte(2,3.9,195,{t:'garage'}),fen(3,10,48,44),fen(5,3.5,48),fen(5,14,60),fen(5,21,60,24),fen(6,3,72,24),porte(6,11,60.5),fen(6,18.5,48,44),fen(6,24,48,44),fen(6,34.8,30,54),fen(6,44.5,60),fen(7,4.5,48),fen(7,18.5,36,48)],
       murs:[mur(24,24.2292,48,24.2292,[['battante',34,5,1]],{p:1,e:5.5,iso:1}),mur(19.5,24,19.5,52,[['libre',36,13.5]]),
-       mur(0,37.65,19.5,37.65,[['battante',30,6.2,2],['battante',30,9.75,0]]),mur(0,41.25,19.5,41.25,[['battante',30,8.6,3],['battante',30,12.2,1]]),mur(12.2,41.25,12.2,52),mur(9.9,24,9.9,37.65),
+       mur(0,37.65,19.5,37.65,[['battante',30,6.3,2],['battante',30,9.75,0]]),mur(0,41.25,19.5,41.25,[['battante',28,2,1],['battante',30,8.6,3],['battante',30,12.2,1]]),mur(6.2,37.65,6.2,41.25),mur(12.2,41.25,12.2,52),mur(9.9,24,9.9,37.65),
        mur(0,35.05,6.3458,35.05,[['coulissante',60,.4]],{c:[1,0]}),mur(6.2,35.05,6.2,37.65),mur(13.4042,35.05,19.5,35.05,[['coulissante',48,.95]],{c:[0,1]}),mur(13.55,35.05,13.55,37.65),
        mur(26.2042,34,52,34,[['battante',28,9.9,0],['battante',30,15.1,0]],{c:[0,1]}),mur(26.35,24,26.35,34,[['coulissante',48,.5],['battante',32,5.8,0]]),mur(28.8,24,28.8,29.6,[],{c:[1,0]}),mur(26.35,29.6,28.9458,29.6,[],{c:[1,0]}),
        mur(35.15,24,35.15,34,[['battante',30,.6,0]]),mur(40.95,24,40.95,34),mur(35.15,29.2,40.95,29.2)],
-      pieces:[['Cuisine et salon',45,43],['Vestiaire',27.5,26],['Buanderie et mécanique',32,30],['Salle d’eau',38,26.5],['Garde-manger',38,31],['Bureau',46,29],['Corridor',13,39.5],['Chambre',5,30],['Garde-robe',3,36.4],['Chambre 2',15,30],['Garde-robe 2',17,36.4],['Chambre principale',6,47],['Salle de bain',16,47]]}}},
+      pieces:[['Cuisine et salon',45,43],['Vestiaire',27.5,26],['Buanderie et mécanique',32,30],['Salle d’eau',38,26.5],['Garde-manger',38,31],['Bureau',46,29],['Corridor',13,39.5],['Chambre',5,30],['Garde-robe',3,36.4],['Chambre 2',15,30],['Garde-robe 2',17,36.4],['Chambre principale',6,47],['Garde-robe 3',3,39.5],['Salle de bain',16,47]]}}},
  {nom:'Maison étroite',dit:'20 × 36 pi, sous-sol, deux étages, trois chambres et un bureau',cadre:[20,36],v:[20,36,0,0],bat:{n:2,ss:1},reglages:{sol:{t:1,prof:11.875,ep:16,portee:16}},niveaux:{
    3:{esc:esc(17.63,13.785,1),murs:[mur(15.9,0,15.9,36,[],{p:2,pt:{m:1,n:3,h:11.875,o:96,c:2}})]},
    0:{esc:esc(17.796,13.785,1,{large:40}),baies:[fen(0,2.4,60,24),porte(0,11.6),fen(1,29,24,54),fen(2,5.3,60,44),porte(2,13.5,60.5),fen(3,4.5,48),fen(3,17,48),fen(3,25.5,48)],murs:SEJOUR20,
@@ -193,7 +196,7 @@ const LISTE=[
       murs:[mur(15.9,0,15.9,28,[['battante',34,.4,1],['libre',48,18]],{p:1,e:5.5,iso:1}),mur(19.75,0,19.75,15.4458,[],{c:[1,0],iso:1}),mur(15.9,15.3,19.75,15.3,[],{iso:1}),mur(19.75,15.3,24,15.3,[['battante',32,.385,0]])],
       pieces:[['Entrée du logement',17.6,2],['Rangement',21.5,7],['Atelier',20,22]]},
    1:{sens:0,baies:[fen(0,3,60),fen(0,16.7,30,54),fen(1,5,36),fen(1,19,60),fen(2,2.5,60),fen(2,13,48,44),fen(3,3,60),fen(3,18,48)],
-      murs:[mur(0,14.9,15.9,14.9,[['battante',30,6.4,2],['battante',30,11.2,0]],{c:[1,0]}),mur(15.9,4.5542,15.9,15.0458,[],{c:[0,0]}),mur(15.9,4.7,19.75,4.7),mur(10.45,0,10.45,14.9,[['battante',28,1.5,0]]),mur(10.45,6.35,15.9,6.35),mur(19.75,0,19.75,15.0458,[],{c:[1,0]}),mur(19.75,14.9,24,14.9,[['battante',32,.385,0]])],
+      murs:[mur(0,14.9,15.9,14.9,[['battante',30,6.4,2],['battante',30,11.2,0]],{c:[1,0]}),mur(15.9,4.5542,15.9,15.0458,[],{c:[0,0]}),mur(15.9,4.7,24,4.7),mur(10.45,0,10.45,14.9,[['battante',28,1.5,0]]),mur(10.45,6.35,15.9,6.35),mur(19.75,4.7,19.75,15.0458,[],{c:[1,0]}),mur(19.75,14.9,24,14.9,[['battante',32,.385,0]])],
       pieces:[['Cuisine et salon',12,21],['Chambre',5,7],['Garde-robe',13,3],['Salle de bain',13,10],['Buanderie et rangement',21.5,7]]}}},
  {nom:'Atelier',dit:'30 × 40 pi, murs de 12 pi, porte de 12 pi sur 10 pi',cadre:[30,40],v:[30,40,0,0],bat:{n:1,ss:0},niveaux:{
    0:{H:144,baies:[porte(0,4,147,{t:'garage',...HAUT}),porte(0,22.5),fen(1,8,48,84,HAUT),fen(1,26,48,84,HAUT),fen(2,13,48,84,HAUT),porte(2,3),fen(3,10,48,84,HAUT),fen(3,26,48,84,HAUT)],pieces:[['Atelier',15,20]]}}},
@@ -208,20 +211,20 @@ const LISTE=[
    0:{exi:[null,null,null,1],baies:[porte(0,3.4,111,{t:'garage'}),fen(1,8,48,44),porte(2,2.5),fen(2,9,48,44)]}}},
  {nom:'Remise',dit:'12 × 16 pi, murs de 8 pi, porte de garage de 6 pi et porte de côté',cadre:[12,16],v:[12,16,0,0],bat:{n:1,ss:0,chauffe:0},niveaux:{
    0:{baies:[porte(0,2.9,75,{t:'garage'}),porte(1,9.5),fen(1,3,36,44),fen(3,6.5,36,44)],pieces:[['Remise',6,8]]}}},
-];
-// Le rang d'un modèle dans la liste ne change plus ; les genres disent où et dans quel ordre on les voit. Un nouveau s'ajoute à la fin, et dans un genre.
-const GENRES=[['Un étage',['Petit bungalow','Plain-pied sur dalle','Bungalow','Grand bungalow','Bungalow et garage','Plain-pied en L']],
- ['Deux étages et plus',['Maison étroite','Maison de ville','Deux étages','Quatre versants','Étage en retrait','Deux étages et garage','Chambre au-dessus du garage']],
- ['Plusieurs logements',['Moitié de jumelé','Duplex','Bigénération']],
- ['Chalets et petites maisons',['Mini-maison','Chalet à un versant','Chalet à deux versants','Chalet à étage partiel']],
- ['Garages et remises',['Remise','Garage simple','Garage double','Garage triple','Garage et logement','Atelier']],
- ['Agrandissements',['Solarium','Agrandissement','Rallonge à deux étages','Garage contre la maison']]];
+);
 // Le plan d'un modèle, prêt à charger par-dessus les réglages d'usage.
 function plan(m){
  const[lx,ly]=m.cadre,d=m.d||[0,1,2,3],cotes=m.cotes||[lx,ly,lx,ly],q=m.niveaux;
  return{forme:{d,l0:cotes.map(po),v:m.v.map(v=>v?po(v):null)},pig:m.pig||null,bat:{n:1,ss:0,et:1,beton:96,ep:8,hors:12,chauffe:1,...m.bat},...m.reglages,
   niveaux:[0,1,2,3].map(k=>{const N=q[k]||{};return{baies:N.baies||null,cloisons:N.murs?N.murs.map(z=>({f:[z.x0/lx,z.y0/ly,z.x1/lx,z.y1/ly],g:z.x0===z.x1?90:0,c:z.c||[1,1],e:z.e||3.5,p:z.p||0,...(z.pt?{pt:z.pt}:{}),...(z.haut?{haut:z.haut}:{}),...(z.iso?{iso:1}:{}),
     portes:z.portes.map(([t,n,a,o])=>({t,n,l:n*SORTES[t][0]+SORTES[t][1],a:po(a),...(o!=null?{o}:{})}))})):null,esc:N.esc?{...N.esc,p:[N.esc.p[0]/lx,N.esc.p[1]/ly]}:null,sens:N.sens??null,H:N.H||8,rec:N.rec||null,exi:N.exi||null,pig:N.pig||null,hauts:N.hauts||null,sansEsc:0}})}}
-const api={LISTE,GENRES,plan};
+const api={LISTE,plan};
+// Par genre, et dans l'ordre où on les montre. Un modèle de plus s'ajoute à la fin de la liste, et ici.
+api.GENRES=[['Un étage',['Petit bungalow','Plain-pied sur dalle','Bungalow','Grand bungalow','Bungalow et garage','Plain-pied en L']],
+ ['Deux étages et plus',['Maison étroite','Maison de ville','Deux étages','Quatre versants','Étage en retrait','Deux étages et garage','Chambre au-dessus du garage']],
+ ['Plusieurs logements',['Moitié de jumelé','Duplex','Bigénération']],
+ ['Chalets et petites maisons',['Mini-maison','Chalet à un versant','Chalet à deux versants','Chalet à étage partiel']],
+ ['Garages et remises',['Remise','Garage simple','Garage double','Garage triple','Garage et logement','Atelier']],
+ ['Agrandissements',['Solarium','Agrandissement','Rallonge à deux étages','Garage contre la maison']]];
 if(typeof module!=='undefined')module.exports=api;else racine.Maisons=api;
 })(globalThis);
