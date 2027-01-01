@@ -126,6 +126,7 @@ Un mur trop long pour le camion se coupe en sections (`sections.blood`), à l'ex
 - **Joint possible.** À 2 pi au moins des coins et des autres joints, hors des ouvertures et de leurs poteaux, et hors des poteaux d'appui d'une poutre ; là où elle interrompt la sablière, à un entraxe au moins d'elle (CNB 2020, 9.23.11.4. 1)). Un joint saisi qui ne l'est pas n'est pas fait.
 - **Joints choisis** (`choisir_joints`). D'abord le moins de sections ; puis des joints à un multiple de 4 pi du départ du mur, où finit une feuille, sinon sur un poteau courant, et en dernier recours contre une ouverture ; à l'écart des charges concentrées et des cloisons qui arrivent ; enfin, des sections de longueurs voisines. Là où une ouverture ne laisse pas le choix, une section dépasse la longueur demandée.
 - **Au joint.** La lisse, le rang du bas de la sablière et les panneaux s'arrêtent ; un poteau finit chaque section, et le poteau courant qui tombait là disparaît, ou s'accote à eux. Les feuilles repartent du joint s'il est sur un poteau courant.
+- **Dans une section de plus de 16 pi.** La lisse se joint à 8 pi de son départ, le rang du bas de la sablière à 16 pi : au levage, rien d'autre ne tient la section là où les deux s'arrêteraient ensemble. Cela vaut pour tout mur monté en usine, même d'un seul tenant.
 - **Rang du haut de la sablière.** Il passe par-dessus les joints et se pose au chantier. Ses propres joints sont à un entraxe au moins de ceux du rang du bas (CNB 2020, 9.23.11.4. 1)).
 
 Les joints faits sont rendus par `c_batir`, à la suite des étapes dans `infos`.

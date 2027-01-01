@@ -234,18 +234,20 @@ pub fn poser_longue(mut out: Vec<Piece>, m: Mur, a: f32, ka: f32, b: f32, kb: f3
     }
 }
 
-/// La même chose pour un mur en sections : la pièce se coupe aussi à chaque joint.
+/// La même chose pour un mur en sections : la pièce se coupe aussi à chaque joint. Une section de plus de 16 pi se lève avec le seul rang du bas de
+/// sa sablière : sa lisse se joint donc à 8 pi, loin du joint de ce rang, pour qu'elle ne plie pas.
 fn poser_par_sections(mut out: Vec<Piece>, m: Mur, a: f32, ka: f32, b: f32, kb: f32, z: f32, genre: Genre, etape: u32, entraxe: f32) {
     let debut = a
     let k = ka
+    let premiere = if m.joints.usine && genre == .Lisse { LONGUEUR_MAX * 0.5 } else { LONGUEUR_MAX }
     for i in 0..m.joints.n.to_u64() {
         let s = m.joints.s[i]
         if s < debut + 0.5 || s > b - 0.5 { continue }
-        poser_longue(mut out, m, debut, k, s, 0.0, z, genre, etape, entraxe, LONGUEUR_MAX)
+        poser_longue(mut out, m, debut, k, s, 0.0, z, genre, etape, entraxe, premiere)
         debut = s
         k = 0.0
     }
-    poser_longue(mut out, m, debut, k, b, kb, z, genre, etape, entraxe, LONGUEUR_MAX)
+    poser_longue(mut out, m, debut, k, b, kb, z, genre, etape, entraxe, premiere)
 }
 
 /// Garde les ouvertures d'un mur qui y tiennent vraiment avec leurs poteaux, de gauche à droite.
