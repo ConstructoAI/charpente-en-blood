@@ -6,6 +6,20 @@ pub const EP_DALLE_SS: f32 = 4.0
 /// Hauteur d'une fenêtre de sous-sol : son dessus affleure le béton.
 pub const HAUT_FENETRE_SS: f32 = 20.0
 
+/// Le premier nombre de l'enregistrement du recul, à la suite des 28 options.
+const NUMERO_RECUL: f32 = 262145.0
+
+/// De combien la charpente est en retrait de la face du béton, de 0 à moins de 6 po ; 0 sans enregistrement.
+pub fn lire_recul(o: [f32]) -> f32 {
+    let d: f32 = 0.0
+    let i: u64 = 28
+    while i + 5 <= o.len() {
+        if o[i] == NUMERO_RECUL && o[i + 1] > 0.0 && o[i + 1] < BANDE { d = o[i + 1] }
+        i += 5
+    }
+    d
+}
+
 /// Dessus d'une ouverture dans le béton : celui du mur, ou plus bas pour une porte, s'il reste au moins 4 po de béton au-dessus.
 pub fn tete_beton(t: Baie, haut: f32) -> f32 { if t.haut > 0.0 && t.haut <= haut - 4.0 { t.haut } else { haut } }
 

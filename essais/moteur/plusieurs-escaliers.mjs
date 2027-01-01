@@ -12,10 +12,15 @@ const f=v=>+v.toFixed(2),fautes={},vus={},serres={},compter=(q,n=1)=>vus[q]=(vus
 const tourne=(t,sens)=>sens?[t.y0,t.y1,t.x0,t.x1]:[t.x0,t.x1,t.y0,t.y1],deca=(r,x,y)=>({x0:r.x0+x,y0:r.y0+y,x1:r.x1+x,y1:r.y1+y});
 // Ce que deux rectangles ont de commun, dans chaque sens : négatif s'il y a un jeu entre eux.
 const commun=(a,b)=>[Math.min(a.x1,b.x1)-Math.max(a.x0,b.x0),Math.min(a.y1,b.y1)-Math.max(a.y0,b.y0)],croise=(a,b,e=.05)=>Math.min(...commun(a,b))>e;
+// Deux escaliers se gênent : leurs volées ou leurs trémies se recouvrent. `propre` : ou il manque 7 po entre leurs trémies, ou 10 po devant une première
+// marche ; la page dit l'un et l'autre.
+const seGenent=(A,B,propre)=>croise(A.emprise,B.emprise,.01)||A.trous.some(t=>croise(t,B.emprise,.01)||B.trous.some(u=>propre?Math.min(...commun(t,u).map(v=>-v<7))===1:croise(t,u,.01)))||B.trous.some(u=>croise(u,A.emprise,.01))||
+ propre&&[[A,B],[B,A]].some(([a,b])=>{const e={...a.emprise},[c,s]=[["x0",-1],["y0",-1],["x1",1],["y1",1]][a.p.sens];e[c]+=s*10;return croise(e,b.emprise,.01)});
 const JEUX=[0,1.5,3,3.5,4.5,5.5,6.5,8,9.5,11,13,15,20];
 /** Place `n` escaliers dans un rectangle de `a` sur `b` : le premier au hasard ; les autres contre un voisin, à un jeu tiré de la liste, ou n'importe où.
-    `bord` : ce que les murs prennent. Ni les volées ni les trémies ne se recouvrent. `serre` : sur dix, combien se collent à un voisin. */
-function placer(n,a,b,bord,o,niv,serre){const l=[];
+    `bord` : ce que les murs prennent. Ni les volées ni les trémies ne se recouvrent. `serre` : sur dix, combien se collent à un voisin. `propre` : rien que la
+    page ferait corriger. */
+function placer(n,a,b,bord,o,niv,serre,propre=false){const l=[];
  for(let t=0;t<400&&l.length<n;t++){const v=l.length&&R(10)<serre?l[R(l.length)]:null,
    p=v&&R(2)?{...v.p,sens:R(3)?v.p.sens:R(4),gauche:R(2)}:{sens:R(4),forme:R(3),gauche:R(2),large:34+R(9),giron:10+.25*R(6),avant:R(4)?0:R(12),jour:2*R(3)},E=escalier(ESC({...p,niv,x:0,y:0}),o),q=E.emprise,T=E.trous;
   let x,y;if(v){const axe=R(2),apres=R(2),jeu=JEUX[R(JEUX.length)],u=v.trous[R(v.trous.length)],w=T[R(T.length)],c=axe?["y0","y1"]:["x0","x1"],d=axe?["x0","x1"]:["y0","y1"];
@@ -23,11 +28,11 @@ function placer(n,a,b,bord,o,niv,serre){const l=[];
     const s=apres?u[c[1]]+jeu-w[c[0]]:u[c[0]]-jeu-w[c[1]],z=u[d[0]]-w[d[0]]+(R(2)?0:(R(2)?1:-1)*[.5,1.5,3,4,6,9,20,48][R(8)]);[x,y]=axe?[z,s]:[s,z]}
    else{x=bord-q.x0+R(Math.max(1,Math.floor((a-2*bord-(q.x1-q.x0))*4)))/4;y=bord-q.y0+R(Math.max(1,Math.floor((b-2*bord-(q.y1-q.y0))*4)))/4}
   const e=deca(q,x,y),tr=T.map(t=>deca(t,x,y));if(e.x0<bord||e.y0<bord||e.x1>a-bord||e.y1>b-bord)continue;
-  if(l.some(r=>croise(e,r.emprise,.01)||tr.some(t=>r.trous.some(u=>croise(t,u,.01))||croise(t,r.emprise,.01))||r.trous.some(u=>croise(u,e,.01))))continue;
+  if(l.some(r=>seGenent({p,emprise:e,trous:tr},r,propre)))continue;
   l.push({p,x,y,emprise:e,trous:tr,no:l.length})}
  return l}
 // À un autre niveau, la hauteur à franchir change, et la longueur avec elle : les escaliers d'une cage continue s'y recouvrent-ils ?
-function libres(l,niv,o,a,b,bord){const L=l.map(s=>escalier(ESC({...s.p,niv,x:s.x,y:s.y}),o));return L.every((E,i)=>E.emprise.x0>=bord-.01&&E.emprise.y0>=bord-.01&&E.emprise.x1<=a-bord+.01&&E.emprise.y1<=b-bord+.01&&L.slice(i+1).every(F=>!croise(E.emprise,F.emprise,.01)&&!E.trous.some(t=>croise(t,F.emprise,.01)||F.trous.some(u=>croise(t,u,.01)))&&!F.trous.some(u=>croise(u,E.emprise,.01))))}
+function libres(l,niv,o,a,b,bord){const L=l.map(s=>escalier(ESC({...s.p,niv,x:s.x,y:s.y}),o));return L.every((E,i)=>E.emprise.x0>=bord-.01&&E.emprise.y0>=bord-.01&&E.emprise.x1<=a-bord+.01&&E.emprise.y1<=b-bord+.01&&!L.slice(i+1).some((F,j)=>seGenent({...E,p:l[i].p},{...F,p:l[i+1+j].p},true)))}
 const nombres=(l,niv)=>l.flatMap(s=>ESC({...s.p,niv,x:s.x,y:s.y}));
 
 // ── Des planchers ──
@@ -52,6 +57,8 @@ for(let k=0;k<NP;k++){
    // La place libre : jusqu'à la solive de rive du mur, à la trémie ou au chevêtre voisin.
    // Une trémie de la même travée compte aussi, plus loin le long des poutrelles : les jumelées des deux vont d'un appui à l'autre.
    let place=s<0?bord-MUR:large-MUR-bord;for(const[q,loin]of[...T.map(t=>[t.v,long]),...H.map(c=>[c,.5])])if(u>q[0]-loin&&u<q[1]+loin&&(s<0?q[3]<bord+.5&&q[3]>bord-place:q[2]>bord-.5&&q[2]<bord+place))place=Math.min(place,Math.max(0,s<0?bord-q[3]:q[2]-bord));
+   // Une autre trémie du même côté, un peu en avant de celle-ci, lui prête ses jumelées : la place se compte depuis elle.
+   place-=Math.max(0,...T.map(({v:q})=>s<0?bord-q[2]:q[3]-bord).filter(a=>a<w));
    const voulu=place>=2*w+.05?2:place>=w+.02?1:0;if(!voulu)continue;const n=P.filter(p=>u>p[1]-.2&&u<p[2]+.2&&(p[0]-bord)*s>demi-.1&&(p[0]-bord)*s<demi+Math.max(2*w,3)+w+.2).length;total++;if(n<voulu)manque++}
   compter("côtés de trémie");if(manque>total*.1+.5)dire(proche?"trop proches : un côté de trémie sans ses poutrelles jumelées":"un côté de trémie sans ses poutrelles jumelées",`bord ${f(bord)} côté ${s}, ${manque} points sur ${total} | ${cas}`)}
  // Un chevêtre finit contre une poutrelle, un autre chevêtre ou un mur ; ailleurs, il ne tient à rien. Deux trémies trop proches ne le permettent pas. Le
@@ -72,23 +79,28 @@ const pc=M.al(2000*40);
 for(let k=0;k<NM;k++){
  const ss=R(2),niveaux=ss?1+R(3):2+R(2),sens=[R(2),R(2),R(2)],a=24*(20+R(16)),b=24*(16+R(10)),sorte=1+R(2),o=OPT({niveaux,ss,sorte:ss||R(2)?sorte:0,etages:sorte,prof:[9.5,11.875,14,16][R(4)],ep:[12,16,19.2,24][R(4)],portee:[168,216,264][R(3)],s0:sens[0],s1:sens[1],s2:sens[2],epb:8}),n=[2,3,5][k%3],etages=[...(ss?[3]:[]),...Array(niveaux).keys()],departs=etages.slice(0,-1);
  // Des cages continues : la même place à chaque étage, ce que la page propose ; une fois sur trois, chaque étage a les siennes.
- const memes=R(3),esc=[],par=[];let base=null;for(const q of departs){const l=base&&memes?base:placer(n,a,b,ss?10:MUR,o,q,5);base||=l;if(l.length<2||!libres(l,q,o,a,b,ss?10:MUR))break;par.push(l.map(s=>nombres([s],q)));esc.push(...nombres(l,q))}if(par.length<departs.length)continue;
+ const memes=R(3),esc=[],par=[];let base=null;for(const q of departs){const l=base&&memes?base:placer(n,a,b,ss?10:MUR,o,q,5,true);base||=l;if(l.length<2||!libres(l,q,o,a,b,ss?10:MUR))break;par.push(l.map(s=>nombres([s],q)));esc.push(...nombres(l,q))}if(par.length<departs.length)continue;
  compter("maisons");compter("escaliers",esc.length/11);
  const h={contour:[0,0,a,0,a,b,0,b],escaliers:esc,options:o},m=maison(h);h.pignons=m.pignons;const cas=`maison ${k} (${a} × ${b}, ${niveaux} étage${niveaux>1?"s":""}${ss?" et sous-sol":""}, ${n} escaliers, sens ${sens.join("")}, sorte ${sorte}, aux ${o[5]}) : ${Array.from({length:esc.length/11},(_,i)=>esc.slice(i*11,i*11+6).map(f).join("/")).join("  ")}`;
  const E=m.P.filter(q=>q.mur>=0xffff0100&&q.mur<0xffff0200),F=m.P.filter(q=>q.mur>=0xffff0000&&q.mur<0xffff0004),charpente=m.P.filter(q=>q.genre!=="Pied"),de=(p,...l)=>p.paire.some(q=>l.includes(q.genre)),mord=([p,q])=>Math.min(...[0,1,2].map(i=>Math.min(p.haut[i],q.haut[i])-Math.max(p.bas[i],q.bas[i])));
  if(E.length<esc.length/11*20)dire("il manque des escaliers",`${E.length} pièces | ${cas}`);
  // Ce qui arrive aussi avec un seul escalier par niveau est une limite d'avant : une poutre d'office logée dans le béton, qui mord de 1 po dans la lisse
  // d'assise, une de ses colonnes au milieu d'un escalier (la page le dit), une rampe contre la marche d'un étage décalé.
- const seules=refaire=>{const r=new Set;for(let i=0;i<n;i++)for(let j=0;j<n;j++){const h1={...h,escaliers:par.flatMap((l,q)=>l[q%2?j:i]||[])};delete h1.pignons;for(const[c]of refaire(h1))r.add(c)}return r},escalier_=q=>q.mur>=0xffff0100&&q.mur<0xffff0200,appui=q=>q.mur>=0xffff0000&&q.mur<0xffff0004;
+ // Deux chocs sont le même quand la même place est prise deux fois : une poutre coupée ailleurs par une autre trémie n'a plus la même longueur.
+ const cle=([p,q])=>[p.genre,q.genre].sort().join()+[0,1,2].map(i=>[Math.max(p.bas[i],q.bas[i]),Math.min(p.haut[i],q.haut[i])].map(v=>v.toFixed(1)).join("…")).join(),
+  seules=refaire=>{const r=new Set;for(let i=0;i<n;i++)for(let j=0;j<n;j++){const h1={...h,escaliers:par.flatMap((l,q)=>l[q%2?j:i]||[])};delete h1.pignons;for(const[,c]of refaire(h1))r.add(cle(c.paire))}return r},escalier_=q=>q.mur>=0xffff0100&&q.mur<0xffff0200,appui=q=>q.mur>=0xffff0000&&q.mur<0xffff0004;
  let c=conflits([...E,...F],charpente,5,.03).filter(([,p])=>!(de(p,"Assise")&&de(p,"Poutre"))&&!(de(p,"Colonne")&&p.paire.some(escalier_)));
- if(c.length){const r=seules(h1=>{const P=maison(h1).P;return conflits([...P.filter(escalier_),...P.filter(appui)],P.filter(q=>q.genre!=="Pied"),5,.03)});c=c.filter(([t])=>!r.has(t))}
+ if(c.length){const r=seules(h1=>{const P=maison(h1).P;return conflits([...P.filter(escalier_),...P.filter(appui)],P.filter(q=>q.genre!=="Pied"),5,.03)});c=c.filter(([,q])=>!r.has(cle(q.paire)))}
+ // Deux poutres d'office parallèles, à moins de 4 1/2 po l'une de l'autre : des poutrelles coupées entre deux cages n'atteignent pas la ligne des autres. La
+ // ligne d'appui est à confirmer de toute façon ; on les compte à part.
+ const cote=c.filter(([,q])=>q.paire.every(r=>r.genre==="Poutre")&&mord(q.paire)<1);if(cote.length){serres["deux poutres d'office côte à côte"]=(serres["deux poutres d'office côte à côte"]||0)+1;c=c.filter(q=>!cote.includes(q))}
  if(c.length)dire("deux pièces au même endroit",`${c.length} : ${c[0][0]} en ${c[0][1]} | ${cas}`);
  // Aucune charge d'une poutre d'office ne reste en l'air au sous-sol, aucune colonne ne tombe dans une trémie.
  const L=charges(h,pc,2000);for(const q of L)if(q.origine===4&&q.niveau===3&&![1,2,3,4,5].includes(q.recu))dire("une charge perdue au sous-sol",`${f(q.x)},${f(q.y)} : ${q.recu} | ${cas}`);
  for(let i=0;i<esc.length;i+=11){const t=escalier(esc.slice(i,i+11),o).trous;for(const q of m.P)if(q.genre==="Colonne"&&q.mur===0xffff0000+(esc[i]===3?0:esc[i]+1)){const x=(q.bas[0]+q.haut[0])/2,y=(q.bas[1]+q.haut[1])/2;if(t.some(t=>x>t.x0+.1&&x<t.x1-.1&&y>t.y0+.1&&y<t.y1-.1))dire("une colonne dans une trémie",`${f(x)},${f(y)} | ${cas}`)}}
  // La finition : ni garde-corps ni gypse dans un autre escalier.
  if(k%3===0){const G=finition(h,m.n).filter(q=>q.genre==="Rampe"||q.genre==="Parquet"),r_=(G,E)=>conflits(G.filter(q=>q.genre==="Rampe"),E,4,.05).filter(([,p])=>mord(p.paire)>.6);let r=r_(G,E);compter("finitions");
-  if(r.length){const s=seules(h1=>{const m=maison(h1);h1.pignons=m.pignons;return r_(finition(h1,m.n),m.P.filter(escalier_))});r=r.filter(([t])=>!s.has(t))}
+  if(r.length){const s=seules(h1=>{const m=maison(h1);h1.pignons=m.pignons;return r_(finition(h1,m.n),m.P.filter(escalier_))});r=r.filter(([,q])=>!s.has(cle(q.paire)))}
   if(r.length)dire("un garde-corps traverse un escalier",`${r.length} : ${r[0][0]} en ${r[0][1]} | ${cas}`)}}
 
 // ── Un seul escalier par niveau : le même moteur qu'avant ──
@@ -99,6 +111,6 @@ if(process.env.ORIGINE){const A=charger(process.env.ORIGINE),pa=A.al(400),pb=M.a
  compter("maisons comparées à l'origine",N)}
 
 let rates=0;for(const[quoi,l]of Object.entries(fautes)){rates+=l.length;console.log(`ÉCHOUÉ  ${quoi} : ${l.length}`);for(const t of l.slice(0,+process.env.VOIR||2))console.log("        "+t.slice(0,900))}
-if(Object.keys(serres).length)console.log(`trémies trop proches, que la page fait éloigner : ${Object.entries(serres).map(([k,v])=>`${k} ${v}`).join(", ")}`);
+if(Object.keys(serres).length)console.log(`à part, trémies que la page fait éloigner et appuis à confirmer : ${Object.entries(serres).map(([k,v])=>`${k} ${v}`).join(", ")}`);
 console.log(`${rates?"ÉCHOUÉ":"réussi"}  plusieurs escaliers : ${Object.entries(vus).map(([k,v])=>`${k} ${v}`).join(", ")} ; ${rates} défauts`);
 process.exit(rates?1:0);

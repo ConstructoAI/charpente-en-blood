@@ -659,12 +659,27 @@ fn degager(f: Plancher, q: Portee, doubles: Vec<Portee>) -> Vec<(f32, f32)> {
     l
 }
 
+/// Les trémies, escalier par escalier, rangées d'après leur place : l'ordre où on donne les escaliers ne change rien au plancher.
+fn ranger_tremies(trous: Vec<Carre>) -> Vec<Carre> {
+    let tetes: Vec<Carre> = []
+    for t in trous {
+        let vu = false
+        for q in tetes { if q.de == t.de { vu = true } }
+        if !vu { tetes.push(t) }
+    }
+    if tetes.len() < 2 { return trous.clone() }
+    tetes.sort_by { a, b => if a.x0 < b.x0 { Ordering.Less } else if a.x0 > b.x0 { Ordering.Greater } else if a.y0 < b.y0 { Ordering.Less } else if a.y0 > b.y0 { Ordering.Greater } else { Ordering.Equal } }
+    let out: Vec<Carre> = []
+    for q in tetes { for t in trous { if t.de == q.de { out.push(t) } } }
+    out
+}
+
 /// Dessine la charpente du plancher. `porteurs` : les murs porteurs du niveau du dessous. Quand les jumelées de deux escaliers voisins se
 /// gênent, leurs trémies s'accordent, et on recommence.
 pub fn solivage(c: Vec<Cote>, f: Plancher, trous: Vec<Carre>, porteurs: Vec<Cloison>) -> Solivage {
-    let larges = trous.clone()
+    let larges = ranger_tremies(trous)
     let flancs: Vec<[Jumelage; 2]> = []
-    for t in trous {
+    for t in larges {
         let (s0, s1, _p0, _p1) = t.tourne(f.sens)
         flancs.push([Jumelage { n: 2, a: s0, b: s1 }, Jumelage { n: 2, a: s0, b: s1 }])
     }
