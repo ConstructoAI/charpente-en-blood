@@ -53,6 +53,8 @@ function plan(graine) {
   if (t.oui(.25)) q.bat.murs = 3.5;
   // Des pièces nommées ou sans chauffage, tirées en dernier : les maisons des graines d’avant restent les mêmes.
   for (const N of q.niveaux) if (t.oui(.45)) N.pieces = Array.from({ length: t.n(1, 5) }, () => ({ p: [t.r(), t.r()], nom: t.un(["", "Chambre", "Chambre 2", "Cuisine", "Salle de bain", "Garage", "Atelier", "Salon & <b>bar</b>", "Rangement des outils d’hiver"]), froid: t.oui(.35) ? 1 : 0 }));
+  // Une maison sur quatre a ses murs montés en usine, avec ou sans joints saisis ; tirés en dernier, eux aussi.
+  if (t.oui(.25)) { Object.assign(q.bat, { usine: 1, long: t.un([240, 240, 192, 144]), haut: t.un([192, 108]) }); for (const N of q.niveaux) { if (t.oui(.4)) N.joints = Array.from({ length: n }, () => t.oui(.4) ? Array.from({ length: t.n(0, 4) }, () => t.n(6, 500)) : null); for (const c of N.cloisons || []) if (t.oui(.2)) c.j = [t.n(10, 200)] } }
   return q;
 }
 const SALE = /NaN|undefined|Infinity|\[object|\bnull\b/;
