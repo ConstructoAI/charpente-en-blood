@@ -27,7 +27,7 @@ Il faut le recompiler : [MOTEUR.md](MOTEUR.md) dit avec quoi et comment, puis d�
 
 ```sh
 npm install                      # Playwright ; les essais se servent du Chrome installé
-node essais/page/tout.mjs        # une quarantaine de parcours dans la page, environ une demi-heure
+node essais/page/tout.mjs        # une soixantaine de parcours dans la page, environ une heure
 node essais/page/hasard.mjs 1 50  # cinquante maisons tirées au hasard ; une graine redonne la même
 node essais/moteur/tout.mjs      # le moteur, sans navigateur, une dizaine de minutes
 ```
