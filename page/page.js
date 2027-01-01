@@ -492,7 +492,12 @@ function dessiner(){
  if(pret&&!etire?.garde)tracerCharges(m,pt);
  if(pret&&!petit&&m==='escalier'&&bati.ici.esc)jaugesEsc(escIci(),X,Y,w,h-bas);
  if(pret&&m!=='poutrelles'&&m!=='escalier'&&m!=='toit'){
-  let place;for(const z of bati.Z)if(z.ok&&!(petit&&etat.mur!==bati.n+z.k)){const c=(place??=placesNumeros())(z),p=pt(c),g=el('g',{class:'numero','data-cl':z.k,style:surContour(c)?'pointer-events:none':'cursor:pointer'});g.append(el('rect',{x:p[0]-11,y:p[1]-11,width:22,height:22}),el('text',{x:p[0],y:p[1]+4.8,'text-anchor':'middle'},z.k+1));svg.append(g)}
+  const O=bati.Z.filter(z=>z.ok&&!(petit&&etat.mur!==bati.n+z.k)),place=O.length&&placesNumeros(),caches=new Set();
+  // Sur un étage de plus de 40 murs, un numéro qui en couvrirait un autre, ou la lettre ou la cote d'un mur du contour, attend qu'on s'approche. Les murs les
+  // plus longs passent d'abord ; celui du mur choisi se montre toujours.
+  if(O.length>40){const elu_=z=>etat.mur===bati.n+z.k,pris=etiquettesMurs();for(const z of[...O].sort((a,b)=>elu_(b)-elu_(a)||b.L-a.L)){const[x,y]=pt(place(z)),B=[x-11.5,y-11.5,x+11.5,y+11.5];
+   if(elu_(z)||pris.every(q=>B[0]>=q[2]||B[2]<=q[0]||B[1]>=q[3]||B[3]<=q[1]))pris.push(B);else caches.add(z)}}
+  for(const z of O)if(!caches.has(z)){const c=place(z),p=pt(c),g=el('g',{class:'numero','data-cl':z.k,style:surContour(c)?'pointer-events:none':'cursor:pointer'});g.append(el('rect',{x:p[0]-11,y:p[1]-11,width:22,height:22}),el('text',{x:p[0],y:p[1]+4.8,'text-anchor':'middle'},z.k+1));svg.append(g)}
   // Distances libres du mur choisi, par-dessus les numéros. Quand leurs étiquettes se toucheraient, elles s'écartent le long du mur.
   const z=bati.Z[etat.mur-bati.n],J=z?.ok&&m==='cloisons'&&!petit&&!elue()&&!pieceElue()?z.dist.filter(o=>o.nom&&o.v>=1).map(o=>{const a=[z.P[0]+z.m[0]*o.s*z.e/2,z.P[1]+z.m[1]*o.s*z.e/2],p=pt(a),q=pt([a[0]+z.m[0]*o.s*o.v,a[1]+z.m[1]*o.s*o.v]),vu=cible?.cl===z.k&&cible.s===o.s,t=D.plan(vu&&k.touche?saisie():o.v),l=t.length*7.7+12;return{o,p,q,vu,t,l,x:borne((p[0]+q[0])/2,l/2+3,w-l/2-3),y:(p[1]+q[1])/2}}):[];
   if(J.length===2&&Math.abs(J[0].x-J[1].x)<(J[0].l+J[1].l)/2+4&&Math.abs(J[0].y-J[1].y)<30)J.forEach((j,i)=>{const c=i?1:-1;if(Math.abs(z.u[0])>.5)j.x+=c*(j.l/2+3);else j.y+=c*15});
@@ -1722,10 +1727,12 @@ function tracerTer(m,pt){
   else{const pas=T.prof/T.rangs;if(pas*G.z>=2.4)for(let i=1;i<T.rangs;i++)ligne('planche',T.a,i*pas,T.b,i*pas)}
   if(T.esc){g.append(el('path',{class:'plate',d:chemin([T.esc.coins[0],T.esc.coins[1],T.esc.coins[2],T.esc.coins[3]].map(pt),true)}));for(const e of E[Terrasses.NEZ]||[])ligne('nez',e.s0,e.d0,e.s1,e.d1)}
   svg.append(g)}}
+// Ce que couvrent les lettres et les cotes des murs du contour.
+const etiquettesMurs=()=>G.places.flatMap(m=>{const R=G.R,l=m.texte?m.texte.length*7.7+4:0;return[[m.gx-R,m.gy-R,m.gx+R,m.gy+R],...(l?[m.col?[m.tx-l/2,m.ty-15,m.tx+l/2,m.ty+4]:[m.tx,m.ty-15,m.tx+l,m.ty+4]]:[])]});
 // Le numéro de chaque terrasse, dans sa plate-forme, et les mesures de celle qu'on a choisie : elles évitent les lettres et les cotes des murs.
 function numerosTer(pt,w,h,petit,cotes_,bas){
  // Au téléphone, les boutons des niveaux et du zoom couvrent les deux coins du haut.
- const pris=(bas?[[w-140,0,w,54],...(plusieurs()?[[0,0,$('n-plan').offsetWidth+12,54]]:[])]:[]).concat(G.places.flatMap(m=>{const R=G.R,l=m.texte?m.texte.length*7.7+4:0;return[[m.gx-R,m.gy-R,m.gx+R,m.gy+R],...(l?[m.col?[m.tx-l/2,m.ty-15,m.tx+l/2,m.ty+4]:[m.tx,m.ty-15,m.tx+l,m.ty+4]]:[])]})),
+ const pris=(bas?[[w-140,0,w,54],...(plusieurs()?[[0,0,$('n-plan').offsetWidth+12,54]]:[])]:[]).concat(etiquettesMurs()),
   commun=B=>pris.reduce((s,q)=>s+Math.max(0,Math.min(B[2],q[2])-Math.max(B[0],q[0])+3)*Math.max(0,Math.min(B[3],q[3])-Math.max(B[1],q[1])+3),0),
   // La place la moins encombrée d'une étiquette de `l` par `t`, parmi des points donnés dans l'ordre où on les préfère.
   placer=(L,l,t)=>{let m=null;L.forEach((p,i)=>{const c=[borne(p[0],l/2+3,w-l/2-3),borne(p[1],t/2+3,h-t/2-3)],B=[c[0]-l/2,c[1]-t/2,c[0]+l/2,c[1]+t/2],n=commun(B)+i*6;if(!m||n<m.n)m={n,c,B}});pris.push(m.B);return m.c},
