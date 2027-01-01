@@ -5,8 +5,8 @@
 (function(racine){
 'use strict';
 const noeud=typeof module!=='undefined',D=noeud?require('./dessin.js'):racine.Dessin,Normes=noeud?require('./normes.js'):racine.Normes;
-const THEMES=['Pièces et fenêtres','Portes et sorties','Escaliers et garde-corps','Garage','Avertisseurs','Murs','Planchers et poutres','Toit','Fondation','Énergie','Terrain'],
- [PIECES,PORTES,ESCALIERS,GARAGE,ALARMES,MURS,PLANCHERS,TOIT,FONDATION,ENERGIE,TERRAIN]=THEMES;
+const THEMES=['Pièces et fenêtres','Portes et sorties','Escaliers et garde-corps','Garage','Avertisseurs','Logements','Murs','Planchers et poutres','Toit','Fondation','Énergie','Terrain'],
+ [PIECES,PORTES,ESCALIERS,GARAGE,ALARMES,LOGEMENTS,MURS,PLANCHERS,TOIT,FONDATION,ENERGIE,TERRAIN]=THEMES;
 const nf=(v,d=0)=>new Intl.NumberFormat('fr-CA',{maximumFractionDigits:d,minimumFractionDigits:d}).format(v),mm=v=>v/25.4,M2=1550.0031,pi2=v=>`${nf(v/144,v<1440?1:0)} pi²`;
 // Une limite du Code, du millimètre au seizième, arrondie du côté sévère : vers le haut pour un minimum, vers le bas pour un maximum. Un minimum à moins d'un
 // dixième de pouce sous une mesure ronde prend cette mesure : 4 po pour 100 mm, 30 po pour 760 mm, et 89 mm sont les 3 1/2 po d'un 2 × 4.
@@ -37,14 +37,14 @@ const ouverture=b=>`${D.pieds(arr(b.l))} × ${D.pieds(arr(b.h))}`,exterieure=b=>
 const large=(n,v)=>n>=mm(v)-.05;
 
 // Ce qu'un nom de pièce dit de son usage : `principale`, celles à qui le Code permet 2,1 m sous plafond ; `sejour`, celles où il veut du jour ; `amenagee`, celles
-// où l'on vit, par opposition à un rangement ou à une salle mécanique.
-function usage(nom=''){const n=nom.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/’/g,"'"),t=r=>r.test(n),bain=t(/salles? de bain|salle d'eau|toilette|salle de douche/),sejour=t(/salon|sejour|familiale|vivoir/),corridor=t(/^(corridor|couloir)/),
-  chambre=t(/^chambre(?!\s+(froide|m[e]canique|electrique|forte))/),principale=chambre||bain||sejour||t(/cuisine|salle a manger|buanderie/);return{bain,sejour,corridor,principale,amenagee:principale||t(/bureau|jeux?\b|cinema|loisir|gym|entrainement|atelier|entree|vestibule/)}}
+// où l'on vit, par opposition à un rangement ou à une salle mécanique ; `loger`, celles qui font un logement : une salle de toilettes n'y suffit pas.
+function usage(nom=''){const n=nom.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/’/g,"'"),t=r=>r.test(n),bain=t(/salles? de bain|salle d'eau|toilette|salle de douche/),sejour=t(/salon|sejour|familiale|vivoir/),corridor=t(/^(corridor|couloir)/),cuisine=t(/cuisin/)&&!t(/cuisine (d'ete|exterieure)/),
+  chambre=t(/^chambre(?!\s+(froide|m[e]canique|electrique|forte))/),principale=chambre||bain||sejour||t(/cuisin|salle a manger|buanderie/);return{bain,sejour,corridor,cuisine,principale,loger:chambre||sejour||cuisine||t(/salle a manger|dortoir|studio|loft/),amenagee:principale||t(/bureau|jeux?\b|cinema|loisir|gym|entrainement|atelier|entree|vestibule/)}}
 
 // Deux étages, ou une zone sismique : le Code veut aussi un boulon près de chaque bout (9.23.6.1. 3) et 4)).
 const serre=d=>d.etages>1||d.sa>.7;
 // Un garage, une remise ou un atelier d'un étage, détaché, de 55 m² ou moins.
-const secondaire=d=>!d.logement&&!d.existant&&d.etages===1&&!d.beton&&d.aire<=55*M2+1;
+const secondaire=d=>!d.logement&&!d.commerce&&!d.existant&&d.etages===1&&!d.beton&&d.aire<=55*M2+1;
 
 // Chaque règle reçoit le dossier `d` et `pt(theme, id, etat, quoi, plan, exige, article, fiche, corrige)`. `etat` : `ok`, `faux` ou `voir`.
 const REGLES=[
@@ -89,12 +89,14 @@ const REGLES=[
  // Le plan dit où sont les portes, pas ce qu'elles ont de vitré.
  function verre(d,pt){if(!d.logement)return;const P=d.niveaux.flatMap(n=>n.pieces.filter(p=>!p.garage).flatMap(p=>p.baies.filter(exterieure))),p=P.filter(b=>b.sorte==='patio').length,e=P.length-p;if(!P.length)return;
   pt(PORTES,'verre','voir',`Verre de${P.length>1?'s portes extérieures':' la porte extérieure'}`,liste([...(e?[`${e} porte${s_(e)}`]:[]),...(p?[`${p} porte${s_(p)}-patio`]:[])]),`trempé, feuilleté ou armé dans une porte coulissante, dans un panneau de côté de plus de ${maxi(500)}, et dans une porte d’entrée vitrée sur plus de ${pi2(.5*M2)} (0,5 m²) dont le verre descend sous ${mini(900)} ; à l’entrée principale, un judas ou une vitre claire`,'9.6.1.4. et 9.7.2.1.')},
- // Un étage à plus d'un étage d'une sortie : il lui faut une grande fenêtre, ou un balcon.
- function etages(d,pt){if(!d.logement||!d.tout)return;const rang=n=>n.ss?-1:n.k,S=d.niveaux.filter(n=>n.cote<=mm(1500)&&n.pieces.some(p=>!p.garage&&p.baies.some(exterieure)));if(!S.length)return;
-  for(const n of d.niveaux){if(!n.pieces.some(p=>!p.garage)||Math.min(...S.map(m=>Math.abs(rang(m)-rang(n))))<2)continue;const L=n.pieces.filter(p=>!p.garage).flatMap(p=>p.baies),F=L.filter(b=>b.sorte==='fenetre'&&b.bas<=mm(1000)&&n.cote+b.bas<=mm(7000)),
+ // Un étage à plus d'un étage d'une sortie : il lui faut une grande fenêtre, ou un balcon. L'étage qui a sa propre cuisine est un logement, avec sa porte ; celui d'un
+ // logement du haut peut avoir la sienne sur un escalier commun.
+ function etages(d,pt){if(!d.logement||!d.tout)return;const C=new Set(d.cuisines),rang=n=>n.ss?-1:n.k,B=d.niveaux.filter(n=>n.pieces.some(p=>!p.garage&&p.baies.some(exterieure))),S=B.filter(n=>n.cote<=mm(1500)+.01);
+  if(!S.length){if(B.length)pt(PORTES,'issue-haute','voir','Sortie la plus basse',`plancher à ${D.pieds(arr(Math.min(...B.map(n=>n.cote))))} du sol`,`à ${maxip(1500)} au plus, ou une porte qui donne sur un passage extérieur`,'9.9.9.1. 1)');return}
+  for(const n of d.niveaux){if(!n.pieces.some(p=>!p.garage)||C.size>1&&C.has(n.k)||Math.min(...S.map(m=>Math.abs(rang(m)-rang(n))))<2)continue;const L=n.pieces.filter(p=>!p.garage).flatMap(p=>p.baies),F=L.filter(b=>b.sorte==='fenetre'&&b.bas<=mm(1000)&&n.cote+b.bas<=mm(7000)),
     va=(l,h)=>l>=mm(550)&&h>=mm(1000),exige=`une fenêtre qui dégage ${mini(550)} sur ${mini(1000)}, l’appui à ${maxip(1000)} au plus du plancher et à ${maxip(7000)} au plus du sol ; ou un accès direct à un balcon`,quoi=`Sortie${n.du}`,loin='à deux étages de la porte la plus proche';
    if(L.some(exterieure))pt(PORTES,'sortie-'+n.k,'ok',quoi,loin+', mais avec sa porte vers un balcon','un accès direct à un balcon, ou une grande fenêtre','9.9.9.1. 3)');
-   else pt(PORTES,'sortie-'+n.k,F.some(b=>va(b.l-CHASSIS,b.h-CHASSIS))?'ok':F.some(b=>va(b.l,b.h))?'voir':'faux',quoi,F.length?`${loin} ; fenêtre de ${ouverture(F.sort((a,b)=>b.h-a.h)[0])}`:`${loin}, sans fenêtre assez basse`,exige,'9.9.9.1. 2)')}},
+   else pt(PORTES,'sortie-'+n.k,F.some(b=>va(b.l-CHASSIS,b.h-CHASSIS))?'ok':F.some(b=>va(b.l,b.h))||C.size>1?'voir':'faux',quoi,F.length?`${loin} ; fenêtre de ${ouverture(F.sort((a,b)=>b.h-a.h)[0])}`:`${loin}, sans fenêtre assez basse`,exige,'9.9.9.1. 2)')}},
  // `sur` : la pièce d'où l'on entre. `large` y donne un corridor nommé, gypse posé ; 0, une chambre ou une salle de bain ; rien, une pièce qui peut servir de corridor.
  function interieures(d,pt){if(!d.logement)return;const P=d.niveaux.flatMap(n=>n.portes),C=P.filter(p=>p.chambre),B=P.filter(p=>p.bain),min=L=>Math.min(...L.map(p=>p.n));
   if(C.length){const m=min(C),F=C.filter(p=>!large(p.n,760)&&p.sur?.large>=mm(860));pt(PORTES,'porte-chambre',large(m,760)?'ok':large(m,610)&&!F.length?'voir':'faux','Portes des chambres',`${nf(m)} po${C.length>1?', la plus étroite':''}${F.length?`, et un corridor de ${D.pouces(arr(F[0].sur.large))}`:''}`,large(m,760)?'30 po (760 mm) au moins':'30 po (760 mm) au moins ; 24 po (610 mm) sur un corridor de 28 po (710 mm)','9.5.5.1.')}
@@ -118,6 +120,16 @@ const REGLES=[
   const n=E.filter(e=>e.n>2).length;if(!n)return;
   pt(ESCALIERS,'main-courante','voir',n>1?`Main courante des ${n} escaliers`:'Main courante de l’escalier',n>1?'plus de deux contremarches chacun':`${nf(E[0].n)} contremarches`,`une au moins, continue, de ${mini(865)} à ${maxi(1070)} au-dessus du nez des marches, et à ${mini(50)} du mur`,'9.8.7.1., 9.8.7.4. et 9.8.7.5.','FT-9.8.7. -01');
   const T=E.map(e=>e.vers);pt(ESCALIERS,'garde-corps','voir','Garde-corps',`${T.length>1?'une trémie':'la trémie'} au ${liste(T)}`.replace(/ et /,' et au '),`autour de chaque trémie et du côté ouvert des marches, ${mini(900)} de haut au moins, sans jour de plus de ${maxi(100)}`,'9.8.8.1., 9.8.8.3. et 9.8.8.5.')},
+ // Une porte haute au-dessus du sol : la galerie dessinée devant règle la question. Pour un étage sans balcon, la page a déjà son constat.
+ function portesHautes(d,pt){if(!d.logement)return;for(const n of d.niveaux){const P=n.pieces.filter(p=>!p.garage).flatMap(p=>p.baies.filter(exterieure)),s=P.filter(b=>!b.galerie).length;if(P.length&&n.cote>mm(600)+.01&&!(s&&n.k))
+   pt(ESCALIERS,'portes-hautes-'+n.k,s?'voir':'ok',`Palier des portes extérieures${n.du}`,`plancher à ${D.pieds(arr(n.cote))} du sol, ${s?`${s} porte${s_(s)} sans galerie dessinée`:`${n.k?'un balcon':'une galerie'} devant ${P.length>1?'chacune':'la porte'}`}`,`au-dessus de ${maxi(600)}, un palier bordé d’un garde-corps, ou une ouverture limitée à ${maxi(100)}`,'9.8.8.1. 1) et 3)')}},
+ // Les terrasses et les balcons : la page a déjà ses constats ; ici, le garde-corps respecté.
+ function terrasses(d,pt){for(const t of d.terrasses||[]){const h=t.haut,min=h<=mm(600)+.01?0:h<=mm(1800)+.01?900:1070;
+   if(!min)pt(ESCALIERS,'garde-'+t.nom,'ok',`Garde-corps, ${t.nom}`,`platelage à ${D.pouces(arr(h))} du sol`,`aucun exigé jusqu’à ${maxi(600)}`,'9.8.8.1. 1)');
+   else if(t.garde>=mm(min)-.2)pt(ESCALIERS,'garde-'+t.nom,'ok',`Garde-corps, ${t.nom}`,`${nf(t.garde)} po de haut, platelage à ${D.pieds(arr(h))} du sol`,min===900?`36 po (900 mm) au moins pour un seul logement, jusqu’à ${maxip(1800)} du sol`:'42 po (1 070 mm) au moins','9.8.8.1. et 9.8.8.3.');}},
+ // Un commerce, un bureau ou un atelier : la page dit que ses règles sont ailleurs, plutôt que de le juger comme une maison.
+ function commerce(d,pt){if(!d.commerce)return;const P=d.niveaux.flatMap(n=>n.pieces.flatMap(p=>p.baies.filter(exterieure))).length;
+  pt(PORTES,'commerce','voir','Usage autre qu’un logement',`aucune pièce nommée pour loger ; ${P?`${P} porte${s_(P)}`:'aucune porte'} vers l’extérieur`,'le nombre de personnes selon l’usage ; deux issues par étage, ou une seule pour 60 personnes au plus dans un petit local ; un parcours sans obstacles','9.5.2.1., 9.9.1.3., 9.9.7.4. et 9.9.8.2.')},
  // ── Garage ──
  function garage(d,pt){const g=d.garage;if(!g)return;
   if(g.attenant){const S=g.portes.filter(p=>p.chambre),N=g.portes.filter(p=>p.nom&&!p.chambre);
@@ -169,18 +181,23 @@ const REGLES=[
    if(d.chauffe){const p=b.haut+b.semelle-b.hors;pt(FONDATION,'gel',p>=mm(1200)?'ok':'voir','Dessous des semelles',`à ${D.pieds(arr(p))} sous le sol`,`${minip(1200)} sous un sous-sol chauffé, même dans l’argile`,'9.12.2.2.')}}
   if(d.dalle)pt(FONDATION,'dalle','ok','Dalle de béton','4 po (102 mm)',`${mini(75)} au moins`,'9.16.4.3.');
   // Ce que ni le dessin ni la page ne peuvent voir : le sol.
-  if(b?.choisie&&d.filante){const s=b.choisie,e=Math.max(d.filante.ep,Math.ceil((s.l-b.ep)/2-.01));pt(FONDATION,'semelle',s.petite?'faux':'ok','Semelle des murs',`${D.pouces(s.l)} de large et ${D.pouces(s.ep)} d’épais`,`${d.filante.l} × ${e} po au moins sur un sol ordinaire, sans saillie plus grande que l’épaisseur`,'9.15.3.4. et 9.15.3.8.','FT-9.15.3. -01')}
+  if(b?.choisie&&d.filante){const s=b.choisie,e=Math.max(d.filante.ep,Math.ceil((s.l-b.ep)/2-.01)),l=Math.max(s.l,d.filante.l),v=Math.max(s.ep,e);pt(FONDATION,'semelle',s.petite?'faux':'ok','Semelle des murs',`${D.pouces(s.l)} de large et ${D.pouces(s.ep)} d’épais`,`${d.filante.l} × ${e} po au moins sur un sol ordinaire, sans saillie plus grande que l’épaisseur`,'9.15.3.4. et 9.15.3.8.','FT-9.15.3. -01',s.petite?{cle:'semelle',l,v,dit:`semelle de ${D.pouces(l).replace(/ po$/,'')} × ${D.pouces(v)}`}:null)}
   if(d.fondations){const s=d.filante;pt(FONDATION,'sol','voir','Sol sous les semelles',s?`semelles des murs de ${s.l} × ${s.ep} po au moins`:b?'largeur des semelles à faire calculer':'largeur et épaisseur des semelles à confirmer','un sol non remanié qui porte 75 kPa au moins ; deux fois plus large si la nappe d’eau est proche','9.15.1.1., 9.15.3.2. et 9.15.3.4.','FT-9.15.3. -01');
    if(secondaire(d))pt(FONDATION,'gel-dalle','ok','Profondeur des fondations',`bâtiment secondaire d’un étage, ${pi2(d.aire)}`,`aucune, jusqu’à 55 m² (${pi2(55*M2)})`,'9.12.2.2. 6)');
    else if(!b||d.partiel||!d.chauffe)pt(FONDATION,'gel-dalle','voir',b&&d.chauffe?'Fondation à côté du sous-sol':'Profondeur des fondations',b&&d.chauffe?'sous la dalle, hors de l’espace chauffé':'le plan n’en donne aucune','sous la limite du gel de la municipalité, 1,2 m au moins dans l’argile','9.12.2.2.');
-   if(b||d.logement)pt(FONDATION,'drain','voir','Drain au pied des fondations',b?`${nf(b.tour)} pi de murs`:'une dalle sur le sol',`un tuyau de ${mini(100)} sous ${mini(150)} de pierre, sauf preuve écrite qu’il est inutile`,'9.14.2.1. et 9.14.3.3.','FT-9.14. -01');
+   if(b||d.logement||d.commerce)pt(FONDATION,'drain','voir','Drain au pied des fondations',b?`${nf(b.tour)} pi de murs`:'une dalle sur le sol',`un tuyau de ${mini(100)} sous ${mini(150)} de pierre, sauf preuve écrite qu’il est inutile`,'9.14.2.1. et 9.14.3.3.','FT-9.14. -01');
    if(d.logement)pt(FONDATION,'radon','voir','Protection contre le radon',b?'un sous-sol contre le sol':'une dalle contre le sol',`une membrane scellée sur ${mini(100)} de pierre, et une colonne de ${mini(100)} qui monte au toit`,'9.13.4.2. à 9.13.4.4. (Québec)','FT-9.13.4. -02')}},
+ // ── Logements ── Une cuisine par logement. Dans un bâtiment d'au plus trois logements et deux étages, le Québec accepte du gypse étanche à la fumée.
+ function logements(d,pt){const C=d.cuisines||[],n=C.length;if(n<2)return;const petit=n<4&&d.etages<3,accessoire=' dans une maison avec un logement accessoire';
+  pt(LOGEMENTS,'separation','voir','Séparation entre les logements',`${n} cuisines au plan, donc ${n} logements`,petit?'du gypse de 1/2 po des deux côtés des murs et sous les planchers, en une barrière continue, étanche à la fumée':'une séparation coupe-feu continue de 45 minutes au moins ; 1 heure autour d’un logement de deux étages ou plus, sous-sol compris',petit?'9.10.9.2. et 9.10.9.16. 4) (Québec)':'9.10.9.2. et 9.10.9.16.');
+  pt(LOGEMENTS,'bruit','voir','Bruit entre les logements','murs et planchers communs',`un indice ITS de 50 au moins ; 43${accessoire}`,'9.11.1.1.');
+  if(new Set(C).size>1)pt(LOGEMENTS,'seconde-sortie','voir','Seconde sortie des logements','des logements l’un au-dessus de l’autre',`un second moyen d’évacuation, indépendant du premier, pour le logement dont la porte donne sur un escalier commun ; pas${accessoire}`,'9.9.9.3. 1)')},
  // ── Énergie ──
  function energie(d,pt){const L=isolants(d,true);if(!d.chauffe||!d.logement||!L.length)return;const ou=d.dj?`à ${d.ville}, ${nf(d.dj)} degrés-jours`:d.autre?'degrés-jours à demander, jugé pour moins de 6 000':'sans municipalité, zone de moins de 6 000 degrés-jours',f='FT-9.36. -01';
   pt(ENERGIE,'isolation','voir','Isolation',ou,`au moins, en tout : ${L.join(', ')}${d.gros===6&&d.niveaux.some(n=>!n.ss)?` ; sur des poteaux aux ${d.E} po, un isolant continu de ${R(d.E<mm(600)?.7:.53)} au moins en plus des nattes`:''}`,d.beton||d.dalle?'9.36.2.5. 16), tableaux 9.36.2.6.-A et 9.36.2.8.-A (Québec)':'9.36.2.5. 16) et tableau 9.36.2.6.-A (Québec)',f);
   if(d.murs){const q=d.perce/d.murs;pt(ENERGIE,'percees',q<=.3?'ok':d.existant?'voir':'faux','Portes et fenêtres',`${nf(q*100)} % de l’aire des murs${d.existant?', partie neuve seulement':''}`,`30 % au plus${q>.3&&d.existant?' pour le bâtiment entier, sauf pour un agrandissement de 10 m² ou moins':''}, sans compter les portes de garage`,`9.36.2.7. 9)${q>.3&&d.existant?' et 11)':''} (Québec)`,f)}},
  // ── Terrain ──
- function voisin(d,pt){const F=[...new Set(d.facades.filter(f=>f.percee).map(f=>f.mur))].sort();if(!F.length)return;pt(TERRAIN,'voisin','voir','Distance aux limites du terrain',`${F.length>1?'façades percées':'façade percée'} ${liste(F)}`,`à moins de ${minip(1200)} d’une limite, aucune fenêtre et un mur qui résiste 45 minutes au feu ; plus loin, la surface permise croît avec la distance`,'9.10.15.4. et 9.10.15.5.','FT-9.10.14./9.10.15. -01')}
+ function voisin(d,pt){const F=[...new Set(d.facades.filter(f=>f.percee).map(f=>f.mur))].sort();if(!F.length)return;pt(TERRAIN,'voisin','voir','Distance aux limites du terrain',`${F.length>1?'façades percées':'façade percée'} ${liste(F)}`,`à moins de ${minip(1200)} d’une limite, aucune fenêtre et un mur qui résiste 45 minutes au feu ; plus loin, la surface permise croît avec la distance ; pour un mur mitoyen, une séparation coupe-feu d’une heure, de la semelle au toit`,'9.10.11.2., 9.10.15.4. et 9.10.15.5.','FT-9.10.14./9.10.15. -01')}
 ];
 
 // ── Au chantier ──
@@ -222,9 +239,11 @@ function chantier(d){const E=[],etape=(titre,L)=>{L=L.filter(Boolean);if(L.lengt
   d.chauffe&&p<8&&li('Avant-toit : membrane sur 35 1/2 po de pente au moins, et jusqu’à 12 po passé la face intérieure du mur.','9.26.5.1.','FT-9.26.7. -01'),
   d.chauffe&&t.plafond&&li(`Aération : ${pi2(t.plafond/r)} d’ouvertures libres, un quart au moins en haut et un quart en bas, et 2 1/2 po libres sur l’isolant.`,'9.19.1.2. et 9.19.1.3.'),
   d.chauffe&&t.fermes&&li('Trappe du comble : 0,32 m² (3,4 pi²), 19 11/16 po de côté au moins, isolée à RSI 1,3.','9.19.2.1. et 9.36.2.7. 8) (Québec)')])}
+ etape('Terrasses et balcons',(d.terrasses||[]).flatMap(t=>[li(`${Maj(t.nom)} : appuis ${t.seule?'selon la charge et le sol':'sous la limite du gel'}, charge et profondeur confirmées par l’installateur.`,'9.12.2.2.'),t.garde&&li(`${Maj(t.nom)} : garde-corps de ${nf(t.garde)} po, sans jour de plus de 3 15/16 po.`,'9.8.8.3. et 9.8.8.5.')]));
  etape('Avant l’isolation et le gypse',d.logement?[
   d.chauffe&&x.length&&li(`Isolant prévu, en tout : ${x.join(', ')}${d.ville?`, à ${d.ville}`:''}.`,'9.36.2.6. et 9.36.2.8. (Québec)','FT-9.36. -01'),
   vie.length&&li(`${ch+vie.length>1?`${ch+vie.length} avertisseurs de fumée câblés et reliés entre eux`:'Un avertisseur de fumée câblé'}${ch?` : un par chambre (${ch}), un par étage (${vie.length})`:''}.`,'9.10.19.3. à 9.10.19.5.'),
+  d.cuisines?.length>1&&li('Entre les logements : gypse continu, sans trou ni joint ouvert ; isolant et profilés souples selon l’ensemble choisi pour le bruit.','9.10.9.2., 9.10.9.16. et 9.11.1.1.'),
   d.garage?.attenant&&li('Avertisseur de monoxyde de carbone près des chambres.','9.32.3.9.'),
   d.garage?.attenant&&li('Entre le garage et le logement : joints scellés, porte étanche avec ferme-porte.','9.10.9.18. et 9.10.13.15.'),
   esc.length&&li(`${esc.length>1?`${esc.length} escaliers`:'Escalier'} : 33 7/8 po libres une fois le gypse posé, fond de clouage pour la main courante.`,'9.8.2.1. et 9.8.7.7.','FT-9.8.7. -01'),
