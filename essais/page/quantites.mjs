@@ -1,7 +1,7 @@
 // Maison en L de deux étages avec sous-sol : quantités par partie, commande, formules et fiches PDF.
-import {ouvrir} from "./commun.mjs"; import fs from "node:fs"; const [W=390,H=760,theme="light"]=process.argv.slice(2);const {p,c,cote,fin}=await ouvrir({w:+W,h:+H,theme,port:8143});
+import {ouvrir} from "./commun.mjs"; import fs from "node:fs"; const [W=390,H=760,theme="light"]=process.argv.slice(2);const {p,c,cote,voir,fin}=await ouvrir({w:+W,h:+H,theme,port:8143});
 await p.locator('[data-n="L"]').tap();await cote("36");await cote("18");await cote("16");await cote("14","6",8);if(await p.isVisible("#clavier"))await p.tap("#k-fermer");
-await p.locator('#b-n [data-x="2"]').tap();await p.waitForTimeout(200);await p.locator('#x-forme [data-x="2"]').tap();await p.waitForTimeout(100);await p.locator('#b-ss [data-x="1"]').tap();await p.waitForTimeout(200);await p.locator('#x-forme [data-x="1"]').tap();await p.waitForTimeout(100);
+await p.locator('#b-n [data-x="2"]').tap();await voir();await p.locator('#x-forme [data-x="2"]').tap();await p.waitForTimeout(100);await p.locator('#b-ss [data-x="1"]').tap();await voir();await p.locator('#x-forme [data-x="1"]').tap();await p.waitForTimeout(100);
 console.log(await p.textContent("#stat"),"|",await p.textContent("#x-alerte"));
 const lignes=async s=>(await p.locator(s+" tr").evaluateAll(t=>t.map(r=>[...r.children].map(c=>c.textContent).join(" | ")))).join("\n");
 for(const x of["tout","3","0","1","toit"]){await p.locator(`#q-partie [data-x="${x}"]`).tap();await p.waitForTimeout(100);console.log("\n=====",x,"|",await p.textContent("#q-titre"),"|",await p.textContent("#q-commande"),"|",(await p.locator(".gros b").allTextContents()).join(" / "));console.log(await lignes("#q-achat"))}

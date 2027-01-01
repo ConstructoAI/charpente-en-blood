@@ -139,6 +139,9 @@ const angles=f=>f.a||f.d.map(d=>d*90);
 const inclinaison=g=>{const m=mod(g,180);return m>90?180-m:m};
 const incliner=(g,t)=>{const q=Math.floor(mod(g)/90);return mod(q%2?q*90+90-t:q*90+t)};
 
+// Pour chaque sens du plan (0 en largeur, 1 en hauteur), le plus long mur qui le suit : il sert à nommer ce sens.
+const reperes=r=>[0,1].map(k=>{let m=null;r.pts.forEach((p,i)=>{const q=r.pts[(i+1)%r.pts.length];if(Math.abs(q[1-k]-p[1-k])<.01&&(m==null||r.L[i]>r.L[m]+.01))m=i});return m});
+
 const LETTRES='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const lettre=i=>LETTRES[i%26]+(i>=26?Math.floor(i/26)+1:'');
 
@@ -318,6 +321,6 @@ function mettre(r,textes,w,h,{mt=46,mb=46,marge=0,bas=0,obstacles=[],loupe=null}
   return{X,Y,z,ep,R,E,dehors,places:choix.P.map((m,i)=>{const gx=m.col?m.cx:m.B[0]+R,gy=m.col===1?m.B[1]+R:m.cy;return{col:m.col,gx,gy,nom:lettre(i),texte:m.col<2?textes[i]:'',tx:m.col?m.cx:gx+R+5,ty:m.col?m.B[3]-3:gy+6}})};
 }
 
-const api={facesDe,poserEscalier,contenu,touche,mettre,decaler,redresser,croisement,forme,resoudre,contour,angles,inclinaison,incliner,poserCloisons,tracerCloisons,dansPoly,lettre,FR,decouper,pieds,pouces,plan};
+const api={reperes,facesDe,poserEscalier,contenu,touche,mettre,decaler,redresser,croisement,forme,resoudre,contour,angles,inclinaison,incliner,poserCloisons,tracerCloisons,dansPoly,lettre,FR,decouper,pieds,pouces,plan};
 if(typeof module!=='undefined')module.exports=api;else racine.Dessin=api;
 })(typeof window!=='undefined'?window:globalThis);
