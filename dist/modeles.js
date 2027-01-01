@@ -181,7 +181,7 @@ LISTE.push(
       pieces:[['Cuisine et salon',7,16],['Entrée',18,4],['Vestiaire',22.5,2.5],['Salle d’eau',21.5,10.5],['Buanderie',21.5,16],['Bureau',20,27]]},
    1:{baies:[fen(0,3.5,60),fen(0,12.7,30,54),fen(0,17.8,36,54),fen(1,24.5,48),fen(2,4,60),fen(2,15.2,60)],
       murs:[mur(12.4,0,12.4,32,[['battante',30,8.6,1],['battante',30,17.9,1]]),mur(12.4,22,24,22,[['battante',30,.5,1],['battante',28,7.9,0]]),mur(0,14.55,12.4,14.55,[['coulissante',48,.8]]),mur(0,17.1,12.4,17.1,[['coulissante',48,6.9]]),mur(6.35,14.55,6.35,17.1),
-       mur(15.75,0,15.75,8.6458,[['battante',30,2.6,0]],{c:[1,0]}),mur(15.75,8.5,24,8.5,[['battante',28,4.4,1]]),mur(19.3,8.5,19.3,22),mur(19.3,13.75,24,13.75)],
+       mur(15.75,0,15.75,8.6458,[['battante',30,2.6,0]],{c:[1,0]}),mur(15.75,8.5,24,8.5,[['battante',30,4.4,1]]),mur(19.3,8.5,19.3,22),mur(19.3,13.75,24,13.75)],
       pieces:[['Corridor',14,15],['Chambre',6,7],['Garde-robe',3,15.8],['Chambre principale',6,24],['Garde-robe 2',9.5,15.8],['Chambre 2',18,27],['Garde-robe 3',21.5,18],['Salle de bain',20,4],['Lingerie',21.5,11]]}}},
  {nom:'Bigénération',dit:'32 × 28 pi, sous-sol, deux étages ; logement d’appoint de 20 × 28 pi sur dalle, séparation coupe-feu à vérifier',cadre:[52,28],v:[52,28,0,0],bat:{n:2,ss:1},niveaux:{
    3:{rec:[null,240,null,null],esc:esc(17.73,11.585,1),pieces:[['Sous-sol à aménager',6,6]]},
@@ -339,7 +339,7 @@ LISTE.push(
    1:{sens:0,
       baies:[fen(0,2,48),fen(0,8,48),fen(0,16,48),fen(0,24,48),fen(0,30,48),fen(1,4,48),fen(1,18,48),fen(2,2,48),fen(2,8,48),fen(2,16,48),fen(2,24.5,30,54),fen(3,18,48)],
       murs:[mur(14.083,0,14.083,26,[['battante',30,8.6,1],['battante',30,19.15,1]]),mur(21.917,0,21.917,26,[['battante',30,4.75,0],['battante',30,20.15,0]]),
-        mur(0,12.5,14.083,12.5,[['battante',28,.6,1],['battante',30,9,1]]),mur(0,18.55,14.083,18.55),mur(5.35,12.5,5.35,18.55),mur(4.65,18.55,4.65,26,[['battante',28,2,1]]),
+        mur(0,12.5,14.083,12.5,[['battante',28,.6,1],['battante',30,9,1]]),mur(0,18.55,14.083,18.55),mur(5.35,12.5,5.35,18.55),mur(4.65,18.55,4.65,26,[['battante',30,2,1]]),
         mur(21.917,11.7,36,11.7,[['coulissante',60,.8]]),mur(21.917,14.3,36,14.3,[['coulissante',60,7.8]]),mur(29,11.7,29,14.3)],
       pieces:[['Corridor',16.5,10],['Chambre principale',7,6],['Garde-robe',3,15.5],['Salle de bain 2',9,15.5],['Salle de bain',9,22],['Lingerie',2.5,22],['Chambre 2',29,6],['Garde-robe 2',25,13],['Chambre 3',29,20],['Garde-robe 3',32,13]]}}},
  {nom:'Maison sur garage',dit:'24 × 36 pi sur dalle, trois étages : garage en bas, pièces de jour au milieu, trois chambres en haut',cadre:[24,36],v:[24,36,0,0],bat:{n:3,ss:0},reglages:{sol:{t:0,prof:11.875,ep:16,portee:16}},niveaux:{

@@ -15,7 +15,8 @@ const ATTENDU=[["Bungalow",/^1 120 pi² par niveau, un étage et sous-sol/,3],["
  ["Bungalow surélevé",/^1 144 pi² par niveau, un étage et sous-sol/,5],["Bungalow et logement",/^1 232 pi² par niveau, un étage et sous-sol/,5],["Maison de campagne",/^936 pi² par niveau, 2 étages et sous-sol/,3],["Maison sur garage",/^864 pi² par niveau, 3 étages,/,3],
  ["Triplex",/^1 152 pi² par niveau, 3 étages et sous-sol/,9],["Cottage carré",/^676 pi² par niveau, 2 étages et sous-sol/,3],["Quatre logements",/^1 664 pi² par niveau, 2 étages et sous-sol/,8]];
 // Les six premiers ne changent plus : des plans enregistrés en partent, et d'autres essais en ont les quantités.
-const FIGES=["d9e3ef59bf","49e474b1e6","af4ace402c","86e245e3a5","8833dcbb1f","8b1aa2766e"];
+// Les deux maisons à étage ont changé une fois, le 1er janvier 2027 : la porte de la salle de bain, de 28 à 30 po (9.5.5.3.). Rien d'autre.
+const FIGES=["d9e3ef59bf","59dd82c085","89d1955fc7","86e245e3a5","8833dcbb1f","8b1aa2766e"];
 // Le passage le plus étroit, en pouces, mesuré sur une trame d'un pouce : un corridor de 36 po y fait 35 ou plus. Dans le Bungalow, la trémie ne laisse que 4 po devant le corridor des chambres.
 const ETROIT={"Bungalow":4};
 // Les pièces des six premiers, quand le modèle ne les nomme pas lui-même : [nom, x, y], en pieds, par niveau.
