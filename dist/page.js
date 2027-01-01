@@ -1478,7 +1478,7 @@ function auBanc(E,f){
  let n=batir();if(n>z.n){x.blood_free(z.p,mem.tp*z.n);z.n=n+2000;z.p=reserver(mem.tp*z.n);n=batir()}F(mem.o,o.length).set(B.o);
  const plan=[mem.p,pieces];[mem.p,pieces]=[z.p,n];try{return f(E)}finally{[mem.p,pieces]=plan}}
 // Ce que la comparaison retient d'une maison : les poteaux et le bois de ses murs, comme aux quantités, et sa commande par article.
-const releve=E=>{const K=bati.ordre,q=metre(...K.filter(k=>k!==SS).map(contourDe),...K.flatMap(mursDe));return{E,poteaux:q(2)[0],petits:q(4)[0],pmp:[1,2,3,4,5,6,7,16].reduce((s,i)=>s+q(i)[2],0),groupes:parFormules()?[]:parArticle({K,toit:true,tout:true,ter:terB(),nom:''})}};
+const releve=E=>{const K=bati.ordre,q=metre(...K.filter(k=>k!==SS).map(contourDe),...K.flatMap(mursDe));return{E,poteaux:q(2)[0],petits:q(4)[0],pmp:[1,2,3,4,5,6,7,16].reduce((s,i)=>s+q(i)[2],0),groupes:parFormules()?[]:parArticle({K,toit:true,tout:true,ter:terB(),nom:''},{})}};
 // Le tableau se fait à l'ouverture, et se refait quand la maison change, une fois le doigt levé. Jusque-là, l'ancien pâlit.
 function comparer(maintenant){
  clearTimeout(comparer.z);if(!bati||!etat.forme)return;const plan=bati.o[1],E=Comparer.entraxes(plan),corps=$('co-corps');$('co-titre').textContent=`Comparer ${liste(E.map(String))} po`;if(!$('comparer').open)return;
