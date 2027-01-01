@@ -55,4 +55,12 @@ await A.fin();
  await role(2);dit("une poutre, aussi selon le Code, en rouge",/Poutre 1 : ses deux bouts arrivent dans des ouvertures des murs A et C, où rien ne les porte\. Déplacez la poutre, ou les ouvertures\./.test(await rouge()));
  await role(1);await mur("C");await p.locator("#baies [data-x]").first().tap();await p.waitForTimeout(300);dit("un mur porteur, avec la lettre du mur percé",/Mur porteur 1 : un bout arrive dans une ouverture du mur A, où rien ne le porte\. Déplacez le mur, ou l’ouverture\./.test(await rouge()));
  await A.fin()}
+// Une rallonge contre un mur existant : « 1 » n'y est pas, la page dit comment faire, et la consigne suivie donne bien un seul versant.
+{const A=await ouvrir({port:8305,h:844}),{p}=A;p.on("pageerror",e=>dit("aucune erreur : "+e.message,false));const note=async()=>net(await p.textContent("#n-toit")),mur=async(l,x)=>{await p.locator("#lettres button",{hasText:new RegExp("^"+l+"$")}).first().click();await p.waitForTimeout(150);await p.locator(`#pignon [data-x="${x}"]`).scrollIntoViewIfNeeded();await p.tap(`#pignon [data-x="${x}"]`);await p.waitForTimeout(400)};
+ if(!await p.isVisible("#pr-modeles button")){await p.evaluate(()=>scrollTo(0,0));if(await p.locator('[data-a="modeles"]').count())await p.click('[data-a="modeles"]');else{await p.click("#projet");await p.waitForTimeout(150);await p.click("#pr-modeles summary")}await p.waitForTimeout(200)}await p.click('#pr-modeles [data-i="5"]');await p.waitForTimeout(900);if(await p.isVisible("#avis .fermer"))await p.locator("#avis .fermer").click();
+ dit("contre un mur existant : "+await note(),!(await p.locator("#b-toit button:visible").allTextContents()).includes("1")&&/Contre un mur existant, un seul versant se fait en mettant en pignon les murs B et D\.$/.test(await note()));
+ const lignes=async()=>net((await p.locator("#q-corps tr").allTextContents()).join("\n")).match(/Ligne : (faîte|arêtier|noue)/g)||[],avant=await lignes();
+ await mur("B",1);await mur("D",1);dit("les deux côtés en pignon, la page n'a plus rien à dire",!/existant/.test(await note()));
+ const apres=await lignes();dit(`et le toit n'a plus de faîte : ${avant} ; ${apres.join()||"aucune ligne"}`,avant.length>0&&!apres.length);
+ await A.fin()}
 console.log(`${bon} justes, ${mal} fautes`);if(mal)process.exit(1);
