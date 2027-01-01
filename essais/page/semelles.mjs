@@ -1,0 +1,17 @@
+// La semelle des murs de béton : sans choix, le minimum du Code et une longueur ; choisie, son béton en mètres cubes, à la fiche, à la commande et dans la conformité.
+import {ouvrir} from "./commun.mjs";
+const plat=t=>(t||"").replace(/[\u202f\u00a0]/g," ").replace(/\s+/g," ").trim();
+for(const[w,h,port]of[[390,844,8760],[320,640,8761],[1280,900,8762]]){
+ const {p,fin}=await ouvrir({w,h,port,dpr:1,avant:`window.__presse="";Object.defineProperty(navigator,"clipboard",{value:{writeText:t=>{window.__presse=t;return Promise.resolve()}}})`}),pause=t=>p.waitForTimeout(t),verifier=(quoi,ok,d)=>console.log(ok?"juste ":"ERREUR",`${w} : ${quoi}`,ok?"":"| "+JSON.stringify(d??null));
+ const commande=async()=>{await p.evaluate(()=>document.querySelector("#c-copier").click());await pause(250);return plat((await p.evaluate(()=>window.__presse)).replace(/\n/g," / "))},taper=async(b,t)=>{await p.click(b);await pause(200);for(const c of t)await p.locator("#k-touches button",{hasText:new RegExp(`^${c}$`)}).click();await pause(100);await p.click("#k-touches .suite");await pause(350)};
+ await p.locator('[data-n="Rectangle"]').first().click();if(await p.isVisible("#clavier"))await p.click("#k-fermer");await p.click('#b-ss [data-x="1"]');await pause(700);
+ verifier("à choisir, avec le minimum du Code",/à choisir/.test(await p.textContent("#b-sl"))&&/le Code demande au moins \d+ × \d+ po/.test(plat(await p.textContent("#n-semelle"))),plat(await p.textContent("#n-semelle")));
+ let c=await commande();verifier("sans choix, une longueur et rien d'inventé",/Semelle des murs \(au moins \d+ po de large/.test(c)&&!/Béton de la semelle des murs/.test(c));
+ await taper("#b-sl","20");await taper("#b-se","8");verifier("les deux s'affichent",/20 po/.test(plat(await p.textContent("#b-sl")))&&/8 po/.test(plat(await p.textContent("#b-se"))),[await p.textContent("#b-sl"),await p.textContent("#b-se")]);
+ // 40 × 30 pi, murs de 8 po : la ligne du milieu fait 137 1/3 pi ; 20 × 8 po, soit 4,32 m³, et 10 % de perte comme le reste du béton.
+ c=await commande();const v=+(c.match(/Béton de la semelle des murs, 20 × 8 po : ([\d,]+) m³/)||[])[1]?.replace(",","."),juste=1.1*137.3333*20*8/144/35.3147;verifier("son béton en mètres cubes",Math.abs(v-juste)<.1,{v,juste:juste.toFixed(2)});verifier("la longueur reste, pour le coffrage",/Semelle des murs \(20 × 8 po ; armature à confirmer\) : 140 pi/.test(c),c.match(/Semelle des murs[^/]*/g));
+ verifier("rien ne déborde",await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await p.evaluate(()=>document.querySelector("#m-semelle").scrollIntoView({block:"center"}));await pause(150);await p.screenshot({path:`semelles-${w}.png`});
+ await taper("#b-sl","30");verifier("trop mince pour sa largeur : dit en clair",/trop petite, le Code en demande \d+ × 11 po au moins/.test(await commande())||/trop petite : le Code en demande \d+ × 11 po/.test(plat(await p.textContent("#n-semelle"))),plat(await p.textContent("#n-semelle")));
+ verifier("à corriger dans la conformité",/Semelle des murs/.test(plat(await p.evaluate(()=>[...document.querySelectorAll("#code-liste .faux")].map(l=>l.textContent).join(" ")))),plat(await p.textContent("#code-titre")));
+ await taper("#b-sl","900");verifier("une largeur impossible ne change rien",/30 po/.test(plat(await p.textContent("#b-sl"))),await p.textContent("#b-sl"));
+ await taper("#b-sl","0");verifier("zéro efface le choix",/à choisir/.test(await p.textContent("#b-sl")));await fin()}

@@ -30,7 +30,7 @@ const LISTE=[
        mur(17,0,17,13,[['libre',72,3]]),mur(24.7,0,24.7,13,[['battante',30,8.4,2]]),mur(10.6,16.46,21.5,16.46,[],{c:[0,0]}),mur(24.7,13,24.7,26,[['battante',28,.5,0],['battante',30,8,0]]),mur(24.7,19.4,32,19.4)],
       pieces:[['Cuisine et salon',5.5,13],['Entrée',20.8,6.6],['Bureau',28.2,6.6],['Salle d’eau',28.2,16.2],['Buanderie',28.2,22.5]]},
    1:{baies:[fen(0,3.5,60),fen(0,14.9,30,54),fen(0,22.5,60),fen(1,19.5,36),fen(2,5.5,60),fen(2,21.5,60),fen(3,5,36)],
-      murs:[mur(0,9.4,32,9.4,[['battante',30,7.6,0],['battante',28,14.3,0],['battante',30,20.6,0]]),mur(0,16.46,32,16.46,[['pliante',36,2],['battante',30,7.6,1],['battante',30,20.9,1],['pliante',36,26.6]]),
+      murs:[mur(0,9.4,32,9.4,[['battante',30,7.6,0],['battante',30,14.3,0],['battante',30,20.6,0]]),mur(0,16.46,32,16.46,[['pliante',36,2],['battante',30,7.6,1],['battante',30,20.9,1],['pliante',36,26.6]]),
        mur(7,9.4,7,16.46),mur(25,9.4,25,16.46),mur(12.4,0,12.4,9.4),mur(19.4,0,19.4,9.4),mur(16,16.46,16,26)],
       pieces:[['Chambre',6.4,4.9],['Salle de bain',15.9,4.9],['Chambre 2',25.5,4.9],['Garde-robe',3.7,12.9],['Corridor',16,12.9],['Garde-robe 2',28.3,12.9],['Chambre 3',8.2,21.1],['Chambre 4',23.8,21.1]]}}},
  {nom:'Deux étages et garage',dit:'32 × 26 pi sur sous-sol, garage de 14 × 24 pi sur dalle',cadre:[46,30],d:[0,3,0,1,2,1,2,3],cotes:[32,4,14,24,14,6,32,26],v:[32,4,14,24,14,6,0,0],bat:{n:2,ss:1},niveaux:{
@@ -41,7 +41,7 @@ const LISTE=[
        mur(17,4,17,17,[['libre',72,3]]),mur(24.7,4,24.7,17,[['battante',30,8.4,2]]),mur(10.6,20.46,21.5,20.46,[],{c:[0,0]}),mur(24.7,17,24.7,30,[['battante',28,.5,0],['battante',30,8,0]]),mur(24.7,24.6,32,24.6)],
       pieces:[['Cuisine et salon',5.5,17],['Entrée',20.8,10.6],['Buanderie',28.2,10.6],['Salle d’eau',28.2,20.8],['Garde-manger',28.2,27.1]]},
    1:{rec:[null,null,{s:0},{s:5},null,null,null,null],baies:[fen(0,3.5,60),fen(0,14.9,30,54),fen(0,22.5,60),fen(6,5.5,60),fen(6,21.5,60),fen(7,5,36)],
-      murs:[mur(0,13.4,32,13.4,[['battante',30,7.6,0],['battante',28,14.3,0],['battante',30,20.6,0]]),mur(0,20.46,32,20.46,[['pliante',36,2],['battante',30,7.6,1],['battante',30,20.9,1],['pliante',36,26.6]]),
+      murs:[mur(0,13.4,32,13.4,[['battante',30,7.6,0],['battante',30,14.3,0],['battante',30,20.6,0]]),mur(0,20.46,32,20.46,[['pliante',36,2],['battante',30,7.6,1],['battante',30,20.9,1],['pliante',36,26.6]]),
        mur(7,13.4,7,20.46),mur(25,13.4,25,20.46),mur(12.4,4,12.4,13.4),mur(19.4,4,19.4,13.4),mur(16,20.46,16,30)],
       pieces:[['Chambre',6.4,8.9],['Salle de bain',15.9,8.9],['Chambre 2',25.5,8.9],['Garde-robe',3.7,16.9],['Corridor',16,16.9],['Garde-robe 2',28.3,16.9],['Chambre 3',8.2,25.1],['Chambre 4',23.8,25.1]]}}},
  {nom:'Garage double',dit:'24 × 24 pi, murs de 9 pi, porte de 16 pi',cadre:[24,24],v:[24,24,0,0],bat:{n:1,ss:0,chauffe:0},niveaux:{
