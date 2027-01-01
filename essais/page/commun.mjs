@@ -9,11 +9,13 @@ const T={".html":"text/html",".js":"text/javascript",".json":"application/json",
 export const FAUX=()=>{const K='faux-db',lire=()=>JSON.parse(localStorage.getItem(K)||'{}'),ecr=d=>localStorage.setItem(K,JSON.stringify(d));let ec=[];const avertir=()=>{const d=lire();for(const f of ec)f({metadata:{fromCache:false},docs:Object.entries(d).map(([id,v])=>({id,exists:true,data:()=>v}))})};
  window.__fichiers=[];window.__db={lire,ecr,avertir};
  window.claude={use:async n=>n==='downloads'?{save:async({filename,data})=>{window.__fichiers.push({filename,b:btoa(Array.from(new Uint8Array(data),c=>String.fromCharCode(c)).join(''))});return{status:'saved'}}}:n==='user'?{id:async()=>'moi'}:n==='db'?{collection:p=>({doc:id=>({set:async v=>{const d=lire();d[id]=v;ecr(d);setTimeout(avertir,30)},delete:async()=>{const d=lire();delete d[id];ecr(d);setTimeout(avertir,30)}}),onSnapshot:(f)=>{ec.push(f);setTimeout(avertir,120);return()=>{}}})}:null}};
+// Le navigateur : celui de CHROME_PATH s'il est donné, comme sur un serveur ; sinon Chrome, là où il est installé.
+export const lancer=()=>chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:process.env.CANAL==="chromium"?undefined:"chrome"}),args:["--no-sandbox"]});
 export async function ouvrir({w=390,h=760,theme='light',port=8130,faux=true,dpr=2,url='/',avant,images=false}={}){
  // Deux copies du projet peuvent s'essayer en même temps : DECALE=100 décale les ports de l'une.
  port+=+(process.env.DECALE||0);
  const srv=http.createServer((q,r)=>{const f=path.join(R,decodeURIComponent(q.url.split("?")[0]).replace(/\/$/,"/index.html"));fs.readFile(f,(e,d)=>{if(e){r.writeHead(404).end();return}r.writeHead(200,{"content-type":T[path.extname(f)]||"application/octet-stream"}).end(d)})}).listen(port);
- const b=await chromium.launch({channel:process.env.CANAL==="chromium"?undefined:"chrome",args:["--no-sandbox"]}),m=w<900,c=await b.newContext({viewport:{width:w,height:h},deviceScaleFactor:dpr,colorScheme:theme,hasTouch:m,isMobile:m,timezoneId:"America/Toronto",locale:"fr-CA",permissions:["clipboard-read","clipboard-write"]});
+ const b=await lancer(),m=w<900,c=await b.newContext({viewport:{width:w,height:h},deviceScaleFactor:dpr,colorScheme:theme,hasTouch:m,isMobile:m,timezoneId:"America/Toronto",locale:"fr-CA",permissions:["clipboard-read","clipboard-write"]});
  if(faux)await c.addInitScript(FAUX);if(avant)await c.addInitScript(avant);
  // Sans la couverture en images, qui demande plusieurs secondes de 3D, les fiches se font tout de suite. `images` la garde.
  if(!images)await c.addInitScript(()=>{try{if(!localStorage.getItem('charpente-entreprise'))localStorage.setItem('charpente-entreprise','{"images":"0"}')}catch{}});
