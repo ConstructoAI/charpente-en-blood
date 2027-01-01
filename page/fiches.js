@@ -1,7 +1,7 @@
 // Les fiches de chantier, niveau par niveau : plan coté, implantation, plancher, escalier, une page par mur, puis la commande. Tout vient des données déjà calculées par le moteur.
 (function(racine){
 'use strict';
-const D=typeof module!=='undefined'?require('./dessin.js'):racine.Dessin,Coupe=typeof module!=='undefined'?require('./coupe.js'):racine.Coupe,Pdf=typeof module!=='undefined'?require('./pdf.js'):racine.Pdf,{dansBoite}=typeof module!=='undefined'?require('./implantation.js'):racine.Implantation,Fe=typeof module!=='undefined'?require('./fermes.js'):racine.Fermes,Pl=typeof module!=='undefined'?require('./planchers.js'):racine.Planchers;
+const D=typeof module!=='undefined'?require('./dessin.js'):racine.Dessin,Coupe=typeof module!=='undefined'?require('./coupe.js'):racine.Coupe,Pdf=typeof module!=='undefined'?require('./pdf.js'):racine.Pdf,{dansBoite}=typeof module!=='undefined'?require('./implantation.js'):racine.Implantation,Fe=typeof module!=='undefined'?require('./fermes.js'):racine.Fermes,Pl=typeof module!=='undefined'?require('./planchers.js'):racine.Planchers,Ter=typeof module!=='undefined'?require('./terrasses.js'):racine.Terrasses;
 const M=36,L=612,L_=L-M,W=L-2*M,GRIS='#4a5c73',ORANGE='#f97316',ROUGE='#b42318',BLEU='#0078d4',MARINE='#00204f';
 const TEINTE=['#ffffff','#e3c79c','#f3e2c2','#dcb27c','#f7ecd6','#c79a62','#e3c79c','#e3c79c'];TEINTE[16]='#c9a36c';TEINTE[22]='#d5dbe1';TEINTE[28]='#a87440';
 
@@ -18,8 +18,9 @@ function entete(d,p,titre,sous){
   else{marque(p,M,24,20);p.texte(M+26,33,'CONSTRUCTO AI',{t:9,g:true,c:MARINE})}
   const ici=E.nom||projet||I.no;if(ici)p.texte(L-M,33,tenir([d.nom,I.no&&'projet '+I.no].filter(Boolean).join(', '),W*.47,10,true),{t:10,g:true,a:'d',c:MARINE}).texte(L-M,44.5,[tenir(projet,W*.47-Pdf.largeur('   '+d.date,8.5),8.5),d.date].filter(Boolean).join('   '),{t:8.5,c:GRIS,a:'d'});
   else p.texte(M+26,43,d.nom,{t:9.5,c:GRIS}).texte(L-M,43,d.date,{t:9.5,c:GRIS,a:'d'});
-  p.texte(M,76,titre,{t:24,g:true,c:MARINE});
-  if(sous){let t=12;while(t>8&&Pdf.largeur(titre,24,true)+Pdf.largeur(sous,t)+14>W)t-=.5;p.texte(L-M,76,sous,{t,a:'d'})}p.trait(M,86,L-M,86,{e:1.4,c:MARINE}).rect(M,86,54,2.6,{f:ORANGE,c:null});return 104}
+  // Un long titre, « Mur intérieur 1 du rez-de-chaussée », ne cache jamais la cote à sa droite : elle maigrit d'abord, lui ensuite.
+  let t=12,T=24;const serre=()=>sous&&Pdf.largeur(titre,T,true)+Pdf.largeur(sous,t)+14>W;while(t>9&&serre())t-=.5;while(T>14&&serre())T-=.5;while(t>7&&serre())t-=.5;
+  p.texte(M,76,titre,{t:T,g:true,c:MARINE});if(sous)p.texte(L-M,76,sous,{t,a:'d'});p.trait(M,86,L-M,86,{e:1.4,c:MARINE}).rect(M,86,54,2.6,{f:ORANGE,c:null});return 104}
 
 // Un escalier vu de dessus : sa trémie barrée d'une croix, ou ses volées, ses marches et sa flèche.
 function dessus(p,e,X,Y){
@@ -32,6 +33,8 @@ function dessus(p,e,X,Y){
 function plan(d,p,N,premier){
   let y=entete(d,p,N.nomPlan||'Plan coté'+(N.titre?', '+N.titre:''),N.sous);const h=390,g=N.mettre(W,h,{mb:46}),X=v=>M+g.X(v),Y=v=>y+g.Y(v),P=q=>[X(q[0]),Y(q[1])];
   p.poly([g.pts.map(P),g.dedans.map(P).reverse()],{f:N.beton?'#8d99a8':MARINE,c:null});
+  // Les terrasses, leur escalier et leur numéro, sous les murs.
+  for(const t of g.terrasses||[]){p.poly([t.coins.map(P)],{f:'#f7ecd6',c:'#8a5524',e:.8});if(t.esc)p.poly([t.esc.map(P)],{f:'#ffffff',c:'#8a5524',e:.6});const q=P(t.au);p.texte(q[0],q[1]+3.5,t.nom,{t:10,g:true,a:'c',c:'#8a5524'})}
   // Le bâtiment existant, en gris, au dehors du contour.
   for(const q of g.existants||[])p.poly([q.map(P)],{f:'#b6c2cf',c:null});
   for(const e of g.escaliers)dessus(p,e,X,Y);
@@ -244,7 +247,9 @@ function sections(d,p,N){
   lettres(p,g,haut);y+=h+16;
   const ligne=(t,s,o)=>{for(const l of couper(t,W,s,o?.g)){p.texte(M,y,l,{t:s,...o});y+=s+3.5}};
   ligne(`Sections d’au plus ${S.camion}. Un trait orange marque chaque joint. Poids approximatif, panneaux compris, sans portes ni fenêtres.`,9,{c:GRIS});
-  if(S.haute.length){const G=new Map();for(const o of S.haute)G.set(o.nom,[...G.get(o.nom)||[],`${o.n} de ${o.long}`]);y+=3;ligne('À poser au chantier, par-dessus les joints, le rang du haut de la sablière. '+[...G].map(([t,l])=>`${t} : ${l.join(', ')}`).join('. ')+'.',9.5)}
+  // Mur par mur : l'équipe qui pose les sections sait quelle longueur va où.
+  if(S.haute.length){y+=3;ligne('À poser au chantier, par-dessus les joints, le rang du haut de la sablière, de gauche à droite de chaque mur.',9.5);
+    for(const int of[false,true])for(const b of new Set(S.haute.filter(o=>o.interieur===int).map(o=>o.bois)))ligne(`${int?'Murs intérieurs':'Murs du contour'} en ${b} : ${S.haute.filter(o=>o.interieur===int&&o.bois===b).map(o=>`${o.mur}, ${o.dit.map(t=>t.replace(/ /g,'\u00a0')).join(' + ')}`).join('\u00a0; ')}.`,9.5)}
   y+=8;let i=0;const pas=16;
   while(i<n){if(i){y=entete(d,p,titre+' (suite)',sous)+4}
     const libre=Math.max(1,Math.floor((744-y-16)/pas)),c=Math.min(3,Math.ceil((n-i)/libre)),larg=(W-22*(c-1))/c,rangs=Math.min(libre,Math.ceil((n-i)/c)),T=c>2?9:10.5,G=c>2?36:46,R=c>2?7.5:8.5,haut=y+14;
@@ -433,11 +438,8 @@ function parPiece(d,p){
     for(const l of g.lignes){suite(t);const x=M+Pdf.largeur(l.nom,10.5)+6,tient=x+Pdf.largeur(l.dit,8.5)<X[0]-50;filet();p.texte(M,y+13,l.nom,{t:10.5}).texte(tient?x:M,y+(tient?13:23.5),l.dit,{t:8.5,c:GRIS});rang(l);y+=tient?18:28.5}
     suite(t);p.trait(M,y,L_,y,{e:1,c:MARINE}).texte(M,y+13,'Total',{t:10.5,g:true});rang(g.total,true);y+=20}}
 
-// Ce que la page a vérifié dans le plan, avec l'article du Code.
-function selonLeCode(d,p){
-  const nom='Selon le Code';let y=entete(d,p,nom,'CNB 2020 modifié pour le Québec')+6;
-  for(const c of d.code.liste){const l=couper(c.t,W-16,10.5,c.g===2);if(y+l.length*14+14>736)y=entete(d,p,nom+' (suite)','')+6;p.rect(M,y-9,3,l.length*14+13,{f:c.g===2?ROUGE:ORANGE,c:null});for(const t of l){p.texte(M+12,y,t,{t:10.5,g:c.g===2,c:c.g===2?ROUGE:'#000000'});y+=14}p.texte(M+12,y,`${c.g===2?'À corriger':'À confirmer'}, ${c.a}`,{t:8.5,c:GRIS});y+=20}
-  y+=4;for(const t of[d.code.neige,'La page vérifie les linteaux, l’entraxe des poteaux, les murs de béton et les appuis. Le reste du Code, les charges, le sol et les règlements de la municipalité sont à vérifier.'])for(const l of couper(t,W,9.5)){p.texte(M,y,l,{t:9.5,c:GRIS});y+=12.5}}
+// Ce que la page a vérifié dans le plan, avec l'article du Code et la fiche de GCR, puis ce qui se vérifie au chantier.
+const selonLeCode=(d,p)=>Conformite.dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,BLEU});
 
 // La page couverture : la maison finie, sa charpente de face et de l'arrière, l'essentiel du projet et ce que contiennent les fiches.
 const LEGENDES=['Aperçu de la maison finie','Charpente, vue de face','Charpente, vue de l’arrière'];
@@ -477,7 +479,9 @@ function charges(d,p){
 function finir(d,p){p.pages.forEach((o,i)=>{p.o=o;p.trait(M,758,L-M,758,{e:.4,c:'#b4cbe2'}).texte(M,769,'Aide au dessin et au compte. Ne remplace ni un plan pour construction ni un calcul de structure.',{t:8,c:GRIS}).texte(M,780,'Gracieuseté de Constructo AI, constructoai.ca',{t:8,g:true,c:MARINE}).texte(L-M,770,`${i+1} / ${p.pages.length}`,{t:9,a:'d',c:GRIS})});return p.octets()}
 
 const api={
-  chantier(d){const p=new Pdf(d.nom),bas=d.images?couverture(d,p):0;let dit=false;d.niveaux.forEach((N,i)=>{plan(d,p,N,!i);if(N.implantation)implantation(d,p,N);if(N.plancher)plancher(d,p,N);if(N.escalier)escalier(d,p,N.escalier);for(const T of N.montage||[]){montage(d,p,N,T);if(T.modeles.length)modelesFermes(d,p,T)}const B=N.murs.filter(m=>m.beton);if(B.length)beton(d,p,N,B);if(N.sections)sections(d,p,N);for(const m of N.murs)if(!m.beton){const note=m.revetu&&!dit?noteFeuilles(m):'';mur(d,p,m,note);dit||=!!note}});if(d.coupe)Coupe.dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,BLEU,ECHELLES,Pdf,D});if(d.charges)charges(d,p);if(d.code?.liste.length)selonLeCode(d,p);if(d.pieces?.length)parPiece(d,p);commande(d,p);if(bas)sommaire(d,p,bas);return finir(d,p)},
+  chantier(d){const p=new Pdf(d.nom),bas=d.images?couverture(d,p):0;let dit=false;d.niveaux.forEach((N,i)=>{plan(d,p,N,!i);if(N.implantation)implantation(d,p,N);if(N.plancher)plancher(d,p,N);if(N.escalier)escalier(d,p,N.escalier);for(const T of N.montage||[]){montage(d,p,N,T);if(T.modeles.length)modelesFermes(d,p,T)}const B=N.murs.filter(m=>m.beton);if(B.length)beton(d,p,N,B);if(N.sections)sections(d,p,N);for(const m of N.murs)if(!m.beton){const note=m.revetu&&!dit?noteFeuilles(m):'';mur(d,p,m,note);dit||=!!note}});for(const t of d.terrasses||[])Ter.dessiner(d,p,t,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,ECHELLES,Pdf,D});if(d.coupe)Coupe.dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,BLEU,ECHELLES,Pdf,D});if(d.charges)charges(d,p);if(d.code?.liste.length)selonLeCode(d,p);if(d.pieces?.length)parPiece(d,p);commande(d,p);if(bas)sommaire(d,p,bas);return finir(d,p)},
+  // Les pages de conformité seules, à joindre à une soumission.
+  conformite(d){const p=new Pdf('Conformité, '+d.nom);selonLeCode(d,p);return finir(d,p)},
   commande(d){const p=new Pdf('Commande, '+d.nom);commande(d,p);return finir(d,p)},
   // Des étiquettes à coller sur les sections de murs : dix par feuille, de 2 × 4 po chacune. Le nom se lit du sol quand la section est levée.
   etiquettes(d){const p=new Pdf('Étiquettes, '+d.nom),E=d.entreprise||{},I=d.infos||{},projet=[d.nom,I.client,I.no&&'projet '+I.no].filter(Boolean).join(', ');

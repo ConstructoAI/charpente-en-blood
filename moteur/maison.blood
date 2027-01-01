@@ -461,7 +461,7 @@ pub fn batir_en_sections(
         let j = jonctions(etage.murs, sans_poutres(etage.l))
         let aux_murs = out.len()
         let coupes_: Vec<Mur> = []
-        for m in etage.murs { coupes_.push(m.en_sections(coupes, baies_du_mur(baies, m), ce_qui_gene(m, j, charges, etage.pose.entailles), p.entraxe)) }
+        for m in etage.murs { coupes_.push(m.en_sections(coupes, baies_du_mur(baies, m), ce_qui_gene(m, j, charges, etage.pose.entailles, p), p.entraxe)) }
         for i in 0..etage.murs.len() {
             let m = coupes_[i]
             if (i >= n || k != SOUS_SOL && m.c.butee != .Existant) && (i < n || etage.l[i - n].poutre is .None) { for h in 0..m.joints.n.to_u64() { joints.push(Joint { mur: m.no, s: m.joints.s[h] }) } }
@@ -539,10 +539,17 @@ pub fn batir_en_sections(
 
 /// Ce que les joints d'un mur évitent : les charges concentrées qui lui viennent d'en haut, les poches des poutres et les cloisons qui le
 /// rejoignent, dont les blocages vont d'un poteau à l'autre.
-fn ce_qui_gene(m: Mur, l: Vec<Jonction>, charges: Vec<Charge>, entailles: Vec<Entaille>) -> Vec<Entrave> {
+fn ce_qui_gene(m: Mur, l: Vec<Jonction>, charges: Vec<Charge>, entailles: Vec<Entaille>, p: Plan) -> Vec<Entrave> {
     let out: Vec<Entrave> = []
     for q in charges { if q.par == m.no && q.b > q.a { out.push(Entrave { a: q.a - 1.5, b: q.b + 1.5, cout: 60.0 }) } }
-    for t in entailles { if t.mur == m.no { out.push(Entrave { a: t.a - 3.0, b: t.b + 3.0, cout: 100.0 }) } }
+    // Pas de joint dans les poteaux d'appui d'une poutre. Là où elle interrompt la sablière, il s'en tient même à un entraxe, comme entre ses deux
+    // rangs (CNB 2020, 9.23.11.4. 1)).
+    for t in entailles {
+        if t.mur != m.no { continue }
+        let loin = if t.z1 > p.haut_poteaux() + 0.1 { p.entraxe } else { EP }
+        let (g, d) = if t.plis > 0 { (std.f32.min(t.a, t.p), std.f32.max(t.b, t.p + t.plis.to_f32() * EP)) } else { (t.a, t.b) }
+        out.push(Entrave { a: g - loin, b: d + loin, cout: INTERDIT })
+    }
     for q in l { if q.mur == m.no { out.push(Entrave { a: q.s - 4.0, b: q.s + 4.0, cout: 5.0 }) } }
     out
 }

@@ -1,4 +1,4 @@
-// « Selon le Code » : linteaux, entraxe des poteaux, murs de béton, appuis et cales, selon la neige de la municipalité. Puis la commande et le PDF.
+// Les règles de normes.js dans le panneau « Conformité » : linteaux, entraxe des poteaux, murs de béton, appuis et cales, selon la neige de la municipalité. Puis la commande et le PDF.
 import fs from "node:fs";import vm from "node:vm";import {ouvrir} from "./commun.mjs";
 const verifier=(quoi,ok,d="")=>console.log(ok?"juste ":"ERREUR",quoi,ok?"":"| "+d);
 // Les règles seules, contre les tableaux du Code.
@@ -24,8 +24,8 @@ verifier("chaque municipalité a des valeurs plausibles",[...N.VILLES.values()].
 // Dans la page.
 const {p,cote,fin}=await ouvrir({port:8270,w:390,h:844}),points=async()=>(await p.locator("#code-liste li").allTextContents()).map(t=>t.replace(/\u00a0/g," ")),titre=async()=>(await p.textContent("#code-titre")).replace(/\u00a0/g," "),fermer=async()=>{if(await p.isVisible("#clavier"))await p.tap("#k-fermer")};
 await p.tap('[data-n="Rectangle"]');await cote("40");await cote("28");await fermer();let L=await points();verifier("un étage : rien à corriger",!/corriger/.test(await titre()),L.join(" | "));
-await p.selectOption("#ville","Montréal");verifier("neige affichée",/Ss 2,6 kPa, Sr 0,4 kPa/.test((await p.textContent("#code-neige")).replace(/\u00a0/g," ")));verifier("à Montréal, rien à signaler",/rien à signaler/.test(await titre()),await titre());
-await p.tap('#b-n [data-x="3"]');await p.waitForTimeout(150);await p.tap('#E [data-x="24"]');L=await points();verifier("trois étages aux 24 po : les poteaux du rez-de-chaussée",/1 point à corriger/.test(await titre())&&/rez-de-chaussée : sous deux étages, les poteaux de 2 × 6 vont aux 16 po/.test(L[0]),L[0]);
+await p.selectOption("#ville","Montréal");verifier("neige affichée",/Ss 2,6 kPa, Sr 0,4 kPa/.test((await p.textContent("#code-neige")).replace(/\u00a0/g," ")));verifier("à Montréal, aucun point à corriger",/^Conformité : \d+ points respectés, \d+ à confirmer$/.test(await titre()),await titre());
+await p.tap('#b-n [data-x="3"]');await p.waitForTimeout(150);await p.tap('#E [data-x="24"]');L=await points();verifier("trois étages aux 24 po : les poteaux du rez-de-chaussée",/, 1 à corriger,/.test(await titre())&&/rez-de-chaussée : sous deux étages, les poteaux de 2 × 6 vont aux 16 po/.test(L[0]),L[0]);
 await p.tap('#E [data-x="16"]');verifier("aux 16 po, c'est réglé",!/corriger/.test(await titre()),await titre());
 await p.tap('#b-ss [data-x="1"]');await p.waitForTimeout(150);await p.tap('#b-beton [data-x="108"]');L=await points();verifier("béton de 9 pi sur 8 po",L.some(t=>/retiennent 7 pi 8 po de terre/.test(t)),L.join(" | "));await p.tap('#b-ep [data-x="10"]');L=await points();verifier("sur 10 po, plus rien à en dire",!L.some(t=>/retiennent/.test(t)));
 // Une cloison le long des poutrelles, et un mur porteur sans rien dessous.
@@ -38,5 +38,5 @@ await p.evaluate(()=>{document.querySelector("#code").open=true;document.querySe
 for(const w of[320,390,412]){await p.setViewportSize({width:w,height:844});await p.waitForTimeout(120);verifier("rien ne déborde à "+w,await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth))}
 const achat=(await p.locator("#q-achat tr").allTextContents()).join("\n").replace(/\u00a0/g," ");verifier("la commande compte cales, appui et boulons",/Cale 2 × 4 de 16 po, sous les cloisons parallèles/.test(achat)&&/Appui sous les murs porteurs/.test(achat)&&/Boulon d’ancrage de 1\/2 po/.test(achat),achat.slice(0,1500));
 // Le choix de la municipalité suit le plan, et le PDF porte sa page.
-await p.reload();await p.waitForTimeout(900);verifier("municipalité gardée",await p.inputValue("#ville")==="Montréal");await p.evaluate(()=>document.querySelector("#f-pdf").click());await p.waitForTimeout(1200);const f=await p.evaluate(()=>window.__fichiers.at(-1)?.b);if(f){fs.writeFileSync("normes.pdf",Buffer.from(f,"base64"))}const hex=t=>[...t].map(c=>c.charCodeAt(0).toString(16).padStart(2,"0")).join("");verifier("page « Selon le Code » dans les fiches",!!f&&Buffer.from(f,"base64").toString("latin1").includes(hex("Selon le Code")));
+await p.reload();await p.waitForTimeout(900);verifier("municipalité gardée",await p.inputValue("#ville")==="Montréal");await p.evaluate(()=>document.querySelector("#f-pdf").click());await p.waitForTimeout(1200);const f=await p.evaluate(()=>window.__fichiers.at(-1)?.b);if(f){fs.writeFileSync("normes.pdf",Buffer.from(f,"base64"))}const hex=t=>[...t].map(c=>c.charCodeAt(0).toString(16).padStart(2,"0")).join("");verifier("page « Conformité au Code » dans les fiches",!!f&&Buffer.from(f,"base64").toString("latin1").includes(hex("Conformité au Code")));
 await fin();
