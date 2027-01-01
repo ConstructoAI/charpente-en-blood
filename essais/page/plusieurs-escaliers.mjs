@@ -13,6 +13,8 @@ const ouvre=async(q,{w=1280,h=900,dpr=1,theme="light",avant,url="/"}={})=>{const
  const lus=()=>releve(p),garde=async()=>{await p.waitForTimeout(450);return p.evaluate(()=>{const q=JSON.parse(localStorage.getItem("charpente-projets"));return JSON.stringify(q.P[q.courant].plan.niveaux.map(n=>({esc:n.esc,...(n.escs?{escs:n.escs}:{})})))})};
  const t=async s=>net(await p.textContent(s)),niveau=async k=>{await p.click(`#n-plan [data-n="${k}"]`);await p.waitForTimeout(150)},voir=async()=>{await p.click('[data-vue="escalier"]');await p.waitForTimeout(150)},fermer=async()=>{if(await p.isVisible("#avis .fermer"))await p.click("#avis .fermer")};
  await fermer();return{p,c,fin,lus,garde,t,niveau,voir,fermer}};
+// Une image à regarder ensuite : sur un poste chargé, elle peut manquer sans que l'essai échoue.
+const photo=(p,path)=>p.screenshot({path}).catch(()=>console.log("image manquée :",path));
 const t_=async p=>net(await p.textContent("#c-etat"));
 const combien=N=>N.map(n=>n.escs.length).join(),places=n=>n.escs.map(e=>[e.volees[0].o.map(Math.round).join("/"),e.volees.length].join(":"));
 
@@ -79,6 +81,6 @@ if(partie(3)){const un=plan({3:{esc:esc(10,20)},0:{esc:esc(10,20)},1:{esc:esc(10
 for(const[w,theme]of partie(4)?[[320,"light"],[390,"dark"],[412,"light"]]:[]){const{p,c,fin,voir,t}=await ouvre(plan({0:{esc:esc(10,20),escs:[esc(62,20,2),esc(36,8),esc(36,32),esc(24,20),esc(48,20)]},1:{esc:esc(10,20),escs:[esc(62,20,2)]}}),{w,h:780,theme,dpr:2});
  await voir();await p.evaluate(()=>document.querySelector("#b-escalier").scrollIntoView());await p.waitForTimeout(200);const r=await p.evaluate(()=>{const B=[...document.querySelectorAll("#x-lequel button")].map(b=>b.getBoundingClientRect()),L=[...document.querySelectorAll("#x-reglages .ligne")].filter(e=>e.offsetParent).map(e=>e.lastElementChild.getBoundingClientRect());
   return{deborde:document.documentElement.scrollWidth-innerWidth,n:B.length,haut:Math.min(...B.map(b=>b.height)),large:Math.min(...B.map(b=>b.width)),droite:[...new Set(L.map(l=>Math.round(l.right)))]}});
- verifier(`à ${w} points : rien ne déborde, six numéros, rangées alignées`,r.deborde<=0&&r.n===6&&r.haut>=40&&r.large>=24&&r.droite.length===1,r);await p.screenshot({path:`plusieurs-escaliers-${w}.png`});
- await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(150);await p.screenshot({path:`plusieurs-escaliers-plan-${w}.png`});await fin()}
+ verifier(`à ${w} points : rien ne déborde, six numéros, rangées alignées`,r.deborde<=0&&r.n===6&&r.haut>=40&&r.large>=24&&r.droite.length===1,r);await photo(p,`plusieurs-escaliers-${w}.png`);
+ await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(150);await photo(p,`plusieurs-escaliers-plan-${w}.png`);await fin()}
 console.log(`${faux?"ERREUR":"réussi"}  plusieurs escaliers : ${justes} justes, ${faux} fausses`);process.exit(faux?1:0);
