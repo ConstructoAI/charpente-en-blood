@@ -66,6 +66,9 @@ function avis(T,{po,pi}){
   if(o('lambourde')&&!T.seule)dire(2,'La lambourde n’a pas 5 po de rive de plancher ou de béton derrière elle : changez la hauteur du platelage, ou choisissez « Autoportante ».');
   return r}
 
+// Les appuis dans l'ordre de leurs numéros : ligne par ligne en s'éloignant du mur, de gauche à droite.
+const appuis=T=>[...(T.E[APPUI]||[])].sort((a,b)=>a.d0-b.d0||a.s0-b.s0);
+
 // ── Fiche de chantier ── Deux feuilles : les appuis et le plan de charpente, pour qui pose les pieux ; puis la coupe, l'escalier et la liste de coupe.
 // `t` : { T, titre, cote, mur, niveau, L (longueur du mur), portes, coupe, avis }. Le reste vient des fiches : écriture, couleurs et échelles.
 function dessiner(d,p,t,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,ECHELLES,Pdf,D}){
@@ -83,7 +86,7 @@ function dessiner(d,p,t,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,ECHELLES,
   for(const k of[7,3,2,1])for(const e of L(k))ligne(e,{c:k===1?FONCE:BOIS,e:k===7?ep*.7:ep});
   if(T.esc){const c=T.esc.coins.map(sd);p.poly([c.map(q=>[X(q[0]),Y(q[1])])],{f:'#ffffff',c:MARINE,e:.8});for(const e of L(8))ligne(e,{c:MARINE,e:.5})}
   // Les appuis, numérotés ligne par ligne, de gauche à droite. Le numéro a un fond blanc.
-  const A=[...L(5)].sort((a,b)=>a.d0-b.d0||a.s0-b.s0);A.forEach((e,i)=>{const x=X(e.s0),q=Y(e.d0),r=Math.max(3.4,(T.pilier?5:2.4)*z),n=String(i+1),w=Pdf.largeur(n,8.5,true);p.disque(x,q,r,{f:'#ffffff',c:MARINE,e:1.4}).rect(x+r+1.2,q-r-9,w+2.4,9,{f:'#ffffff',c:null}).texte(x+r+2.4,q-r-1.8,n,{t:8.5,g:true,c:ROUGE})});
+  const A=appuis(T);A.forEach((e,i)=>{const x=X(e.s0),q=Y(e.d0),r=Math.max(3.4,(T.pilier?5:2.4)*z),n=String(i+1),w=Pdf.largeur(n,8.5,true);p.disque(x,q,r,{f:'#ffffff',c:MARINE,e:1.4}).rect(x+r+1.2,q-r-9,w+2.4,9,{f:'#ffffff',c:null}).texte(x+r+2.4,q-r-1.8,n,{t:8.5,g:true,c:ROUGE})});
   // Les cotes : sous le plan, les appuis le long du mur, puis la largeur ; à droite, du mur à chaque ligne de poutre et au bord.
   let b=Y(d1)+(T.esc?.cote===1?12:16);const bas=(q,l,g)=>{const vert=!g&&serre*z<Math.max(...l.map(s=>Pdf.largeur(pl(s),7.5)))+6;p.trait(X(Math.min(...l)),b,X(Math.max(...l)),b,{e:.5});for(const s of l)p.trait(X(s)-2,b+2,X(s)+2,b-2,{e:.9});for(const s of l)p.texte(X(s),b+(vert?3+Pdf.largeur(pl(s),7.5)/2:9.5),s?pl(s):'0',{t:7.5,g,a:'c',v:vert});b+=vert?8+Math.max(...l.map(s=>Pdf.largeur(pl(s),7.5))):18};
   bas(0,unique([...(ga<=0?[0]:[]),...S]));const bl=b;p.trait(X(T.a),bl,X(T.b),bl,{e:.6}).trait(X(T.a),bl-4,X(T.a),bl+4,{e:.9}).trait(X(T.b),bl-4,X(T.b),bl+4,{e:.9});const w=Pdf.largeur(pl(T.b-T.a),10,true)+8;p.rect(X((T.a+T.b)/2)-w/2,bl-6,w,12,{f:'#ffffff',c:null}).texte(X((T.a+T.b)/2),bl+3.6,pl(T.b-T.a),{t:10,g:true,a:'c'});
@@ -95,7 +98,7 @@ function dessiner(d,p,t,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,ECHELLES,
   const C=[['N°',M+14,'d'],['Le long du mur,|du coin gauche',M+112,'d'],['Du mur|au centre',M+186,'d'],['Ruban, du|coin gauche',M+262,'d'],['Ruban, du|coin droit',M+338,'d'],['Tête, au-dessus|du sol',M+434,'d'],['Tête, sous le plancher|du rez-de-chaussée',L_,'d']],tete=()=>{for(const[n,x,a]of C)n.split('|').forEach((q,i)=>p.texte(x,y+i*9.5,q,{t:8,c:GRIS,a}));y+=14};tete();
   A.forEach((e,i)=>{if(y>728){suite();tete()}p.trait(M,y-1,L_,y-1,{e:.4,c:'#b4cbe2'});y+=12.5;
    [String(i+1),pl(e.s0),pl(e.d0),pl(Math.hypot(e.s0,e.d0)),pl(Math.hypot(t.L-e.s0,e.d0)),po(e.m),(e.z1>0?'+':'')+po(Math.abs(e.z1))].forEach((q,j)=>p.texte(C[j][1],y,q,{t:10,g:j===0||j<5,a:'d',c:j?'#000000':ROUGE}));y+=5});p.trait(M,y-1,L_,y-1,{e:.4,c:'#b4cbe2'});y+=12;
-  const poteaux=L(5).filter(e=>e.longueur>.5),seules=A.map(e=>e.z1-T.zb);
+  const poteaux=L(5).filter(e=>e.longueur>.5);
   phrases([...(poteaux.length?[`Sur chaque ${T.pilier?'pilier':'pieu'}, un poteau 6 × 6 dont le pied reste à 6 po du sol porte la poutre.`]:T.mode===2?['La poutre est dans le plan des solives : la tête de chaque appui arrive à son dessous.']:['La poutre se pose sur la tête des appuis.']),
    `À confirmer avec l’installateur : la charge de chaque appui, ${T.pilier?'le diamètre de sa base et sa profondeur':'le type de pieu et sa profondeur'}, sous le gel${T.seule?'':' puisque la terrasse est fixée à la maison'} (9.12.2.2.).`]);
   if(t.avis.length){y+=4;phrases(t.avis,{t:10.5,g:true,c:ROUGE})}
@@ -123,7 +126,7 @@ function dessiner(d,p,t,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,ECHELLES,
   const niveaux=[['plancher du rez-de-chaussée',0],...(t.niveau==='rez-de-chaussée'?[]:[[`plancher du ${t.niveau}`,zk]]),['dessus du platelage',T.dessus],['dessous des solives',T.bas],...(T.mode===2?[]:[['dessous de la poutre',T.zb]]),['tête des appuis',Math.max(...A_.map(q=>q.z1))],['sol',T.sol],...(T.hgarde?[['dessus du garde-corps',T.dessus+T.hgarde]]:[])].sort((a,b)=>b[1]-a[1]);
   let yy=-99;const xn=Xc(dMax)+12;for(const[n,q]of niveaux){const f=Yc(q);yy=Math.max(yy+10.5,f+3);p.trait(Xc(dMax),f,xn-2,yy-3,{c:GRIS,e:.4});p.texte(xn,yy,`${n}, ${Math.abs(q)<.03?'0':(q>0?'+':'-')+po(Math.abs(q))}`,{t:8.5,g:/plancher|sol$|platelage/.test(n)})}
   const xh=Xc(dMax)-4;p.trait(xh,Yc(T.sol),xh,Yc(T.dessus),{e:.5}).trait(xh-3,Yc(T.sol),xh+3,Yc(T.sol),{e:.9}).trait(xh-3,Yc(T.dessus),xh+3,Yc(T.dessus),{e:.9});
-  y=Yc(zMin)+14;phrases([`Le platelage est à ${po(T.hauteur)} du sol${T.hgarde?`, avec un garde-corps de ${Math.round(T.hgarde)} po`:''}. Portée des solives : ${pi(T.portee)}${T.debord>.5?`, plus ${po(T.debord)} en porte-à-faux`:''}. ${L(4).length>1?'Chaque poutre':'La poutre'} : ${v.plis===1?'un':{2:'deux',3:'trois',4:'quatre'}[v.plis]||v.plis} ${nomSolive(v.hp)} cloués ensemble, joints au-dessus d’un appui.`]);
+  y=Yc(zMin)+14;phrases([`Le platelage est à ${po(T.hauteur)} du sol${T.hgarde?`, avec un garde-corps de ${Math.round(T.hgarde)} po`:''}. Portée des solives : ${pi(T.portee)}${T.debord>.5?`, plus ${po(T.debord)} en porte-à-faux`:''}. ${L(4).length>1?'Chaque poutre':'La poutre'} : ${v.plis===1?'un':{2:'deux',3:'trois',4:'quatre'}[v.plis]||v.plis} ${nomSolive(v.hp)} cloués ensemble, joints au-dessus d’un appui.`,`Vis, clous, étriers et boulons galvanisés, faits pour le bois traité (9.23.2.4.).${T.seule?'':' La lambourde se boulonne dans la rive du plancher ou dans le béton, jamais dans un parement de brique ; nombre et disposition à confirmer.'}`]);
   if(R&&R.n>1){y+=8;p.texte(M,y,'Escalier',{t:12,g:true});y+=14;const th=Math.hypot(R.g,R.r);phrases([`${R.n} contremarches de ${po(R.r)}, giron de ${po(R.g)}, ${po(R.large)} de large ; ${R.limons} limons ${R.limon>192?'2 × 12 de '+pi(R.limon):'dans un 2 × 12 de '+pi(Math.ceil(R.limon/24)*24)}.`,`Traçage : équerre à ${po(R.r)} et ${po(R.g)}, soit un pas de ${po(th)} le long du bois. Le pied du limon se coupe de ${po(1.5)} de moins, pour la planche de la marche.`,...(T.dalle?[`Au pied, une dalle de ${pi(T.dalle)} sur ${pi(T.fond)}, de 4 po, ou des pierres sur un lit compacté.`]:[])],{t:10,c:'#000000'})}
   // La liste de coupe, sur deux colonnes si elle est longue.
   y+=12;p.texte(M,y,'Liste de coupe',{t:14,g:true});y+=18;const n=t.coupe.length,c=(744-y)/n<14&&n>1?2:1,lg=(W-24*(c-1))/c,rangs=Math.ceil(n/c);if((744-y)/rangs<11){suite();y+=18}const pas=Math.min(19,(744-y)/rangs),tt=pas<15?9.5:11;
@@ -132,6 +135,6 @@ function dessiner(d,p,t,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,ECHELLES,
    for(const l of t.coupe.slice(k*rangs,(k+1)*rangs)){p.trait(x,q,x+lg,q,{e:.4,c:'#b4cbe2'});const w=xq-8-Pdf.largeur(String(l.n),tt,true),tn=[tt,tt-1,tt-1.5,tt-2].find(s=>Pdf.largeur(l.nom,s)<=w)||tt-2;p.texte(x,q+pas*.7,l.nom,{t:tn}).texte(x+xq,q+pas*.7,String(l.n),{t:tt,g:true,a:'d'}).texte(x+xl,q+pas*.7,l.long,{t:tt,g:true,a:'d'}).rect(x+lg-11,q+pas*.22,9,9,{e:.7});q+=pas}p.trait(x,q,x+lg,q,{e:.4,c:'#b4cbe2'})}
 }
 
-const api={MAX,PREMIERE,SOLIVES,nomSolive,BORNES,lire,saisir,nombres,lireModule,SIGNES:S,EXIGE,gardeDe,regler,avis,dessiner,LAMBOURDE,RIVE,SOLIVE,POUTRE,APPUI,GARDE,ENTRETOISE,NEZ};
+const api={MAX,PREMIERE,SOLIVES,nomSolive,BORNES,lire,saisir,nombres,lireModule,SIGNES:S,EXIGE,gardeDe,regler,avis,appuis,dessiner,LAMBOURDE,RIVE,SOLIVE,POUTRE,APPUI,GARDE,ENTRETOISE,NEZ};
 if(typeof module!=='undefined')module.exports=api;else racine.Terrasses=api;
 })(typeof window!=='undefined'?window:globalThis);
