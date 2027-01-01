@@ -1,0 +1,1543 @@
+/// Les galeries et les terrasses de bois traité : une plate-forme de solives le long d'un mur, ses poutres, ses poteaux et leurs appuis, son
+/// platelage, son garde-corps et son escalier. Un seul calcul, `Terrasse`, sert aux pièces de `c_batir` et aux mesures de `c_terrasses` :
+/// les deux ne peuvent pas se contredire. MOTEUR.md décrit ce que la page donne et ce qu'elle reçoit.
+namespace charpente
+
+/// Numéro de la première terrasse parmi les pièces ; les autres suivent.
+pub const TERRASSES: u32 = 0xffff_0300
+/// Dans `options`, le premier nombre d'un enregistrement de terrasse : cette marque, plus 16 fois le rang de la terrasse, plus le sien.
+const MARQUE_TERRASSE: f32 = 131072.0
+/// Leurs pièces se posent après toutes les autres, et finissent avec la charpente, pour paraître dès ce stade.
+pub const ETAPE_TERRASSE: u32 = 30
+pub const TEMPS_TERRASSE: [f32; 2] = [0.74, 0.80]
+
+/// Ce qui est au-dessus du sol reste à 2 po du nu des murs : le panneau, la fourrure, le revêtement, et un jeu.
+const DEGAGE: f32 = 2.0
+/// La lambourde peut dépasser le bout du mur jusque-là, en porte-à-faux ; au-delà, une poutre la remplace, avec la place de ses deux appuis.
+const BOUT_LIBRE: f32 = 16.0
+/// Axe de la poutre côté maison, quand elle passe sous les solives.
+const RECUL_POUTRE: f32 = 12.0
+/// Planches de 5/4 × 6, larges de 5 1/2 po : leur épaisseur, le jeu entre elles (le plus petit, l'ordinaire, le plus grand), leur débord.
+const EP_PLANCHE: f32 = 1.0
+const JEUX: [f32; 3] = [0.125, 0.1875, 0.25]
+const SURPLOMB: f32 = 1.0
+/// Dessus des pieux et des piliers qui portent un poteau : 150 mm au-dessus du terrain (CNB 2020, 9.23.2.3. 2)). Plus court, un poteau ne
+/// se fait pas, et la poutre se pose sur son appui ; à moins de 2 po du terrain, elle remonte dans le plan des solives.
+const HORS_TERRE: f32 = 6.0
+const PLUS_COURT: f32 = 8.0
+const SOUS_POUTRE: f32 = 2.0
+/// Demi-largeur de la tête d'un pieu vissé, et rayon d'un pilier de béton de 10 po.
+const TETE_PIEU: f32 = 3.0
+const RAYON_PILIER: f32 = 5.25
+/// Au plus 2 100 mm entre deux rangs d'entretoises (CNB 2020, 9.23.9.4., pour un plancher).
+const ENTRE_ENTRETOISES: f32 = 82.67
+
+/// Garde-corps : poteaux 4 × 4 aux 6 pi, barreaux 2 × 2 dont le jour reste sous 100 mm (CNB 2020, 9.8.8.5. 1)). Le dessus de la lisse basse est
+/// à 140 mm au plus du platelage : on n'y grimpe pas (9.8.8.6.).
+const ENTRE_GARDES: f32 = 72.0
+const JOUR_BARREAUX: f32 = 3.875
+const SOUS_LISSE: f32 = 2.0
+/// D'un poteau vers le dedans : rien ; vers le vide : ses 3 1/2 po. Les barreaux sont du côté où l'on marche, les lisses derrière eux.
+const BARREAU_EN: [f32; 2] = [0.25, 1.75]
+const LISSE_EN: [f32; 2] = [1.75, 3.25]
+/// La main courante à plat coiffe le garde-corps : un 2 × 6.
+const COIFFE_EN: [f32; 2] = [-1.0, 4.5]
+
+/// Nez de la planche d'arrivée, un 2 × 6 de niveau avec le platelage qui couvre la tête des limons : ils s'appuient ainsi sur toute la rive.
+const NEZ_ARRIVEE: f32 = 6.6875
+/// Bornes d'un escalier privé (CNB 2020, tableaux 9.8.4.1. et 9.8.4.2.) : contremarches de 125 à 200 mm, girons de 255 à 355 mm.
+const CONTREMARCHES: [f32; 2] = [4.921, 7.875]
+const GIRONS: [f32; 2] = [10.03, 13.98]
+/// Dénivelé au-delà duquel un garde-corps est exigé : 600 mm (9.8.8.1. 1)).
+const DENIVELE: f32 = 23.623
+/// Hauteur de la main courante d'un escalier, entre 865 et 1 070 mm (9.8.7.4. 2)), et l'écart de ses fixations, 1,2 m au plus (9.8.7.7. 2)).
+const HAUT_RAMPE: f32 = 35.0
+const ENTRE_FIXATIONS: f32 = 47.0
+/// Ce que le dessus de la dalle, au pied de l'escalier, dépasse du terrain.
+const HORS_GAZON: f32 = 0.12
+
+/// Ce qui ne va pas, ou ce qui reste à confirmer. Ces nombres s'additionnent.
+const SIGNE_DONNEES: u32 = 1
+const SIGNE_DEPASSE: u32 = 2
+const SIGNE_TROP_BAS: u32 = 4
+const SIGNE_SANS_DEBORD: u32 = 8
+const SIGNE_LONG_DEBORD: u32 = 16
+const SIGNE_LAMBOURDE: u32 = 32
+const SIGNE_MAISON: u32 = 64
+const SIGNE_TOIT: u32 = 128
+const SIGNE_VOISINE: u32 = 256
+const SIGNE_BAIE: u32 = 512
+const SIGNE_DESSOUS: u32 = 1024
+const SIGNE_SANS_PORTE: u32 = 2048
+const SIGNE_SANS_GARDE: u32 = 4096
+const SIGNE_GARDE_BAS: u32 = 8192
+const SIGNE_ESCALIER: u32 = 16384
+const SIGNE_MARCHES: u32 = 32768
+const SIGNE_GIRON: u32 = 65536
+const SIGNE_VOLEE: u32 = 131072
+const SIGNE_ETROIT: u32 = 262144
+const SIGNE_POUTRE: u32 = 524288
+
+/// Une terrasse demandée : son rang, puis les vingt nombres de ses cinq enregistrements.
+@derive(Copy)
+struct Demande { rang: u32, v: [f32; 20] }
+
+fn lire_demandes(o: [f32]) -> Vec<Demande> {
+    let l: Vec<Demande> = []
+    for rang in 0..16u32 {
+        let d = Demande { rang, v: [0.0; 20] }
+        let vue = false
+        let i = SUITE_OPTIONS
+        while i + 5 <= o.len() {
+            let r = o[i] - MARQUE_TERRASSE - 16.0 * rang.to_f32()
+            if r >= 0.0 && r < 5.0 {
+                for j in 0..4u64 { d.v[r.to_u64() * 4 + j] = o[i + 1 + j] }
+                vue = true
+            }
+            i += 5
+        }
+        if vue { l.push(d) }
+    }
+    l
+}
+
+@inline fn dans_les_bornes(x: f32, bas: f32, haut: f32) -> bool { x >= bas && x <= haut }
+
+/// Vrai si ces nombres décrivent une plate-forme. L'escalier se juge à part.
+fn Demande.sensee(d: Demande) -> bool {
+    let v = d.v
+    dans_les_bornes(v[0], 0.0, 767.0) && dans_les_bornes(v[1], -2000.0, 4000.0) && dans_les_bornes(v[2], 24.0, 1440.0) && dans_les_bornes(v[3], 24.0, 480.0)
+        && dans_les_bornes(v[4], -60.0, 240.0) && dans_les_bornes(v[5], 3.5, 14.0) && dans_les_bornes(v[6], 8.0, 32.0) && dans_les_bornes(v[7], 24.0, 480.0)
+        && dans_les_bornes(v[8], 0.0, 120.0) && dans_les_bornes(v[9], 3.5, 24.0) && dans_les_bornes(v[10], 1.0, 4.0) && dans_les_bornes(v[11], 24.0, 360.0)
+        && (v[14] == 0.0 || dans_les_bornes(v[14], 24.0, 60.0))
+}
+
+/// En combien de parts égales d'au plus `pas` se divise `long`.
+@inline fn parts(long: f32, pas: f32) -> u32 { std.num.max(std.f32.ceil(long / pas - 0.0001).to_u32(), 1) }
+
+/// Largeur nominale d'un bois dont on a la largeur réelle.
+@inline fn nominale(h: f32) -> u32 { (h + 1.1).to_u32() }
+
+/// Où couper une longue pièce, de `a` à `b`, en longueurs d'au plus `format` : chaque joint tombe à l'un des points `permis`. `premiere`
+/// raccourcit la première longueur ; `voisins` : les joints de la pièce d'à côté, à ne pas répéter si l'on peut.
+fn joints_de(permis: Vec<f32>, a: f32, b: f32, format: f32, premiere: f32, voisins: Vec<f32>) -> Vec<f32> {
+    let out: Vec<f32> = []
+    let x = a
+    let limite = premiere
+    while b - x > format + 0.001 {
+        let choix = x
+        // Sans joint voisin ni bout de moins de 32 po ; à défaut avec un joint voisin ; à défaut, au plus loin.
+        for tour in 0..3u32 {
+            if choix > x { break }
+            for c in permis {
+                if c < x + 12.0 || c > x + (if tour == 0 { limite } else { format }) + 0.001 || c > b - (if tour < 2 { 32.0 } else { 1.0 }) { continue }
+                let pris = false
+                if tour == 0 { for e in voisins { if std.f32.abs(e - c) < 1.0 { pris = true } } }
+                if !pris { choix = std.f32.max(choix, c) }
+            }
+        }
+        // Aucun point à portée : la pièce va jusqu'au suivant, trop longue ; les quantités le disent.
+        if choix <= x {
+            choix = b
+            for c in permis { if c > x + 12.0 && c < b - 12.0 { choix = std.f32.min(choix, c) } }
+            if choix >= b { break }
+        }
+        out.push(choix)
+        x = choix
+        limite = format
+    }
+    out
+}
+
+/// Les morceaux d'une pièce coupée à ces joints.
+fn entre_joints(a: f32, b: f32, joints: Vec<f32>) -> Vec<(f32, f32)> {
+    let out: Vec<(f32, f32)> = []
+    let x = a
+    for j in joints {
+        out.push((x, j))
+        x = j
+    }
+    out.push((x, b))
+    out
+}
+
+// ── Les bords de la plate-forme ─────────────────────────────────────────────────────────────
+
+/// Un bord, dans le repère de la terrasse (le long du mur, puis vers le dehors) : son départ, sa direction, puis le côté du vide.
+@derive(Copy)
+struct Flanc { s: f32, d: f32, us: f32, ud: f32, ns: f32, nd: f32, long: f32 }
+
+const A_GAUCHE: u64 = 0
+const DEVANT: u64 = 1
+const A_DROITE: u64 = 2
+const DERRIERE: u64 = 3
+
+/// Le point à `x` le long du bord et à `w` dans le vide.
+@inline fn Flanc.en(f: Flanc, x: f32, w: f32) -> (f32, f32) { (f.s + f.us * x + f.ns * w, f.d + f.ud * x + f.nd * w) }
+
+/// Un rectangle posé contre le bord, dans le repère de la terrasse : départ et fin le long du mur, puis vers le dehors.
+fn Flanc.carre(f: Flanc, x0: f32, x1: f32, w0: f32, w1: f32) -> [f32; 4] {
+    let (a, b) = (f.en(x0, w0), f.en(x1, w1))
+    [std.f32.min(a.0, b.0), std.f32.max(a.0, b.0), std.f32.min(a.1, b.1), std.f32.max(a.1, b.1)]
+}
+
+/// Ce qui arrête un bord : un mur de la maison, le bord d'une autre terrasse. À moins de `pres`, le garde-corps est inutile ; ses poteaux se
+/// tiennent à `jeu`.
+@derive(Copy)
+struct Obstacle { s0: f32, d0: f32, s1: f32, d1: f32, pres: f32, jeu: f32 }
+
+fn Obstacle.ecart(q: Obstacle, s: f32, d: f32) -> f32 {
+    let (us, ud) = (q.s1 - q.s0, q.d1 - q.d0)
+    let k = borne(((s - q.s0) * us + (d - q.d0) * ud) / std.f32.max(us * us + ud * ud, 1.0e-6), 0.0, 1.0)
+    let (es, ed) = (s - q.s0 - us * k, d - q.d0 - ud * k)
+    std.f32.sqrt(es * es + ed * ed)
+}
+
+/// Vrai si ce trait passe dans le rectangle.
+fn Obstacle.coupe(q: Obstacle, r: [f32; 4]) -> bool {
+    let (a, b) = (0.0f32, 1.0f32)
+    for (p, v, bas, haut) in [(q.s0, q.s1 - q.s0, r[0], r[1]), (q.d0, q.d1 - q.d0, r[2], r[3])] {
+        if std.f32.abs(v) < 1.0e-5 {
+            if p <= bas || p >= haut { return false }
+            continue
+        }
+        let (x, y) = ((bas - p) / v, (haut - p) / v)
+        a = std.f32.max(a, std.f32.min(x, y))
+        b = std.f32.min(b, std.f32.max(x, y))
+    }
+    b - a > 1.0e-4
+}
+
+/// Distance du trait au rectangle.
+fn Obstacle.ecart_au_carre(q: Obstacle, r: [f32; 4]) -> f32 {
+    if q.coupe(r) { return 0.0 }
+    let e: f32 = 1.0e9
+    for c in [(r[0], r[2]), (r[1], r[2]), (r[1], r[3]), (r[0], r[3])] { e = std.f32.min(e, q.ecart(c.0, c.1)) }
+    for c in [(q.s0, q.d0), (q.s1, q.d1)] {
+        let es = std.f32.max(std.f32.max(r[0] - c.0, c.0 - r[1]), 0.0)
+        let ed = std.f32.max(std.f32.max(r[2] - c.1, c.1 - r[3]), 0.0)
+        e = std.f32.min(e, std.f32.sqrt(es * es + ed * ed))
+    }
+    e
+}
+
+fn est_libre(obstacles: Vec<Obstacle>, r: [f32; 4]) -> bool {
+    for q in obstacles { if q.ecart_au_carre(r) < q.jeu - 0.02 { return false } }
+    true
+}
+
+/// La part du bord qui passe à moins de `pres` d'un obstacle. La distance à un trait n'a qu'un creux le long du bord : on le trouve, puis
+/// l'endroit, de chaque côté, où elle atteint `pres`.
+fn Flanc.longe_par(f: Flanc, q: Obstacle, pres: f32) -> Option<(f32, f32)> {
+    let (a, b) = (0.0f32, f.long)
+    for _n in 0..44u32 {
+        let (x, y) = (a + (b - a) / 3.0, b - (b - a) / 3.0)
+        let (p, r) = (f.en(x, 0.0), f.en(y, 0.0))
+        if q.ecart(p.0, p.1) < q.ecart(r.0, r.1) { b = y } else { a = x }
+    }
+    let milieu = (a + b) * 0.5
+    let m = f.en(milieu, 0.0)
+    if q.ecart(m.0, m.1) > pres { return .None }
+    let bouts: [f32; 2] = [0.0, f.long]
+    for i in 0..2u64 {
+        let p = f.en(bouts[i], 0.0)
+        if q.ecart(p.0, p.1) <= pres { continue }
+        let (loin, proche) = (bouts[i], milieu)
+        for _n in 0..30u32 {
+            let x = (loin + proche) * 0.5
+            let r = f.en(x, 0.0)
+            if q.ecart(r.0, r.1) > pres { loin = x } else { proche = x }
+        }
+        bouts[i] = proche
+    }
+    .Some((bouts[0], bouts[1]))
+}
+
+/// Ce qui reste de ces étendues une fois `p` retirée.
+fn sans_l_etendue(l: Vec<(f32, f32)>, p: (f32, f32)) -> Vec<(f32, f32)> {
+    let out: Vec<(f32, f32)> = []
+    for x in l {
+        if p.0 > x.0 + 0.01 { out.push((x.0, std.f32.min(x.1, p.0))) }
+        if p.1 < x.1 - 0.01 { out.push((std.f32.max(x.0, p.1), x.1)) }
+    }
+    out
+}
+
+/// Les parts du bord qui donnent sur le vide. Au bout, contre un mur, le dernier poteau s'approche autant que son jeu le permet.
+fn Flanc.au_vide(f: Flanc, obstacles: Vec<Obstacle>) -> Vec<(f32, f32)> {
+    let l: Vec<(f32, f32)> = [(0.0, f.long)]
+    for q in obstacles { if f.longe_par(q, q.pres) is .Some(p) { l = sans_l_etendue(l, p) } }
+    let out: Vec<(f32, f32)> = []
+    for x in l {
+        let (a, b) = x
+        for i in 0..15u32 {
+            let e = L4 - 0.25 * i.to_f32()
+            if x.0 > 0.01 && a == x.0 && x.0 - e >= 0.0 && est_libre(obstacles, f.carre(x.0 - e, x.0 - e + L4, 0.0, L4)) { a = x.0 - e - 1.0e-6 }
+            if x.1 < f.long - 0.01 && b == x.1 && x.1 + e <= f.long && est_libre(obstacles, f.carre(x.1 + e - L4, x.1 + e, 0.0, L4)) { b = x.1 + e + 1.0e-6 }
+        }
+        if b - a >= L4 { out.push((a, b)) }
+    }
+    out
+}
+
+// ── La terrasse ─────────────────────────────────────────────────────────────────────────────
+
+/// Une solive, simple ou doublée : son étendue le long du mur. `bout` : une solive d'extrémité.
+@derive(Copy)
+struct SoliveDe { s0: f32, s1: f32, bout: bool }
+
+/// Une ligne de poutre : son axe, son étendue le long du mur ; `partielle` : elle ne porte que ce qui dépasse le bout du mur.
+@derive(Copy)
+struct Portant { d: f32, s0: f32, s1: f32, partielle: bool }
+
+/// Un tronçon de garde-corps, d'une face extérieure à l'autre de ses poteaux de bout. `noyau` : ce bout est un poteau d'escalier ; `onglet` :
+/// la main courante y tourne le coin.
+@derive(Copy)
+struct GardeCorps { flanc: u64, x0: f32, x1: f32, noyau0: bool, noyau1: bool, onglet0: bool, onglet1: bool }
+
+/// L'escalier : le bord d'où il part, son étendue le long de lui, ses `n` contremarches de `r` pouces et son giron ; la profondeur de ses
+/// marches et le jeu entre leurs deux planches ; le nombre de ses limons ; son garde-corps, des deux côtés, et sa main courante, du côté de `x0` ;
+/// ce que la dalle du pied dépasse de chaque côté.
+@derive(Copy)
+struct Descente { flanc: u64, x0: f32, x1: f32, n: u32, r: f32, g: f32, prof: f32, jeu: f32, limons: u32, garde: bool, rampe: bool, marges: [f32; 2] }
+
+pub struct Terrasse {
+    pub rang: u32
+    pub no: u32
+    pub signes: u32
+    pub batie: bool
+    /// Repère : le long du mur depuis le départ du côté, puis vers le dehors depuis le nu des poteaux ; les hauteurs partent du plancher du
+    /// niveau, dont `cote` est l'altitude.
+    p: Plan2
+    cote: f32
+    /// Étendue le long du mur, celle que la page a demandée, puis profondeur de la charpente.
+    a: f32
+    b: f32
+    depart: f32
+    prof: f32
+    /// Dessus du platelage, terrain, dessous des poutres, tête des appuis.
+    dessus: f32
+    sol: f32
+    zb: f32
+    tete: f32
+    hs: f32
+    entraxe: f32
+    portee: f32
+    debord: f32
+    hp: f32
+    plis: u32
+    ecart: f32
+    garde: f32
+    /// Piliers de béton plutôt que pieux ; poutre plutôt que lambourde côté maison ; poutres dans le plan des solives ; appuis coiffés de poteaux.
+    pilier: bool
+    seule: bool
+    noyee: bool
+    poteaux: bool
+    /// Épaisseur des solives d'extrémité et de la rive : deux plis là où un garde-corps se fixe.
+    bouts: [f32; 2]
+    rive: f32
+    /// Débord du platelage à chaque bord.
+    surplombs: [f32; 4]
+    /// Les parts du bord arrière sans mur derrière, plus longues que `BOUT_LIBRE`.
+    vides: Vec<(f32, f32)>
+    /// Axes des lignes de poutre entières, puis toutes les lignes ; les appuis : rang de la ligne, et place.
+    axes: Vec<f32>
+    lignes: Vec<Portant>
+    appuis: Vec<(u64, f32, f32)>
+    solives: Vec<SoliveDe>
+    /// Rangs d'entretoises : profondeur, puis étendue le long du mur.
+    entretoises: Vec<(f32, f32, f32)>
+    /// Rangs de planches, de la maison vers le dehors, et leur jeu.
+    rangs: Vec<(f32, f32)>
+    jeu: f32
+    gardes: Vec<GardeCorps>
+    escalier: Option<Descente>
+    /// Où l'escalier peut se placer, mesuré comme la page mesure sa place.
+    utile: (f32, f32)
+}
+
+fn terrasse_vide(rang: u32) -> Terrasse {
+    Terrasse {
+        rang, no: 0, signes: SIGNE_DONNEES, batie: false, p: Plan2 { o: v3(0.0, 0.0, 0.0), u: v3(1.0, 0.0, 0.0), e: v3(0.0, -1.0, 0.0) }, cote: 0.0,
+        a: 0.0, b: 0.0, depart: 0.0, prof: 0.0, dessus: 0.0, sol: 0.0, zb: 0.0, tete: 0.0, hs: 0.0, entraxe: 0.0, portee: 0.0, debord: 0.0, hp: 0.0, plis: 0,
+        ecart: 0.0, garde: 0.0, pilier: false, seule: false, noyee: false, poteaux: false, bouts: [EP, EP], rive: EP, surplombs: [SURPLOMB; 4],
+        vides: [], axes: [], lignes: [], appuis: [], solives: [], entretoises: [], rangs: [], jeu: 0.0, gardes: [], escalier: .None, utile: (0.0, 0.0),
+    }
+}
+
+/// Épaisseur d'une poutre ; demi-largeur de la tête d'un appui ; puis ce qu'il faut d'un bord de la plate-forme à l'axe d'un appui : rien n'en sort, sauf
+/// un pilier sous son poteau, d'assez peu pour passer devant la fondation d'un mur voisin.
+@inline fn Terrasse.ep(t: Terrasse) -> f32 { t.plis.to_f32() * EP }
+@inline fn Terrasse.rayon(t: Terrasse) -> f32 { if t.pilier { RAYON_PILIER } else { TETE_PIEU } }
+@inline fn Terrasse.demi_appui(t: Terrasse) -> f32 { if !t.poteaux { t.rayon() } else if t.pilier { RAYON_PILIER - 1.25 } else { L6 * 0.5 } }
+/// Dessus, puis dessous des solives.
+@inline fn Terrasse.haut_solives(t: Terrasse) -> f32 { t.dessus - EP_PLANCHE }
+@inline fn Terrasse.bas_solives(t: Terrasse) -> f32 { t.dessus - EP_PLANCHE - t.hs }
+/// Hauteur du platelage au-dessus du terrain.
+@inline fn Terrasse.haut(t: Terrasse) -> f32 { t.dessus - t.sol }
+/// Dos de la charpente, côté maison : la lambourde touche le panneau du mur ; une terrasse autoportante laisse passer le revêtement.
+@inline fn Terrasse.dos(t: Terrasse) -> f32 { if t.seule { DEGAGE } else { EP_MUR } }
+
+fn Terrasse.sans_mur(t: Terrasse, s: f32) -> bool {
+    for q in t.vides { if s > q.0 && s < q.1 { return true } }
+    false
+}
+/// D'où partent les solives, à `s` le long du mur, et où elles finissent.
+fn Terrasse.arriere(t: Terrasse, s: f32) -> f32 { t.dos() + (if t.noyee && (t.seule || t.sans_mur(s)) { t.ep() } else { EP }) }
+@inline fn Terrasse.avant(t: Terrasse) -> f32 { t.prof - (if t.noyee { t.ep() } else { t.rive }) }
+
+/// Axes du premier et du dernier appui des solives. Le premier est la face de la lambourde, ou la poutre côté maison.
+fn Terrasse.bornes_des_portees(t: Terrasse) -> (f32, f32) {
+    let ep = t.ep()
+    if t.noyee { return (if t.seule { DEGAGE + ep * 0.5 } else { EP_MUR + EP }, t.prof - ep * 0.5) }
+    // Au bord, la poutre recule d'un rien : son poteau n'en sort pas, et les solives y ont 38 mm d'appui derrière la rive (CNB 2020, 9.23.9.1. 1)).
+    let fin = t.prof - std.f32.max(std.f32.max(t.debord, t.demi_appui() - ep * 0.5), t.rive + EP - ep) - ep * 0.5
+    (if t.seule { borne(fin - RECUL_POUTRE, 6.0, RECUL_POUTRE) } else { EP_MUR + EP }, fin)
+}
+
+fn Terrasse.flancs(t: Terrasse) -> [Flanc; 4] {
+    let (d, l, large) = (t.dos(), t.prof - t.dos(), t.b - t.a)
+    [
+        Flanc { s: t.a, d, us: 0.0, ud: 1.0, ns: -1.0, nd: 0.0, long: l }, Flanc { s: t.a, d: t.prof, us: 1.0, ud: 0.0, ns: 0.0, nd: 1.0, long: large },
+        Flanc { s: t.b, d, us: 0.0, ud: 1.0, ns: 1.0, nd: 0.0, long: l }, Flanc { s: t.a, d, us: 1.0, ud: 0.0, ns: 0.0, nd: -1.0, long: large },
+    ]
+}
+
+/// Un point du repère de la terrasse, vu de dessus sur le chantier.
+@inline fn Terrasse.monde(t: Terrasse, s: f32, d: f32) -> (f32, f32) { (t.p.o.x + t.p.u.x * s + t.p.e.x * d, t.p.o.y + t.p.u.y * s + t.p.e.y * d) }
+/// Un point du chantier, dans le repère de la terrasse.
+@inline fn Terrasse.local(t: Terrasse, x: f32, y: f32) -> (f32, f32) {
+    let (dx, dy) = (x - t.p.o.x, y - t.p.o.y)
+    (dx * t.p.u.x + dy * t.p.u.y, dx * t.p.e.x + dy * t.p.e.y)
+}
+
+/// Les parts du bord arrière que longe un mur à bâtir : celui de la terrasse, et ceux qui le prolongent.
+fn murs_derriere(c: Vec<Cote>, i: u64, a: f32, b: f32) -> Vec<(f32, f32)> {
+    let l: Vec<(f32, f32)> = []
+    for q in c {
+        if q.butee == .Existant || q.ux * c[i].ux + q.uy * c[i].uy < 0.9999 { continue }
+        let (s0, t0) = c[i].mesurer(q.x, q.y)
+        let (s1, t1) = c[i].mesurer(q.x + q.ux * q.long, q.y + q.uy * q.long)
+        if std.f32.abs(t0) > 0.05 || std.f32.abs(t1) > 0.05 { continue }
+        let (g, d) = (std.f32.max(s0, a), std.f32.min(s1, b))
+        if d - g > 0.1 { l.push((g, d)) }
+    }
+    l
+}
+
+/// Assoit une terrasse : sa place contre le mur, ses niveaux, et la façon dont ses poutres portent.
+fn asseoir(d: Demande, niv: Vec<Niveau>, r: Reglages) -> Terrasse {
+    let t = terrasse_vide(d.rang)
+    let v = d.v
+    if dans_les_bornes(v[0], 0.0, 1023.0) { t.no = v[0].to_u32() }
+    if !d.sensee() { return t }
+    let (k, i) = (t.no / PAR_NIVEAU, (t.no % PAR_NIVEAU).to_u64())
+    if k >= r.niveaux || i >= niv[k.to_u64()].c.len() { return t }
+    let c = niv[k.to_u64()].c
+    let q = c[i]
+    t.cote = r.cote(k)
+    t.p = Plan2 { o: v3(q.x, q.y, t.cote), u: v3(q.ux, q.uy, 0.0), e: v3(q.uy, -q.ux, 0.0) }
+    if q.butee == .Existant { return t }
+    t.depart = v[1]
+    t.a = v[1]
+    t.b = v[1] + v[2]
+    t.prof = v[3]
+    if t.a < -0.05 || t.b > q.long + 0.05 { t.signes |= SIGNE_DEPASSE }
+    // Dans un angle rentrant, la charpente laisse la place du revêtement du mur voisin, ou celle d'un bâtiment existant.
+    let n = c.len()
+    let jeux: [f32; 2] = [DEGAGE + (if c[(i + n - 1) % n].butee == .Existant { L6 } else { 0.0 }), DEGAGE + (if c[(i + 1) % n].butee == .Existant { L6 } else { 0.0 })]
+    if q.rentrant0 && t.a > -0.05 { t.a = std.f32.max(t.a, jeux[0]) }
+    if q.rentrant1 && t.b < q.long + 0.05 { t.b = std.f32.min(t.b, q.long - jeux[1]) }
+    if t.b - t.a < 20.0 || std.f32.min(t.b, q.long) - std.f32.max(t.a, 0.0) < 12.0 { return t }
+
+    t.dessus = -v[4]
+    t.sol = r.sol() - t.cote
+    t.hs = v[5]
+    t.entraxe = v[6]
+    t.portee = v[7]
+    t.debord = v[8]
+    t.hp = v[9]
+    t.plis = (v[10] + 0.5).to_u32()
+    t.ecart = v[11]
+    t.pilier = v[12] > 0.5
+    t.seule = v[13] > 0.5
+    t.garde = v[14]
+    if t.haut() < EP_PLANCHE + 0.5 { return t }
+    let sous = t.bas_solives() - t.hp
+    t.noyee = sous - t.sol < SOUS_POUTRE
+    // Moins haute que les solives qui s'y accrochent, une poutre de même plan s'aligne sous elles, et la page le dit.
+    t.zb = if t.noyee { std.f32.min(t.haut_solives() - t.hp, t.bas_solives()) } else { sous }
+    if t.noyee && t.hp < t.hs - 0.01 { t.signes |= SIGNE_POUTRE }
+    t.poteaux = !t.noyee && sous - t.sol >= HORS_TERRE + PLUS_COURT
+    t.tete = if t.poteaux { t.sol + HORS_TERRE } else { t.zb }
+    if std.f32.min(t.zb, t.bas_solives()) < t.sol - 0.001 { t.signes |= SIGNE_TROP_BAS }
+    if t.noyee && t.debord > 0.0 { t.signes |= SIGNE_SANS_DEBORD }
+
+    // Le bord arrière : ce que les murs laissent vide reçoit une poutre, s'il dépasse une travée de solives.
+    if !t.seule {
+        let reste: Vec<(f32, f32)> = [(t.a, t.b)]
+        for m in murs_derriere(c, i, t.a, t.b) { reste = sans_l_etendue(reste, m) }
+        for x in reste { if x.1 - x.0 > (if t.noyee && t.pilier { 24.0 } else { BOUT_LIBRE }) { t.vides.push(x) } }
+    }
+    // Trop de porte-à-faux ne laisse pas de place à la poutre.
+    let (debut, fin) = t.bornes_des_portees()
+    if fin - debut < 11.99 || t.vides.len() > 0 && fin < 18.0 { return t }
+    t.batie = true
+    t.signes -= SIGNE_DONNEES
+    t
+}
+
+/// Ce qui arrête les bords de la terrasse `i` : les murs de son niveau, et les plates-formes voisines, de niveau avec elle ou plus hautes.
+fn obstacles_de(l: Vec<Terrasse>, i: u64, c: Vec<Cote>) -> Vec<Obstacle> {
+    let t = l[i]
+    let out: Vec<Obstacle> = []
+    for q in c {
+        // Un bâtiment existant a l'épaisseur que `adosser` lui donne.
+        let p: [(f32, f32); 4] = [q.point(0.0, 0.0), q.point(q.long, 0.0), q.point(q.long, -L6), q.point(0.0, -L6)]
+        for j in 0..(if q.butee == .Existant { 4u64 } else { 1u64 }) {
+            let (a, b) = (t.local(p[j].0, p[j].1), t.local(p[(j + 1) % 4].0, p[(j + 1) % 4].1))
+            out.push(Obstacle { s0: a.0, d0: a.1, s1: b.0, d1: b.1, pres: L6, jeu: DEGAGE })
+        }
+    }
+    for j in 0..l.len() {
+        if j == i || !l[j].batie { continue }
+        let w = l[j]
+        // Une marche de différence au plus, ou plus haute sans qu'on passe dessous.
+        if w.cote + w.dessus < t.cote + t.dessus - CONTREMARCHES[1] || w.cote + w.zb > t.cote + t.dessus + 36.0 { continue }
+        let coins = [w.monde(w.a, w.dos()), w.monde(w.b, w.dos()), w.monde(w.b, w.prof), w.monde(w.a, w.prof)]
+        for k in 0..4u64 {
+            let (p, r) = (t.local(coins[k].0, coins[k].1), t.local(coins[(k + 1) % 4].0, coins[(k + 1) % 4].1))
+            out.push(Obstacle { s0: p.0, d0: p.1, s1: r.0, d1: r.1, pres: JOUR_BARREAUX, jeu: L4 })
+        }
+    }
+    out
+}
+
+/// Nombre de contremarches d'usage pour cette hauteur : 7 1/2 po au plus, sans descendre sous ce que le Code permet.
+fn contremarches_pour(h: f32) -> u32 {
+    let n = parts(h, 7.5)
+    if n > 1 && h / n.to_f32() < CONTREMARCHES[0] && h / (n - 1).to_f32() <= CONTREMARCHES[1] { n - 1 } else { n }
+}
+
+/// Place l'escalier : sur le bord de devant, sa place se mesure du départ de la plate-forme ; sur un côté, du nu du mur de la maison.
+/// Le côté de `x0` est donc celui du départ du mur, ou celui de la maison.
+fn Terrasse.placer_escalier(mut t: Terrasse, v: [f32; 20], obstacles: Vec<Obstacle>) {
+    if v[15] == 0.0 { return }
+    t.signes |= SIGNE_ESCALIER
+    if !dans_les_bornes(v[15], 1.0, 3.0) || !dans_les_bornes(v[16], -2000.0, 4000.0) || !dans_les_bornes(v[17], 20.0, 480.0) || !(v[18] == 0.0 || dans_les_bornes(v[18], 8.0, 18.0)) || !dans_les_bornes(v[19], 0.0, 40.0) { return }
+    let flanc = if v[15] < 1.5 { DEVANT } else if v[15] < 2.5 { A_GAUCHE } else { A_DROITE }
+    let f = t.flancs()[flanc]
+    let h = t.haut()
+    let n = if v[19] >= 1.0 { v[19].to_u32() } else { contremarches_pour(h) }
+    let r = h / n.to_f32()
+    let g = if v[18] > 0.0 { v[18] } else { 10.5 }
+    let origine = if flanc == DEVANT { t.depart - f.s } else { -f.d }
+    let (x0, x1) = (origine + v[16], origine + v[16] + v[17])
+    let (garde, rampe) = (t.garde > 0.0 && h > DENIVELE && n > 1, n > 3)
+    // Chaque côté qui reçoit un poteau a besoin de sa place, entre l'escalier et le mur voisin.
+    let (p0, p1): (f32, f32) = (if t.garde > 0.0 || rampe { L4 } else { 0.0 }, if t.garde > 0.0 { L4 } else { 0.0 })
+    let (u0, u1) = (0.0f32, f.long)
+    while u0 < f.long && !est_libre(obstacles, f.carre(u0 - p0, u0 + 1.0, 0.1, L4)) { u0 += 0.25 }
+    while u1 > 0.0 && !est_libre(obstacles, f.carre(u1 - 1.0, u1 + p1, 0.1, L4)) { u1 -= 0.25 }
+    t.utile = (u0 - origine, u1 - origine)
+    if x0 < u0 - 0.05 || x1 > u1 + 0.05 || r < 3.0 || r > 12.0 { return }
+    t.signes -= SIGNE_ESCALIER
+    if r < CONTREMARCHES[0] || r > CONTREMARCHES[1] { t.signes |= SIGNE_MARCHES }
+    if g < GIRONS[0] || g > GIRONS[1] { t.signes |= SIGNE_GIRON }
+    // 3,7 m entre deux paliers (9.8.3.3. 1)) ; 860 mm de large pour un escalier extérieur (9.8.2.1. 4)).
+    if h > 145.7 { t.signes |= SIGNE_VOLEE }
+    if x1 - x0 < 33.8 { t.signes |= SIGNE_ETROIT }
+    // Deux 2 × 6 jusqu'à 11 1/4 po de giron ; au-delà, la planche du fond est plus large. Une marche dépasse son giron de 25 mm au plus.
+    let prof = if g > 11.25 { g + 0.5 } else { borne(g + 0.75, 2.0 * L6, 2.0 * L6 + JEUX[2]) }
+    let jeu = if g > 11.25 { JEUX[2] } else { prof - 2.0 * L6 }
+    let limons = std.num.max(parts(x1 - x0 - EP, 16.0) + 1, if x1 - x0 > 36.0 { 3 } else { 2 })
+    let e = Descente { flanc, x0, x1, n, r, g, prof, jeu, limons, garde, rampe, marges: [6.0, 6.0] }
+    let (w0, w1) = e.sous_le_pied()
+    for i in 0..2u64 { while e.marges[i] > 0.0 && !est_libre(obstacles, f.carre(if i == 0 { x0 - e.marges[0] } else { x1 }, if i == 0 { x0 } else { x1 + e.marges[1] }, w0, w1)) { e.marges[i] -= 0.5 } }
+    t.escalier = .Some(e)
+}
+
+/// Entoure la plate-forme : son escalier, son garde-corps partout où elle donne sur le vide, et le débord de son platelage.
+fn Terrasse.entourer(mut t: Terrasse, v: [f32; 20], obstacles: Vec<Obstacle>) {
+    t.placer_escalier(v, obstacles)
+    let f = t.flancs()
+    for i in 0..4u64 {
+        // Le long d'un mur voisin ou d'une autre terrasse, le platelage finit avec la charpente.
+        for q in obstacles { if f[i].longe_par(q, DEGAGE + 0.2) is .Some(p) { if p.1 > 8.0 && p.1 - p.0 > 4.0 { t.surplombs[i] = 0.0 } } }
+        let l: Vec<(f32, f32)> = if t.garde > 0.0 { f[i].au_vide(obstacles) } else { [] }
+        let noeud = GardeCorps { flanc: i, x0: 0.0, x1: 0.0, noyau0: false, noyau1: false, onglet0: false, onglet1: false }
+        if t.escalier is .Some(e) {
+            if e.flanc == i {
+                // L'escalier interrompt le garde-corps entre deux poteaux, ceux de ses propres garde-corps. Un tronçon qui en approche les rejoint.
+                let suite: Vec<(f32, f32)> = []
+                let (avant, apres) = (e.x0 - L4, e.x1 + L4)
+                for x in l {
+                    if x.0 < e.x0 { if x.1 <= e.x0 - 2.0 * L4 { suite.push(x) } else if x.0 <= e.x0 - 2.0 * L4 { avant = std.f32.min(avant, x.0) } }
+                    if x.1 > e.x1 { if x.0 >= e.x1 + 2.0 * L4 { suite.push(x) } else if x.1 >= e.x1 + 2.0 * L4 { apres = std.f32.max(apres, x.1) } }
+                }
+                if t.garde > 0.0 || e.rampe { t.gardes.push(GardeCorps { x0: avant, x1: e.x0, noyau1: true, ..noeud }) }
+                if t.garde > 0.0 { t.gardes.push(GardeCorps { x0: e.x1, x1: apres, noyau0: true, ..noeud }) }
+                l = suite
+            }
+        }
+        for x in l { t.gardes.push(GardeCorps { x0: x.0, x1: x.1, ..noeud }) }
+    }
+    // Deux tronçons qui se rejoignent à un coin : leurs mains courantes s'y coupent d'onglet.
+    for (i, au0, j, bv0) in [(A_GAUCHE, true, DERRIERE, true), (A_GAUCHE, false, DEVANT, true), (DEVANT, false, A_DROITE, false), (A_DROITE, true, DERRIERE, false)] {
+        let (p, q) = (t.garde_au_coin(i, au0, f[i].long), t.garde_au_coin(j, bv0, f[j].long))
+        if p is .Some(p) { if q is .Some(q) { for (k, debut) in [(p, au0), (q, bv0)] { if debut { t.gardes[k].onglet0 = true } else { t.gardes[k].onglet1 = true } } } }
+    }
+    if t.garde > 0.0 {
+        for g in t.gardes { if g.flanc == A_GAUCHE { t.bouts[0] = 2.0 * EP } else if g.flanc == A_DROITE { t.bouts[1] = 2.0 * EP } else if g.flanc == DEVANT { t.rive = 2.0 * EP } }
+        // 1 070 mm, ou 900 mm si la plate-forme est à 1 800 mm au plus du sol (9.8.8.3. 1) et 3)) : 42 et 36 po de chantier.
+        if t.haut() > DENIVELE && t.garde < (if t.haut() > 70.87 { 41.9 } else { 35.4 }) { t.signes |= SIGNE_GARDE_BAS }
+    } else if t.haut() > DENIVELE { t.signes |= SIGNE_SANS_GARDE }
+}
+
+/// Le tronçon de garde-corps qui touche ce bout du bord, s'il y en a un et si ce n'est pas un poteau d'escalier.
+fn Terrasse.garde_au_coin(t: Terrasse, flanc: u64, debut: bool, long: f32) -> Option<u64> {
+    for k in 0..t.gardes.len() {
+        let g = t.gardes[k]
+        if g.flanc == flanc && (if debut { g.x0 < 0.01 && !g.noyau0 && g.x0 > -0.01 } else { g.x1 > long - 0.01 && !g.noyau1 && g.x1 < long + 0.01 }) { return .Some(k) }
+    }
+    .None
+}
+
+/// Dispose la charpente : solives, lignes de poutre, appuis, entretoises, rangs de planches.
+fn Terrasse.charpenter(mut t: Terrasse) {
+    // Les solives, à l'entraxe mesuré du départ. La dernière travée, trop large, en reçoit une de plus, tout près du bout.
+    let (g, d) = (t.a + t.bouts[0], t.b - t.bouts[1])
+    t.solives.push(SoliveDe { s0: t.a, s1: g, bout: true })
+    let axe = g - EP * 0.5
+    let x = t.a + t.entraxe
+    while x + EP * 0.5 <= d - EP {
+        if x - EP * 0.5 >= g + EP {
+            t.solives.push(SoliveDe { s0: x - EP * 0.5, s1: x + EP * 0.5, bout: false })
+            axe = x
+        }
+        x += t.entraxe
+    }
+    if d + EP * 0.5 - axe > t.entraxe + 0.01 { t.solives.push(SoliveDe { s0: d - 2.0 * EP, s1: d - EP, bout: false }) }
+    t.solives.push(SoliveDe { s0: d, s1: t.b, bout: true })
+    // Une solive au droit du bout d'un mur : la lambourde la dépasse assez pour son étrier.
+    for v in mut t.vides {
+        for q in t.solives {
+            if v.0 > t.a + 0.01 && q.s0 < v.0 + EP && q.s1 > v.0 - EP { v.0 = q.s1 + EP }
+            if v.1 < t.b - 0.01 && q.s0 < v.1 + EP && q.s1 > v.1 - EP { v.1 = q.s0 - EP }
+        }
+    }
+
+    let ep = t.ep()
+    let (debut, fin) = t.bornes_des_portees()
+    let m = parts(fin - debut, t.portee)
+    if t.seule { t.axes.push(debut) }
+    for j in 1..=m { t.axes.push(debut + (fin - debut) * j.to_f32() / m.to_f32()) }
+    for d in t.axes { t.lignes.push(Portant { d, s0: t.a, s1: t.b, partielle: false }) }
+    for x in t.vides {
+        let d = if t.noyee { EP_MUR + ep * 0.5 } else { borne(fin - RECUL_POUTRE, 6.0, RECUL_POUTRE) }
+        // Sous les solives, un bout de poutre passe devant le mur s'il est trop court pour deux appuis.
+        let (s0, s1) = if t.noyee { (x.0, x.1) } else if x.0 < t.a + 0.01 { (x.0, std.f32.max(x.1, x.0 + 24.0)) } else if x.1 > t.b - 0.01 { (std.f32.min(x.0, x.1 - 24.0), x.1) } else { (x.0, x.1) }
+        t.lignes.push(Portant { d, s0, s1, partielle: true })
+    }
+    let (demi, rayon) = (t.demi_appui(), t.rayon())
+    for i in 0..t.lignes.len() {
+        let q = t.lignes[i]
+        let long = q.s1 - q.s0 - 2.0 * demi
+        // Contre la maison, l'appui laisse passer le revêtement, tant que la poutre le couvre de 1 1/2 po.
+        let d = std.f32.max(q.d, std.f32.min(rayon + DEGAGE, q.d + ep * 0.5 + (if t.pilier { rayon * 0.866 } else { rayon }) - EP))
+        let k = parts(long, t.ecart)
+        for j in 0..=k { t.appuis.push((i, q.s0 + demi + long * j.to_f32() / k.to_f32(), d)) }
+    }
+
+    // Entretoises : au droit de chaque poutre qui passe sous les solives, puis entre deux appuis trop distants.
+    let (bas, haut) = (t.arriere((t.a + t.b) * 0.5) + 3.0 * EP, t.avant() - 3.0 * EP)
+    if !t.noyee { for q in t.lignes { if q.d > bas && q.d < haut { t.entretoises.push((q.d, q.s0, q.s1)) } } }
+    let avant = debut
+    for axe in t.axes {
+        let k = parts(axe - avant, ENTRE_ENTRETOISES)
+        for j in 1..k { t.entretoises.push((avant + (axe - avant) * j.to_f32() / k.to_f32(), t.a, t.b)) }
+        avant = axe
+    }
+
+    // Les planches, de la maison vers le dehors : entières si le jeu le permet ; sinon on refend la première, ou les deux premières plutôt que
+    // de laisser une languette.
+    let (d0, long) = (DEGAGE, t.prof + t.surplombs[DEVANT] - DEGAGE)
+    let n = std.f32.ceil((long + JEUX[2]) / (L6 + JEUX[2]) - 0.001)
+    t.jeu = (long - n * L6) / (n - 1.0)
+    let etroites: [f32; 2] = [L6, L6]
+    if t.jeu < JEUX[0] {
+        t.jeu = JEUX[1]
+        n = std.f32.ceil((long + t.jeu) / (L6 + t.jeu) - 0.001)
+        let reste = long - (n - 1.0) * (L6 + t.jeu)
+        etroites = if reste < 2.0 { [(reste + L6) * 0.5, (reste + L6) * 0.5] } else { [reste, L6] }
+    }
+    let y = d0
+    for i in 0..n.to_u64() {
+        let large = if i < 2 { etroites[i] } else { L6 }
+        t.rangs.push((y, y + large))
+        y += large + t.jeu
+    }
+}
+
+/// Toutes les terrasses demandées, bâties ou non, dans l'ordre de leur rang.
+pub fn tracer_terrasses(niv: Vec<Niveau>, r: Reglages, options: [f32]) -> Vec<Terrasse> {
+    let demandes = lire_demandes(options)
+    let l: Vec<Terrasse> = []
+    for d in demandes { l.push(asseoir(d, niv, r)) }
+    for i in 0..l.len() {
+        if !l[i].batie { continue }
+        let obstacles = obstacles_de(l, i, niv[(l[i].no / PAR_NIVEAU).to_u64()].c)
+        l[i].entourer(demandes[i].v, obstacles)
+        l[i].charpenter()
+    }
+    l
+}
+
+// ── Les pièces ──────────────────────────────────────────────────────────────────────────────
+
+/// Dit d'où vient une pièce, et sa place dans l'élévation du mur : le long de lui, en hauteur, et sa distance au nu des poteaux.
+fn Terrasse.marquer(t: Terrasse, mut q: Piece, s0: f32, s1: f32, d0: f32, z0: f32, z1: f32) {
+    q.mur = TERRASSES + t.rang
+    q.s0 = s0
+    q.s1 = s1
+    q.creux = d0
+    q.z0 = z0
+    q.z1 = z1
+}
+
+const LE_LONG: u32 = 0
+const VERS_DEHORS: u32 = 1
+const DEBOUT: u32 = 2
+
+/// Une pièce droite, posée dans le repère de la terrasse ; `fil` dit le sens de son bois.
+fn Terrasse.barre(t: Terrasse, c: [f32; 4], z0: f32, z1: f32, genre: Genre, nominal: u32, fil: u32) -> Piece {
+    let q = planche(t.p, [c[0], c[1], c[1], c[0]], [z0, z0, z1, z1], c[2], c[3], genre, nominal, ETAPE_TERRASSE, 0)
+    q.fil = if fil == LE_LONG { t.p.u } else if fil == VERS_DEHORS { t.p.e } else { v3(0.0, 0.0, 1.0) }
+    q.longueur = if fil == LE_LONG { c[1] - c[0] } else if fil == VERS_DEHORS { c[3] - c[2] } else { z1 - z0 }
+    t.marquer(mut q, c[0], c[1], c[2], z0, z1)
+    q
+}
+
+/// La même, posée contre un bord : couchée, elle le suit.
+fn Terrasse.au_bord(t: Terrasse, f: Flanc, x: [f32; 2], w: [f32; 2], z0: f32, z1: f32, genre: Genre, nominal: u32, debout: bool) -> Piece {
+    t.barre(f.carre(x[0], x[1], w[0], w[1]), z0, z1, genre, nominal, if debout { DEBOUT } else if f.us != 0.0 { LE_LONG } else { VERS_DEHORS })
+}
+
+/// Le plan d'aplomb qui s'éloigne du bord, pour les pièces d'un escalier : l'épaisseur y suit le bord.
+fn Terrasse.plan_du_bord(t: Terrasse, f: Flanc) -> Plan2 {
+    Plan2 { o: t.p.en(f.s, 0.0, f.d), u: t.p.u.fois(f.ns).plus(t.p.e.fois(f.nd)), e: t.p.u.fois(f.us).plus(t.p.e.fois(f.ud)) }
+}
+
+/// Une pièce en pente d'un escalier : ses coins (distance au bord, hauteur), sens antihoraire, et son épaisseur le long du bord.
+fn Terrasse.en_pente(t: Terrasse, f: Flanc, coins: Vec<(f32, f32)>, x0: f32, x1: f32, genre: Genre, pente: f32, nominal: u32) -> Piece {
+    let p = t.plan_du_bord(f)
+    let q = profil(p, coins, x0, x1, genre, p.u.plus(v3(0.0, 0.0, -pente)), nominal, ETAPE_TERRASSE, 0)
+    let (w0, w1, z0, z1) = (1.0e9f32, -1.0e9f32, 1.0e9f32, -1.0e9f32)
+    for c in coins {
+        w0 = std.f32.min(w0, c.0)
+        w1 = std.f32.max(w1, c.0)
+        z0 = std.f32.min(z0, c.1)
+        z1 = std.f32.max(z1, c.1)
+    }
+    let r = f.carre(x0, x1, w0, w1)
+    t.marquer(mut q, r[0], r[1], r[2], z0, z1)
+    q
+}
+
+/// Un fût à six pans autour d'un point, de `z0` à `z1`.
+fn Terrasse.fut(t: Terrasse, s: f32, d: f32, rayon: f32, z0: f32, z1: f32, genre: Genre, nominal: u32) -> Piece {
+    let (x, y) = t.monde(s, d)
+    let coins: [(f32, f32); 6] = [(0.0, 0.0); 6]
+    for i in 0..6u64 {
+        let (sinus, cosinus) = std.f32.sin_cos(i.to_f32() * std.f32.TAU / 6.0)
+        coins[i] = (x + rayon * cosinus, y + rayon * sinus)
+    }
+    let q = tranche(coins, Pente { z0: t.cote + z1, px: 0.0, py: 0.0 }, z1 - z0, genre, v3(0.0, 0.0, 1.0), nominal, ETAPE_TERRASSE, 0)
+    t.marquer(mut q, s - rayon, s + rayon, d - rayon, z0, z1)
+    q.surface = 0.0
+    q
+}
+
+/// Les morceaux d'une solive, de la maison vers le dehors : d'un étrier à l'autre entre des poutres de même plan ; sinon d'un seul tenant, ou
+/// coupée au droit d'une poutre qui n'est pas la dernière.
+fn Terrasse.morceaux(t: Terrasse, q: SoliveDe) -> Vec<(f32, f32)> {
+    let out: Vec<(f32, f32)> = []
+    let (x, fin, demi) = (t.arriere((q.s0 + q.s1) * 0.5), t.avant(), t.ep() * 0.5)
+    if t.noyee {
+        for d in t.axes {
+            if d - demi < x + 1.0 { continue }
+            out.push((x, d - demi))
+            x = d + demi
+        }
+        return out
+    }
+    while fin - x > LONGUEUR_MAX + 0.001 {
+        let c = x
+        for i in 0..(t.axes.len() - 1) { if t.axes[i] > x + 24.0 && (t.axes[i] <= x + LONGUEUR_MAX + 0.001 || c == x) { c = t.axes[i] } }
+        if c == x { break }
+        out.push((x, c))
+        x = c
+    }
+    out.push((x, fin))
+    out
+}
+
+/// Les axes des solives : là se clouent les joints des planches et des rives ; au milieu des travées, ceux de la lambourde.
+fn Terrasse.points_de_joint(t: Terrasse, entre: bool) -> Vec<f32> {
+    let l: Vec<f32> = []
+    for i in 1..t.solives.len() {
+        if entre { l.push((t.solives[i - 1].s1 + t.solives[i].s0) * 0.5) } else if !t.solives[i].bout { l.push((t.solives[i].s0 + t.solives[i].s1) * 0.5) }
+    }
+    l
+}
+
+/// Les planches d'un rang, coupées au milieu des solives ; d'un rang à l'autre, les joints se décalent.
+fn Terrasse.planches(t: Terrasse) -> Vec<[f32; 4]> {
+    let out: Vec<[f32; 4]> = []
+    let permis = t.points_de_joint(false)
+    let (a, b) = (t.a - t.surplombs[A_GAUCHE], t.b + t.surplombs[A_DROITE])
+    let voisins: Vec<f32> = []
+    for i in 0..t.rangs.len() {
+        let l = joints_de(permis, a, b, LONGUEUR_MAX, LONGUEUR_MAX - (i % 3).to_f32() * 2.0 * t.entraxe, voisins)
+        for x in entre_joints(a, b, l) { out.push([x.0, x.1, t.rangs[i].0, t.rangs[i].1]) }
+        voisins = l
+    }
+    out
+}
+
+/// Les axes des poteaux d'un tronçon, le long de son bord.
+fn GardeCorps.axes(g: GardeCorps) -> Vec<f32> {
+    let long = g.x1 - g.x0
+    let l: Vec<f32> = []
+    // Trop court pour deux poteaux, il n'en a qu'un : celui de l'escalier, s'il y touche.
+    if long < 2.0 * L4 - 0.01 { l.push(if g.noyau1 { g.x1 - L4 * 0.5 } else if g.noyau0 { g.x0 + L4 * 0.5 } else { (g.x0 + g.x1) * 0.5 }) } else {
+        let k = parts(long - L4, ENTRE_GARDES)
+        for j in 0..=k { l.push(g.x0 + L4 * 0.5 + (long - L4) * j.to_f32() / k.to_f32()) }
+    }
+    l
+}
+
+/// Combien de barreaux entre deux poteaux, et le jour qu'ils laissent.
+fn barreaux_pour(libre: f32) -> (u32, f32) {
+    if libre <= JOUR_BARREAUX { return (0, std.f32.max(libre, 0.0)) }
+    let n = parts(libre - JOUR_BARREAUX, EP + JOUR_BARREAUX)
+    (n, (libre - EP * n.to_f32()) / (n + 1).to_f32())
+}
+
+/// Lève un tronçon de garde-corps : poteaux boulonnés à la face de la rive, lisses, barreaux, main courante à plat.
+fn Terrasse.garder(t: Terrasse, mut out: Vec<Piece>, g: GardeCorps) {
+    let f = t.flancs()[g.flanc]
+    let l = g.axes()
+    let (z, haut) = (t.dessus, t.dessus + t.garde)
+    let pied = std.f32.max(t.bas_solives(), t.sol)
+    for i in 0..l.len() {
+        let noyau = g.noyau0 && i == 0 || g.noyau1 && i == l.len() - 1
+        out.push(t.au_bord(f, [l[i] - L4 * 0.5, l[i] + L4 * 0.5], [0.0, L4], pied, if noyau { t.haut_du_noyau(g.noyau1) } else { haut - EP }, .PoteauGarde, 4, true))
+    }
+    if t.garde == 0.0 { return }
+    for i in 1..l.len() {
+        let (a, b) = (l[i - 1] + L4 * 0.5, l[i] - L4 * 0.5)
+        if b - a < 0.5 { continue }
+        out.push(t.au_bord(f, [a, b], LISSE_EN, z + SOUS_LISSE, z + SOUS_LISSE + L4, .LisseGarde, 4, false))
+        out.push(t.au_bord(f, [a, b], LISSE_EN, haut - EP - L4, haut - EP, .LisseGarde, 4, false))
+        let (n, jour) = barreaux_pour(b - a)
+        for j in 0..n {
+            let x = a + jour + (EP + jour) * j.to_f32()
+            out.push(t.au_bord(f, [x, x + EP], BARREAU_EN, z + SOUS_LISSE, haut - EP, .Barreau, 2, true))
+        }
+    }
+    // La main courante : d'onglet aux coins, arrêtée aux poteaux d'escalier, qui montent plus haut.
+    let bouts: [[f32; 2]; 2] = [if g.noyau0 { [g.x0 + L4, g.x0 + L4] } else if g.onglet0 { [g.x0 - COIFFE_EN[0], g.x0 - COIFFE_EN[1]] } else { [g.x0, g.x0] }, if g.noyau1 { [g.x1 - L4, g.x1 - L4] } else if g.onglet1 { [g.x1 + COIFFE_EN[0], g.x1 + COIFFE_EN[1]] } else { [g.x1, g.x1] }]
+    if bouts[1][0] - bouts[0][0] < 0.5 { return }
+    let rien: Vec<f32> = []
+    let morceaux = entre_joints(bouts[0][1], bouts[1][1], joints_de(l, bouts[0][1], bouts[1][1], LONGUEUR_MAX, LONGUEUR_MAX, rien))
+    for i in 0..morceaux.len() {
+        let (a, b) = morceaux[i]
+        let coins: [(f32, f32); 4] = [(if i == 0 { bouts[0][0] } else { a }, COIFFE_EN[0]), (if i == morceaux.len() - 1 { bouts[1][0] } else { b }, COIFFE_EN[0]), (b, COIFFE_EN[1]), (a, COIFFE_EN[1])]
+        let vus: Vec<(f32, f32)> = []
+        for c in coins {
+            let p = f.en(c.0, c.1)
+            vus.push(t.monde(p.0, p.1))
+        }
+        if aire(vus) < 0.0 { vus = [vus[3], vus[2], vus[1], vus[0]] }
+        let q = tranche(vus, Pente { z0: t.cote + haut, px: 0.0, py: 0.0 }, EP, .MainCourante, t.p.u.fois(f.us).plus(t.p.e.fois(f.ud)), 6, ETAPE_TERRASSE, 0)
+        let r = f.carre(a, b, COIFFE_EN[0], COIFFE_EN[1])
+        t.marquer(mut q, r[0], r[1], r[2], haut - EP, haut)
+        out.push(q)
+    }
+}
+
+// ── L'escalier ──────────────────────────────────────────────────────────────────────────────
+
+/// Distance au bord du nez de la marche `j` ; 0 est la planche d'arrivée, de niveau avec le platelage. Puis la coupe d'aplomb des limons
+/// sous ce nez.
+@inline fn Descente.nez(e: Descente, j: u32) -> f32 { NEZ_ARRIVEE + e.g * j.to_f32() }
+@inline fn Descente.coupe(e: Descente, j: u32) -> f32 { e.nez(j) - (e.prof - e.g) }
+@inline fn Descente.pente(e: Descente) -> f32 { e.r / e.g }
+/// Ce qu'une planche posée en pente occupe d'aplomb, pour un pouce de large.
+@inline fn Descente.biais(e: Descente) -> f32 { std.f32.sqrt(1.0 + e.pente() * e.pente()) }
+/// Hauteur de la ligne des nez à la distance `w` du bord, au-dessus du platelage.
+@inline fn Descente.ligne(e: Descente, w: f32) -> f32 { (NEZ_ARRIVEE - w) * e.pente() }
+/// Où finissent les limons.
+@inline fn Descente.bout(e: Descente) -> f32 { e.coupe(e.n - 1) }
+/// L'étendue de la dalle sous le pied, en distance au bord.
+fn Descente.sous_le_pied(e: Descente) -> (f32, f32) { (std.f32.max(e.bout() - 14.0, 6.0), e.nez(e.n - 1) + 12.0) }
+/// La place de chaque limon le long du bord.
+fn Descente.place_limon(e: Descente, i: u32) -> f32 { e.x0 + (e.x1 - e.x0 - EP) * i.to_f32() / (e.limons - 1).to_f32() }
+
+/// Dessus du poteau d'un escalier : il dépasse d'un pouce la lisse qui y descend, et la main courante du garde-corps.
+fn Terrasse.haut_du_noyau(t: Terrasse, cote_de_x0: bool) -> f32 {
+    let h = if t.garde > 0.0 { t.garde + 1.0 } else { 0.0 }
+    if t.escalier is .Some(e) {
+        if e.garde { h = t.garde + e.ligne(0.0) + 1.0 }
+        if e.rampe && cote_de_x0 { h = std.f32.max(h, HAUT_RAMPE + e.ligne(0.0) + 1.0) }
+    }
+    t.dessus + h
+}
+
+/// Hauteur des coins creux d'un limon à la distance `w` du bord : une ligne en pente, à laquelle le dessous de la planche est parallèle.
+fn Terrasse.coin_creux(t: Terrasse, e: Descente, w: f32) -> f32 { t.dessus - EP - e.r - (w - e.coupe(0)) * e.pente() }
+
+/// Le profil d'un limon 2 × 12 : une bande, puis une dent sous chaque marche, toutes taillées dans la même planche. Rend les morceaux,
+/// (distance au bord, hauteur), et la longueur de la planche.
+fn Terrasse.profil_du_limon(t: Terrasse, e: Descente) -> (Vec<Vec<(f32, f32)>>, f32) {
+    let out: Vec<Vec<(f32, f32)>> = []
+    let (m, h, fin, sol) = (e.pente(), e.biais(), e.bout(), t.sol + HORS_GAZON)
+    let epais = L12 * h - e.r
+    let (c0, c1) = (t.coin_creux(e, 0.0), t.coin_creux(e, fin))
+    let bande = rogner([(0.0, c0 - epais), (fin, c1 - epais), (fin, c1), (0.0, c0)], 0.0, -1.0, -sol)
+    // Là où un appui dépasse le bord, le talon du limon passe devant lui.
+    let (saillie, sommet) = t.saillie_des_appuis(e.flanc)
+    if saillie > 0.0 && t.coin_creux(e, saillie) - epais < sommet {
+        for p in [rogner(bande, 0.0, -1.0, -sommet), rogner(rogner(bande, 0.0, 1.0, sommet), -1.0, 0.0, -saillie)] {
+            let q = sommets(p)
+            if q.len() > 2 && aire(q) > 0.05 { out.push(q) }
+        }
+    } else { out.push(sommets(bande)) }
+    for j in 0..e.n {
+        let (a, b, z) = (if j == 0 { 0.0 } else { e.coupe(j - 1) }, e.coupe(j), t.dessus - EP - e.r * j.to_f32())
+        let dent = if j == 0 { rogner([(0.0, c0), (b, z - e.r), (b, z), (0.0, z)], 0.0, -1.0, -sol) } else { rogner([(a, z), (b, z - e.r), (b, z)], 0.0, -1.0, -sol) }
+        let q = sommets(dent)
+        if q.len() > 2 && aire(q) > 0.05 { out.push(q) }
+    }
+    // La planche : du point le plus haut au plus bas, le long de la pente.
+    let (bas, haut) = (1.0e9f32, -1.0e9f32)
+    for p in out {
+        for c in p {
+            let s = (c.0 - m * c.1) / h
+            bas = std.f32.min(bas, s)
+            haut = std.f32.max(haut, s)
+        }
+    }
+    (out, haut - bas)
+}
+
+/// De combien les appuis sortent d'un bord, et jusqu'à quelle hauteur.
+fn Terrasse.saillie_des_appuis(t: Terrasse, flanc: u64) -> (f32, f32) {
+    let r: f32 = 0.0
+    for q in t.appuis { r = std.f32.max(r, t.rayon() + (if flanc == DEVANT { q.2 - t.prof } else if flanc == A_GAUCHE { t.a - q.1 } else { q.1 - t.b })) }
+    (if r > 0.01 { r + 0.25 } else { 0.0 }, t.tete)
+}
+
+/// Les axes des poteaux d'un côté de l'escalier, en distance au bord : celui du garde-corps, en haut, puis ceux qui se boulonnent au limon.
+/// Du côté de la main courante, ils sont assez près l'un de l'autre pour la fixer.
+fn Descente.poteaux(e: Descente, rampe: bool) -> Vec<f32> {
+    let l: Vec<f32> = []
+    let (a, b) = (L4 * 0.5, e.bout() - L4 * 0.5)
+    let k = parts(b - a, if rampe { ENTRE_FIXATIONS } else { ENTRE_GARDES })
+    for j in 0..=k { l.push(a + (b - a) * j.to_f32() / k.to_f32()) }
+    l
+}
+
+/// Une étendue dans l'épaisseur du garde-corps de l'escalier, d'un côté ou de l'autre : zéro à la face de la marche, puis vers le vide.
+fn Descente.travers(e: Descente, debut: bool, w0: f32, w1: f32) -> (f32, f32) { if debut { (e.x0 - w1, e.x0 - w0) } else { (e.x1 + w0, e.x1 + w1) } }
+
+/// Une pièce parallèle à la ligne des nez, de `bas` à `haut` au-dessus d'elle, coupée d'aplomb aux distances `a` et `b` du bord.
+fn Terrasse.le_long_des_nez(t: Terrasse, f: Flanc, e: Descente, a: f32, b: f32, bas: f32, haut: f32, x0: f32, x1: f32, genre: Genre, nominal: u32) -> Piece {
+    let (za, zb) = (t.dessus + e.ligne(a), t.dessus + e.ligne(b))
+    t.en_pente(f, [(a, za + bas), (b, zb + bas), (b, zb + haut), (a, za + haut)], x0, x1, genre, e.pente(), nominal)
+}
+
+/// Lève l'escalier : dalle au pied, limons, marches, puis garde-corps et main courante.
+fn Terrasse.descendre(t: Terrasse, mut out: Vec<Piece>, e: Descente) {
+    if e.n < 2 { return }
+    let f = t.flancs()[e.flanc]
+    // La dalle de propreté, à fleur du terrain, sous le pied des limons et des poteaux.
+    let (x0, x1, w) = (e.x0 - e.marges[0], e.x1 + e.marges[1], e.sous_le_pied())
+    let dalle = t.au_bord(f, [x0, x1], [w.0, w.1], t.sol - 3.5, t.sol + HORS_GAZON, .DalleAuPied, 4, false)
+    dalle.surface = (x1 - x0) * (w.1 - w.0)
+    dalle.longueur = x1 - x0
+    out.push(dalle)
+    let (formes, longueur) = t.profil_du_limon(e)
+    for i in 0..e.limons {
+        let x = e.place_limon(i)
+        for j in 0..formes.len() {
+            // Les dents sont dans la même planche : seule la première pièce porte sa longueur.
+            let q = t.en_pente(f, formes[j].clone(), x, x + EP, .LimonTerrasse, e.pente(), if j == 0 { 12 } else { 0 })
+            q.longueur = if j == 0 { longueur } else { 0.0 }
+            out.push(q)
+        }
+    }
+    // Les marches, dans des longueurs du commerce si l'escalier est très large.
+    let (axes, rien): (Vec<f32>, Vec<f32>) = ([], [])
+    for i in 1..e.limons { axes.push(e.place_limon(i) + EP * 0.5) }
+    for x in entre_joints(e.x0, e.x1, joints_de(axes, e.x0, e.x1, LONGUEUR_MAX, LONGUEUR_MAX, rien)) {
+        out.push(t.au_bord(f, [x.0, x.1], [NEZ_ARRIVEE - L6, NEZ_ARRIVEE], t.dessus - EP, t.dessus, .MarcheTerrasse, 6, false))
+        for j in 1..e.n {
+            let (w, z) = (e.nez(j), t.dessus - e.r * j.to_f32())
+            let fond = e.prof - L6 - e.jeu
+            out.push(t.au_bord(f, [x.0, x.1], [w - e.prof, w - e.prof + fond], z - EP, z, .MarcheTerrasse, if fond <= L6 + 0.01 { 6 } else if fond <= L8 { 8 } else { 10 }, false))
+            out.push(t.au_bord(f, [x.0, x.1], [w - L6, w], z - EP, z, .MarcheTerrasse, 6, false))
+        }
+    }
+    if e.garde || e.rampe { t.rampe_de(mut out, f, e, true) }
+    if e.garde { t.rampe_de(mut out, f, e, false) }
+}
+
+/// Un côté de l'escalier : ses poteaux, son garde-corps s'il en faut un, et sa main courante du côté de `x0`.
+fn Terrasse.rampe_de(t: Terrasse, mut out: Vec<Piece>, f: Flanc, e: Descente, debut: bool) {
+    let (rampe, m, h) = (e.rampe && debut, e.pente(), e.biais())
+    let l = e.poteaux(rampe)
+    for i in 1..l.len() {
+        let (a, b) = (l[i] - L4 * 0.5, l[i] + L4 * 0.5)
+        let haut = t.dessus + e.ligne(a) + std.f32.max(if e.garde { t.garde } else { 0.0 }, if rampe { HAUT_RAMPE } else { 0.0 }) + 0.75
+        // Le dernier se pose sur la dalle ; les autres se boulonnent au limon.
+        let pied = if i == l.len() - 1 { t.sol + HORS_GAZON } else { std.f32.max(t.coin_creux(e, a) + e.r - L12 * h + 0.5, t.sol + HORS_GAZON) }
+        let (x0, x1) = e.travers(debut, 0.0, L4)
+        out.push(t.au_bord(f, [x0, x1], [a, b], pied, haut, .PoteauGarde, 4, true))
+    }
+    if e.garde {
+        for i in 1..l.len() {
+            let (a, b) = (l[i - 1] + L4 * 0.5, l[i] - L4 * 0.5)
+            if b - a < 0.5 { continue }
+            let (x0, x1) = e.travers(debut, LISSE_EN[0], LISSE_EN[1])
+            for bas in [SOUS_RAMPE, t.garde - L4 * h] { out.push(t.le_long_des_nez(f, e, a, b, bas, bas + L4 * h, x0, x1, .LisseGarde, 4)) }
+            let (n, jour) = barreaux_pour(b - a)
+            let (y0, y1) = e.travers(debut, BARREAU_EN[0], BARREAU_EN[1])
+            for j in 0..n {
+                let w = a + jour + (EP + jour) * j.to_f32()
+                let q = t.le_long_des_nez(f, e, w, w + EP, SOUS_RAMPE, t.garde, y0, y1, .Barreau, 2)
+                q.fil = v3(0.0, 0.0, 1.0)
+                q.longueur = t.garde - SOUS_RAMPE + EP * m
+                out.push(q)
+            }
+        }
+    }
+    if rampe {
+        // À 2 po du garde-corps, pour que la main passe (9.8.7.5. 1)).
+        let (x0, x1) = e.travers(debut, -L4, -DEGAGE)
+        // Un 2 × 2 se vend en 8 pi : plus longue, la main courante se coupe sur un de ses supports.
+        let rien: Vec<f32> = []
+        let format = (96.0 - EP * m) / h
+        for c in entre_joints(0.25, e.bout(), joints_de(l, 0.25, e.bout(), format, format, rien)) { out.push(t.le_long_des_nez(f, e, c.0, c.1, HAUT_RAMPE - EP * h, HAUT_RAMPE, x0, x1, .MainCourante, 2)) }
+        // Son support, à chaque poteau.
+        let (y0, y1) = e.travers(debut, -DEGAGE - 0.5, 0.0)
+        for w in l {
+            let z = t.dessus + e.ligne(w) + HAUT_RAMPE - EP * h
+            out.push(t.au_bord(f, [y0, y1], [w - 0.5, w + 0.5], z - 1.25, z - 0.5, .Quincaillerie, 0, false))
+        }
+    }
+}
+
+/// Jeu entre la ligne des nez et le dessous du garde-corps d'un escalier : une boule de 150 mm ne passe pas dans le triangle d'une marche
+/// (9.8.8.5. 2)).
+const SOUS_RAMPE: f32 = 0.25
+
+/// Lève toute la terrasse, dans l'ordre du chantier.
+fn Terrasse.lever(t: Terrasse, mut out: Vec<Piece>) {
+    if !t.batie { return }
+    let (ep, rien): (f32, Vec<f32>) = (t.ep(), [])
+    let haut = t.haut_solives()
+    let bas = t.bas_solives()
+    let (ns, np) = (nominale(t.hs), nominale(t.hp))
+    for q in t.appuis {
+        // Sous terre, l'image n'en montre rien : la profondeur, hors gel, reste à confirmer, et la pièce n'a pas de longueur.
+        let pied = std.f32.min(t.sol, t.tete) - 12.0
+        let w = if t.pilier { t.fut(q.1, q.2, RAYON_PILIER, pied, t.tete, .Pilier, 10) } else { t.fut(q.1, q.2, 1.9, pied, t.tete - 0.25, .Pieu, 3) }
+        w.longueur = 0.0
+        out.push(w)
+        if !t.pilier { out.push(t.barre([q.1 - TETE_PIEU, q.1 + TETE_PIEU, q.2 - TETE_PIEU, q.2 + TETE_PIEU], t.tete - 0.25, t.tete, .Pieu, 0, DEBOUT)) }
+    }
+    if t.poteaux { for q in t.appuis { out.push(t.barre([q.1 - L6 * 0.5, q.1 + L6 * 0.5, q.2 - L6 * 0.5, q.2 + L6 * 0.5], t.tete, t.zb, .PoteauTerrasse, 6, DEBOUT)) } }
+    for i in 0..t.lignes.len() {
+        let q = t.lignes[i]
+        let permis: Vec<f32> = []
+        for a in t.appuis { if a.0 == i && a.1 > q.s0 + 12.0 && a.1 < q.s1 - 12.0 { permis.push(a.1) } }
+        // D'un pli à l'autre, les joints changent de poteau.
+        let voisins: Vec<f32> = []
+        let pas = if permis.len() > 0 { permis[0] - q.s0 } else { 0.0 }
+        for j in 0..t.plis {
+            let l = joints_de(permis, q.s0, q.s1, LONGUEUR_MAX, if j % 2 == 0 { LONGUEUR_MAX } else { LONGUEUR_MAX - pas }, voisins)
+            let d = q.d - ep * 0.5 + EP * j.to_f32()
+            for x in entre_joints(q.s0, q.s1, l) { out.push(t.barre([x.0, x.1, d, d + EP], t.zb, t.zb + t.hp, .PoutreTerrasse, np, LE_LONG)) }
+            voisins = l
+        }
+    }
+    // Le dos : la lambourde là où il y a un mur, une rive ailleurs ; dans le plan des solives, une poutre en tient lieu.
+    let milieux = t.points_de_joint(true)
+    if t.seule {
+        if !t.noyee { for x in entre_joints(t.a, t.b, joints_de(t.points_de_joint(false), t.a, t.b, LONGUEUR_MAX, LONGUEUR_MAX, rien)) { out.push(t.barre([x.0, x.1, DEGAGE, DEGAGE + EP], bas, haut, .RiveTerrasse, ns, LE_LONG)) } }
+    } else {
+        let reste: Vec<(f32, f32)> = [(t.a, t.b)]
+        for x in t.vides {
+            reste = sans_l_etendue(reste, x)
+            if !t.noyee { for y in entre_joints(x.0, x.1, joints_de(milieux, x.0, x.1, LONGUEUR_MAX, LONGUEUR_MAX, rien)) { out.push(t.barre([y.0, y.1, EP_MUR, EP_MUR + EP], bas, haut, .RiveTerrasse, ns, LE_LONG)) } }
+        }
+        for x in reste { for y in entre_joints(x.0, x.1, joints_de(milieux, x.0, x.1, LONGUEUR_MAX, LONGUEUR_MAX, rien)) { out.push(t.barre([y.0, y.1, EP_MUR, EP_MUR + EP], bas, haut, .Lambourde, ns, LE_LONG)) } }
+    }
+    for q in t.solives {
+        let plis = std.f32.round((q.s1 - q.s0) / EP).to_u32()
+        for y in t.morceaux(q) { for j in 0..plis { out.push(t.barre([q.s0 + EP * j.to_f32(), q.s0 + EP * (j + 1).to_f32(), y.0, y.1], bas, haut, .SoliveTerrasse, ns, VERS_DEHORS)) } }
+    }
+    if !t.noyee {
+        let voisins: Vec<f32> = []
+        for j in 0..std.f32.round(t.rive / EP).to_u32() {
+            let l = joints_de(t.points_de_joint(false), t.a, t.b, LONGUEUR_MAX, LONGUEUR_MAX - j.to_f32() * 3.0 * t.entraxe, voisins)
+            let d = t.prof - EP * (j + 1).to_f32()
+            for x in entre_joints(t.a, t.b, l) { out.push(t.barre([x.0, x.1, d, d + EP], bas, haut, .RiveTerrasse, ns, LE_LONG)) }
+            voisins = l
+        }
+    }
+    for e in t.entretoises {
+        for i in 1..t.solives.len() {
+            let (a, b) = (t.solives[i - 1].s1, t.solives[i].s0)
+            if b - a >= 3.0 && (a + b) * 0.5 > e.1 && (a + b) * 0.5 < e.2 { out.push(t.barre([a, b, e.0 - EP * 0.5, e.0 + EP * 0.5], bas, haut, .EntretoiseTerrasse, ns, LE_LONG)) }
+        }
+    }
+    for c in t.planches() { out.push(t.barre(c, haut, t.dessus, .Platelage, 6, LE_LONG)) }
+    for g in t.gardes { t.garder(mut out, g) }
+    if t.escalier is .Some(e) { t.descendre(mut out, e) }
+}
+
+/// Ajoute les pièces de toutes les terrasses après celles de la maison, avec leur moment de pose.
+pub fn lever_terrasses(mut out: Vec<Piece>, l: Vec<Terrasse>) {
+    let debut = out.len()
+    for t in l { t.lever(mut out) }
+    let n = (out.len() - debut).to_f32()
+    let duree = TEMPS_TERRASSE[1] - TEMPS_TERRASSE[0]
+    let vol = duree * 0.25
+    for i in debut..out.len() {
+        out[i].rang = (i - debut).to_u32()
+        out[i].depart = TEMPS_TERRASSE[0] + (duree - vol) * (i - debut).to_f32() / std.f32.max(n - 1.0, 1.0)
+        out[i].pose = out[i].depart + vol
+    }
+}
+
+/// La boîte de toutes les terrasses, vue de dessus, et leur point le plus haut ; rien sans terrasse.
+pub fn boite_des_terrasses(l: Vec<Terrasse>) -> Option<[f32; 5]> {
+    let b: [f32; 5] = [1.0e9, 1.0e9, -1.0e9, -1.0e9, -1.0e9]
+    for t in l {
+        for e in t.emprises() {
+            for c in e.c { b = [std.f32.min(b[0], c.0), std.f32.min(b[1], c.1), std.f32.max(b[2], c.0), std.f32.max(b[3], c.1), b[4]] }
+            b[4] = std.f32.max(b[4], e.z1)
+        }
+    }
+    if b[2] < b[0] { .None } else { .Some(b) }
+}
+
+// ── Ce qu'elle rencontre ────────────────────────────────────────────────────────────────────
+
+/// Un volume d'aplomb : quatre coins vus de dessus, à la suite, et ses deux altitudes.
+@derive(Copy)
+pub struct Emprise { pub c: [(f32, f32); 4], pub z0: f32, pub z1: f32 }
+
+fn Terrasse.volume(t: Terrasse, r: [f32; 4], z0: f32, z1: f32) -> Emprise {
+    Emprise { c: [t.monde(r[0], r[2]), t.monde(r[1], r[2]), t.monde(r[1], r[3]), t.monde(r[0], r[3])], z0: t.cote + z0, z1: t.cote + z1 }
+}
+
+/// La place d'un tronçon de garde-corps, main courante comprise : à un coin, elle dépasse son bout.
+fn Terrasse.place_du_garde(t: Terrasse, g: GardeCorps) -> [f32; 4] {
+    t.flancs()[g.flanc].carre(g.x0 - (if g.onglet0 { COIFFE_EN[1] } else { 0.0 }), g.x1 + (if g.onglet1 { COIFFE_EN[1] } else { 0.0 }), 0.0, COIFFE_EN[1])
+}
+
+/// La place de l'escalier, garde-corps compris, marche par marche : un rectangle, puis du dessous des limons au dessus des poteaux. On passe sous
+/// le haut d'un long escalier.
+fn Terrasse.pas_a_pas(t: Terrasse, e: Descente) -> Vec<([f32; 4], f32, f32)> {
+    let f = t.flancs()[e.flanc]
+    let l: Vec<([f32; 4], f32, f32)> = []
+    let haut = std.f32.max(t.garde, HAUT_RAMPE) + 1.0
+    if e.n < 2 { return [(f.carre(e.x0 - L4, e.x1 + L4, 0.0, L4), t.bas_solives(), t.dessus + haut)] }
+    for j in 0..e.n {
+        let (a, b) = (if j == 0 { 0.0 } else { e.nez(j - 1) }, e.nez(j))
+        l.push((f.carre(e.x0 - L4, e.x1 + L4, a, b), std.f32.max(t.sol, t.coin_creux(e, b) + e.r - L12 * e.biais()), t.dessus + e.ligne(a) + haut))
+    }
+    l
+}
+
+/// Le rectangle de la dalle, au pied de l'escalier.
+fn Terrasse.sous_le_pied(t: Terrasse, e: Descente) -> [f32; 4] {
+    let w = e.sous_le_pied()
+    t.flancs()[e.flanc].carre(e.x0 - e.marges[0], e.x1 + e.marges[1], w.0, w.1)
+}
+
+/// Les volumes d'une terrasse : la plate-forme, son garde-corps, qui en sort, l'escalier et sa dalle, puis les appuis.
+pub fn Terrasse.emprises(t: Terrasse) -> Vec<Emprise> {
+    let l: Vec<Emprise> = []
+    if !t.batie { return l }
+    let haut = t.dessus + t.garde
+    l.push(t.volume([t.a - t.surplombs[A_GAUCHE], t.b + t.surplombs[A_DROITE], t.dos(), t.prof + t.surplombs[DEVANT]], std.f32.min(t.zb, t.bas_solives()), haut))
+    for g in t.gardes { l.push(t.volume(t.place_du_garde(g), t.bas_solives(), haut)) }
+    if t.escalier is .Some(e) {
+        for p in t.pas_a_pas(e) { l.push(t.volume(p.0, p.1, p.2)) }
+        if e.n > 1 { l.push(t.volume(t.sous_le_pied(e), t.sol - 3.5, t.sol + HORS_GAZON)) }
+    }
+    for q in t.appuis { for r in [(t.rayon(), t.sol - 12.0, t.tete), (L6 * 0.5, t.tete, t.zb)] { if r.2 > r.1 { l.push(t.volume([q.1 - r.0, q.1 + r.0, q.2 - r.0, q.2 + r.0], r.1, r.2)) } } }
+    l
+}
+
+/// Vrai si deux volumes se pénètrent de plus de `jeu`.
+pub fn Emprise.croise(a: Emprise, b: Emprise, jeu: f32) -> bool {
+    if a.z1 - b.z0 < jeu || b.z1 - a.z0 < jeu { return false }
+    for q in [a, b] {
+        for i in 0..2u64 {
+            let (dx, dy) = (q.c[i + 1].0 - q.c[i].0, q.c[i + 1].1 - q.c[i].1)
+            let l = std.f32.max(std.f32.sqrt(dx * dx + dy * dy), 1.0e-6)
+            let bornes: [[f32; 2]; 2] = [[1.0e9, -1.0e9], [1.0e9, -1.0e9]]
+            for k in 0..4u64 {
+                let (u, v) = ((a.c[k].0 * dx + a.c[k].1 * dy) / l, (b.c[k].0 * dx + b.c[k].1 * dy) / l)
+                bornes[0] = [std.f32.min(bornes[0][0], u), std.f32.max(bornes[0][1], u)]
+                bornes[1] = [std.f32.min(bornes[1][0], v), std.f32.max(bornes[1][1], v)]
+            }
+            if bornes[0][1] - bornes[1][0] < jeu || bornes[1][1] - bornes[0][0] < jeu { return false }
+        }
+    }
+    true
+}
+
+/// Vrai si ce rectangle entre dans la maison, telle que la dessine ce contour.
+fn Terrasse.entre_dans(t: Terrasse, c: Vec<Cote>, r: [f32; 4]) -> bool {
+    for q in c {
+        let (p, w) = (t.local(q.x, q.y), t.local(q.x + q.ux * q.long, q.y + q.uy * q.long))
+        if (Obstacle { s0: p.0, d0: p.1, s1: w.0, d1: w.1, pres: 0.0, jeu: 0.0 }).coupe(r) { return true }
+    }
+    let m = t.monde((r[0] + r[1]) * 0.5, (r[2] + r[3]) * 0.5)
+    dedans(c, m.0, m.1)
+}
+
+/// Ce que la corniche et le bardeau ajoutent au bord d'un toit, et à son dessus.
+const CORNICHE: f32 = 3.0
+const BARDEAU: f32 = 1.5
+
+/// Le dessous et le dessus d'un toit à l'aplomb d'un point, s'il y passe : au-dedans des murs, du plafond au versant ; sous l'avant-toit, son
+/// épaisseur. Pour un toit d'un seul versant, le versant peut monter partout : on en retient le haut.
+fn Couvert.passe_en(o: Couvert, x: f32, y: f32) -> Option<(f32, f32)> {
+    if dedans(o.brut, x, y) {
+        let d: f32 = 1.0e9
+        for q in o.brut {
+            if q.butee != .Aucune || q.pignon { continue }
+            let (s, e) = q.mesurer(x, y)
+            if s > -1.0 && s < q.long + 1.0 && e > 0.0 { d = std.f32.min(d, e) }
+        }
+        return .Some((o.t.zt - 1.0, if d > 1.0e8 { o.t.zt + 24.0 } else { o.t.base + o.t.s * d + BARDEAU }))
+    }
+    for q in o.brut {
+        if !(q.butee is .Aucune | .Rampant) { continue }
+        let egout = q.butee == .Aucune && !q.pignon
+        let (large, cote) = ((if egout { o.t.egout } else { o.t.rive }) + CORNICHE, o.t.rive + CORNICHE)
+        let (s, e) = q.mesurer(x, y)
+        if e < 0.0 && e > -large && s > -cote && s < q.long + cote { return .Some((o.t.base + (if egout { o.t.s * e } else { 0.0 }) - 12.0, o.t.base + (if egout { 0.0 } else { o.t.s * q.long * 0.5 }) + BARDEAU)) }
+    }
+    .None
+}
+
+/// Cherche ce qui gêne chaque terrasse, sans rien corriger : la maison, les toits, les autres terrasses, les portes et les fenêtres, et la
+/// prise de la lambourde.
+pub fn signaler(mut l: Vec<Terrasse>, niv: Vec<Niveau>, r: Reglages, toits: Vec<Couvert>, baies: [Baie]) {
+    for i in 0..l.len() {
+        if !l[i].batie { continue }
+        for j in 0..l.len() {
+            if j == i { continue }
+            for a in l[i].emprises() { for b in l[j].emprises() { if a.croise(b, 0.1) { l[i].signes |= SIGNE_VOISINE } } }
+        }
+        let signes = l[i].gene_par(niv, r, toits) | l[i].devant_les_baies(niv, r, baies)
+        if l[i].attache(niv, r).1 { signes |= SIGNE_LAMBOURDE }
+        // Au-delà du quart de la portée voisine, l'usage demande un calcul.
+        if l[i].porte_a_faux() > l[i].plus_grande_portee() * 0.25 + 0.05 && l[i].porte_a_faux() > 6.0 { signes |= SIGNE_LONG_DEBORD }
+        l[i].signes |= signes
+    }
+}
+
+/// Ce qui dépasse de la dernière poutre, et la plus grande portée d'une solive, d'un axe d'appui à l'autre.
+fn Terrasse.porte_a_faux(t: Terrasse) -> f32 { if t.noyee { 0.0 } else { t.prof - t.axes[t.axes.len() - 1] - t.ep() * 0.5 } }
+fn Terrasse.plus_grande_portee(t: Terrasse) -> f32 {
+    let (x, l) = (t.bornes_des_portees().0, 0.0f32)
+    for d in t.axes {
+        l = std.f32.max(l, d - x)
+        x = d
+    }
+    l
+}
+
+fn Terrasse.gene_par(t: Terrasse, niv: Vec<Niveau>, r: Reglages, toits: Vec<Couvert>) -> u32 {
+    let k = t.no / PAR_NIVEAU
+    let signes: u32 = 0
+    // La charpente, sans ce qui touche le mur où elle s'appuie ; puis l'escalier et les appuis, qui descendent jusqu'au terrain.
+    let plate: [f32; 4] = [t.a - 0.4, t.b + 0.4, 0.6, t.prof + 0.4]
+    let dessous: Vec<([f32; 4], f32)> = []
+    for q in t.appuis { dessous.push(([q.1 - t.rayon(), q.1 + t.rayon(), q.2 - t.rayon(), q.2 + t.rayon()], t.sol)) }
+    if t.escalier is .Some(e) {
+        for p in t.pas_a_pas(e) { dessous.push((p.0, p.1)) }
+        if e.n > 1 && t.entre_dans(niv[0].c, t.sous_le_pied(e)) { signes |= SIGNE_MAISON }
+    }
+    let volumes = t.emprises()
+    for j in 0..=k {
+        let c = niv[j.to_u64()].c
+        // Plus bas que son plancher, elle peut mordre le haut des murs de dessous.
+        let murs = r.cote(j) + r.plan_de(j).haut_murs() - t.cote
+        if (j == k || std.f32.min(t.zb, t.bas_solives()) < murs) && t.entre_dans(c, plate) { signes |= SIGNE_MAISON }
+        for q in dessous { if q.1 < murs && t.entre_dans(c, q.0) { signes |= SIGNE_MAISON } }
+        // Un bâtiment existant monte au moins jusqu'au dessus des murs de ce niveau.
+        for q in c {
+            if q.butee != .Existant { continue }
+            let plein = Emprise { c: [q.point(0.0, 0.0), q.point(q.long, 0.0), q.point(q.long, -L6), q.point(0.0, -L6)], z0: r.sol() - 12.0, z1: r.cote(j) + r.plan_de(j).haut_murs() }
+            for v in volumes { if v.croise(plein, 0.1) { signes |= SIGNE_MAISON } }
+        }
+    }
+    // Ce que chaque toit couvre, sondé aux 6 po : la plate-forme, son garde-corps, l'escalier, les poteaux. Le toit qui coiffe l'étage de la terrasse
+    // passe au-dessus d'elle ; il ne compte que s'il descend jusqu'à son garde-corps.
+    let (haut, bas) = (t.dessus + t.garde, std.f32.min(t.zb, t.bas_solives()))
+    let sondes: Vec<([f32; 4], f32, f32)> = [(plate, bas, haut)]
+    for g in t.gardes { sondes.push((t.place_du_garde(g), t.bas_solives(), haut)) }
+    if t.escalier is .Some(e) { for p in t.pas_a_pas(e) { sondes.push(p) } }
+    for q in t.appuis { sondes.push(([q.1 - L6 * 0.5, q.1 + L6 * 0.5, q.2 - L6 * 0.5, q.2 + L6 * 0.5], t.sol, t.zb)) }
+    for o in toits {
+        let z = r.cote(o.niveau) - t.cote
+        for s in sondes {
+            let c = s.0
+            let (n, m) = (parts(c[1] - c[0], 6.0), parts(c[3] - c[2], 6.0))
+            for a in 0..=n {
+                for b in 0..=m {
+                    let p = t.monde(c[0] + (c[1] - c[0]) * a.to_f32() / n.to_f32(), c[2] + (c[3] - c[2]) * b.to_f32() / m.to_f32())
+                    if o.passe_en(p.0, p.1) is .Some(h) { if h.0 + z < s.2 && h.1 + z > s.1 { signes |= SIGNE_TOIT } }
+                }
+            }
+        }
+    }
+    signes
+}
+
+/// Ce que la plate-forme cache des portes et des fenêtres : 512 si sa charpente passe devant l'une d'elles, 1 024 si une fenêtre du sous-sol se
+/// trouve dessous, 2 048 si aucune porte de son niveau n'y donne.
+fn Terrasse.devant_les_baies(t: Terrasse, niv: Vec<Niveau>, r: Reglages, baies: [Baie]) -> u32 {
+    if baies.len() == 0 { return 0 }
+    let k = t.no / PAR_NIVEAU
+    let (signes, porte): (u32, bool) = (0, false)
+    for j in r.ordre() {
+        if j != SOUS_SOL && j > k { continue }
+        let c = niv[j.to_u64()].c
+        let z = r.cote(j) - t.cote
+        for i in 0..c.len() {
+            if c[i].butee == .Existant || c[i].ux * t.p.u.x + c[i].uy * t.p.u.y < 0.9999 { continue }
+            let (s, d) = t.local(c[i].x, c[i].y)
+            if std.f32.abs(d) > 2.0 { continue }
+            let m = Mur { no: j * PAR_NIVEAU + i.to_u32(), ..mur_bati(c, i, r.ep_mur(j)) }
+            for b in baies_du_mur(baies, m) {
+                if s + b.b < t.a + 1.0 || s + b.a > t.b - 1.0 { continue }
+                let haut = if j == SOUS_SOL { r.haut_beton() } else { r.plan_de(j).tete(b, true) }
+                if z + b.bas < t.dessus - 0.1 && z + haut > t.bas_solives() { signes |= SIGNE_BAIE }
+                if j == SOUS_SOL { signes |= SIGNE_DESSOUS }
+                if j == k && b.bas == 0.0 { porte = true }
+            }
+        }
+    }
+    if porte { signes } else { signes | SIGNE_SANS_PORTE }
+}
+
+/// Hauteur de la lambourde qui touche une étendue du mur ; négative si elle passe à côté.
+fn Terrasse.prise(t: Terrasse, a: f32, b: f32) -> f32 { std.f32.min(t.haut_solives(), b) - std.f32.max(t.bas_solives(), a) }
+
+/// Ce que touche la lambourde : 0 rien (terrasse autoportante), 1 la rive du plancher, 2 du béton, 3 autre chose ; puis vrai s'il lui manque de
+/// quoi se fixer : 5 po de haut pour deux rangs de boulons, ou toute sa hauteur si elle en a moins.
+fn Terrasse.attache(t: Terrasse, niv: Vec<Niveau>, r: Reglages) -> (u32, bool) {
+    if t.seule { return (0, false) }
+    let k = t.no / PAR_NIVEAU
+    let dalle = k == 0 && (r.plancher(0).sorte == 0 || sous_sol_partiel(niv, r) && !t.sur_le_sous_sol(niv))
+    let bois = if dalle { -1.0 } else { t.prise(-EP_PLANCHER - r.f.prof, -EP_PLANCHER) }
+    let beton = if dalle { t.prise(t.sol, 0.0) } else if k == 0 { t.prise(t.sol, -EP_PLANCHER - r.f.prof - EP) } else { -1.0 }
+    (if bois >= beton && bois > 0.0 { 1 } else if beton > 0.0 { 2 } else { 3 }, std.f32.max(bois, beton) < std.f32.min(5.0, t.hs - 0.01))
+}
+
+/// Dans une maison dont le sous-sol ne couvre qu'une partie, vrai si le mur de la terrasse est au-dessus de lui.
+fn Terrasse.sur_le_sous_sol(t: Terrasse, niv: Vec<Niveau>) -> bool {
+    for q in niv[SOUS_SOL.to_u64()].c {
+        if q.ux * t.p.u.x + q.uy * t.p.u.y < 0.9999 { continue }
+        let (s, d) = t.local(q.x, q.y)
+        if std.f32.abs(d) < 1.0 && s < (t.a + t.b) * 0.5 && s + q.long > (t.a + t.b) * 0.5 { return true }
+    }
+    false
+}
+
+// ── Les mesures pour la page ────────────────────────────────────────────────────────────────
+
+/// Nombres en tête de chaque terrasse, puis de chaque enregistrement qui la suit.
+const TETE_TERRASSE: u64 = 72
+const PAR_ELEMENT: u64 = 14
+
+/// Un élément à dessiner : sa sorte, ses deux bouts le long du mur et vers le dehors, les mêmes sur le chantier, ses deux altitudes, sa longueur,
+/// puis deux nombres propres à sa sorte.
+fn Terrasse.element(t: Terrasse, mut l: Vec<f32>, sorte: f32, a: (f32, f32), b: (f32, f32), z0: f32, z1: f32, longueur: f32, n: f32, m: f32) {
+    let (p, q) = (t.monde(a.0, a.1), t.monde(b.0, b.1))
+    for x in [sorte, a.0, a.1, b.0, b.1, p.0, p.1, q.0, q.1, t.cote + z0, t.cote + z1, longueur, n, m] { l.push(x) }
+}
+
+/// Tout ce que la page doit savoir d'une terrasse : voir MOTEUR.md.
+pub fn Terrasse.nombres(t: Terrasse, niv: Vec<Niveau>, r: Reglages) -> Vec<f32> {
+    let l: Vec<f32> = Vec.filled(TETE_TERRASSE, 0.0)
+    l[0] = t.rang.to_f32()
+    l[2] = t.signes.to_f32()
+    l[4] = t.no.to_f32()
+    if t.batie {
+        l[3] = 1.0
+        let pieces: Vec<Piece> = []
+        t.lever(mut pieces)
+        let (planches, barreaux, gardes): (u32, u32, u32) = (0, 0, 0)
+        for q in pieces {
+            if q.genre == .Platelage { planches += 1 }
+            if q.genre == .Barreau { barreaux += 1 }
+            if q.genre == .PoteauGarde { gardes += 1 }
+        }
+        let (simples, doubles, jour, ecart, longueur) = (0.0f32, 0.0f32, 0.0f32, 0.0f32, 0.0f32)
+        // Un étrier à chaque bout de solive qui bute contre la lambourde ou contre une poutre de même plan.
+        for q in t.solives {
+            let n = t.morceaux(q).len().to_f32() * 2.0
+            let k = if t.noyee { n } else if t.seule || t.sans_mur((q.s0 + q.s1) * 0.5) { 0.0 } else { 1.0 }
+            if q.s1 - q.s0 > EP + 0.1 { doubles += k } else { simples += k }
+        }
+        for g in t.gardes {
+            if t.garde > 0.0 { longueur += g.x1 - g.x0 }
+            let p = g.axes()
+            for i in 1..p.len() { jour = std.f32.max(jour, barreaux_pour(p[i] - p[i - 1] - L4).1) }
+        }
+        for i in 1..t.appuis.len() { if t.appuis[i].0 == t.appuis[i - 1].0 { ecart = std.f32.max(ecart, t.appuis[i].1 - t.appuis[i - 1].1) } }
+        let refendue = if t.rangs[0].1 - t.rangs[0].0 < L6 - 0.01 { t.rangs[0].1 - t.rangs[0].0 } else { 0.0 }
+        let (ici, haut, bas) = (t.p, t.cote + t.haut_solives(), t.cote + t.bas_solives())
+        let v: [f32; 33] = [
+            ici.o.x, ici.o.y, ici.u.x, ici.u.y, t.a, t.b, t.prof, t.cote + t.dessus, t.cote + t.sol, haut, bas, t.cote + t.zb, t.haut(),
+            if t.noyee { 2.0 } else if t.poteaux { 0.0 } else { 1.0 }, (t.b - t.a) * t.prof, simples, doubles, t.rangs.len().to_f32(), t.jeu, refendue,
+            if t.rangs[1].1 - t.rangs[1].0 < L6 - 0.01 { 2.0 } else if refendue > 0.0 { 1.0 } else { 0.0 }, planches.to_f32(), t.appuis.len().to_f32(), longueur, barreaux.to_f32(), jour, gardes.to_f32(),
+            t.plus_grande_portee(), ecart, t.porte_a_faux(), t.attache(niv, r).0.to_f32(), if t.pilier { 1.0 } else { 0.0 }, if t.seule { 1.0 } else { 0.0 },
+        ]
+        for i in 0..33u64 { l[5 + i] = v[i] }
+        for (i, c) in [(0u64, (t.a, t.dos())), (1u64, (t.b, t.dos())), (2u64, (t.b, t.prof)), (3u64, (t.a, t.prof))] {
+            let p = t.monde(c.0, c.1)
+            l[40 + i * 2] = p.0
+            l[41 + i * 2] = p.1
+        }
+        l[48] = t.utile.0
+        l[49] = t.utile.1
+        l[50] = t.garde
+        if t.escalier is .Some(e) {
+            let f = t.flancs()[e.flanc]
+            let origine = if e.flanc == DEVANT { t.depart - f.s } else { -f.d }
+            let w: [f32; 13] = [
+                if e.flanc == DEVANT { 1.0 } else if e.flanc == A_GAUCHE { 2.0 } else { 3.0 }, e.x0 - origine, e.x1 - e.x0, e.n.to_f32(), e.r, e.g, e.prof, if e.n > 1 { e.limons.to_f32() } else { 0.0 },
+                (e.n - 1).to_f32(), if e.n > 1 { t.profil_du_limon(e).1 } else { 0.0 }, if e.n > 1 { e.nez(e.n - 1) } else { 0.0 }, if e.garde { 1.0 } else { 0.0 }, if e.rampe { 1.0 } else { 0.0 },
+            ]
+            for i in 0..13u64 { l[51 + i] = w[i] }
+            if e.n > 1 {
+                let p = e.sous_le_pied()
+                l[38] = e.x1 - e.x0 + e.marges[0] + e.marges[1]
+                l[39] = p.1 - p.0
+            }
+            for (i, x, y) in [(0u64, e.x0, 0.0f32), (1u64, e.x1, 0.0f32), (2u64, e.x1, w[10]), (3u64, e.x0, w[10])] {
+                let c = f.en(x, y)
+                let p = t.monde(c.0, c.1)
+                l[64 + i * 2] = p.0
+                l[65 + i * 2] = p.1
+            }
+        }
+        t.detailler(mut l, pieces)
+    }
+    l[1] = l.len().to_f32()
+    l
+}
+
+/// Les éléments : lambourde, rives, solives et poutres, pièce par pièce ; lignes de poutre, appuis, garde-corps, rangs d'entretoises, marches.
+fn Terrasse.detailler(t: Terrasse, mut l: Vec<f32>, pieces: Vec<Piece>) {
+    for q in pieces {
+        let sorte: f32 = match q.genre { .Lambourde => 1.0, .RiveTerrasse => 2.0, .SoliveTerrasse => 3.0, _ => 0.0 }
+        if sorte == 0.0 { continue }
+        if sorte == 3.0 {
+            let m = (q.s0 + q.s1) * 0.5
+            t.element(mut l, sorte, (m, q.creux), (m, q.creux + q.longueur), q.z0, q.z1, q.longueur, if q.s0 < t.a + t.bouts[0] - 0.1 || q.s1 > t.b - t.bouts[1] + 0.1 { 1.0 } else { 0.0 }, 0.0)
+        } else { t.element(mut l, sorte, (q.s0, q.creux + EP * 0.5), (q.s1, q.creux + EP * 0.5), q.z0, q.z1, q.longueur, 0.0, 0.0) }
+    }
+    for i in 0..t.lignes.len() {
+        let q = t.lignes[i]
+        let n: f32 = 0.0
+        for a in t.appuis { if a.0 == i { n += 1.0 } }
+        t.element(mut l, 4.0, (q.s0, q.d), (q.s1, q.d), t.zb, t.zb + t.hp, q.s1 - q.s0, t.plis.to_f32(), n)
+    }
+    // Un appui : du terrain à sa tête, puis la longueur du poteau qu'il porte, s'il en porte un.
+    for a in t.appuis { t.element(mut l, 5.0, (a.1, a.2), (a.1, a.2), t.sol, t.tete, if t.poteaux { t.zb - t.tete } else { 0.0 }, a.0.to_f32(), t.tete - t.sol) }
+    for g in t.gardes {
+        let (f, p) = (t.flancs()[g.flanc], g.axes())
+        let n: u32 = 0
+        for i in 1..p.len() { n += barreaux_pour(p[i] - p[i - 1] - L4).0 }
+        t.element(mut l, 6.0, f.en(g.x0, L4 * 0.5), f.en(g.x1, L4 * 0.5), t.dessus, t.dessus + t.garde, g.x1 - g.x0, if t.garde > 0.0 { n.to_f32() } else { 0.0 }, p.len().to_f32())
+    }
+    for e in t.entretoises { t.element(mut l, 7.0, (std.f32.max(e.1, t.a), e.0), (std.f32.min(e.2, t.b), e.0), t.bas_solives(), t.haut_solives(), e.2 - e.1, 0.0, 0.0) }
+    if t.escalier is .Some(e) {
+        let f = t.flancs()[e.flanc]
+        for j in 0..e.n {
+            if e.n < 2 { break }
+            let z = t.dessus - e.r * j.to_f32()
+            t.element(mut l, 8.0, f.en(e.x0, e.nez(j)), f.en(e.x1, e.nez(j)), z - EP, z, e.x1 - e.x0, j.to_f32(), 0.0)
+        }
+    }
+}
+
+// ── Les quantités ───────────────────────────────────────────────────────────────────────────
+
+/// Vrai pour une pièce de terrasse : le relevé de la charpente ne la compte pas, `bois_de_terrasse` s'en charge.
+@inline pub fn Genre.dehors(g: Genre) -> bool { g.numero() >= PREMIER_DEHORS }
+
+/// Épaisseur nominale du bois d'une pièce de terrasse, en pouces ; 0 pour un pieu, un pilier ou une dalle.
+fn Genre.epaisseur(g: Genre) -> f32 {
+    match g {
+        .Platelage => 1.25
+        .PoteauTerrasse => 6.0
+        .PoteauGarde => 4.0
+        .Pieu | .Pilier | .DalleAuPied | .Quincaillerie => 0.0
+        _ => 2.0
+    }
+}
+
+/// Les pièces de terrasse des numéros de `de` à `a` exclu, regroupées : genre, épaisseur et largeur nominales, longueur de coupe arrondie au
+/// seizième, nombre. Par genre, puis des plus longues aux plus courtes. Une pièce sans largeur nominale complète sa voisine : elle ne compte pas.
+pub fn bois_de_terrasse(pieces: [Piece], de: u32, a: u32) -> Vec<[f32; 5]> {
+    let l: Vec<[f32; 5]> = []
+    for q in pieces {
+        if !q.genre.dehors() || q.nominal == 0 || !q.des_murs(de, a) { continue }
+        let w: [f32; 5] = [q.genre.numero().to_f32(), q.genre.epaisseur(), q.nominal.to_f32(), std.f32.round(q.longueur * 16.0) / 16.0, 1.0]
+        let deja = false
+        for o in mut l {
+            if !deja && o[0] == w[0] && o[2] == w[2] && o[3] == w[3] {
+                o[4] += 1.0
+                deja = true
+            }
+        }
+        if !deja { l.push(w) }
+    }
+    l.sort_by { a, b => if a[0] != b[0] { if a[0] < b[0] { Ordering.Less } else { Ordering.Greater } } else if a[2] != b[2] { if a[2] < b[2] { Ordering.Less } else { Ordering.Greater } } else if a[3] > b[3] { Ordering.Less } else if a[3] < b[3] { Ordering.Greater } else { Ordering.Equal } }
+    l
+}
+
+/// Ce qu'il faut acheter, par section : épaisseur et largeur nominales, pieds linéaires, PMP, puis le nombre de pièces de 8, 10, 12, 14 et 16 pi, et de
+/// plus longues. Les barreaux 2 × 2 se vendent en 8 pi.
+pub fn achat_de_terrasse(pieces: [Piece], de: u32, a: u32) -> Vec<[f32; 10]> {
+    let out: Vec<[f32; 10]> = []
+    for (e, n) in [(2.0f32, 2u32), (2.0, 4), (2.0, 6), (2.0, 8), (2.0, 10), (2.0, 12), (2.0, 14), (4.0, 4), (6.0, 6), (1.25, 6)] {
+        let l: Vec<f32> = []
+        let pieds: f32 = 0.0
+        for q in pieces {
+            if !q.genre.dehors() || q.nominal != n || q.genre.epaisseur() != e || !q.des_murs(de, a) { continue }
+            l.push(q.longueur)
+            pieds += q.longueur / 12.0
+        }
+        if l.len() == 0 { continue }
+        let c = debiter(l, if n == 2 { 96.0 } else { LONGUEUR_MAX })
+        out.push([e, n.to_f32(), pieds, pieds * e * n.to_f32() / 12.0, c[0].to_f32(), c[1].to_f32(), c[2].to_f32(), c[3].to_f32(), c[4].to_f32(), c[5].to_f32()])
+    }
+    out
+}

@@ -213,8 +213,20 @@ fn beton(q: V3, n: V3, pas: f32) -> V3 {
     c
 }
 
+/// Le bois traité : la même épinette, verdie et brunie par le traitement.
+const TRAITE: V3 = V3 { x: 0.72, y: 0.80, z: 0.72 }
+/// Acier galvanisé des pieux et des supports.
+const ACIER: V3 = V3 { x: 0.40, y: 0.41, z: 0.42 }
+
 /// Couleur propre d'une pièce en un point.
 fn couleur(p: Prisme, q: V3, n: V3, bord: f32, pas: f32) -> V3 {
+    if p.genre.dehors() {
+        return match p.genre {
+            .Pieu | .Quincaillerie => ACIER.fois(0.88 + 0.24 * bruit(v3(q.x * 0.7, q.y * 0.7, q.z * 0.5)))
+            .Pilier | .DalleAuPied => beton(q, v3(0.0, 0.0, 1.0), pas)
+            _ => bois(p, q, n, bord, pas).filtre(TRAITE)
+        }
+    }
     match p.genre {
         .Colonne => v3(0.300, 0.062, 0.042).fois(0.92 + 0.16 * bruit(v3(q.x * 0.5, q.y * 0.5, q.z * 0.12)))
         .Dalle | .Fondation => beton(q, n, pas)
@@ -231,7 +243,9 @@ fn renvoi(g: Genre) -> V3 {
         .PanneauToit | .PanneauMur | .SousPlancher | .Palier => v3(0.60, 0.425, 0.235)
         .Colonne => v3(0.30, 0.062, 0.042)
         .Pied => v3(0.04, 0.04, 0.04)
-        _ => v3(0.705, 0.540, 0.345)
+        .Pilier | .DalleAuPied => v3(0.45, 0.44, 0.42)
+        .Pieu | .Quincaillerie => ACIER
+        _ => if g.dehors() { v3(0.508, 0.432, 0.248) } else { v3(0.705, 0.540, 0.345) }
     }
 }
 

@@ -75,12 +75,37 @@ pub enum Genre {
     Rampe
     /// Luminaires des pièces.
     Plafonnier
+    /// À partir d'ici, les terrasses et les galeries (voir `terrasse`) : du bois traité, que ses propres relevés comptent. La lambourde, boulonnée à
+    /// la maison.
+    Lambourde
+    SoliveTerrasse
+    RiveTerrasse
+    EntretoiseTerrasse
+    /// Un pli d'une poutre.
+    PoutreTerrasse
+    PoteauTerrasse
+    /// Pieu vissé, d'acier, et pilier de béton : l'image n'en montre que le haut.
+    Pieu
+    Pilier
+    Platelage
+    /// Garde-corps : poteaux, lisses, main courante, barreaux.
+    PoteauGarde
+    LisseGarde
+    MainCourante
+    Barreau
+    LimonTerrasse
+    MarcheTerrasse
+    DalleAuPied
+    /// Supports d'une main courante.
+    Quincaillerie
 }
 
 /// Les premiers genres sont ceux de la charpente, que les quantités comptent ; viennent ensuite la maison finie, puis les blocs de transfert,
 /// qui se comptent aussi.
 pub const GENRES: u64 = 32
 pub const TOUS_GENRES: u64 = 45
+/// Le premier genre des terrasses.
+pub const PREMIER_DEHORS: u64 = 50
 
 pub fn Genre.numero(g: Genre) -> u64 {
     match g {
@@ -134,6 +159,23 @@ pub fn Genre.numero(g: Genre) -> u64 {
         .Boiserie => 47
         .Rampe => 48
         .Plafonnier => 49
+        .Lambourde => 50
+        .SoliveTerrasse => 51
+        .RiveTerrasse => 52
+        .EntretoiseTerrasse => 53
+        .PoutreTerrasse => 54
+        .PoteauTerrasse => 55
+        .Pieu => 56
+        .Pilier => 57
+        .Platelage => 58
+        .PoteauGarde => 59
+        .LisseGarde => 60
+        .MainCourante => 61
+        .Barreau => 62
+        .LimonTerrasse => 63
+        .MarcheTerrasse => 64
+        .DalleAuPied => 65
+        .Quincaillerie => 66
     }
 }
 
