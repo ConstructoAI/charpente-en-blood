@@ -440,7 +440,7 @@ function dessiner(){
  if(pret&&m!=='toit')for(const b of bati.portes)tracerPorte(b,pt,m!=='poutrelles'&&m!=='escalier');
  if(pret&&m==='toit')tracerFermes(pt,w,h-bas);
  if(m!=='cloisons'&&m!=='escalier')for(let i=0;i<n;i++){const[p,q]=seg(i);svg.append(el('line',{class:'prise',x1:p[0],y1:p[1],x2:q[0],y2:q[1],'data-mur':r.cote[i],...(m==='contour'&&pret?{style:'cursor:'+tendu(q[0]-p[0],q[1]-p[1])}:{})}))}
- if(pret&&m==='contour'){prisesBaies(pt);if(!petit&&!propre_(niv_))coins(r)}
+ if(pret&&m==='contour'){const tire=!petit&&!propre_(niv_);if(tire)coins(r);prisesBaies(pt,tire)}
  G.places.forEach((m,i)=>{const g=el('g',{'data-mur':m.i,style:'cursor:pointer'});pastille(g,m.gx,m.gy,m.nom,vise(m.i),G.R);
   if(m.texte)g.append(el('text',{class:etire?.change?.includes(m.i)?'tire':cible?.cote===m.i&&k.touche?'sai':r.etat[i],x:m.tx,y:m.ty,'text-anchor':m.col?'middle':'start'},m.texte));svg.append(g)});
  if(pret&&!etire?.garde)tracerCharges(m,pt);
@@ -483,10 +483,11 @@ function tracerPorte(b,pt,vif){
  // Assez grand pour le doigt, même quand la porte est petite sur le plan.
  if(vif){const r=Math.max(b.l,44/G.z)/2,c=a+b.l/2;ligne('prise',c-r,c+r)}
  svg.append(g)}
-// Une fenêtre ou une porte du contour se touche sur au moins 44 points, au ras de son mur. Entre deux ouvertures serrées, chacune garde sa moitié.
-function prisesBaies(pt){
+// Une fenêtre ou une porte du contour se touche sur au moins 44 points, au ras de son mur. Entre deux ouvertures serrées, chacune garde sa moitié ; près
+// d'un coin qui se tire, elle passe devant lui, mais s'arrête avant son milieu : le coin se prend encore.
+function prisesBaies(pt,tire){
  const e=G.ep/G.z;for(const[j,b]of bati.baies.entries()){if(b.hors)continue;const[ux,uy,x0,y0]=axe(b.i),c=b.a+b.l/2,r=Math.max(b.l,44/G.z)/2,V=bati.baies.filter(q=>q.i===b.i&&q!==b&&!q.hors),P=s=>pt([x0+ux*s-uy*e/2,y0+uy*s+ux*e/2]),
-   p=P(Math.max(c-r,...V.filter(q=>q.a<b.a).map(q=>(q.a+q.l+b.a)/2))),q=P(Math.min(c+r,...V.filter(q=>q.a>b.a).map(q=>(b.a+b.l+q.a)/2)));svg.append(el('line',{class:'prise baie',x1:p[0],y1:p[1],x2:q[0],y2:q[1],'data-baie':j}))}
+   p=P(Math.max(c-r,...(tire?[3/G.z]:[]),...V.filter(q=>q.a<b.a).map(q=>(q.a+q.l+b.a)/2))),q=P(Math.min(c+r,...(tire?[bati.ici.long(b.i)-3/G.z]:[]),...V.filter(q=>q.a>b.a).map(q=>(b.a+b.l+q.a)/2)));svg.append(el('line',{class:'prise baie',x1:p[0],y1:p[1],x2:q[0],y2:q[1],'data-baie':j}))}
  const o=baieElue();if(o&&!o.hors)svg.append(el('path',{class:'cadre',d:chemin(trouee(o,e).map(pt),true)}))}
 // Les distances d'une porte choisie jusqu'aux bouts de son mur, du côté opposé à son vantail ; dans le contour, celle du coin gauche, en dedans.
 // Chacune se touche pour entrer une valeur.
@@ -536,13 +537,13 @@ function coins(r){const n=r.pts.length,E=G.E,l=E.map((p,i)=>Math.hypot(E[(i+1)%n
 function poignee(p,u,d,zone=22){const g=el('g',{class:'poignee',style:'cursor:'+tendu(u[1],u[0])}),a=(s,t=0)=>(p[0]+u[0]*s-u[1]*t).toFixed(1)+' '+(p[1]+u[1]*s+u[0]*t).toFixed(1);
  // Seul le rond invisible, posé par-dessus, se touche : la lettre du mur reste le seul groupe qui porte son numéro.
  g.append(el('circle',{class:'rond',cx:p[0],cy:p[1],r:11}),el('path',{d:`M${a(-7)}L${a(7)}`+[1,-1].map(s=>`M${a(3.4*s,3.4)}L${a(7*s)}L${a(3.4*s,-3.4)}`).join('')}),el('circle',{class:'zone',cx:p[0],cy:p[1],r:zone,...d}));svg.append(g)}
-// Le mur du contour choisi se tire par le milieu, à l'écart de ses ouvertures. Un mur intérieur qu'on vient de toucher se déplace par le milieu et s'étire par
+// Le mur du contour choisi se tire par le milieu, à l'écart de ses ouvertures : ce qui se touche de la poignée s'arrête à leur bord. Un mur intérieur qu'on vient de toucher se déplace par le milieu et s'étire par
 // ses bouts ; celui qu'on vient de tracer n'a pas de poignée, pour qu'on puisse partir de lui.
 function poignees(m,pt){
  if(pose||etire?.b)return;const e=G.ep/G.z;
  if(m==='contour'){const i=bati.ici.rang[etat.mur];if(i==null||baieElue()||etire?.d.coin!=null)return;const[ux,uy,x0,y0]=axe(i),L=bati.ici.long(i),O=bati.baies.filter(b=>b.i===i&&!b.hors).sort((a,b)=>a.a-b.a),J=[];let g=0;for(const b of[...O,{a:L,l:0}]){J.push([g,b.a]);g=b.a+b.l}
-  const s=J.map(([a,b])=>{const r=Math.min((b-a)/2,13/G.z),s=borne(L/2,a+r,b-r);return{s,c:Math.abs(s-L/2)+((b-a)*G.z<24?1e4-(b-a):0)}}).reduce((a,b)=>b.c<a.c?b:a).s;
-  return poignee(pt([x0+ux*s-uy*e/2,y0+uy*s+ux*e/2]),[uy,ux],{'data-mur':etat.mur,'data-tenue':1})}
+  const{s,d}=J.map(([a,b])=>{const r=Math.min((b-a)/2,13/G.z),s=borne(L/2,a+r,b-r);return{s,d:Math.min(s-a,b-s)*G.z,c:Math.abs(s-L/2)+((b-a)*G.z<24?1e4-(b-a):0)}}).reduce((a,b)=>b.c<a.c?b:a);
+  return poignee(pt([x0+ux*s-uy*e/2,y0+uy*s+ux*e/2]),[uy,ux],{'data-mur':etat.mur,'data-tenue':1},borne(d,9,22))}
  const k_=etat.mur-bati.n,z=m==='cloisons'&&manie===k_&&!elue()?bati.Z[k_]:null;if(!z?.ok)return;const l=z.L*G.z,P=s=>pt([z.x0+z.u[0]*s,z.y0+z.u[1]*s]),u=[z.u[0],-z.u[1]],n=[z.m[0],-z.m[1]];
  // Le milieu, ou la place libre de porte la plus proche de lui.
  const O=bati.portes.filter(b=>b.c===k_&&!b.hors),s=[.5,.42,.58,.34,.66].map(f=>f*z.L).find(s=>O.every(b=>s<b.a-10/G.z||s>b.a+b.l+10/G.z))??z.L/2;
