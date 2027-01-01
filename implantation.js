@@ -31,7 +31,7 @@ function murInterieur(C,z,portes,Z,sur){
   const cote=q.d!=null&&M[q.s>0?1:0],saisi=cote&&cote.nom===z.dist.find(o=>o.s===q.s)?.nom?cote:null,p0=saisi||proche(...M),p1=p0&&M.find(m=>m!==p0),pres=p0&&{...p0,fixe:travers||place&&p0===saisi},loin=p1?{...p1,fixe:travers}:null;
   const tenu=k=>fixe(Z,z.touche[k]?.nom),droit=({p,q})=>Math.abs((q[0]-p[0])*z.u[0]+(q[1]-p[1])*z.u[1])<.05,arrete=long&&q.l!=null&&[0,1].some(k=>q.c[k]&&tenu(k));
   const bouts=pres?[0,1].filter(k=>!z.colle[k]).map(k=>{const h=tirer(C,k?[z.x1,z.y1]:[z.x0,z.y0],z.u.map(v=>k?v:-v));return h&&equerre_(h.c,z.u)?{nom:couche?(k?'droit':'gauche'):k?'du haut':'du bas',v:h.t,de:h.c.nom,fixe:arrete}:null}).filter(Boolean):[];
-  const r={no:z.k+1,coins:z.coins,e:z.e,u:z.u,porteur:z.porteur,couche,pres,loin,bouts,L:z.L,longueur:{v:z.L,fixe:q.l!=null&&Math.abs(z.L-q.l)<.05||long&&[0,1].every(k=>tenu(k)&&(place||droit(z.touche[k])))},
+  const r={no:z.k+1,coins:z.coins,e:z.e,u:z.u,porteur:z.porteur,poutre:z.poutre,nom:z.dit,colonnes:z.colonnes||[],fut:z.fut,couche,pres,loin,bouts,L:z.L,longueur:{v:z.L,fixe:q.l!=null&&Math.abs(z.L-q.l)<.05||long&&[0,1].every(k=>tenu(k)&&(place||droit(z.touche[k])))},
     libres:(pres?z.dist:[]).filter(o=>o.nom).map(o=>({v:Math.max(0,o.v),nom:o.nom,fixe:q.d!=null&&q.s===o.s||travers&&fixe(Z,o.nom)})),portes:portes.filter(p=>p.c===z.k&&!p.hors).sort((p,q)=>p.a-q.a).map(p=>({g:p.a,c:p.a+p.l/2,d:p.a+p.l}))};
   if(!pres){const gauche=extreme(C,0),bas=extreme(C,1);r.biais=[[z.x0,z.y0],[z.x1,z.y1]].map(p=>({x:p[0]-gauche.v,y:p[1]-bas.v}));r.reperes=[gauche.nom,bas.nom]}
   return r}
