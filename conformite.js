@@ -41,6 +41,8 @@ const large=(n,v)=>n>=mm(v)-.05;
 function usage(nom=''){const n=nom.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/’/g,"'"),t=r=>r.test(n),bain=t(/salles? de bain|salle d'eau|toilette|salle de douche/),sejour=t(/salon|sejour|familiale|vivoir/),corridor=t(/^(corridor|couloir)/),cuisine=t(/cuisin/)&&!t(/cuisine (d'ete|exterieure)/),
   chambre=t(/^chambre(?!\s+(froide|m[e]canique|electrique|forte))/),principale=chambre||bain||sejour||t(/cuisin|salle a manger|buanderie/);return{bain,sejour,corridor,cuisine,principale,loger:chambre||sejour||cuisine||t(/salle a manger|dortoir|studio|loft/),amenagee:principale||t(/bureau|jeux?\b|cinema|loisir|gym|entrainement|atelier|entree|vestibule/)}}
 
+// La grandeur d'une semelle : « 20 × 8 po ».
+const semelleDe=s=>`${D.pouces(s.l).replace(/ po$/,'')} × ${D.pouces(s.ep)}`;
 // Deux étages, ou une zone sismique : le Code veut aussi un boulon près de chaque bout (9.23.6.1. 3) et 4)).
 const serre=d=>d.etages>1||d.sa>.7;
 // Un garage, une remise ou un atelier d'un étage, détaché, de 55 m² ou moins.
@@ -106,7 +108,7 @@ const REGLES=[
    const E=[...G.values()].filter(o=>!large(o.n,760)),F=E.filter(o=>o.large>=mm(860));
    if(!large(m,610))pt(PORTES,'porte-bain','faux','Portes des salles de bain',`${nf(m)} po`,'24 po (610 mm) au moins','9.5.5.1.');
    else if(F.length)pt(PORTES,'porte-bain','faux','Portes des salles de bain',liste(F.map(o=>`${nf(o.n)} po au plus sur « ${o.nom} »${o.du}, large de ${D.pouces(arr(o.large))}`)),'sur un corridor de 34 po (860 mm) ou plus, une porte de 30 po (760 mm) au moins','9.5.5.3.');
-   else pt(PORTES,'porte-bain',E.some(o=>o.large==null)?'voir':'ok','Portes des salles de bain',large(g,760)&&!E.length?`une de ${nf(g)} po`:`${nf(E.length?Math.max(...E.map(o=>o.n)):g)} po, la plus large${E.some(o=>o.large==null)?'':', sans corridor de 34 po devant'}`,'24 po (610 mm) au moins ; sur un corridor de 34 po (860 mm) ou plus, une de 30 po (760 mm)','9.5.5.1. et 9.5.5.3.')}
+   else pt(PORTES,'porte-bain',E.some(o=>o.large==null)?'voir':'ok','Portes des salles de bain',large(g,760)&&!E.length?`une de ${nf(g)} po`:`${nf(E.length?Math.max(...E.map(o=>o.n)):g)} po, la plus large${E.some(o=>o.large==null)?' qui donne peut-être sur un corridor':', sans corridor de 34 po devant'}`,'24 po (610 mm) au moins ; sur un corridor de 34 po (860 mm) ou plus, une de 30 po (760 mm)','9.5.5.1. et 9.5.5.3.')}
   for(const n of d.niveaux)for(const p of n.pieces)if(p.corridor&&p.etroit){const l=p.etroit-1;pt(PORTES,'corridor-'+n.k+'-'+p.nom,l>=mm(860)?'ok':l>=mm(710)?'voir':'faux',`${p.nom}${n.du}`,`${D.pouces(arr(l))} une fois le gypse posé`,`${mini(860)} au moins${l>=mm(860)?'':' ; 28 po (710 mm) si son bout ne donne que sur des chambres et des salles de bain, avec une seconde sortie tout près'}`,'9.5.4.1.')}},
  // ── Escaliers et garde-corps ──
  function escaliers(d,pt){const E=d.niveaux.filter(n=>n.esc).map(n=>({...n.esc,k:n.k,nom:`Escalier du ${n.nom} au ${n.esc.vers}`})),f='FT-9.8.2. -01';
@@ -181,7 +183,7 @@ const REGLES=[
    if(d.chauffe){const p=b.haut+b.semelle-b.hors;pt(FONDATION,'gel',p>=mm(1200)?'ok':'voir','Dessous des semelles',`à ${D.pieds(arr(p))} sous le sol`,`${minip(1200)} sous un sous-sol chauffé, même dans l’argile`,'9.12.2.2.')}}
   if(d.dalle)pt(FONDATION,'dalle','ok','Dalle de béton','4 po (102 mm)',`${mini(75)} au moins`,'9.16.4.3.');
   // Ce que ni le dessin ni la page ne peuvent voir : le sol.
-  if(b?.choisie&&d.filante){const s=b.choisie,e=Math.max(d.filante.ep,Math.ceil((s.l-b.ep)/2-.01)),l=Math.max(s.l,d.filante.l),v=Math.max(s.ep,e);pt(FONDATION,'semelle',s.petite?'faux':'ok','Semelle des murs',`${D.pouces(s.l)} de large et ${D.pouces(s.ep)} d’épais`,`${d.filante.l} × ${e} po au moins sur un sol ordinaire, sans saillie plus grande que l’épaisseur`,'9.15.3.4. et 9.15.3.8.','FT-9.15.3. -01',s.petite?{cle:'semelle',l,v,dit:`semelle de ${D.pouces(l).replace(/ po$/,'')} × ${D.pouces(v)}`}:null)}
+  if(b?.choisie&&d.filante){const s=b.choisie,e=Math.max(d.filante.ep,Math.ceil((s.l-b.ep)/2-.01)),l=Math.max(s.l,d.filante.l),v=Math.max(s.ep,e);pt(FONDATION,'semelle',s.petite?'faux':'ok','Semelle des murs',`${D.pouces(s.l)} de large et ${D.pouces(s.ep)} d’épais`,`${d.filante.l} × ${e} po au moins sur un sol ordinaire, sans saillie plus grande que l’épaisseur`,'9.15.3.4. et 9.15.3.8.','FT-9.15.3. -01',s.petite?{cle:'semelle',l,v,dit:`semelle de ${semelleDe({l,ep:v})}`}:null)}
   if(d.fondations){const s=d.filante;pt(FONDATION,'sol','voir','Sol sous les semelles',s?`semelles des murs de ${s.l} × ${s.ep} po au moins`:b?'largeur des semelles à faire calculer':'largeur et épaisseur des semelles à confirmer','un sol non remanié qui porte 75 kPa au moins ; deux fois plus large si la nappe d’eau est proche','9.15.1.1., 9.15.3.2. et 9.15.3.4.','FT-9.15.3. -01');
    if(secondaire(d))pt(FONDATION,'gel-dalle','ok','Profondeur des fondations',`bâtiment secondaire d’un étage, ${pi2(d.aire)}`,`aucune, jusqu’à 55 m² (${pi2(55*M2)})`,'9.12.2.2. 6)');
    else if(!b||d.partiel||!d.chauffe)pt(FONDATION,'gel-dalle','voir',b&&d.chauffe?'Fondation à côté du sous-sol':'Profondeur des fondations',b&&d.chauffe?'sous la dalle, hors de l’espace chauffé':'le plan n’en donne aucune','sous la limite du gel de la municipalité, 1,2 m au moins dans l’argile','9.12.2.2.');
@@ -206,7 +208,7 @@ function chantier(d){const E=[],etape=(titre,L)=>{L=L.filter(Boolean);if(L.lengt
   C=d.niveaux.reduce((s,n)=>s+n.pieces.filter(p=>p.chambre&&p.baies.some(o=>o.sorte==='fenetre')).length,0),vie=d.niveaux.filter(n=>n.ss||n.pieces.some(p=>!p.garage)),ch=d.niveaux.reduce((s,n)=>s+n.pieces.filter(p=>p.chambre).length,0),esc=d.niveaux.filter(n=>n.esc),bas=d.lisses.filter(l=>l.l>12&&l.h<mm(150)-.01);
  etape('Fondation',d.fondations?[
   li('Fond de l’excavation : sol non remanié, sans eau, à l’abri du gel, qui porte 75 kPa au moins.','9.12.1., 9.12.2.1. et 9.15.1.1.','FT-9.15.3. -01'),
-  b&&li(`Semelles des murs, ${nf(b.tour)} pi : ${d.filante?`${d.filante.l} × ${d.filante.ep} po au moins`:'selon le calcul'}, sans saillie plus grande que leur épaisseur.`,'9.15.3.4. et 9.15.3.8.','FT-9.15.3. -01'),
+  b&&li(`Semelles des murs, ${nf(b.tour)} pi : ${!d.filante?'selon le calcul':b.choisie&&!b.choisie.petite?semelleDe(b.choisie):`${d.filante.l} × ${d.filante.ep} po au moins`}, sans saillie plus grande que leur épaisseur.`,'9.15.3.4. et 9.15.3.8.','FT-9.15.3. -01'),
   ...c.semelles.map(s=>li(s.c?`${s.n} semelle${s_(s.n)} de colonne de ${s.c} × ${s.c} × ${s.ep} po, ${s.n>1?'chaque':'la'} colonne au centre.`:`${s.n} semelle${s_(s.n)} de colonne : grandeur selon le calcul.`,'9.15.3.4. et 9.17.2.1.','FT-9.15.3. -01')),
   b&&li(`Murs de béton de ${b.ep} po, sur ${D.pieds(b.haut)} de haut : au moins ${D.pouces(Math.min(b.hors,6))} hors du sol fini, et face extérieure protégée contre l’humidité sous le sol.`,'9.13.2.1. et 9.15.4.6.'),
   b&&li('Remblai sans débris ni grosses pierres, une fois les murs appuyés en haut par le plancher.','9.12.3. et 9.15.4.3.'),
