@@ -955,7 +955,7 @@ function clavier(c,suite){
  k.sens=o.sens||1;if(mur||recul)etat.mur=c.cote??c.recul;const plan=mur||recul||c.champ==='d'||!!c.esc||!!c.carte;
  const etait=document.body.dataset.clavier!=null;$('clavier').hidden=false;$('k-titre').textContent=o.titre||'';$('k-titre').hidden=mur;$('k-angles').hidden=!(mur&&oblique(c.cote));$('k-recul').hidden=!recul;if(recul)choixRecul(c.recul);
  if(plan){if(!large.matches){if(!etait)monterAuPlan();document.body.style.setProperty('--k',$('clavier').offsetHeight+'px');document.body.dataset.clavier=''}onglet('plan')}
- $('k-lettre').textContent=o.nom;$('k-lettre').disabled=!plan||!!c.esc;$('k-lettre').classList.toggle('bleue',c.cl!=null||!!c.esc||!!c.haut&&!!bati.tous[etat.mur].z);$('clavier').setAttribute('aria-label',mur?'Cote du mur '+o.nom:o.titre);
+ $('k-lettre').textContent=o.nom;$('k-lettre').disabled=large.matches||!plan||!!c.esc;$('k-lettre').classList.toggle('bleue',c.cl!=null||!!c.esc||!!c.haut&&!!bati.tous[etat.mur].z);$('clavier').setAttribute('aria-label',mur?'Cote du mur '+o.nom:o.titre);
  cotes();fiche();affiche();
 }
 function affiche(){
