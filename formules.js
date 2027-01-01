@@ -30,6 +30,11 @@ const evaluer=(formule,valeurs)=>lire(formule)(valeurs);
 const PENTE={3:4.123,4:3.162,5:2.6,6:2.236,7:1.985,8:1.803,9:1.667,10:1.562,11:1.48,12:1.414};
 const somme=(t,f)=>t.reduce((s,v)=>s+f(v),0),petites=t=>somme(t,l=>l<=5?l:0),grandes=t=>somme(t,l=>l>5?l:0);
 
+// Les formules des murs extérieurs, de leur lisse, de leurs pignons et de leur isolant sont écrites pour des 2 × 6. Avec des murs en 2 × 4, leur compte reste :
+// le bois change de grosseur, le reste garde son nom, et chaque article est à confirmer.
+const EN_2X6=new Set(['3.05.01','3.06.01','3.06.02','3.08.01','3.14.06','3.14.07']),
+  en2x4=l=>{const bois=l.nom.startsWith('2 × 6 ');return bois||/^Laine|2 × 6/.test(l.nom)?{...l,nom:bois?l.nom.replace('2 × 6','2 × 4'):l.nom,plus:'formule écrite pour des murs en 2 × 6, à confirmer',doute:1}:l};
+
 // `m` : mesures en pieds et pieds carrés, par niveau (sous-sol, rez-de-chaussée, étages), puis le toit.
 // Rend les groupes du bordereau dans l'ordre des calques, et les questions que les formules laissent ouvertes.
 function bordereau(D,m){
@@ -40,7 +45,7 @@ function bordereau(D,m){
     for(const v of jeux)r.l.forEach((l,k)=>{const q=evaluer(l[2],{...r.d,...v});if(q>0&&Number.isFinite(q))L[k].q=/\) \* \(\d+\)$/.test(l[2])?Math.max(L[k].q,q):L[k].q+q});
     const pleines=L.filter(l=>l.q>0),q=l=>/^À (RÉPONDRE|VALIDER)/.test(l.nom);
     for(const l of pleines.filter(q))questions.push({code,texte:l.nom.replace(/^À (RÉPONDRE|VALIDER) : /,''),regle:l.regle});
-    const lignes=pleines.filter(l=>!q(l));if(lignes.length)groupes.push({code,titre:`${code} ${suite||nom}`,lignes});
+    const lignes=pleines.filter(l=>!q(l)).map(m.murs===4&&EN_2X6.has(code)?en2x4:l=>l);if(lignes.length)groupes.push({code,titre:`${code} ${suite||nom}`,lignes});
   };
   // Un bâtiment non chauffé ne reçoit ni isolant, ni pare-vapeur de mur, ni gypse.
   const froid=m.chauffe===false;
