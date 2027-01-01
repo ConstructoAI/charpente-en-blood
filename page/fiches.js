@@ -427,7 +427,7 @@ function tenir(t,w,s,g=false){if(Pdf.largeur(t,s,g)<=w)return t;const m=t.split(
 // À droite, une case à cocher quand la livraison arrive.
 function commande(d,p){
   const TOTAL=L-M-34,NET=TOTAL-82,nom='Commande'+(d.parArticle?' par article':'')+(d.partie?', '+d.partie:'');let y=entete(d,p,nom,d.sousCommande);const suite=()=>{y=entete(d,p,nom+' (suite)',d.sousCommande)};
-  p.texte(M,y+2,d.perte,{t:10,c:GRIS});y=alertes(d,p,y+18,()=>entete(d,p,nom+' (suite)',d.sousCommande)+2);
+  const pertes=couper(d.perte,W,10);pertes.forEach((l,i)=>p.texte(M,y+2+i*12.5,l,{t:10,c:GRIS}));y=alertes(d,p,y+5.5+pertes.length*12.5,()=>entete(d,p,nom+' (suite)',d.sousCommande)+2);
   if(d.questions.length){p.texte(M,y,'Questions ouvertes',{t:11,g:true,c:ROUGE});y+=14;for(const q of d.questions){p.texte(M,y,q,{t:9.5});y+=12}y+=4}
   for(const g of d.commande){const tete=t=>{y+=14;p.texte(M,y,t,{t:13,g:true}).texte(NET,y,d.colonnes[0],{t:9,c:GRIS,a:'d'}).texte(TOTAL,y,d.colonnes[1],{t:9,c:GRIS,a:'d'}).texte(L-M,y,'Reçu',{t:9,c:GRIS,a:'d'});y+=6};if(y>670)suite();tete(g.titre);
     for(const l of g.lignes){

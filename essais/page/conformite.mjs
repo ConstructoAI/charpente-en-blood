@@ -108,6 +108,9 @@ verifier("chaque municipalité a ses degrés-jours", [...c.Normes.VILLES.keys()]
 { const E = C.chantier(maison()), t = net(E.flatMap(e => e.lignes.map(l => l.dit)).join(" | ")); verifier("chantier : cinq étapes", E.map(e => e.titre).join() === "Fondation,Plancher,Murs,Toit,Avant l’isolation et le gypse", E.map(e => e.titre).join());
   for (const r of [/Semelles des murs, 130 pi : 14 × 4 po/, /3 semelles de colonne de 24 × 24 × 10 po/, /20 boulons d’ancrage/, /50 poutrelles de 11 7\/8 po aux 16 po, dont 4 jumelées/, /80 poteaux de 2 × 6/, /6 linteaux/, /20 fermes/, /12 cales/, /3 avertisseurs/, /1 fenêtre de chambre/]) verifier("chantier : " + r, r.test(t), t);
   verifier("chantier : chaque ligne a sa source", E.every(e => e.lignes.every(l => /\d\.\d/.test(l.article)))) }
+// L'avant-toit : `avant` compte les toits où le Code demande la bande. Un garage sans chauffage n'en a pas besoin ; une cabane à sucre, oui.
+{ const dit = (chauffe, avant) => { const d = maison(); d.chauffe = chauffe; if (avant != null) d.toit.avant = avant; return C.chantier(d).some(e => e.lignes.some(l => /^Avant-toit/.test(l.dit))) };
+  verifier("chantier : la membrane de l'avant-toit, là où le Code la demande", dit(true) && dit(true, 2) && !dit(true, 0) && !dit(false) && !dit(false, 0) && dit(false, 1), [dit(true), dit(true, 2), dit(true, 0), dit(false), dit(false, 0), dit(false, 1)]) }
 console.log(`règles seules : ${justes} vérifications justes`);
 
 // ── 2. Dans la page ──
