@@ -23,7 +23,8 @@ pub fn metre(pieces: [Piece], de: u32, a: u32) -> [Ligne; 45] {
     for q in pieces {
         if !q.des_murs(de, a) { continue }
         let g = q.genre.numero()
-        if q.genre is .Pied | .Fondation { continue }
+        // Le bois des terrasses a son propre relevé.
+        if q.genre is .Pied | .Fondation || g >= TOUS_GENRES { continue }
         if q.genre == .Poutrelle {
             // Seule la membrure du bas porte la longueur de la poutrelle.
             if q.nominal == 0 { continue }
@@ -74,7 +75,10 @@ struct Achat { format: u32, pris: f32 }
 /// Regroupe des pièces dans les longueurs du commerce : de la plus longue à la plus courte, chacune va dans la
 /// première planche de 16 pi où elle tient ; chaque planche s'achète ensuite dans le plus petit format suffisant.
 /// Rend le nombre de planches de chaque format, puis le nombre de pièces trop longues pour le plus grand.
-pub fn acheter(longueurs: Vec<f32>) -> [u32; 6] {
+pub fn acheter(longueurs: Vec<f32>) -> [u32; 6] { debiter(longueurs, 192.0) }
+
+/// Le même partage, pour un bois qui ne se vend pas plus long que `format` pouces.
+pub fn debiter(longueurs: Vec<f32>, format: f32) -> [u32; 6] {
     let l: Vec<f32> = []
     for x in longueurs { l.push(x) }
     l.sort_by { a, b => if a > b { Ordering.Less } else if a < b { Ordering.Greater } else { Ordering.Equal } }
@@ -82,7 +86,7 @@ pub fn acheter(longueurs: Vec<f32>) -> [u32; 6] {
     for x in l {
         let place = false
         for p in mut planches {
-            if !place && p + TRAIT + x <= 192.0 + 0.001 {
+            if !place && p + TRAIT + x <= format + 0.001 {
                 p += TRAIT + x
                 place = true
             }
@@ -91,7 +95,7 @@ pub fn acheter(longueurs: Vec<f32>) -> [u32; 6] {
     }
     let r: [u32; 6] = [0, 0, 0, 0, 0, 0]
     for p in planches {
-        if p > 192.001 {
+        if p > format + 0.001 {
             r[5] += 1
             continue
         }

@@ -45,7 +45,8 @@ const AU_GYPSE: u64 = 6
 const AUX_BOISERIES: u64 = 7
 
 /// L'ouvrage en cours : ses pièces et, pour chaque temps, le numéro du lot en cours. Les pièces d'un lot arrivent ensemble.
-struct Atelier { out: Vec<Piece>, lots: [u32; 8], choix: Choix }
+/// `dehors` : les volumes des terrasses, que le perron ne traverse pas.
+struct Atelier { out: Vec<Piece>, lots: [u32; 8], choix: Choix, dehors: Vec<Emprise> }
 
 fn Atelier.lot(mut f: Atelier, temps: u64) { f.lots[temps] += 1 }
 
@@ -120,9 +121,10 @@ fn Piece.grossie(q: Piece, e: f32) -> Piece {
 
 /// Toute la finition d'une maison. `sortes` : une par ouverture ; sans elle, la sorte vient des proportions.
 pub fn finir(
-    pieces: [Piece], niv: Vec<Niveau>, baies: [Baie], sortes: [u32], r: Reglages, choix: Choix, interieurs: [Cloison], escaliers: [Escalier],
+    pieces: [Piece], niv: Vec<Niveau>, baies: [Baie], sortes: [u32], r: Reglages, choix: Choix, interieurs: [Cloison], escaliers: [Escalier], terrasses: Vec<Terrasse>,
 ) -> Vec<Piece> {
-    let f = Atelier { out: Vec.with_capacity<Piece>(1536), lots: [0; 8], choix }
+    let f = Atelier { out: Vec.with_capacity<Piece>(1536), lots: [0; 8], choix, dehors: [] }
+    for t in terrasses { for e in t.emprises() { f.dehors.push(e) } }
     let seuls = versants_uniques(niv, r)
     finir_toits(mut f, pieces, r, seuls)
     finir_ouvertures(mut f, pieces, niv, baies, sortes, r)
@@ -796,25 +798,35 @@ fn poser_perron(mut f: Atelier, p: Plan2, t: Baie, sorte: u32, sol: f32) {
     f.lot(AUX_ABORDS)
     if sorte == GARAGE {
         let long = std.f32.max(-sol * 7.0, 60.0)
+        if f.sous_une_terrasse(p, t.a - 6.0, t.b + 6.0, long, fond, 0.0) { return }
         let q = caisse(p, t.a - 6.0, t.b + 6.0, -long, -0.2, fond, 0.0, .Perron)
         q.face(5, v3(0.0, 0.0, 1.0).plus(p.e.fois((sol + 0.7) / long)), p.en(0.0, -0.4, -0.2))
         f.mettre(AUX_ABORDS, q, 256)
-        f.mettre(AUX_ABORDS, caisse(p, t.a - 6.0, t.b + 6.0, -long - 200.0, 0.1 - long, fond, sol + 0.3, .Perron), 256)
+        if !f.sous_une_terrasse(p, t.a - 6.0, t.b + 6.0, long + 200.0, fond, sol + 0.3) { f.mettre(AUX_ABORDS, caisse(p, t.a - 6.0, t.b + 6.0, -long - 200.0, 0.1 - long, fond, sol + 0.3, .Perron), 256) }
         return
     }
     let bois = sorte == PATIO
     let (marge, prof) = if bois { (26.0f32, 96.0f32) } else { (10.0f32, 46.0f32) }
     let m = if bois { 512u32 } else { 0u32 }
+    let n = std.f32.ceil((-sol - 1.75) / 7.625)
+    if f.sous_une_terrasse(p, t.a - marge, t.b + marge, prof, fond, -1.75) || f.sous_une_terrasse(p, t.a - 2.0, t.b + 2.0, prof + 11.0 * std.f32.max(n - 1.0, 0.0), fond, -1.75) { return }
     f.mettre(AUX_ABORDS, caisse(p, t.a - marge, t.b + marge, -prof, -0.2, fond, -1.75, .Perron), m)
     // Des marches égales, d'au plus 7 5/8 po.
-    let n = std.f32.ceil((-sol - 1.75) / 7.625)
     let k: f32 = 1.0
     while k < n {
         f.mettre(AUX_ABORDS, caisse(p, t.a - 2.0, t.b + 2.0, -prof - 11.0 * k, 0.1 - prof, fond, -1.75 + (sol + 1.75) * k / n, .Perron), m)
         k += 1.0
     }
     // Une allée de dalles, de la dernière marche vers la rue.
-    if !bois { f.mettre(AUX_ABORDS, caisse(p, t.a - 3.0, t.b + 3.0, -prof - 11.0 * n - 190.0, -prof, fond, sol + 0.4, .Perron), 1024) }
+    if !bois && !f.sous_une_terrasse(p, t.a - 3.0, t.b + 3.0, prof + 11.0 * n + 190.0, fond, sol + 0.4) { f.mettre(AUX_ABORDS, caisse(p, t.a - 3.0, t.b + 3.0, -prof - 11.0 * n - 190.0, -prof, fond, sol + 0.4, .Perron), 1024) }
+}
+
+/// Vrai si ce que le perron occuperait, du nu du mur jusqu'à `long` dehors, entre dans une terrasse : elle en tient lieu.
+fn Atelier.sous_une_terrasse(f: Atelier, p: Plan2, a: f32, b: f32, long: f32, z0: f32, z1: f32) -> bool {
+    let (c, d, e, g) = (p.en(a, 0.0, -long), p.en(b, 0.0, -long), p.en(b, 0.0, 0.0), p.en(a, 0.0, 0.0))
+    let place = Emprise { c: [(c.x, c.y), (d.x, d.y), (e.x, e.y), (g.x, g.y)], z0: c.z + z0, z1: c.z + z1 }
+    for q in f.dehors { if q.croise(place, 0.05) { return true } }
+    false
 }
 
 /// Le gazon, posé sur la terre du chantier, tout autour de la maison.
@@ -900,7 +912,7 @@ pub fn assagir(l: V3, teinte: V3) -> V3 {
 }
 
 /// Vrai pour une pièce de la maison finie.
-@inline pub fn Genre.fini(g: Genre) -> bool { g.numero() >= GENRES && g != .Bloc }
+@inline pub fn Genre.fini(g: Genre) -> bool { g.numero() >= GENRES && g.numero() < PREMIER_DEHORS && g != .Bloc }
 
 /// Un prisme garde la couleur et le motif de la pièce finie dans `reserve`.
 @inline fn Prisme.motif(p: Prisme) -> u32 { (p.reserve[0] >> 8) & 0xff }
@@ -926,7 +938,7 @@ pub fn teinte_finie(p: Prisme) -> V3 {
 /// Ce qu'un rebond emporte d'une surface de la maison finie. Le bois d'un plancher roussirait le plafond plus que l'œil ne l'admet.
 pub fn renvoyer(p: Prisme, n: V3) -> V3 {
     if p.genre == .Parquet { return teinte_finie(p).vers(v3(0.36, 0.35, 0.34), 0.5) }
-    if p.genre.fini() { teinte_finie(p) } else { habiter(p, n) }
+    if p.genre.fini() { teinte_finie(p) } else if p.genre.dehors() { renvoi(p.genre) } else { habiter(p, n) }
 }
 
 /// Étendue d'un point de l'image le long d'un axe de la surface : plus elle fuit, plus il s'étire.
@@ -955,6 +967,7 @@ fn nuance(x: f32, y: f32, z: f32) -> f32 { bruit(v3(x, y, z)) }
 /// Le relief et la couleur d'une pièce finie. Rend la normale à éclairer et la teinte. `d` : la direction du regard ; `pas` : la taille d'un
 /// point de l'image à cette distance.
 pub fn habiller(p: Prisme, q: V3, n: V3, bord: f32, pas: f32, d: V3, soleil: V3) -> (V3, V3) {
+    if p.genre.dehors() { return (n, couleur(p, q, n, bord, pas)) }
     if !p.genre.fini() { return (n, if p.genre is .Marche | .Contremarche | .Limon | .Palier { vernir(p, q, n, bord, pas) } else { habiter(p, n) }) }
     if p.genre is .Revetement | .Moulure && p.motif() > 1 && q.z < HAUT_BASE && std.f32.abs(n.z) < 0.5 { return maconner(p, q, n, pas, d, soleil) }
     let base = teinte_finie(p)
@@ -1183,7 +1196,7 @@ fn miroiter(v: Vue, a: Ambiance, decor: [f32], herbier: [u32], noeuds: [Noeud], 
     if r.i != 0xffff_ffff {
         let p = prismes[r.i.to_u64()]
         let (m, _b) = normale(p, o.plus(d.fois(r.t)))
-        let t = if p.genre.fini() { teinte_finie(p) } else { v3(0.6, 0.48, 0.32) }
+        let t = if p.genre.fini() { teinte_finie(p) } else if p.genre.dehors() { renvoi(p.genre) } else { v3(0.6, 0.48, 0.32) }
         return t.filtre(a.diffuse(m).fois(0.7).plus(a.soleil.fois(0.6 * std.f32.max(m.scalaire(v.soleil), 0.0))))
     }
     let f = paysage(v, a, decor, herbier, o, d, ts, v.pixel * 4.0)
