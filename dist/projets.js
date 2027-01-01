@@ -8,6 +8,9 @@ const garder=()=>{try{localStorage.setItem(CLE,JSON.stringify({courant,P,S}))}ca
 const neuf=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 // Une date en toutes lettres : le premier du mois s'écrit « 1er ». `an` : avec l'année ; `heure` : avec l'heure.
 const ditJour=(d=new Date(),{an=false,heure=false}={})=>new Intl.DateTimeFormat('fr-CA',{day:'numeric',month:'long',...(an?{year:'numeric'}:{})}).format(d).replace(/^1(?=\s)/,'1er')+(heure?` à ${d.getHours()} h ${String(d.getMinutes()).padStart(2,'0')}`:''),jour=()=>ditJour();
+// L'origine d'un plan reçu par lien, `src`, est le numéro qu'il a chez la personne qui l'a envoyé : une version plus récente se reconnaît à lui.
+// `sq` : la date de cette version chez elle ; `sr` : celle de son arrivée ici. Tant que `maj` vaut `sr`, personne n'y a touché.
+const sain=s=>typeof s==='string'&&/^[\w-]{1,60}$/.test(s)?s:null;
 // Un nom libre : « Plan du 31 décembre », puis « … (2) ».
 function libre(n){const pris=new Set(Object.values(P).map(p=>p.nom));let k=n,i=2;while(pris.has(k))k=`${n} (${i++})`;return k}
 
@@ -43,14 +46,21 @@ const api={
   choisir(id){if(!P[id])return null;courant=id;garder();return P[id].plan},
   nouveau(){courant=null;garder()},
   renommer(id,nom){nom=nom.trim().slice(0,60);if(!nom||!P[id])return;P[id].nom=nom;P[id].maj=Date.now();garder();if(col)plus_tard(id)},
-  dupliquer(id){const p=P[id];if(!p)return null;const n=neuf();P[n]={...JSON.parse(JSON.stringify(p)),nom:libre(p.nom+', copie'),maj:Date.now(),sync:0};garder();if(col)plus_tard(n);return n},
-  // Un plan venu d'un lien : s'il est déjà ici, on rouvre celui qu'on a.
-  recevoir(nom,plan,aire){const t=JSON.stringify(plan),d=Object.entries(P).find(([,p])=>JSON.stringify(p.plan)===t);if(d){courant=d[0];garder();return d[0]}
-    const id=neuf();P[id]={nom:libre(String(nom||'Plan reçu').trim().slice(0,60)||'Plan reçu'),maj:Date.now(),plan:JSON.parse(t),aire,sync:0};courant=id;garder();if(col)plus_tard(id);return id},
-  exporter:()=>Object.entries(P).map(([id,{nom,maj,aire,plan}])=>({id,nom,maj,aire,plan})),
+  dupliquer(id){const p=P[id];if(!p)return null;const n=neuf(),{src,sq,sr,...q}=JSON.parse(JSON.stringify(p));P[n]={...q,nom:libre(p.nom+', copie'),maj:Date.now(),sync:0};garder();if(col)plus_tard(n);return n},
+  // Un plan venu d'un lien : s'il est déjà ici, on rouvre celui qu'on a. Sinon il s'ajoute, sans rien remplacer. Rend son numéro et, si l'on avait
+  // déjà une version du même plan, celle-là, si l'on y a touché ici, et si celle qui arrive est plus récente.
+  recevoir(nom,plan,aire,de,quand){const t=JSON.stringify(plan),d=Object.entries(P).find(([,p])=>JSON.stringify(p.plan)===t);de=sain(de);if(d){courant=d[0];garder();return{id:d[0]}}
+    const a=de&&api.liste().find(p=>p.id===de||p.src===de),id=neuf(),maj=Date.now(),touche=!!a&&(a.id===de||a.maj!==a.sr);
+    P[id]={nom:libre(String(nom||'Plan reçu').trim().slice(0,60)||'Plan reçu'),maj,plan:JSON.parse(t),aire,sync:0,...(de?{src:de,sq:quand>0?quand:maj,sr:maj}:{})};
+    courant=id;garder();if(col)plus_tard(id);return{id,ancien:a?{id:a.id,maj:a.maj,touche}:null,recente:!a||!(quand<(touche?a.maj:a.sq))}},
+  // La version qui arrive prend la place et le nom de l'ancienne. Rend de quoi revenir en arrière.
+  remplacer(vieux,id){const v=P[vieux],n=P[id];if(!v||!n||vieux===id)return null;const nom=n.nom,ouvert=courant;clearTimeout(minuterie[vieux]);delete P[vieux];n.nom=v.nom;n.maj=n.sr=Date.now();S[vieux]=1;garder();
+    if(col){plus_tard(id);col.doc(vieux).delete().then(()=>{if(!P[vieux]){delete S[vieux];garder()}},()=>{})}
+    return()=>{delete S[vieux];P[vieux]={...v,sync:0};if(P[id]){P[id].nom=nom;P[id].maj=P[id].sr=Date.now()}courant=P[ouvert]?ouvert:vieux;garder();if(col){plus_tard(vieux);plus_tard(id)}}},
+  exporter:()=>Object.entries(P).map(([id,{nom,maj,aire,plan,src,sq,sr}])=>({id,nom,maj,aire,plan,...(src?{src,sq,sr}:{})})),
   // Une sauvegarde : ce qui manque s'ajoute ; un plan déjà ici n'est remplacé que par une version plus récente.
   importer(l){let ajout=0,maj=0;for(const q of l){const id=typeof q?.id==='string'&&/^[\w-]{1,60}$/.test(q.id)?q.id:neuf(),m=Number.isFinite(q?.maj)?q.maj:Date.now();if(!q?.plan?.forme||typeof q.plan!=='object')continue;const t=JSON.stringify(q.plan);if(P[id]?P[id].maj>=m:Object.values(P).some(p=>JSON.stringify(p.plan)===t))continue;P[id]?maj++:ajout++;delete S[id];
-      P[id]={nom:P[id]?String(q.nom||'Plan').slice(0,60):libre(String(q.nom||'Plan').slice(0,60)),maj:m,aire:Number.isFinite(q.aire)?q.aire:0,plan:JSON.parse(JSON.stringify(q.plan)),sync:0};if(col)plus_tard(id)}garder();return{ajout,maj}},
+      P[id]={nom:P[id]?String(q.nom||'Plan').slice(0,60):libre(String(q.nom||'Plan').slice(0,60)),maj:m,aire:Number.isFinite(q.aire)?q.aire:0,plan:JSON.parse(JSON.stringify(q.plan)),sync:0,...(sain(q.src)?{src:q.src,sq:+q.sq||m,sr:+q.sr||0}:{})};if(col)plus_tard(id)}garder();return{ajout,maj}},
   supprimer(id){if(!P[id])return;clearTimeout(minuterie[id]);delete P[id];if(courant===id)courant=null;S[id]=1;garder();if(col)col.doc(id).delete().then(()=>{delete S[id];garder()},()=>{})}
 };
 w.Projets=api;

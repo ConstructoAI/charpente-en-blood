@@ -352,7 +352,7 @@ function statut(){
  else if(!etat.forme)s.textContent=ouvert?'Continuez le contour, ou fermez la forme.':photo_()?'Tracez le contour de la maison par-dessus la photo.':'Exemple en 3D : une maison de 32 × 24 pi.';
  else if(fautes.length){s.className='faux';const e=fautes[0];s.textContent=e.type==='fermeture'?`Le contour ne ferme pas : écart de ${D.pieds(Math.abs(e.sp-e.sm))}.`:phrase(e)}
  else if(pieceElue())s.textContent='Donnez un nom à cette pièce, ou touchez-en une autre.';
- else if(terElue()&&(m==='contour'||m==='cloisons'))s.textContent=`${terElue().nom} ${terElue().no} : ${m==='contour'?`glissez-${terElue().k?'le':'la'} le long de son mur, ou `:''}touchez une mesure. Ses réglages sont dans la fiche, plus bas.`;
+ else if(terElue()&&(m==='contour'||m==='cloisons'))s.textContent=`${terElue().nom} ${terElue().no} : ${m==='contour'?`glissez-${terElue().k?'le':'la'} le long de son mur, ou `:''}touchez une mesure. Ses réglages sont plus bas.`;
  else if(baieElue())s.textContent=`${nomBaie(baieElue())} du mur ${D.lettre(baieElue().m)} : touchez la mesure à changer.`;
  else if(m==='cloisons')s.textContent=pose?`Touchez le mur où va ${pose==='libre'?'l’ouverture':'la porte'}.`:elue()?`Faites glisser ${sansPorte(elue())?'l’ouverture':'la porte'}, ou touchez une distance.`:manie!=null&&etat.mur===bati.n+manie?'Tirez un bout pour l’étirer, le milieu pour le déplacer.':bati.Z.length?'Touchez un mur pour le déplacer, une pièce pour la nommer, ou tracez un autre mur.':'Tracez un mur intérieur, d’un bord à l’autre.';
  else if(m==='poutrelles')s.textContent=`${nf(bati.poutrelles.length)} poutrelles${ditDoubles([etat.niv])}. La plus longue : ${D.pieds(Math.max(0,...bati.poutrelles.map(p=>p[2]-p[1])))}.`;
@@ -1689,7 +1689,8 @@ function numerosTer(pt,w,h,petit,cotes_,bas){
   raye=(p,q)=>Array.from({length:15},(_,i)=>(i+1)/16).filter(f=>{const x=p[0]+(q[0]-p[0])*f,y=p[1]+(q[1]-p[1])*f;return pris.some(B=>x>B[0]-2&&x<B[2]+2&&y>B[1]-2&&y<B[3]+2)}).length;
  for(const T of tersVues()){if(T.k!==etat.niv)continue;const elu_=T===terElue();if(petit&&!elu_)continue;const P=(s,d)=>pt([T.ox+T.ux*s+T.uy*d,T.oy+T.uy*s-T.ux*d]),s_=f=>T.a+(T.b-T.a)*f;
   const c=placer([.5,.16,.84,.32,.68].flatMap(f=>[.66,.45,.84].map(g=>P(s_(f),T.prof*g))),24,22),g=el('g',{class:'numero ter'+(elu_?' elu':''),'data-ter':T.j,style:'cursor:pointer'});g.append(el('rect',{x:c[0]-12,y:c[1]-11,width:24,height:22}),el('text',{x:c[0],y:c[1]+4.8,'text-anchor':'middle'},T.no));
-  if(elu_&&cotes_&&!petit){const o=17/G.z,gauche=T.esc?.cote===3?T.a-o:T.b+o,da=[o*1.5,T.prof,T.prof/2].map(d=>[raye(P(0,d),P(T.a,d)),d]).sort((a,b)=>a[0]-b[0])[0][1];
+  if(elu_&&cotes_&&!petit){const o=17/G.z,gauche=T.esc?.cote===3?T.a-o:T.b+o,da=[o*1.5,T.prof,T.prof/2].map(d=>[raye(P(0,d),P(T.a,d)),d]).sort((a,b)=>a[0]-b[0])[0][1],E=(T.esc?.coins||[]).map(c=>pt(c));
+   if(E.length)pris.push([Math.min,Math.max].flatMap(f=>[0,1].map(i=>f(...E.map(c=>c[i])))));
    for(const[champ,p,q,v]of[['p',P(gauche,0),P(gauche,T.prof),T.src.p],['l',P(T.a,T.prof+o),P(T.b,T.prof+o),T.src.l],...(T.src.a>6?[['a',P(0,da),P(T.a,da),T.src.a]]:[])]){
     const vu=cible?.ter===T.j&&cible.champ===champ,t=D.plan(vu&&k.touche?saisie():v),l=t.length*7.7+12,u=placer([.5,.3,.7,.12,.88,1.2,-.2].map(f=>[p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f]),l,26),b=el('g',{'data-ter':T.j,'data-champ':champ,style:'cursor:pointer'});
     b.append(el('line',{class:'jauge',x1:p[0],y1:p[1],x2:q[0],y2:q[1]}),el('rect',{class:vu?'cote vise':'cote',x:u[0]-l/2,y:u[1]-13,width:l,height:26,rx:5}),el('text',{x:u[0],y:u[1]+6,'text-anchor':'middle'},t));svg.append(b)}}
@@ -1942,7 +1943,7 @@ const contourDe=k=>[256*k,256*k+bati.niv[k].n],dedansDe=k=>[256*k+bati.niv[k].n,
 // Les murs intérieurs d'un niveau sans ses poutres, par numéros qui se suivent ; puis les poutres de quelques niveaux.
 const mursDe=k=>{const r=[];for(const z of bati.niv[k].Z)if(z.ok&&!z.poutre){const a=256*k+z.i,d=r.at(-1);if(d?.[1]===a)d[1]++;else r.push([a,a+1])}return r},poutresDe=K=>K.flatMap(k=>bati.niv[k].Z.filter(z=>z.ok&&z.poutre).map(z=>({k,z})));
 // Ce que la commande dit de l'ouverture pour les conduits : toutes les poutrelles de cette longueur l'ont, quelques-unes, ou aucune.
-const ditConduit=({k,n,w})=>{const c=etat.sol.conduit;return!c||sorteDe(k)!==1?'':!w?' ; sans ouverture pour les conduits':` ; ${w<n?`${w} avec `:''}ouverture centrale de ${c} × ${D.pouces(etat.sol.prof-3)} pour les conduits`};
+const ditConduit=({k,n,w})=>{const c=etat.sol.conduit;return!c||sorteDe(k)!==1?'':!w?' ; sans ouverture pour les conduits':` ; ${w<n?`${w} avec `:''}ouverture de ${c} × ${D.pouces(etat.sol.prof-3)} pour les conduits, placée selon la fiche du plancher`};
 const nomPoutrelle=k=>sorteDe(k)===1?`Poutrelle ajourée de ${FR_PROF[etat.sol.prof]} po, en 2 × 4`:`Poutrelle en I de ${FR_PROF[etat.sol.prof]} po`,
  // Contre le bâtiment existant, une lambourde tient lieu de solive de rive : sa longueur en pieds, et le nombre de murs.
  lambourde=fl=>fl.reduce(([l,n],k)=>{const N=sousPlancher(k);return[l+N.E.tour-N.E.neuf,n+N.c.noms.filter(c=>N.existants[c]).length]},[0,0]),
@@ -2616,12 +2617,16 @@ function plans(){
 // Envoyer un plan : la feuille d'envoi du téléphone, sinon le lien est copié, sinon il s'affiche pour être copié à la main.
 const etatPlans=(t,lien)=>{const e=$('pr-etat');e.textContent=insecable(t);if(lien){const i=document.createElement('input');i.readOnly=true;i.value=lien;i.setAttribute('aria-label','Lien du plan');e.append(i);i.focus();i.select()}};
 async function envoyer(id){const p=Projets.liste().find(p=>p.id===id);if(!p?.plan?.forme){etatPlans('Ce plan est encore vide : dessinez d’abord un contour.');return}
- const d=JSON.parse(DEFAUT),u=await Partage.lien({nom:p.nom,plan:Object.fromEntries(Object.entries(p.plan).filter(([c,v])=>JSON.stringify(v)!==JSON.stringify(d[c])))});
+ const d=JSON.parse(DEFAUT),u=await Partage.lien({nom:p.nom,de:p.src||p.id,maj:p.maj,plan:Object.fromEntries(Object.entries(p.plan).filter(([c,v])=>JSON.stringify(v)!==JSON.stringify(d[c])))});
  if(doigts_&&navigator.share)try{await navigator.share({title:p.nom,text:`Plan de charpente « ${p.nom} »`,url:u});return}catch(e){if(e?.name==='AbortError')return}
  try{await navigator.clipboard.writeText(u);etatPlans('Le lien est copié : collez-le dans un courriel ou un message. Le plan voyage dans le lien lui-même.')}catch{etatPlans('Copiez ce lien pour envoyer le plan :',u)}}
 async function recevoirPlan(){const r=seule&&Partage.recu();if(!r)return;history.replaceState(null,'',location.pathname+location.search);
  try{const d=await Partage.deballer(r),q={...JSON.parse(DEFAUT),...Object.fromEntries(PLAN.filter(c=>d?.plan?.[c]!=null).map(c=>[c,d.plan[c]]))};charger(q);if(!etat.forme)throw new Error('vide');
-  Projets.recevoir(d.nom,plan_(),bati?.aire||0);ouvrirPhotos();oublier();onglet('plan');titre();scrollTo({top:0});annoncer(`Plan reçu : « ${nomPlan()} ». Il est gardé dans vos plans, sur cet appareil.`)}
+  const R=Projets.recevoir(d.nom,plan_(),bati?.aire||0,d.de,+d.maj),a=R.ancien,dit=a&&Projets.ditJour(new Date(a.maj),{heure:true});ouvrirPhotos();oublier();onglet('plan');titre();scrollTo({top:0});
+  if(!a)annoncer(`Plan reçu : « ${nomPlan()} ». Il est gardé dans vos plans, sur cet appareil.`);
+  else if(!R.recente)annoncer(`Plan reçu : « ${nomPlan()} ». Vous en avez une version plus récente, ${a.touche?'modifiée':'reçue'} le ${dit} : les deux sont gardées.`);
+  // Deux versions du même plan sur un chantier, c'est une de trop : on offre de ne garder que la nouvelle.
+  else annoncer(`Plan reçu : « ${nomPlan()} ». Vous en aviez une version plus ancienne, ${a.touche?`modifiée ici le ${dit} : la remplacer retire aussi vos changements`:`reçue le ${dit}`}.`,'Remplacer l’ancienne',()=>{const defaire=Projets.remplacer(a.id,R.id);titre();if(defaire)annoncer(`« ${nomPlan()} » est à jour. L’ancienne version est retirée.`,'Annuler',()=>{defaire();titre();annoncer('Les deux versions sont gardées dans vos plans.')})})}
  catch{const c=Projets.courant;charger(c?.plan||null);annoncer('Ce lien est incomplet ou abîmé : demandez qu’on vous le renvoie.')}}
 addEventListener('hashchange',()=>{if(x)recevoirPlan()});
 $('pr-sauver').onclick=()=>{const l=Projets.exporter();if(!l.length){etatPlans('Il n’y a pas encore de plan à sauvegarder.');return}const d=new Date(),n=`Plans de charpente - ${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`,o=Partage.fichier(l),fait=`${l.length>1?`Vos ${l.length} plans sont`:'Votre plan est'} dans le fichier « ${n} ». Gardez-le en lieu sûr.`;
@@ -2669,7 +2674,7 @@ function horsReseau(){
 
 // ── Démarrage ──
 function panne(m){if(scene.dataset.panne)return;scene.dataset.panne=1;for(const p of equipe)p.terminate?.();equipe=[];
- const i=new Image();i.src='affiche.jpg';i.alt='Charpente de bois au soleil d’hiver, calculée d’avance';$('fin').after(i);
+ const i=new Image();i.src='affiche.jpg';i.alt='Maison finie devant la forêt d’automne, calculée d’avance';$('fin').after(i);
  $('stat').parentNode.style.whiteSpace='normal';
  // Sans WebAssembly, rien ne se calcule : on montre l’image seule. Sinon, le dessin et les quantités restent disponibles.
  if(!x){onglet('maison');$('onglets').hidden=$('c-maison').hidden=true}

@@ -13,7 +13,7 @@ RACINE = pathlib.Path(__file__).resolve().parent.parent
 MOTEUR = RACINE / (sys.argv[1] if len(sys.argv) > 1 else "moteur")
 PAGE, SORTIE = RACINE / "page", RACINE / "dist"
 
-FICHIERS = ["index.html", "page.js", "dessin.js", "etirer.js", "ruban.js", "implantation.js", "fermes.js", "visite.js", "normes.js", "conformite.js", "poutres.js", "charges.js", "hauteurs.js", "sections.js", "calque.js", "modeles.js", "pieces.js", "terrasses.js", "coupe.js", "planchers.js", "fiches.js", "pdf.js", "xlsx.js", "dxf.js", "projets.js", "partage.js", "barre.js", "formules.js", "formules.json", "affiche.jpg", "manifest.webmanifest"]
+FICHIERS = ["index.html", "page.js", "dessin.js", "etirer.js", "ruban.js", "implantation.js", "fermes.js", "visite.js", "normes.js", "conformite.js", "poutres.js", "charges.js", "hauteurs.js", "sections.js", "calque.js", "modeles.js", "pieces.js", "terrasses.js", "coupe.js", "planchers.js", "fiches.js", "pdf.js", "xlsx.js", "dxf.js", "projets.js", "partage.js", "barre.js", "formules.js", "formules.json", "affiche.jpg", "apercu.jpg", "manifest.webmanifest"]
 DOSSIERS = ["polices", "icones"]
 
 shutil.rmtree(SORTIE, ignore_errors=True)
@@ -24,8 +24,9 @@ for f in FICHIERS:
 shutil.copy(MOTEUR / "charpente.wasm", SORTIE)
 for d in DOSSIERS:
     shutil.copytree(PAGE / d, SORTIE / d)
-# Le gardien hors réseau reçoit la liste des fichiers et une version qui change avec leur contenu.
-gardes = sorted(f.relative_to(SORTIE).as_posix() for f in SORTIE.rglob("*") if f.is_file() and f.suffix != ".txt")
+# Le gardien hors réseau reçoit la liste des fichiers et une version qui change avec leur contenu. `apercu.jpg` n'y est pas : elle accompagne le lien
+# de la page quand on le partage, et la page elle-même ne la montre pas.
+gardes = sorted(f.relative_to(SORTIE).as_posix() for f in SORTIE.rglob("*") if f.is_file() and f.suffix != ".txt" and f.name != "apercu.jpg")
 gardien = (PAGE / "sw.js").read_text(encoding="utf-8")
 version = hashlib.sha256(gardien.encode() + b"".join(n.encode() + (SORTIE / n).read_bytes() for n in gardes)).hexdigest()[:12]
 liste = json.dumps(["./"] + [n for n in gardes if n != "index.html"], ensure_ascii=False)
