@@ -73,10 +73,11 @@ verifier("la porte de garage a 85 1/2 po", B2.some(l => l.nom === "Porte de gara
   const pieds2 = L => L.filter(l => /ous-plancher/.test(l.nom)).map(l => l.v).join(); verifier("le plancher ne couvre plus le garage", +pieds2(B).split(",")[0] < +pieds2(A).split(",")[0], pieds2(A) + " puis " + pieds2(B)) }
 
 // ── 5. Rien ne déborde, au téléphone comme ailleurs, en clair et en sombre. ──
-await fin();
+// Sur un poste occupé, un navigateur met des minutes à se fermer : on ne l'attend pas plus de huit secondes, et la fin de l'essai l'emporte.
+const fermer = f => Promise.race([f(), new Promise(r => setTimeout(r, 8000))]); await fermer(fin);
 for (const theme of ["light", "dark"]) { const { p, fin } = await ouvrir({ port: 8414, w: 390, h: 844, theme });
   await p.evaluate(async () => { const q = Maisons.plan(Maisons.LISTE[2]); q.bat.dg = 20; location.hash = "plan=" + await Partage.emballer({ nom: "Essai", plan: q }) }); await p.waitForFunction(() => !location.hash); await p.waitForTimeout(900);
   for (const w of [320, 390, 412]) { await p.setViewportSize({ width: w, height: 844 }); await p.waitForTimeout(250); const r = await p.evaluate(() => { const e = document.documentElement, L = [...document.querySelectorAll("#m-dg, #m-dg *, #n-dg, #m-note, #code-liste li")].filter(x => x.offsetWidth && getComputedStyle(x).display !== "inline" && x.scrollWidth > x.clientWidth + 1).map(x => x.id || x.textContent.slice(0, 40)); return [e.scrollWidth <= e.clientWidth, L] }); verifier(`rien ne déborde à ${w}, ${theme === "dark" ? "sombre" : "clair"}`, r[0] && !r[1].length, r[1].join(" ; ")) }
-  await p.setViewportSize({ width: 390, height: 844 }); await p.locator("#m-dg").scrollIntoViewIfNeeded(); await p.waitForTimeout(200); await p.screenshot({ path: `garage-${theme}.png` }); await fin() }
+  await p.setViewportSize({ width: 390, height: 844 }); await p.locator("#m-dg").scrollIntoViewIfNeeded(); await p.waitForTimeout(200); await p.screenshot({ path: `garage-${theme}.png` }); await fermer(fin) }
 process.exit(0);
 
