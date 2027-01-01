@@ -40,6 +40,8 @@ function reunir(L,F){
 const produits=groupes=>[...new Set(groupes.flatMap(g=>g.lignes).filter(l=>l.vente&&l.n!=null).map(l=>l.vente))].map(produit).filter(Boolean).sort((a,b)=>rang(a.code)-rang(b.code)||(a.code<b.code?-1:1));
 // Ce que les formules de métré donnent pour ces produits : en clair, et ce qui s'en reprend sans choix à faire, dans les cases encore vides.
 const proposer=(P,F)=>Object.fromEntries(P.filter(p=>FORMULES[p.code]?.length===2&&!Object.hasOwn(F,p.code)).map(p=>[p.code,{u:FORMULES[p.code][0],c:FORMULES[p.code][1]}])),
+ // Deux grandeurs dans les formules : la page les dit, et ne choisit pas à sa place.
+ aChoisir=(P,F)=>P.filter(p=>FORMULES[p.code]?.length>2&&!Object.hasOwn(F,p.code)).map(p=>p.nom.toLowerCase()),
  ditFormules=P=>P.filter(p=>FORMULES[p.code]).map(p=>{const[u,...c]=FORMULES[p.code];return`${p.nom.split(/,| 1 ×| en bardeaux/)[0].toLowerCase()}, ${dit(u,c,p)}`}).join(' ; ');
 // Une rangée par produit : « Bardeaux, paquet de 33 pi² », puis ce que la commande en tire. Rien de ce que l'entrepreneur a tapé n'entre dans ce texte sans être un nombre.
 const rangee=(p,f)=>`<div class="vente" data-vente="${p.code}"><b>${p.nom}${p.note?`<small>${p.note}</small>`:''}</b><output></output><span class="dose"><select aria-label="${p.nom}, vendu en">${Object.keys(MOTS).map(m=>`<option${m===(f?.u||p.mot)?' selected':''}>${m}</option>`).join('')}</select> de <input type="text" inputmode="decimal" autocomplete="off" maxlength="8" value="${f?nombre(f.c):''}" aria-label="${p.nom} : ce que couvre l’unité, chevauchements compris, en ${p.mesure==='pi'?'pieds':'pieds carrés'}"> <i>${p.mesure}</i></span><small class="refus" role="alert"></small></div>`;
@@ -49,6 +51,6 @@ const rangee=(p,f)=>`<div class="vente" data-vente="${p.code}"><b>${p.nom}${p.no
 // municipalité du Québec n'a 3 500 degrés-jours ou moins. `debord` : du bord du toit à la face extérieure du mur, à l'horizontale ; `mur` : l'épaisseur du mur fini.
 function avantToit({pente,debord,mur}){const s=Math.hypot(1,pente/12),mm=v=>v/25.4;return pente<4||pente>=8||(debord+mur)*s>mm(900)?0:Math.max(mm(900),(debord+mur+mm(300))*s)}
 
-const api={CLE,MOTS,FORMULES,RESTE,produit,nombre,lireNombre,assainir,lire,ecrire,emballer,compte,dit,reunir,produits,proposer,ditFormules,rangee,avantToit};
+const api={CLE,MOTS,FORMULES,RESTE,produit,nombre,lireNombre,assainir,lire,ecrire,emballer,compte,dit,reunir,produits,proposer,aChoisir,ditFormules,rangee,avantToit};
 if(typeof module!=='undefined')module.exports=api;else racine.Unites=api;
 })(typeof self!=='undefined'?self:this);
