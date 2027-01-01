@@ -75,6 +75,7 @@ body[data-clavier] .panneau{height:clamp(150px,calc(100vh - var(--k,371px) - 66p
 #plan .fond{fill:#ffffff08;stroke:#bcd6f0;stroke-width:1.3;stroke-dasharray:6 4}#plan .existant{stroke:#7d93ab}#plan .hachure{stroke:#0b2f5c}#plan .trou{stroke:#043060}#plan .vitre,#plan .toit{stroke:var(--cyan)}#plan .toit{opacity:.8;stroke-width:1.4}#plan .pente{fill:none;stroke:var(--cyan);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#plan .dit-pente,#plan .dit-dalle{fill:var(--cyan);font:600 12px var(--titre,inherit);text-anchor:middle}#plan .dit-dalle{fill:#bcd6f0}#plan .corniche{fill:none;stroke:#8ec6f5;stroke-width:1;stroke-dasharray:3 3;opacity:.75}
 #plan .doigt{fill:none;stroke:var(--orange);stroke-linecap:round;stroke-linejoin:round}#plan .prise{stroke:#0000;stroke-width:38;cursor:pointer}
 #plan .cloison{stroke:#a9c6e6}#plan .cloison.porteur{stroke:#fff}#plan .poutre{fill:#f9731633;stroke:#fff;stroke-width:1.3;stroke-dasharray:6 4}#plan .poutre.choisie{fill:#f9731680;stroke:var(--orange);stroke-width:2}#plan .colonne{fill:#fff;stroke:#00204f;stroke-width:1}#plan .prise.baie{stroke-width:44}#plan .cadre{fill:none;stroke:var(--orange);stroke-width:2.5;pointer-events:none}#plan .prise.pose{stroke:#ff8a3c59;stroke-width:24}#plan .porte{cursor:grab;fill:none;stroke:#dcebfb;stroke-width:1.5}#plan .porte .balaye{stroke-width:1;opacity:.75}#plan .porte .vantail{stroke-width:2.2}#plan .porte .prise{stroke:#0000;stroke-width:44;cursor:inherit}#plan .porte.elue{stroke:var(--orange)}#plan .porte .refus{stroke:#ff8a7d;stroke-width:7;stroke-dasharray:5 3}#plan .poutrelle{stroke:var(--cyan);stroke-width:1.1;opacity:.85}#plan .poutrelle.jumelee{stroke:var(--orange);stroke-width:1.5;opacity:1}#plan .appui{stroke:var(--orange);stroke-width:3;stroke-dasharray:7 5}
+#plan .noms-pieces{pointer-events:none}#plan .noms-pieces text{text-anchor:middle;stroke-width:3.5px}#plan .noms-pieces .aire{fill:#c3d6ea;font-weight:500}#plan .elue_{fill:#f9731633;pointer-events:none}#plan .bord_{fill:none;stroke:var(--orange);stroke-width:5;stroke-linecap:square;pointer-events:none}#plan .froide{fill:#8ec6f51c;pointer-events:none}
 #plan .numero rect{fill:var(--bleu)}#plan .numero text{font-weight:700;font-size:14px;fill:#fff;stroke:none}
 #plan .escalier rect{stroke:#8ec6f5;stroke-width:1.1;fill:#0b3f78}#plan .escalier line{stroke:#8ec6f5;stroke-width:1}#plan .escalier .sens{fill:none;stroke:#fff;stroke-width:1.8}#plan .escalier .pointe{fill:#fff}
 #plan .escalier .tremie{fill:none;stroke:var(--orange);stroke-width:1.6;stroke-dasharray:6 4}#plan .escalier.vide .tremie{fill:#021c3f;stroke:#8ec6f5;stroke-dasharray:none}#plan .escalier .croix{fill:none;stroke:#8ec6f5;stroke-width:.9;opacity:.7}
@@ -345,6 +346,7 @@ summary::after{content:"+";font:600 26px/1 var(--titre)}details[open]>summary::a
 .sens{display:flex;gap:5px;margin-bottom:7px}.sens button{flex:1 1 0;min-height:42px;padding:2px 6px;border:1px solid var(--trait);background:var(--carte);font:600 16px/1.05 var(--titre)}
 .carte .distances{gap:5px}.carte .distances button{flex:1 1 0;min-height:46px;padding:2px 10px}.carte .distances small{font-size:13.5px}#o-note{margin:5px 0 0;min-height:1.45em;font-size:15px}#o-note .faux{display:block;color:var(--rouge)}#o-note .confirmer{display:block;color:var(--C,#8f4300) var(--S,#ffb27a)}
 .carte .distances.dehors{display:grid;grid-template-columns:1fr 1fr}.carte .distances.dehors button:first-child:nth-last-child(3){grid-column:1/-1}
+.noms{display:flex;flex-wrap:wrap;gap:5px;margin:0 0 7px}.noms button{flex:1 1 auto;min-height:38px;padding:0 9px;border:1px solid var(--trait);background:var(--carte);font:600 16px/1 var(--titre)}.noms button[aria-pressed=true]{background:var(--bleu);border-color:var(--bleu);color:#fff}#o-aire{margin:0 0 8px;font-size:15px;line-height:1.35}#o-libre{display:flex;gap:6px;margin-bottom:7px}#o-libre[hidden]{display:none}#o-libre input{flex:1;min-width:0;min-height:44px;padding:0 12px;border:1px solid var(--bleu);border-radius:0;background:var(--carte);color:inherit;font:inherit;font-size:16px}#o-chaud{margin-bottom:0}#o-chaud[hidden]{display:none}#o-chaud .choix{margin-bottom:0}
 @media(max-width:350px){.sortes button{font-size:14px;letter-spacing:-.01em}}
 @media(max-height:660px){.carte .haut,.sortes,.carte .choix,.sens{margin-bottom:5px}.sortes button{padding:1px 1px 4px}.sortes svg{height:24px}.carte .choix button,.sens button,.carte .haut .bouton{min-height:38px}.carte .distances button{min-height:42px}#o-note{margin-top:3px;font-size:14px}}
 </style>
@@ -353,6 +355,7 @@ summary::after{content:"+";font:600 26px/1 var(--titre)}details[open]>summary::a
  <div class="sortes" id="o-sorte" role="group" aria-label="Sorte de porte ou d'ouverture"></div>
  <div class="choix" id="o-large" role="group" aria-label="Largeur, en pouces"></div>
  <div class="sens" id="o-sens" role="group" aria-label="Sens et place"></div>
+ <div id="o-piece"></div>
  <div class="distances" id="o-cotes"></div><p class="note" id="o-note" role="status"></p>
 </div></div>
 <div class="clavier" id="clavier" hidden role="dialog" aria-label="Saisie d'une cote"><div>
@@ -481,7 +484,7 @@ function ouvrier(port){
 }
 </script>
 <script src="dessin.js"></script>
-<script src="pdf.js"></script><script src="implantation.js"></script><script src="fermes.js"></script><script src="visite.js"></script><script src="normes.js"></script><script src="poutres.js"></script><script src="charges.js"></script><script src="hauteurs.js"></script><script src="calque.js"></script><script src="modeles.js"></script>
+<script src="pdf.js"></script><script src="implantation.js"></script><script src="fermes.js"></script><script src="visite.js"></script><script src="normes.js"></script><script src="poutres.js"></script><script src="charges.js"></script><script src="hauteurs.js"></script><script src="calque.js"></script><script src="modeles.js"></script><script src="pieces.js"></script>
 <script src="coupe.js"></script><script src="fiches.js"></script><script src="formules.js"></script>
 <script src="projets.js"></script><script src="partage.js"></script><script src="xlsx.js"></script><script src="dxf.js"></script>
 <script src="page.js"></script>
