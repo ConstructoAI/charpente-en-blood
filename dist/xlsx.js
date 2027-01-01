@@ -1,0 +1,35 @@
+// Un petit écrivain de classeurs Excel (.xlsx) : des feuilles de texte et de nombres, avec largeurs, en-têtes et volets figés.
+(function(racine){
+'use strict';
+const enc=new TextEncoder(),X=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'');
+const TABLE=Uint32Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^n>>>1:n>>>1;return n>>>0});
+const crc=o=>{let c=-1;for(const v of o)c=TABLE[(c^v)&255]^c>>>8;return(c^-1)>>>0};
+// Une archive ZIP sans compression : les fichiers à la suite, puis leur index.
+function zip(fichiers){
+  const parts=[],index=[],d=new Date(),h=d.getHours()<<11|d.getMinutes()<<5|d.getSeconds()>>1,j=d.getFullYear()-1980<<9|d.getMonth()+1<<5|d.getDate();let n=0,debut;
+  const mots=(...v)=>{const o=[];for(const[x,t]of v)for(let i=0;i<t;i++)o.push(x>>>8*i&255);return Uint8Array.from(o)},w=o=>{parts.push(o);n+=o.length};
+  for(const[nom,texte]of fichiers){const a=enc.encode(nom),b=enc.encode(texte),t=[[20,2],[0x800,2],[0,2],[h,2],[j,2],[crc(b),4],[b.length,4],[b.length,4],[a.length,2],[0,2]];index.push([a,t,n]);w(mots([0x04034b50,4],...t));w(a);w(b)}
+  debut=n;for(const[a,t,ou]of index){w(mots([0x02014b50,4],[20,2],...t,[0,2],[0,2],[0,2],[0,4],[ou,4]));w(a)}
+  w(mots([0x06054b50,4],[0,2],[0,2],[index.length,2],[index.length,2],[n-debut,4],[debut,4],[0,2]));
+  const r=new Uint8Array(n);let k=0;for(const p of parts){r.set(p,k);k+=p.length}return r;
+}
+const colonne=i=>{let t='';for(i++;i;i=(i-1)/26|0)t=String.fromCharCode(65+(i-1)%26)+t;return t};
+// Styles : 0 cellule vide, 1 titre, 2 en-tête de colonne, 3 groupe, 4 entier, 5 décimale, 6 note, 7 alerte, 8 entier en gras, 9 décimale en gras, 10 ligne libre, 11 en-tête d'une colonne de nombres, 12 texte.
+const STYLES=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.0##"/></numFmts><fonts count="6"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="16"/><color rgb="FF00204F"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FF00204F"/><name val="Calibri"/></font><font><sz val="10"/><color rgb="FF4A5C73"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFB42318"/><name val="Calibri"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF00204F"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE6F0FA"/></patternFill></fill></fills><borders count="2"><border/><border><left/><right/><top/><bottom style="thin"><color rgb="FFB4CBE2"/></bottom></border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="13">${[[0,0,0,0],[0,1,0,0],[0,2,2,0],[0,3,3,0],[3,0,0,1],[164,0,0,1],[0,4,0,1],[0,5,0,0],[3,3,0,1],[164,3,0,1],[0,4,0,0],[0,2,2,0],[0,0,0,1]].map(([n,f,r,b],i)=>`<xf numFmtId="${n}" fontId="${f}" fillId="${r}" borderId="${b}" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"${b||r===2?` applyAlignment="1"><alignment vertical="top" wrapText="1"${i===11?' horizontal="right"':''}/></xf>`:'/>'}`).join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+// Une feuille : { nom, largeurs, lignes, fige } où chaque ligne est une liste de valeurs ou de { v, s } (valeur et style).
+function classeur(feuilles,pied=''){
+  const textes=new Map(),T=t=>{if(!textes.has(t))textes.set(t,textes.size);return textes.get(t)},R='http://schemas.openxmlformats.org/officeDocument/2006/relationships',P='http://schemas.openxmlformats.org/package/2006',M='application/vnd.openxmlformats-officedocument.spreadsheetml.',O='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const pages=feuilles.map(f=>{
+    const lignes=f.lignes.map((l,y)=>`<row r="${y+1}">${l.map((c,x)=>{if(c==null||c==='')return'';const o=typeof c==='object'?c:{v:c},ou=colonne(x)+(y+1);if(o.v==null||o.v==='')return o.s?`<c r="${ou}" s="${o.s}"/>`:'';
+      return typeof o.v==='number'&&Number.isFinite(o.v)?`<c r="${ou}" s="${o.s??(Number.isInteger(o.v)?4:5)}"><v>${o.v}</v></c>`:`<c r="${ou}" s="${o.s??12}" t="s"><v>${T(String(o.v))}</v></c>`}).join('')}</row>`).join('');
+    return`${O}<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0">${f.fige?`<pane ySplit="${f.fige}" topLeftCell="A${f.fige+1}" activePane="bottomLeft" state="frozen"/>`:''}</sheetView></sheetViews><cols>${f.largeurs.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${lignes}</sheetData><pageMargins left="0.5" right="0.5" top="0.5" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="1" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;L${X(X(pied))}&amp;R&amp;P / &amp;N</oddFooter></headerFooter></worksheet>`});
+  const noms=feuilles.map(f=>f.nom.replace(/[\\/?*[\]:]/g,' ').slice(0,31));
+  return zip([['[Content_Types].xml',`${O}<Types xmlns="${P}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${M}sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${M}styles+xml"/><Override PartName="/xl/sharedStrings.xml" ContentType="${M}sharedStrings+xml"/>${pages.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="${M}worksheet+xml"/>`).join('')}</Types>`],
+    ['_rels/.rels',`${O}<Relationships xmlns="${P}/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml',`${O}<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${R}"><sheets>${noms.map((n,i)=>`<sheet name="${X(n)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels',`${O}<Relationships xmlns="${P}/relationships">${pages.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${pages.length+1}" Type="${R}/styles" Target="styles.xml"/><Relationship Id="rId${pages.length+2}" Type="${R}/sharedStrings" Target="sharedStrings.xml"/></Relationships>`],
+    ['xl/styles.xml',STYLES],...pages.map((t,i)=>[`xl/worksheets/sheet${i+1}.xml`,t]),
+    ['xl/sharedStrings.xml',`${O}<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${[...textes.keys()].map(t=>`<si><t xml:space="preserve">${X(t)}</t></si>`).join('')}</sst>`]]);
+}
+const api={classeur};if(typeof module!=='undefined')module.exports=api;else racine.Xlsx=api;
+})(typeof window!=='undefined'?window:globalThis);

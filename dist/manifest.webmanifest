@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Charpente, par Constructo AI",
+  "short_name": "Charpente",
+  "description": "Dessin et métré de charpentes de bois : contour au doigt, cotes, quantités, fiches de chantier et vue 3D. Fonctionne sans réseau.",
+  "lang": "fr-CA",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#001a3d",
+  "theme_color": "#001a3d",
+  "categories": ["business", "productivity", "utilities"],
+  "icons": [
+    { "src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icones/icone-masque-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icones/icone.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

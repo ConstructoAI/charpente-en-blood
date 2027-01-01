@@ -17,6 +17,8 @@ node outils/servir.mjs           # ouvre http://localhost:8080
 
 Modifiez les fichiers de `page/`, relancez `construire.py`, rechargez. Aucun compilateur n'est nécessaire : le moteur compilé (`moteur/charpente.wasm`) est fourni.
 
+Le mode hors réseau (`page/sw.js`) ne s'active qu'en ligne, pour ne pas servir une vieille copie pendant que vous travaillez. Pour l'essayer chez vous, ouvrez <http://localhost:8080/?horsligne>.
+
 ## Changer le moteur
 
 Le moteur est écrit en Blood 0.0.28. Ce langage est tout jeune et change sans rétrocompatibilité : gardez exactement cette version. Il lui faut Linux ou WSL2, avec Clang 16 ou plus récent et `lld` (Ubuntu 24.04 convient ; sous Windows, WSL2 est le chemin le plus simple).
@@ -34,7 +36,7 @@ cd moteur && blood test          # les essais de géométrie
 
 ```sh
 npm install                      # Playwright ; les essais se servent du Chrome installé
-node essais/page/tout.mjs        # quinze parcours dans la page, environ 6 minutes
+node essais/page/tout.mjs        # dix-huit parcours dans la page, environ 8 minutes
 node essais/moteur/tout.mjs      # le moteur, sans navigateur, environ 1 minute
 ```
 
@@ -44,7 +46,7 @@ Les images et les PDF produits vont dans `essais/images/`.
 
 | Dossier | Contenu |
 |---|---|
-| `page/` | La page : dessin, cotes, fiches, PDF, plans enregistrés |
+| `page/` | La page : dessin, cotes, fiches, PDF, Excel, plans enregistrés, envoi par lien, mode hors réseau |
 | `moteur/` | Le moteur en Blood et son module compilé ; `MOTEUR.md` décrit ses tableaux |
 | `outils/` | Construire, compiler, servir |
 | `essais/` | Essais de la page et du moteur |

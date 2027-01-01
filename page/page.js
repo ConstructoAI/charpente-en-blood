@@ -12,8 +12,8 @@ const auj=new Date(),jourAuj=borne(longs.slice(0,auj.getMonth()).reduce((a,b)=>a
 // intérieurs, l'escalier qui en part, le sens de ses poutrelles et la hauteur de ses murs.
 const SS=3,NIVEAU=['rez-de-chaussée','2e étage','3e étage','sous-sol'],COURT=['RDC','2e','3e','Sous-sol'];
 const niveauVide=()=>({baies:null,cloisons:null,esc:null,sens:null,H:8});
-let etat={o:'plan',vue:'contour',niv:0,forme:null,pig:null,niveaux:[0,1,2,3].map(niveauVide),bat:{n:1,ss:0,et:1,beton:96,ep:8,hors:12},sol:{t:0,prof:11.875,ep:16,portee:20},perte:{bois:10,panneaux:10,enveloppe:10},corniche:{egout:16,rive:16},mur:0,liste:'plan',partie:'tout',E:16,S:6,av:80,h:14.6,j:jourAuj,cad:0,tour:.62,site:.17};
-const PLAN=['forme','pig','niveaux','bat','sol','E','S','perte','corniche'],DEFAUT=JSON.stringify(Object.fromEntries(PLAN.map(c=>[c,etat[c]])));
+let etat={o:'plan',vue:'contour',niv:0,forme:null,pig:null,niveaux:[0,1,2,3].map(niveauVide),bat:{n:1,ss:0,et:1,beton:96,ep:8,hors:12},sol:{t:0,prof:11.875,ep:16,portee:20},perte:{bois:10,panneaux:10,enveloppe:10},corniche:{egout:16,rive:16},infos:{client:'',adresse:'',no:''},mur:0,liste:'plan',partie:'tout',E:16,S:6,av:80,h:14.6,j:jourAuj,cad:0,tour:.62,site:.17};
+const PLAN=['forme','pig','niveaux','bat','sol','E','S','perte','corniche','infos'],DEFAUT=JSON.stringify(Object.fromEntries(PLAN.map(c=>[c,etat[c]])));
 const EXEMPLE={d:[0,1,2,3],l0:[384,288,384,288],v:[384,288,384,288]};
 const ici=()=>etat.niveaux[etat.niv];
 // Remplace un niveau par une copie modifiée : l'historique des plans garde l'ancien intact.
@@ -469,7 +469,7 @@ function elevation(i,k=etat.niv){const np=x.c_elevation(mem.p,pieces,256*k+i,mem
 // Liste de coupe : pièces identiques regroupées.
 const largeurDe=(q,M)=>q[0]===5&&q[4]-q[3]>5?10:q[0]===16||M.z?.e===3.5?4:6;
 function coupe(p,M){const g=new Map(),O=[7,1,2,3,5,6,4,16];for(const q of p){const c=q[0]+'|'+largeurDe(q,M)+'|'+Math.round(q[6]*16);const o=g.get(c)||{g:q[0],w:largeurDe(q,M),l:q[6],n:0};o.n++;g.set(c,o)}
- return[...g.values()].sort((a,b)=>O.indexOf(a.g)-O.indexOf(b.g)||b.l-a.l).map(o=>({nom:`${NOMS[o.g]} 2 × ${o.w}`,n:o.n,long:o.l>=96?D.pieds(o.l):D.pouces(o.l)}))}
+ return[...g.values()].sort((a,b)=>O.indexOf(a.g)-O.indexOf(b.g)||b.l-a.l).map(o=>({nom:`${NOMS[o.g]} 2 × ${o.w}`,n:o.n,l:o.l,long:o.l>=96?D.pieds(o.l):D.pouces(o.l)}))}
 let grosElev=1;$('z-elev').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=$('elev').parentNode,m=(c.scrollLeft+c.clientWidth/2)/c.scrollWidth;grosElev=borne(grosElev*(b.dataset.z==='+'?1.6:1/1.6),1,7);if(grosElev<1.05)grosElev=1;$('elev').style.width=grosElev*100+'%';fiche();c.scrollLeft=m*c.scrollWidth-c.clientWidth/2};
 $('lettres').onclick=e=>{const b=e.target.closest('button');if(b){etat.mur=+b.dataset.i;etat.vue=etat.mur>=bati.n?'cloisons':etat.vue==='cloisons'?'contour':etat.vue;fiche();dessiner();statut();memoriser()}};
 for(const[g,c]of[['cl-role','p'],['cl-prof','e']])$(g).onclick=e=>{const b=e.target.closest('button');if(!b)return;changer(etat.mur-bati.n,q=>q[c]=+b.dataset.x);calculer();memoriser()};
@@ -543,10 +543,12 @@ $('q-liste').onclick=e=>{const b=e.target.closest('button');if(b){etat.liste=b.d
 $('q-regles').onclick=()=>{regles=!regles;lister()};
 // Hauteur du linteau d'une ouverture, selon son mur et son niveau.
 const TETE=84.875,teteDe=(k,z)=>{const zp=poteauDe(k)+1.5;return z?z.porteur?Math.min(TETE,zp-9.25):Math.min(82.5,zp-3):k===SS?etat.bat.beton-4:TETE};
+// Une ligne de la commande : quantité nette `n`, quantité à commander `t`, unité `u`. Les nombres servent au classeur, les textes à l'affichage.
+const ligne=(nom,n,t,u='',o={},d=0)=>({nom,n,t,u,d,net:nf(n,d)+(u?' '+u:''),total:nf(t,d)+(u?' '+u:''),...o});
 // La commande : ce qui s'achète, net puis avec la perte, pour la partie choisie. Sert au tableau, au texte copié et au PDF.
 function commande(){
  const n=bati.n,{K,toit,tout}=partie(),hors=K.filter(k=>k!==SS),fl=K.filter(sorteDe),der=bati.ordre[bati.ordre.length-1],P=etat.perte,plus=(n,p)=>Math.ceil(n*(1+p/100)-1e-6),G=[],T=bati.toit,V=bati.enveloppe;
- const piece=(nom,n,p,o={})=>({nom,net:nf(n),total:nf(plus(n,p)),...o}),mesure=(nom,v,u,o={},d=0)=>({nom,net:nf(v,d)+' '+u,total:nf(d?v*(1+P.enveloppe/100):plus(v,P.enveloppe),d)+' '+u,...o});
+ const piece=(nom,n,p,o={})=>ligne(nom,n,plus(n,p),'',o),mesure=(nom,v,u,o={},d=0)=>ligne(nom,v,d?v*(1+P.enveloppe/100):plus(v,P.enveloppe),u,o,d),tel=(nom,v,u,o,d)=>ligne(nom,v,v,u,o,d);
  // Les pièces courtes se regroupent dans les longueurs du commerce, partie par partie.
  const bois=(quoi,plages,o)=>[4,6,8,10,12].flatMap(m=>{const t=Array(6).fill(0);for(const[de,a]of plages){x.c_achat(mem.p,pieces,m,quoi,de,a,mem.t,6);U(mem.t,6).forEach((v,i)=>t[i]+=v)}return[...t.slice(0,5).flatMap((n,k)=>n?[piece(`2 × ${m} × ${8+2*k} pi`,n,P.bois,o)]:[]),...(t[5]?[piece(`2 × ${m} de plus de 16 pi`,t[5],P.bois,{note:'longueur à confirmer',doute:1})]:[])]});
  const somme=(l,f)=>{const m=new Map();for(const o of l){const[c,v]=f(o);m.set(c,(m.get(c)||0)+v)}return m};
@@ -554,18 +556,18 @@ function commande(){
  const cl=K.flatMap(k=>bati.niv[k].Z.filter(z=>z.ok).map(z=>({k,z})));
  if(cl.length){const s=somme(cl,({k,z})=>{const m=z.e===3.5?4:6;return[k===SS?`2 × ${m}, poteaux de ${hautPouces(poteauDe(k))}`:`2 × ${m} précoupé, ${precoupe(k)} po`,metre([256*k+z.i,256*k+z.i+1])(2)[0]]});G.push({titre:'Murs intérieurs',lignes:[...[...s].sort().map(([c,v])=>piece(c,v,P.bois,/de/.test(c)?{note:'à couper sur place'}:{})),...bois(0,K.map(dedansDe))]})}
  if(fl.length){const q=metre(...fl.map(plancherDe)),par=new Map();for(const k of fl)for(const[,a,b]of bati.niv[k].poutrelles){const l=b-a,i=sorteDe(k)===2,c=`${sorteDe(k)}|${i?Math.ceil(l/24-.001)*24:Math.round(l*16)/16}`,o=par.get(c)||{k,n:0,m:0,c:+c.split('|')[1]};o.n++;o.m=Math.max(o.m,l);par.set(c,o)}
-  G.push({titre:fl.length>1?'Planchers':'Plancher',lignes:[...[...par.values()].sort((a,b)=>sorteDe(a.k)-sorteDe(b.k)||b.c-a.c).map(o=>({nom:`${nomPoutrelle(o.k)}, ${D.pieds(o.c)}`,note:sorteDe(o.k)===2?`longueur nette de ${D.pieds(o.m)} au plus`:'longueur hors tout',net:nf(o.n),total:nf(o.n)})),piece(`Solive de rive 1 1/8 × ${FR_PROF[etat.sol.prof]} po`,Math.ceil(q(19)[1]/12),P.bois,{note:'longueurs de 12 pi'}),...bois(2,fl.map(plancherDe),{note:'lisse d’assise, bois traité'}),
-   ...(q(28)[0]?[{nom:`Chevêtre 3 1/2 × ${FR_PROF[etat.sol.prof]} po`,note:conf,doute:1,net:nf(q(28)[1],1)+' pi',total:nf(q(28)[1],1)+' pi'}]:[]),...(q(21)[0]?[{nom:'Appui intérieur',note:'poutre ou mur porteur, '+conf,doute:1,net:nf(q(21)[1])+' pi',total:nf(q(21)[1])+' pi'}]:[]),...(q(29)[0]?[{nom:`Colonne d’acier, ${hautPouces(etat.bat.beton-4+1.5-9.25)}`,note:'capacité et semelle à confirmer',doute:1,net:nf(q(29)[0]),total:nf(q(29)[0])}]:[]),piece('Sous-plancher 23/32 po, 4\u00a0×\u00a08',Math.ceil(q(18)[3]/32),P.panneaux)]})}
+  G.push({titre:fl.length>1?'Planchers':'Plancher',lignes:[...[...par.values()].sort((a,b)=>sorteDe(a.k)-sorteDe(b.k)||b.c-a.c).map(o=>tel(`${nomPoutrelle(o.k)}, ${D.pieds(o.c)}`,o.n,'',{note:sorteDe(o.k)===2?`longueur nette de ${D.pieds(o.m)} au plus`:'longueur hors tout'})),piece(`Solive de rive 1 1/8 × ${FR_PROF[etat.sol.prof]} po`,Math.ceil(q(19)[1]/12),P.bois,{note:'longueurs de 12 pi'}),...bois(2,fl.map(plancherDe),{note:'lisse d’assise, bois traité'}),
+   ...(q(28)[0]?[tel(`Chevêtre 3 1/2 × ${FR_PROF[etat.sol.prof]} po`,q(28)[1],'pi',{note:conf,doute:1},1)]:[]),...(q(21)[0]?[tel('Appui intérieur',q(21)[1],'pi',{note:'poutre ou mur porteur, '+conf,doute:1})]:[]),...(q(29)[0]?[tel(`Colonne d’acier, ${hautPouces(etat.bat.beton-4+1.5-9.25)}`,q(29)[0],'',{note:'capacité et semelle à confirmer',doute:1})]:[]),piece('Sous-plancher 23/32 po, 4\u00a0×\u00a08',Math.ceil(q(18)[3]/32),P.panneaux)]})}
  const E=K.map(k=>bati.niv[k].esc).filter(Boolean);
  if(E.length){const q=metre(...E.map(e=>escalierDe(e.k))),large=somme(E,e=>[e.large,e.n]);
-  G.push({titre:E.length>1?'Escaliers':'Escalier',lignes:[...bois(3,E.map(e=>escalierDe(e.k)),{note:'limons, marches et cadre du palier'}),...E.filter(e=>e.giron>10.3).slice(0,1).map(e=>({nom:`Marches de ${D.pouces(e.giron+1)} de profondeur`,note:'plus profondes qu’un 2 × 12, à confirmer',doute:1,net:nf(q(24)[0]),total:nf(q(24)[0])})),...[...large].map(([l,v])=>piece(`Contremarche 3/4 po, ${hautPouces(Math.max(...E.filter(e=>e.large===l).map(e=>e.r)))} × ${D.pouces(l)}`,v,P.bois)),...(q(26)[3]?[piece('Plancher du palier 23/32 po, 4\u00a0×\u00a08',Math.ceil(q(26)[3]/32),0)]:[])]})}
- if(K.includes(SS))G.push({titre:'Béton du sous-sol',lignes:[mesure(`Béton des murs de ${etat.bat.ep} po`,V[14]/35.3147,'m³',{},1),mesure('Béton de la dalle de 4 po',V[12]/3/35.3147,'m³',{},1),{nom:'Semelle',note:'largeur, épaisseur et armature à confirmer',doute:1,net:nf(V[6])+' pi',total:nf(V[6])+' pi'}]});
+  G.push({titre:E.length>1?'Escaliers':'Escalier',lignes:[...bois(3,E.map(e=>escalierDe(e.k)),{note:'limons, marches et cadre du palier'}),...E.filter(e=>e.giron>10.3).slice(0,1).map(e=>tel(`Marches de ${D.pouces(e.giron+1)} de profondeur`,q(24)[0],'',{note:'plus profondes qu’un 2 × 12, à confirmer',doute:1})),...[...large].map(([l,v])=>piece(`Contremarche 3/4 po, ${hautPouces(Math.max(...E.filter(e=>e.large===l).map(e=>e.r)))} × ${D.pouces(l)}`,v,P.bois)),...(q(26)[3]?[piece('Plancher du palier 23/32 po, 4\u00a0×\u00a08',Math.ceil(q(26)[3]/32),0)]:[])]})}
+ if(K.includes(SS))G.push({titre:'Béton du sous-sol',lignes:[mesure(`Béton des murs de ${etat.bat.ep} po`,V[14]/35.3147,'m³',{},1),mesure('Béton de la dalle de 4 po',V[12]/3/35.3147,'m³',{},1),tel('Semelle',V[6],'pi',{note:'largeur, épaisseur et armature à confirmer',doute:1})]});
  if(toit){const nfe=x.c_fermes(mem.c,n*2,mem.g,n,mem.t,900),fe=[...F(mem.t,nfe*2)],par=new Map();for(let i=0;i<nfe;i++){const c=fe[i*2+1]+'|'+Math.round(fe[i*2]*16);par.set(c,(par.get(c)||0)+1)}
-  const fermes=[...par].map(([c,n])=>{const[g,l]=c.split('|').map(Number);return{g,l:l/16,n}}).sort((a,b)=>a.g-b.g||b.l-a.l).map(f=>({nom:`Ferme${f.g?' de pignon':''}, portée de ${D.pieds(f.l)}`,note:`pente ${etat.S}/12, ${etat.corniche.egout?`corniche de ${etat.corniche.egout} po`:'sans corniche'}${f.g&&etat.corniche.rive>=4?', abaissée de 1 1/2 po':''}`,net:nf(f.n),total:nf(f.n)}));
+  const fermes=[...par].map(([c,n])=>{const[g,l]=c.split('|').map(Number);return{g,l:l/16,n}}).sort((a,b)=>a.g-b.g||b.l-a.l).map(f=>tel(`Ferme${f.g?' de pignon':''}, portée de ${D.pieds(f.l)}`,f.n,'',{note:`pente ${etat.S}/12, ${etat.corniche.egout?`corniche de ${etat.corniche.egout} po`:'sans corniche'}${f.g&&etat.corniche.rive>=4?', abaissée de 1 1/2 po':''}`}));
   G.push({titre:'Toit',lignes:[...fermes,...bois(1,[TOIT],{note:conf,doute:1})]})}
  const pan=metre(...hors.map(contourDe),...(toit?[TOIT]:[])),lp=[[10,'Panneau mural 7/16 po, 4\u00a0×\u00a08'],[9,'Panneau de toit 5/8 po, 4\u00a0×\u00a08']].filter(([i])=>pan(i)[3]);if(lp.length)G.push({titre:'Panneaux',lignes:lp.map(([i,n])=>piece(n,Math.ceil(pan(i)[3]/32),P.panneaux))});
  const ou=new Map();for(const k of K)for(const b of[...bati.niv[k].baies,...bati.niv[k].portes])if(!b.hors){const t=teteDe(k,b.c!=null?bati.niv[k].Z[b.c]:null),c=(k===SS&&b.c==null&&b.bas>0?'Fenêtre de sous-sol':nomBaie(b))+'|'+D.pouces(b.l).replace(' po','')+'\u00a0×\u00a0'+D.pouces(t-b.bas).replace(/ /g,'\u00a0');ou.set(c,(ou.get(c)||0)+1)}
- if(ou.size)G.push({titre:'Portes et fenêtres',lignes:[...ou].map(([c,n])=>{const[a,b]=c.split('|');return{nom:a,note:'ouverture brute '+b,net:nf(n),total:nf(n)}})});
+ if(ou.size)G.push({titre:'Portes et fenêtres',lignes:[...ou].map(([c,n])=>{const[a,b]=c.split('|');return tel(a,n,'',{note:'ouverture brute '+b})})});
  // L'enveloppe, niveau par niveau : le dernier porte le toit, chacun des autres la rive du plancher qui le suit.
  const[, ,pig,dedans,surfToit,soffite,tourExt,tourInt]=V,S={rev:0,pare:0,isoM:0,isoP:0,vap:0,gm:0,gp:0,ssI:0};let cloisonG=0;
  for(const k of K){const N=bati.niv[k],hm=k===SS?etat.bat.beton-2.5:poteauDe(k)+4.5,vides=N.baies.filter(b=>!b.hors).reduce((s,b)=>s+b.l*(teteDe(k)-b.bas),0)/144,tremie=(bati.niv[dessus(k)]?.venu?.trous||[]).reduce((s,t)=>s+(t.x1-t.x0)*(t.y1-t.y0),0)/144;
@@ -588,7 +590,7 @@ function mesures(){
 }
 function commandeFormules(){
  const b=Formules.bordereau(formules,mesures());
- return{groupes:b.groupes.map(g=>({titre:g.titre,lignes:g.lignes.map(l=>({nom:l.nom,note:regles?l.regle:'',net:l.u,total:nf(l.q)}))})),questions:b.questions,colonnes:['Unité','Quantité'],perte:`Formules de métré du ${formules.date}, pertes comprises.${plusieurs()?' Tout le bâtiment.':''}`};
+ return{groupes:b.groupes.map(g=>({titre:g.titre,lignes:g.lignes.map(l=>({nom:l.nom,note:regles?l.regle:'',t:l.q,u:l.u,net:l.u,total:nf(l.q)}))})),questions:b.questions,colonnes:['Unité','Quantité'],perte:`Formules de métré du ${formules.date}, pertes comprises.${plusieurs()?' Tout le bâtiment.':''}`};
 }
 const dit=t=>{const s=$('c-etat');s.textContent=t;clearTimeout(dit.z);if(t)dit.z=setTimeout(()=>s.textContent='',7000)};
 const texteCommande=()=>{const est=estimees(),L=liste_a_commander(),p=partie();return[`Commande : ${nomPlan()}${p.nom&&!parFormules()?`, ${p.nom}`:''}`,`${resume()}. ${L.perte}`,...(est.length?[`Provisoire : ${liste(est)} ${est.length>1?'sont estimés':'est estimé'} d’après le dessin.`]:[]),...(L.questions.length?['',`Questions ouvertes : ${L.questions.map(q=>q.texte).join(' ; ')}.`]:[]),...L.groupes.flatMap(g=>['',g.titre.toUpperCase(),...g.lignes.map(l=>`- ${l.nom}${l.note?` (${l.note})`:''} : ${l.total}${parFormules()?' '+l.net:''}`)])].join('\n').replace(/\u202f/g,' ')};
@@ -598,7 +600,7 @@ const dit_corniche=()=>{const{egout:e,rive:r}=etat.corniche,g=bati.pignons.some(
 // Données des fiches de chantier, telles que calculées pour l'écran, pour la partie choisie.
 function donnees(){
  const r=resolu,est=estimees(),A=liste_a_commander(),{K,toit}=partie(),der=bati.ordre[bati.ordre.length-1],mots={sai:'saisie',ded:'déduite',est:'estimée'},textes=r.L.map((v,i)=>(r.etat[i]==='est'?'≈ ':'')+D.plan(v)),hauts=[...new Set(bati.ordre.filter(k=>k!==SS).map(k=>etat.niveaux[k].H))];
- return{nom:nomPlan(),date:new Intl.DateTimeFormat('fr-CA',{day:'numeric',month:'long',year:'numeric'}).format(new Date()),resume:resume(),
+ return{entreprise:entreprise(),infos:etat.infos,nom:nomPlan(),date:new Intl.DateTimeFormat('fr-CA',{day:'numeric',month:'long',year:'numeric'}).format(new Date()),resume:resume(),
   cotes:r.L.map((v,i)=>({nom:D.lettre(i),cote:D.pieds(v),etat:mots[r.etat[i]]})),
   sousCommande:plusieurs()?`${nf(bati.aire)} pi² par niveau`:resume(),
   reglages:[...(plusieurs()?[resume()+'.']:[]),`Murs du contour de ${hauts.join(' et ')} pi en 2 × 6, poteaux aux ${etat.E} po, sablière double.`,...(etat.bat.ss?[`Sous-sol : murs de béton de ${D.pieds(etat.bat.beton)} sur ${etat.bat.ep} po, dalle de 4 po, ${etat.bat.hors} po hors du sol.`]:[]),`Toit de pente ${etat.S}/12, fermes aux 24 po.`,dit_corniche()],
@@ -614,14 +616,41 @@ function dessinEsc(E){const P=(v,s,t)=>[v.o[0]+v.u[0]*s+v.e[0]*t,v.o[1]+v.u[1]*s
 let telecharger=null;
 // Dans Claude, la visionneuse enregistre les fichiers. Ouverte seule dans un navigateur, la page s'en charge elle-même.
 const seule=(()=>{try{return window.top===window}catch{return false}})();
-function enregistrer(nom,octets){const u=URL.createObjectURL(new Blob([octets],{type:'application/pdf'})),a=document.createElement('a');a.href=u;a.download=nom;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4)}
-const boutonsPdf=()=>{const ok=!!telecharger||seule;$('c-pdf').hidden=$('f-pdf').hidden=!ok;$('c-sans').hidden=ok};boutonsPdf();
-async function pdf(quoi){
- if(!telecharger&&!seule)return;const d=donnees(),b=Fiches[quoi](d),nom=(quoi==='commande'?'Commande':'Fiches de chantier')+' - '+[d.nom,quoi==='commande'?d.partie:partie().nom].filter(Boolean).join(' - ').replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/ +/g,' ').trim()+'.pdf';
- if(!telecharger){enregistrer(nom,b);dit('Le fichier PDF est dans vos téléchargements.');return}
- try{await telecharger.save({filename:nom,data:b.buffer});dit('Le fichier PDF est prêt.')}catch(e){dit({declined:'Enregistrement annulé.',rate_limited:'Une demande est déjà ouverte : réessayez dans un instant.',host_unavailable:'Cette application ne peut pas enregistrer de fichier : ouvrez la page dans un navigateur.'}[e?.code]||'Le PDF n’a pas pu être enregistré ici.')}
+const TYPE={pdf:'application/pdf',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',json:'application/json'},typeDe=nom=>TYPE[nom.split('.').pop()];
+function enregistrer(nom,octets){const u=URL.createObjectURL(new Blob([octets],{type:typeDe(nom)})),a=document.createElement('a');a.href=u;a.download=nom;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),6e4)}
+const boutonsPdf=()=>{const ok=!!telecharger||seule;$('c-pdf').hidden=$('f-pdf').hidden=$('c-excel').hidden=!ok;$('c-sans').hidden=ok};boutonsPdf();
+const propre=t=>t.replace(/[^\p{L}\p{N} ._-]+/gu,' ').replace(/ +/g,' ').trim(),doigts_=matchMedia('(pointer:coarse)').matches;
+// Un fichier prêt s'enregistre ; sur un téléphone ou une tablette, il peut aussi partir aussitôt par courriel ou par message.
+let dernier=null;
+const envoyable=()=>{try{if(!dernier||!seule||!doigts_)return null;const f=new File([dernier.octets],dernier.nom,{type:typeDe(dernier.nom)});return navigator.canShare?.({files:[f]})?f:null}catch{return null}};
+async function livrer(nom,octets,quoi){
+ if(!telecharger&&!seule)return;dernier={nom,octets};$('f-envoyer').hidden=!envoyable();
+ if(!telecharger){enregistrer(nom,octets);dit(`${quoi} est dans vos téléchargements.`);return}
+ try{await telecharger.save({filename:nom,data:octets.buffer});dit(`${quoi} est prêt.`)}catch(e){dit({declined:'Enregistrement annulé.',rate_limited:'Une demande est déjà ouverte : réessayez dans un instant.',host_unavailable:'Cette application ne peut pas enregistrer de fichier : ouvrez la page dans un navigateur.'}[e?.code]||'Le fichier n’a pas pu être enregistré ici.')}
 }
+$('f-envoyer').onclick=()=>{const f=envoyable();if(f)navigator.share({files:[f],title:f.name.replace(/\.\w+$/,'')}).catch(e=>{if(e?.name!=='AbortError')dit('L’envoi a été refusé par l’appareil : le fichier reste dans vos téléchargements.')})};
+const nomFichier=(quoi,d,ext)=>propre((quoi==='commande'?'Commande':'Fiches de chantier')+' - '+[d.nom,quoi==='commande'?d.partie:partie().nom].filter(Boolean).join(' - '))+'.'+ext;
+const pdf=quoi=>{const d=donnees();livrer(nomFichier(quoi,d,'pdf'),Fiches[quoi](d),'Le fichier PDF')};
 $('c-pdf').onclick=()=>pdf('commande');$('f-pdf').onclick=()=>pdf('chantier');
+// Le classeur : la commande, la liste de coupe de chaque mur et les ouvertures, en nombres prêts à reprendre dans un autre tableur.
+function classeur(){
+ const d=donnees(),f=parFormules(),T=(v,s)=>({v,s}),tetes=l=>l.map(v=>T(v,/^(Net|À commander|Quantité|Longueur, po|Largeur|Hauteur|Appui)/.test(v)?11:2)),E=d.entreprise,rond=(v,n=2)=>Math.round(v*10**n)/10**n;
+ const haut=titre=>[[T(titre,1)],...[[E.nom,E.contact,E.rbq&&'RBQ '+E.rbq],[d.infos.client&&'Client : '+d.infos.client,d.infos.adresse,d.infos.no&&'Projet '+d.infos.no]].map(l=>l.filter(Boolean).join(', ')).filter(Boolean).map(t=>[T(t,10)]),[T(`${d.nom}, ${d.date}. ${d.resume}.`,10)],...(d.alerte?[[T(d.alerte,7)]]:[])];
+ const A=[...haut('Commande'+(d.partie?', '+d.partie:'')),[T(d.perte,10)],[]],C=[...haut('Liste de coupe'),[]],O=[...haut('Ouvertures brutes'),[]];
+ const fiA=A.push(tetes(f?['Groupe','Article','Règle','Quantité','Unité']:['Groupe','Article','Précision','Net','À commander','Unité']));
+ for(const g of d.commande)for(const l of g.lignes)A.push(f?[g.titre,l.nom,T(l.note,6),T(l.t,Number.isInteger(l.t)?8:9),l.u]:[g.titre,l.nom,T(l.note,l.doute?7:6),rond(l.n,l.d),T(rond(l.t,l.d),l.d?9:8),l.u||(/^Panneau|^Sous-plancher|^Plancher du palier/.test(l.nom)?'feuilles':'un.')]);
+ const fiC=C.push(tetes(['Niveau','Mur','Longueur du mur','Pièce','Quantité','Longueur','Longueur, po'])),fiO=O.push(tetes(['Niveau','Mur','Ouverture','Largeur, po','Hauteur, po','Appui, po','Du coin gauche']));
+ for(const N of d.niveaux)for(const m of N.murs){const nom=m.titre.replace(/ du (rez|sous|\d).*$/,'');if(!m.beton)for(const c of m.coupe)C.push([N.titre||NIVEAU[0],nom,m.cote,c.nom,T(c.n,8),c.long,Math.round(c.l*16)/16]);
+  for(const o of m.ouvertures)O.push([N.titre||NIVEAU[0],nom,nomBaie(o),o.l,m.tete-o.bas,o.bas,D.pieds(o.a)])}
+ return Xlsx.classeur([{nom:'Commande',largeurs:f?[26,46,46,12,10]:[24,44,40,12,14,10],fige:fiA,lignes:A},...(C.length>fiC?[{nom:'Liste de coupe',largeurs:[18,18,18,30,11,16,14],fige:fiC,lignes:C}]:[]),...(O.length>fiO?[{nom:'Ouvertures',largeurs:[18,18,24,13,13,12,18],fige:fiO,lignes:O}]:[])],'Gracieuseté de Constructo AI, constructoai.ca')}
+$('c-excel').onclick=()=>{const d=donnees();livrer(nomFichier('commande',d,'xlsx'),classeur(),'Le classeur Excel')};
+
+// ── En-tête des documents : l'entreprise reste sur l'appareil, le client et l'adresse suivent le plan ──
+const entreprise=()=>{let e=null;try{e=JSON.parse(localStorage.getItem('charpente-entreprise'))}catch{}return Object.fromEntries(['nom','contact','rbq'].map(c=>[c,String(e?.[c]??'').slice(0,60)]))};
+function entete_(){const e=entreprise(),i=etat.infos;for(const c of['nom','contact','rbq'])$('i-'+c).value=e[c];for(const c of['client','adresse','no'])$('i-'+c).value=i[c];$('i-resume').textContent=[e.nom,i.client].filter(Boolean).join(', ')||'à remplir, au besoin'}
+for(const c of['nom','contact','rbq'])$('i-'+c).oninput=e=>{try{localStorage.setItem('charpente-entreprise',JSON.stringify({...entreprise(),[c]:e.target.value.trim()}))}catch{}resumeEntete()};
+for(const c of['client','adresse','no'])$('i-'+c).oninput=e=>{etat.infos={...etat.infos,[c]:e.target.value.trim()};resumeEntete();memoriser()};
+const resumeEntete=()=>{$('i-resume').textContent=[entreprise().nom,etat.infos.client].filter(Boolean).join(', ')||'à remplir, au besoin'};
 for(const g of document.querySelectorAll('[data-perte]'))g.onclick=e=>{const b=e.target.closest('button');if(!b)return;etat.perte={...etat.perte,[g.dataset.perte]:+b.dataset.x};montrer();if(etat.forme)quantites();memoriser()};
 
 // ── Réglages de construction ──
@@ -666,7 +695,7 @@ $('x-cage').onclick=()=>{
 
 // ── Onglets ──
 function onglet(o){if(etat.o===o&&!$(o==='plan'?'p-plan':'scene').hidden)return;etat.o=o;const m=o==='maison';$('p-plan').hidden=m;scene.hidden=!m;$('c-plan').hidden=m;$('c-maison').hidden=!m;
- for(const b of $('onglets').children)b.setAttribute('aria-pressed',b.dataset.o===o);if(m){fermerClavier();sale=true}else{arreter();for(const p of equipe)p.postMessage({t:'stop'});dessiner()}statut();memoriser()}
+ for(const b of $('onglets').children)b.setAttribute('aria-pressed',b.dataset.o===o);if(m){fermerClavier();sale=true}else{arreter();for(const p of equipe)p.postMessage({t:'stop'});dessiner()}statut();boutonsRetour();memoriser()}
 $('onglets').onclick=e=>{const b=e.target.closest('button');if(b)onglet(b.dataset.o)};
 let vues3d=0;$('voir').onclick=()=>{onglet('maison');scrollTo({top:0,behavior:'smooth'});if(!matchMedia('(prefers-reduced-motion:reduce)').matches)jouer()};
 
@@ -719,22 +748,34 @@ $('moments').onclick=e=>{const b=e.target.closest('button');if(!b)return;arreter
 
 // ── Mémoire : reprise après une mise à jour de la page, et au retour sur cet appareil ──
 const instantane=()=>({...etat,o:etat.o}),plan_=()=>Object.fromEntries(PLAN.map(c=>[c,etat[c]]));
-const memoriser=()=>{window.claude?.hot?.snapshot(instantane);try{localStorage.setItem('charpente-2',JSON.stringify(instantane()))}catch{}Projets.sauver(plan_(),bati&&etat.forme?bati.aire:0)};
+// ── Annuler et rétablir ── Chaque geste garde l'état d'avant ; les retouches qui se suivent de près ne comptent que pour une.
+let passe=[],futur=[],tenu=null,touche_=0;
+const boutonsRetour=()=>{const g=$('z-retour');g.hidden=etat.o!=='plan'||!passe.length&&!futur.length;g.firstElementChild.disabled=!passe.length;g.lastElementChild.disabled=!futur.length};
+const noter=()=>{const p=JSON.stringify(plan_());if(p===tenu)return;const t=performance.now();if(tenu!=null&&(t-touche_>600||!passe.length)){passe.push(tenu);if(passe.length>80)passe.shift()}if(tenu!=null)futur=[];tenu=p;touche_=t;boutonsRetour()};
+const oublier=()=>{passe=[];futur=[];tenu=JSON.stringify(plan_());boutonsRetour()};
+function revenir(de,vers){if(!de.length)return;cible=null;fermerClavier();vers.push(tenu);tenu=de.pop();touche_=0;const p=JSON.parse(tenu);for(const c of PLAN)etat[c]=p[c];traits=[];ouvert=null;if(!ordre().includes(etat.niv))etat.niv=0;if(etat.partie!=='tout'&&etat.partie!=='toit'&&!ordre().includes(+etat.partie))etat.partie='tout';calculer();entete_();memoriser();boutonsRetour()}
+$('z-retour').onclick=e=>{const b=e.target.closest('button');if(b)+b.dataset.r<0?revenir(passe,futur):revenir(futur,passe)};
+addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||/^(INPUT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='range'||!$('projets').hidden)return;const t=e.key.toLowerCase(),r=t==='y'||t==='z'&&e.shiftKey;if(t!=='z'&&t!=='y')return;e.preventDefault();r?revenir(futur,passe):revenir(passe,futur)});
+const memoriser=()=>{noter();window.claude?.hot?.snapshot(instantane);try{localStorage.setItem('charpente-2',JSON.stringify(instantane()))}catch{}Projets.sauver(plan_(),bati&&etat.forme?bati.aire:0)};
 const rappel=()=>{try{return JSON.parse(localStorage.getItem('charpente-2'))}catch{return null}};
 
 // ── Vos plans ──
 // Un plan d'avant les étages gardait ses ouvertures, ses murs intérieurs, le sens des poutrelles et la hauteur des murs à la racine.
 const moderne=p=>!p||p.niveaux?p:{...p,niveaux:[{baies:p.baies??null,cloisons:p.cloisons??null,esc:null,sens:p.sol?.sens??null,H:p.H===9?9:8},...[1,2,3].map(niveauVide)]};
-function charger(p){loupes.plan={k:1,x:0,y:0};loupes.vue={k:1,x:0,y:0};$('z-vue').lastElementChild.hidden=true;const d=JSON.parse(DEFAUT),q=moderne(p);for(const c of PLAN)etat[c]=q?.[c]??d[c];assainir();etat.niv=etat.mur=0;etat.partie='tout';etat.vue='contour';traits=[];ouvert=null;ancien=null;$('outils').dataset.k='';montrer();calculer();eclairer()}
+function charger(p){loupes.plan={k:1,x:0,y:0};loupes.vue={k:1,x:0,y:0};$('z-vue').lastElementChild.hidden=true;const d=JSON.parse(DEFAUT),q=moderne(p);for(const c of PLAN)etat[c]=q?.[c]??d[c];assainir();etat.niv=etat.mur=0;etat.partie='tout';etat.vue='contour';traits=[];ouvert=null;ancien=null;$('outils').dataset.k='';montrer();calculer();eclairer();entete_();oublier()}
 // Une reprise venue d'une version antérieure peut porter d'autres valeurs.
 function assainir(){
  const dans=(v,l,d)=>l.includes(v)?v:d;etat.E=dans(etat.E,[12,16,24],16);etat.S=borne(Math.round(etat.S)||6,3,12);
- if(etat.forme&&!(etat.forme.v?.length>=3&&etat.forme.l0?.length===etat.forme.v.length&&(etat.forme.a||etat.forme.d)?.length===etat.forme.v.length)){etat.forme=etat.pig=null;etat.niveaux=null}
+ const nb=Number.isFinite,F_=etat.forme,nc=F_?.v?.length;
+ if(F_&&!(nc>=3&&nc<=80&&F_.l0?.length===nc&&(F_.a||F_.d)?.length===nc&&F_.l0.every(v=>nb(v)&&v>0)&&F_.v.every(v=>v==null||nb(v)&&v>=0)&&(F_.a||F_.d).every(nb)&&(!F_.d||F_.d.length===nc&&F_.d.every(nb)))){etat.forme=etat.pig=null;etat.niveaux=null}
+ else if(F_)etat.pig=Array.isArray(etat.pig)&&etat.pig.length===nc?etat.pig.map(v=>v?1:0):null;
+ const baie_=b=>Number.isInteger(b?.m)&&b.m>=0&&[b.a,b.l,b.bas].every(nb),cloison_=c=>Array.isArray(c?.f)&&c.f.length===4&&c.f.every(nb)&&Array.isArray(c.c)&&nb(c.g)&&[c.d,c.s,c.l].every(v=>v==null||nb(v))&&(c.portes==null||Array.isArray(c.portes)&&c.portes.every(p=>nb(p?.a)&&nb(p.l)));
  const sens=v=>v===0||v===1?v:null,e_=e=>{if(!Array.isArray(e?.p)||!e.p.every(Number.isFinite))return null;const a=q=>q&&(q.s===1||q.s===-1)&&Number.isFinite(q.d)?{s:q.s,d:q.d}:null;return{...ESCALIER,p:e.p.slice(0,2),x:a(e.x),y:a(e.y),sens:dans(e.sens,[0,1,2,3],0),forme:dans(e.forme,[0,1,2],0),gauche:e.gauche?1:0,large:borne(+e.large||36,30,60),giron:borne(+e.giron||10.25,10,14),n:borne(Math.round(e.n)||0,0,40),avant:borne(Math.round(e.avant)||0,0,40)}};
- etat.niveaux=[0,1,2,3].map(k=>{const q=etat.niveaux?.[k]||{},a=!!etat.forme;return{baies:a&&Array.isArray(q.baies)?q.baies:null,cloisons:a&&Array.isArray(q.cloisons)&&q.cloisons.length?q.cloisons.filter(c=>Array.isArray(c?.f)&&Array.isArray(c.c)):null,esc:a?e_(q.esc):null,...(q.sansEsc?{sansEsc:1}:{}),sens:sens(q.sens),H:q.H===9?9:8}});
+ etat.niveaux=[0,1,2,3].map(k=>{const q=etat.niveaux?.[k]||{},a=!!etat.forme;return{baies:a&&Array.isArray(q.baies)?q.baies.filter(baie_):null,cloisons:a&&Array.isArray(q.cloisons)&&q.cloisons.length?q.cloisons.filter(cloison_):null,esc:a?e_(q.esc):null,...(q.sansEsc?{sansEsc:1}:{}),sens:sens(q.sens),H:q.H===9?9:8}});
  const b=etat.bat||{};etat.bat={n:dans(b.n,[1,2,3],1),ss:b.ss?1:0,et:dans(b.et,[1,2],1),beton:dans(b.beton,[90,96,108],96),ep:dans(b.ep,[8,10],8),hors:borne(Math.round(b.hors)||12,6,48)};
  const q=etat.sol||{};etat.sol={t:dans(q.t,[0,1,2],0),prof:dans(q.prof,[9.5,11.875,14,16],11.875),ep:dans(q.ep,[12,16,19.2,24],16),portee:borne(Math.round(q.portee)||20,10,30)};
  const c=etat.corniche||{};etat.corniche={egout:borne(Math.round(c.egout??16),0,36),rive:borne(Math.round(c.rive??16),0,24)};
+ etat.infos=Object.fromEntries([['client',60],['adresse',90],['no',30]].map(([c,n])=>[c,String(etat.infos?.[c]??'').slice(0,n)]));
  const p=etat.perte||{};etat.perte=Object.fromEntries(['bois','panneaux','enveloppe'].map(c=>[c,dans(p[c],[0,5,10,15],10)]));if(!ordre().includes(etat.niv))etat.niv=0}
 const titre=()=>{$('p-nom').textContent=Projets.courant?.nom||'Charpente'};
 let ouvertMenu=null,phase='';
@@ -743,21 +784,51 @@ function plans(){
  const L=Projets.liste(),c=Projets.courant?.id,ul=$('pr-liste');ul.replaceChildren(...L.map(p=>{const li=document.createElement('li');li.dataset.id=p.id;if(p.id===c)li.setAttribute('aria-current','true');
   li.innerHTML=`<button class="ouvrir">${p.plan?.forme?vignette(p.plan.forme):''}<span><b></b><small></small></span></button><button class="plus" aria-label="Options" aria-expanded="${ouvertMenu===p.id}"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4" cy="10" r="2"/><circle cx="10" cy="10" r="2"/><circle cx="16" cy="10" r="2"/></svg></button>`;
   li.querySelector('b').textContent=p.nom;li.querySelector('small').textContent=`${nf(p.aire||0)} pi²${p.plan?.bat?.n>1?`, ${p.plan.bat.n} étages`:''}${p.plan?.bat?.ss?', sous-sol':''}, modifié le ${new Intl.DateTimeFormat('fr-CA',{day:'numeric',month:'long'}).format(new Date(p.maj))}`;
-  if(ouvertMenu===p.id){const m=document.createElement('div');m.className='menu';m.innerHTML=phase==='nom'?'<input type="text" maxlength="60" aria-label="Nom du plan" autocomplete="off"><button data-a="ok">Enregistrer</button>':phase==='efface'?'<span>Supprimer ce plan ?</span><button data-a="oui">Supprimer</button><button data-a="non">Garder</button>':'<button data-a="nom">Renommer</button><button data-a="copie">Dupliquer</button><button data-a="efface">Supprimer</button>';li.append(m);const i=m.querySelector('input');if(i){i.value=p.nom;i.onkeydown=e=>{if(e.key==='Enter')m.querySelector('button').click()};queueMicrotask(()=>{i.focus();i.select()})}}
+  if(ouvertMenu===p.id){const m=document.createElement('div');m.className='menu';m.innerHTML=phase==='nom'?'<input type="text" maxlength="60" aria-label="Nom du plan" autocomplete="off"><button data-a="ok">Enregistrer</button>':phase==='efface'?'<span>Supprimer ce plan ?</span><button data-a="oui">Supprimer</button><button data-a="non">Garder</button>':`<button data-a="nom">Renommer</button><button data-a="copie">Dupliquer</button>${seule?'<button data-a="envoi">Envoyer</button>':''}<button data-a="efface">Supprimer</button>`;li.append(m);const i=m.querySelector('input');if(i){i.value=p.nom;i.onkeydown=e=>{if(e.key==='Enter')m.querySelector('button').click()};queueMicrotask(()=>{i.focus();i.select()})}}
   return li}));
  $('pr-note').textContent=(L.length?'':'Aucun plan enregistré : dessinez un contour, il s’enregistre de lui-même. ')+({compte:'Vos plans sont conservés dans votre compte, en privé, et sur cet appareil.',plein:'L’espace de votre compte est plein : les nouveaux plans restent sur cet appareil.'}[Projets.lieu]||'Vos plans sont conservés sur cet appareil.');
 }
-const fermerPlans=()=>{$('projets').hidden=true;ouvertMenu=null;phase='';$('projet').focus()};
+// Envoyer un plan : la feuille d'envoi du téléphone, sinon le lien est copié, sinon il s'affiche pour être copié à la main.
+const etatPlans=(t,lien)=>{const e=$('pr-etat');e.textContent=t;if(lien){const i=document.createElement('input');i.readOnly=true;i.value=lien;i.setAttribute('aria-label','Lien du plan');e.append(i);i.focus();i.select()}};
+async function envoyer(id){const p=Projets.liste().find(p=>p.id===id);if(!p?.plan?.forme){etatPlans('Ce plan est encore vide : dessinez d’abord un contour.');return}
+ const d=JSON.parse(DEFAUT),u=await Partage.lien({nom:p.nom,plan:Object.fromEntries(Object.entries(p.plan).filter(([c,v])=>JSON.stringify(v)!==JSON.stringify(d[c])))});
+ if(doigts_&&navigator.share)try{await navigator.share({title:p.nom,text:`Plan de charpente « ${p.nom} »`,url:u});return}catch(e){if(e?.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(u);etatPlans('Le lien est copié : collez-le dans un courriel ou un message. Le plan voyage dans le lien lui-même.')}catch{etatPlans('Copiez ce lien pour envoyer le plan :',u)}}
+async function recevoirPlan(){const r=seule&&Partage.recu();if(!r)return;history.replaceState(null,'',location.pathname+location.search);
+ try{const d=await Partage.deballer(r),q={...JSON.parse(DEFAUT),...Object.fromEntries(PLAN.filter(c=>d?.plan?.[c]!=null).map(c=>[c,d.plan[c]]))};charger(q);if(!etat.forme||!bati)throw new Error('vide');
+  Projets.recevoir(d.nom,plan_(),bati.aire);oublier();onglet('plan');titre();scrollTo({top:0});annoncer(`Plan reçu : « ${nomPlan()} ». Il est gardé dans vos plans, sur cet appareil.`)}
+ catch{const c=Projets.courant;charger(c?.plan||null);annoncer('Ce lien est incomplet ou abîmé : demandez qu’on vous le renvoie.')}}
+addEventListener('hashchange',()=>{if(x)recevoirPlan()});
+$('pr-sauver').onclick=()=>{const l=Projets.exporter();if(!l.length){etatPlans('Il n’y a pas encore de plan à sauvegarder.');return}const d=new Date(),n=`Plans de charpente - ${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`,o=Partage.fichier(l),fait=`${l.length>1?`Vos ${l.length} plans sont`:'Votre plan est'} dans le fichier « ${n} ». Gardez-le en lieu sûr.`;
+ if(telecharger)telecharger.save({filename:n,data:o.buffer}).then(()=>etatPlans(fait),()=>etatPlans('Le fichier n’a pas pu être enregistré ici.'));else{enregistrer(n,o);etatPlans(fait)}};
+$('pr-fichier').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const r=Projets.importer(await Partage.lire(f)),s=n=>n>1?'s':'';plans();etatPlans(r.ajout||r.maj?[r.ajout&&`${r.ajout} plan${s(r.ajout)} ajouté${s(r.ajout)}`,r.maj&&`${r.maj} remplacé${s(r.maj)} par une version plus récente`].filter(Boolean).join(', ')+'.':'Tous les plans de ce fichier étaient déjà ici.');if(r.maj&&Projets.courant)charger(Projets.courant.plan)}catch{etatPlans('Ce fichier n’est pas une sauvegarde de plans.')}};
+const fermerPlans=()=>{$('projets').hidden=true;ouvertMenu=null;phase='';etatPlans('');$('projet').focus()};
 $('projet').onclick=()=>{fermerClavier();plans();$('projets').hidden=false;$('pr-fermer').focus()};$('pr-fermer').onclick=fermerPlans;$('projets').onclick=e=>{if(e.target===$('projets'))fermerPlans()};
 $('pr-nouveau').onclick=()=>{Projets.nouveau();charger(null);onglet('plan');titre();fermerPlans();scrollTo({top:0})};
 $('pr-liste').onclick=e=>{const b=e.target.closest('button'),li=e.target.closest('li');if(!b||!li)return;const id=li.dataset.id,a=b.dataset.a;
  if(b.classList.contains('ouvrir')){charger(Projets.choisir(id));onglet('plan');titre();fermerPlans();scrollTo({top:0});return}
  if(b.classList.contains('plus')){ouvertMenu=ouvertMenu===id?null:id;phase=''}
- else if(a==='nom'||a==='efface')phase=a;else if(a==='ok'){Projets.renommer(id,li.querySelector('input').value);ouvertMenu=null;phase=''}
+ else if(a==='envoi'){ouvertMenu=null;etatPlans('');envoyer(id)}else if(a==='nom'||a==='efface')phase=a;else if(a==='ok'){Projets.renommer(id,li.querySelector('input').value);ouvertMenu=null;phase=''}
  else if(a==='copie'){Projets.dupliquer(id);ouvertMenu=null}else if(a==='non'){phase=''}
  else if(a==='oui'){const c=Projets.courant?.id===id;Projets.supprimer(id);ouvertMenu=null;phase='';if(c)charger(null)}
  titre();plans()};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('projets').hidden)fermerPlans()});
+
+// ── Sans réseau ── La page se garde sur l'appareil ; une version plus récente se propose, sans jamais recharger toute seule.
+function annoncer(t,bouton,f){const a=$('avis'),[s,b]=a.children;s.textContent=t;b.hidden=!bouton;b.textContent=bouton||'';b.onclick=()=>{a.hidden=true;f?.()};a.hidden=false;clearTimeout(annoncer.z);if(!bouton)annoncer.z=setTimeout(()=>a.hidden=true,9000)}
+$('avis').lastElementChild.onclick=()=>{$('avis').hidden=true};
+const installee=()=>matchMedia('(display-mode:standalone)').matches||navigator.standalone===true;
+function horsReseau(){
+ const n=$('pr-installe'),ios=/iP(hone|ad|od)/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+ const pret=()=>{n.hidden=false;n.textContent='La page est gardée sur cet appareil : elle s’ouvre et calcule même sans réseau.'+(ios&&!installee()?' Pour l’avoir parmi vos applications : touchez Partager, puis « Sur l’écran d’accueil ».':'')};
+ let demande_=null,choisi=false;addEventListener('beforeinstallprompt',e=>{e.preventDefault();demande_=e;$('pr-installer').hidden=false});addEventListener('appinstalled',()=>{$('pr-installer').hidden=true});
+ $('pr-installer').onclick=async()=>{if(!demande_)return;demande_.prompt();await demande_.userChoice;demande_=null;$('pr-installer').hidden=true};
+ if(!seule||!('serviceWorker'in navigator)||!(location.protocol==='https:'||/[?&]horsligne\b/.test(location.search)))return;
+ const S_=navigator.serviceWorker;S_.addEventListener('controllerchange',()=>{if(choisi)location.reload()});
+ S_.register('sw.js').then(r=>{
+  const proposer=()=>annoncer('Une nouvelle version de la page est prête.','Mettre à jour',()=>{choisi=true;(r.waiting||r.active).postMessage('remplacer')}),suivre=w=>w?.addEventListener('statechange',()=>{if(w.state==='installed'&&S_.controller)proposer();else if(w.state==='activated')pret()});
+  if(r.active)pret();if(r.waiting&&S_.controller)proposer();suivre(r.installing);r.addEventListener('updatefound',()=>suivre(r.installing));
+  let vu=Date.now();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-vu>36e5){vu=Date.now();r.update().catch(()=>{})}})}).catch(()=>{})}
 
 // ── Démarrage ──
 function panne(m){if(scene.dataset.panne)return;scene.dataset.panne=1;for(const p of equipe)p.terminate?.();equipe=[];
@@ -787,7 +858,7 @@ assainir()}
   const al=n=>x.blood_alloc(n,16)>>>0,t=al(64);x.c_tailles(t,5);const T=[...U(t,5)];
   mem={tp:T[0],ta:T[4],c:al(2048),g:al(1024),t:al(8192),b:al(65536),k:al(16384),s:al(1024),o:al(128),q:al(440000),i:al(512),e:al(168000),a:al(T[4]*300),p:al(T[0]*CP)};
   if(neuf){x.c_soleil(etat.j,12,mem.t,5);etat.h=Math.round((F(mem.t,5)[3]-1.55)*20)/20}
-  montrer();calculer();eclairer();const o=etat.o;etat.o='';onglet(o||'plan');titre();
+  montrer();calculer();eclairer();entete_();oublier();const o=etat.o;etat.o='';onglet(o||'plan');titre();await recevoirPlan();horsReseau();
   window.claude?.use?.('downloads').then(d=>{telecharger=d;boutonsPdf()},()=>{});
   requestAnimationFrame(battre);await demarrer(module);sale=true;
  }catch(e){panne(e)}

@@ -9,10 +9,10 @@ On dessine le contour d'une maison au doigt ou à la souris, on entre les cotes 
 - murs, planchers de poutrelles, escaliers et toit, d'un à trois étages, avec ou sans sous-sol, à angle droit ou en biais ;
 - fiche et liste de coupe de chaque mur ;
 - quantités et liste à commander, pour toute la maison ou niveau par niveau ;
-- fiches de chantier en PDF ;
+- fiches de chantier en PDF, au nom de votre entreprise, et commande en Excel ;
 - vue 3D, avec le soleil à l'heure et à la date voulues.
 
-Tout se calcule dans votre appareil, et vos plans y restent.
+Tout se calcule dans votre appareil, et vos plans y restent. Après une première visite, la page s'ouvre même sans réseau ; elle s'installe aussi comme une application. Un plan s'envoie à un collègue par un simple lien.
 
 > **English** — A free wood-framing sketch and takeoff tool that runs in the browser: draw an outline, type the dimensions in feet, inches and sixteenths, get the framing, cut lists, quantities, PDF sheets and a 3D view. The interface is in Québec French.
 

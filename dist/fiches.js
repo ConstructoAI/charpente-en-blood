@@ -12,7 +12,12 @@ function marque(p,x,y,t){const k=t/134,q=(a,b,c,d)=>p.trait(x+a*k,y+b*k,x+c*k,y+
 const carre=(p,x,y,r,s)=>p.rect(x-r,y-r,2*r,2*r,s);
 
 function entete(d,p,titre,sous){
-  p.page();marque(p,M,24,20);p.texte(M+26,33,'CONSTRUCTO AI',{t:9,g:true,c:MARINE}).texte(M+26,43,d.nom,{t:9.5,c:GRIS}).texte(L-M,43,d.date,{t:9.5,c:GRIS,a:'d'}).texte(M,76,titre,{t:24,g:true,c:MARINE});
+  const E=d.entreprise||{},I=d.infos||{},projet=[I.client,I.adresse].filter(Boolean).join(', ');p.page();
+  if(E.nom){p.texte(M,33,tenir(E.nom,W*.5,11,true),{t:11,g:true,c:MARINE}).texte(M,44.5,tenir([E.contact,E.rbq&&'RBQ '+E.rbq].filter(Boolean).join('   '),W*.5,8.5),{t:8.5,c:GRIS})}
+  else{marque(p,M,24,20);p.texte(M+26,33,'CONSTRUCTO AI',{t:9,g:true,c:MARINE})}
+  const ici=E.nom||projet||I.no;if(ici)p.texte(L-M,33,tenir([d.nom,I.no&&'projet '+I.no].filter(Boolean).join(', '),W*.47,10,true),{t:10,g:true,a:'d',c:MARINE}).texte(L-M,44.5,[tenir(projet,W*.47-Pdf.largeur('   '+d.date,8.5),8.5),d.date].filter(Boolean).join('   '),{t:8.5,c:GRIS,a:'d'});
+  else p.texte(M+26,43,d.nom,{t:9.5,c:GRIS}).texte(L-M,43,d.date,{t:9.5,c:GRIS,a:'d'});
+  p.texte(M,76,titre,{t:24,g:true,c:MARINE});
   if(sous){let t=12;while(t>8&&Pdf.largeur(titre,24,true)+Pdf.largeur(sous,t)+14>W)t-=.5;p.texte(L-M,76,sous,{t,a:'d'})}p.trait(M,86,L-M,86,{e:1.4,c:MARINE}).rect(M,86,54,2.6,{f:ORANGE,c:null});return 104}
 
 // Un escalier vu de dessus : sa trémie barrée d'une croix, ou ses volées, ses marches et sa flèche.
@@ -110,7 +115,7 @@ function escalier(d,p,f){
   for(const q of f.defauts){y+=3;p.texte(M,y+4,q,{t:10.5,g:true,c:ROUGE});y+=14}}
 
 // Coupe un texte au mot, pour qu'il tienne dans `w` points.
-const tenir=(t,w,s)=>{if(Pdf.largeur(t,s)<=w)return t;const m=t.split(' ');while(m.length&&Pdf.largeur(m.join(' ')+' …',s)>w)m.pop();return m.length?m.join(' ')+' …':''};
+function tenir(t,w,s,g=false){if(Pdf.largeur(t,s,g)<=w)return t;const m=t.split(' ');while(m.length&&Pdf.largeur(m.join(' ')+' …',s,g)>w)m.pop();return m.length?m.join(' ')+' …':''}
 
 function commande(d,p){
   const nom='Commande'+(d.partie?', '+d.partie:'');let y=entete(d,p,nom,d.sousCommande);const suite=()=>{y=entete(d,p,nom+' (suite)',d.sousCommande)};

@@ -4,7 +4,7 @@ import http from "node:http"; import fs from "node:fs"; import path from "node:p
 const ICI=path.dirname(fileURLToPath(import.meta.url)),R=path.join(ICI,"..","..","dist"),IMAGES=path.join(ICI,"..","images");
 if(!fs.existsSync(path.join(R,"index.html"))){console.error("dist/ est vide : lancez d'abord  python3 outils/construire.py");process.exit(1)}
 fs.mkdirSync(IMAGES,{recursive:true});process.chdir(IMAGES);
-const T={".html":"text/html",".js":"text/javascript",".json":"application/json",".wasm":"application/wasm",".jpg":"image/jpeg",".txt":"text/plain; charset=utf-8"};
+const T={".html":"text/html",".js":"text/javascript",".json":"application/json",".wasm":"application/wasm",".jpg":"image/jpeg",".png":"image/png",".svg":"image/svg+xml",".woff2":"font/woff2",".webmanifest":"application/manifest+json",".txt":"text/plain; charset=utf-8"};
 // Un faux compte : magasin de documents en mémoire du navigateur, téléchargements interceptés.
 export const FAUX=()=>{const K='faux-db',lire=()=>JSON.parse(localStorage.getItem(K)||'{}'),ecr=d=>localStorage.setItem(K,JSON.stringify(d));let ec=[];const avertir=()=>{const d=lire();for(const f of ec)f({metadata:{fromCache:false},docs:Object.entries(d).map(([id,v])=>({id,exists:true,data:()=>v}))})};
  window.__fichiers=[];window.__db={lire,ecr,avertir};

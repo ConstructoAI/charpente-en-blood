@@ -6,3 +6,8 @@ Gracieuseté de Constructo AI.
 
 Ce logiciel est distribué sous la licence Apache, version 2.0.
 Le texte de la licence se trouve dans le fichier LICENSE.
+
+Les polices du dossier page/polices/ viennent d'autres auteurs et gardent leur
+propre licence, la SIL Open Font License 1.1, jointe à côté de chacune :
+Barlow Condensed (The Barlow Project Authors), Inter (The Inter Project Authors)
+et JetBrains Mono (The JetBrains Mono Project Authors).
