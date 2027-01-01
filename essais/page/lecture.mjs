@@ -4,7 +4,7 @@ await import("../../page/dessin.js"); const D=globalThis.Dessin;
 // La page garde son bâtiment pour elle : on lui fait dire ce qu'elle a calculé, en ajoutant une ligne à page.js au passage.
 export const faireParler=c=>c.route("**/page.js",async r=>{const q=await r.fetch(),t=await q.text(),i=t.lastIndexOf("})();");await r.fulfill({response:q,body:t.slice(0,i)+";globalThis.__essai=()=>[bati,epDe];\n"+t.slice(i)})});
 export const releve=p=>p.evaluate(()=>{const[b,ep]=__essai(),pts=N=>Array.from({length:N.n},(_,i)=>[N.contour[i*2],N.contour[i*2+1]]),esc=e=>e&&{corps:e.corps,trous:e.trous,volees:e.volees,large:e.large,giron:e.giron,defauts:e.defauts||[]};
- return b.ordre.map(k=>{const N=b.niv[k];return{k,pts:pts(N),ep:ep(k),nus:N.c.noms.map(l=>+!!N.existants[l]),aire:N.aire,esc:esc(N.esc),venu:esc(N.venu),
+ return b.ordre.map(k=>{const N=b.niv[k];return{k,pts:pts(N),ep:ep(k),nus:N.c.noms.map(l=>+!!N.existants[l]),aire:N.aire,esc:esc(N.esc),venu:esc(N.venu),escs:N.departs.map(esc),venus:N.venus.map(esc),
   murs:N.Z.map(z=>({ok:z.ok,k:z.k,i:z.i,x0:z.x0,y0:z.y0,e:z.e,L:z.L,u:z.u,m:z.m,poutre:!!z.poutre,coins:z.coins,conflit:z.conflit||0,iso:z.src?.iso||0,colonnes:(z.colonnes||[]).map(c=>c.s)})),
   portes:N.portes.map(({c,i,t,a,l,n,o,hors})=>({c,i,t,a,l,n,o,hors})),baies:N.baies.map(({i,m,a,l,bas,tete,t,hors})=>({i,m,a,l,bas,tete,t,hors}))}})});
 const dansP=(P,x,y)=>{let r=false;for(let i=0,n=P.length;i<n;i++){const a=P[i],b=P[(i+1)%n];if((a[1]>y)!==(b[1]>y)&&x<a[0]+(y-a[1])/(b[1]-a[1])*(b[0]-a[0]))r=!r}return r};
@@ -25,9 +25,11 @@ export function lire(N,noms=[]){
  const piece=(x,y)=>A[en(x,y)-1];
  for(const[nom,x,y]of noms){const r=piece(x*12,y*12);if(!r)fautes.push(`« ${nom} » tombe dans un mur`);else if(r.nom)fautes.push(`« ${r.nom} » et « ${nom} » sont la même pièce`);else r.nom=nom}
  for(const z of N.murs){if(!z.ok)fautes.push(`le mur ${z.k+1} ne tient pas`);if(z.conflit)fautes.push(`le mur ${z.k+1} finit dans une ouverture`)}
+ // Un niveau a parfois plusieurs escaliers.
+ const montent=N.escs||[N.esc].filter(Boolean),arrivent=N.venus||[N.venu].filter(Boolean);
  // On ne marche ni dans les marches, ni dans la trémie, ni à travers une colonne.
  const bloc=new Uint8Array(W*H),plein=(a,b,c,d)=>dans([[a,b],[c,b],[c,d],[a,d]],i=>bloc[i]=1);
- for(const r of[...(N.esc?.corps||[]),...(N.venu?.trous||[])])plein(r.x0,r.y0,r.x1,r.y1);for(const z of N.murs)if(z.ok&&z.poutre)for(const s of z.colonnes){const x=z.x0+z.u[0]*s,y=z.y0+z.u[1]*s;plein(x-2.75,y-2.75,x+2.75,y+2.75)}
+ for(const r of[...montent.flatMap(e=>e.corps),...arrivent.flatMap(e=>e.trous)])plein(r.x0,r.y0,r.x1,r.y1);for(const z of N.murs)if(z.ok&&z.poutre)for(const s of z.colonnes){const x=z.x0+z.u[0]*s,y=z.y0+z.u[1]*s;plein(x-2.75,y-2.75,x+2.75,y+2.75)}
  // L'axe d'un mur : son départ, son sens, sa normale ; `s` le long du mur et `t` en travers donnent un point du plan.
  const axe=i=>{const z=N.murs.find(z=>i>=n&&z.i===i);if(z)return{o:[z.x0,z.y0],u:z.u,m:z.m,e:z.e,z};const a=P[i],b=P[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=[(b[0]-a[0])/l,(b[1]-a[1])/l];return{o:a,u,m:[-u[1],u[0]],e:ep(i)}},au=(w,s,t)=>[w.o[0]+w.u[0]*s+w.m[0]*t,w.o[1]+w.u[1]*s+w.m[1]*t],vantaux=[];
  const battre=(q,sorte,o)=>{const S=D.vantaux(sorte,q.l,q.w.z?q.w.e:0,o).map(s=>s.p.map(([s,t])=>au(q.w,q.a+s,q.w.z?t:t+q.w.e))),L=sorte==="battante"?[[S[0][0],...S[1]]]:sorte==="double"?[[S[0][0],...S[1]],[S[2][0],...S[3]]]:S,v={q,s:new Set(),mur:0,bloc:0};for(const Q of L)dans(Q,i=>{v.s.add(i);if(g[i]<1)v.mur++;else if(bloc[i])v.bloc++});return v};
@@ -41,10 +43,10 @@ export function lire(N,noms=[]){
   if(porte&&b.l<=60)vantaux.push({choix:[1,3].map(o=>battre(q,"battante",o))})}
  const gene=(a,b)=>{let n=0;for(const i of a.s)if(b.s.has(i))n++;return n},V=vantaux.filter(v=>!v.choix);for(const v of vantaux)if(v.choix)V.push(v.choix.map(c=>[c.mur+c.bloc+V.reduce((s,f)=>s+gene(c,f),0),c]).sort((a,b)=>a[0]-b[0])[0][1]);
  V.forEach((v,i)=>{if(v.mur>4)fautes.push(`${v.q.ou} frappe un mur (${v.mur} po²)`);if(v.bloc>4)fautes.push(`${v.q.ou} frappe l'escalier ou une colonne (${v.bloc} po²)`);for(const f of V.slice(i+1)){const c=gene(v,f);if(c>4)fautes.push(`${v.q.ou} et ${f.q.ou} se frappent (${c} po²)`)}});
- if(N.esc?.defauts.length)fautes.push("l'escalier : "+N.esc.defauts.join(" "));
+ montent.forEach((e,i)=>{if(e.defauts.length)fautes.push(`l'escalier${montent.length>1?" "+(i+1):""} : `+e.defauts.join(" "))});
  // Où l'escalier part, et où il arrive.
  const bout=(e,bas)=>{const v=bas?e.volees[0]:e.volees.at(-1),s=bas?0:(v.n-1)*e.giron+.75,f=[0,1].map(i=>v.o[i]+v.u[i]*(s+(bas?-.5:1.5))+v.e[i]*e.large/2),n=v.u.map(c=>bas?-c:c);return{r:piece(f[0]+n[0]*4,f[1]+n[1]*4),face:f,vers:n}};
- for(const[e,bas]of[[N.esc,1],[N.venu,0]])if(e){const b={...bout(e,bas),part:bas};if(!b.r)fautes.push("l'escalier "+(bas?"part":"arrive")+" dans un mur");else{b.r.acces.push(b);b.r[bas?"part":"arrive"]=1}}
+ for(const[e,bas]of[...montent.map(e=>[e,1]),...arrivent.map(e=>[e,0])]){const b={...bout(e,bas),part:bas};if(!b.r)fautes.push("l'escalier "+(bas?"part":"arrive")+" dans un mur");else{b.r.acces.push(b);b.r[bas?"part":"arrive"]=1}}
  // Une pièce qui longe le mur existant s'ouvre de ce côté : le passage reste à percer.
  N.nus.forEach((v,i)=>{if(!v)return;const a=P[i],b=P[(i+1)%n],w=axe(i);for(let s=6;s<Math.hypot(b[0]-a[0],b[1]-a[1])-6;s+=6){const r=piece(...au(w,s,3));if(r)r.existant=1}});
  // De chaque endroit, la distance au plus proche obstacle : une personne qui fait ce rayon y passe.

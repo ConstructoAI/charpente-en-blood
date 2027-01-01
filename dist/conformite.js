@@ -111,8 +111,10 @@ const REGLES=[
    else pt(PORTES,'porte-bain',E.some(o=>o.large==null)?'voir':'ok','Portes des salles de bain',large(g,760)&&!E.length?`une de ${nf(g)} po`:`${nf(E.length?Math.max(...E.map(o=>o.n)):g)} po, la plus large${E.some(o=>o.large==null)?' qui donne peut-être sur un corridor':', sans corridor de 34 po devant'}`,'24 po (610 mm) au moins ; sur un corridor de 34 po (860 mm) ou plus, une de 30 po (760 mm)','9.5.5.1. et 9.5.5.3.')}
   for(const n of d.niveaux)for(const p of n.pieces)if(p.corridor&&p.etroit){const l=p.etroit-1;pt(PORTES,'corridor-'+n.k+'-'+p.nom,l>=mm(860)?'ok':l>=mm(710)?'voir':'faux',`${p.nom}${n.du}`,`${D.pouces(arr(l))} une fois le gypse posé`,`${mini(860)} au moins${l>=mm(860)?'':' ; 28 po (710 mm) si son bout ne donne que sur des chambres et des salles de bain, avec une seconde sortie tout près'}`,'9.5.4.1.')}},
  // ── Escaliers et garde-corps ──
- function escaliers(d,pt){const E=d.niveaux.filter(n=>n.esc).map(n=>({...n.esc,k:n.k,nom:`Escalier du ${n.nom} au ${n.esc.vers}`})),f='FT-9.8.2. -01';
-  for(const e of E){const p=(id,etat,quoi,plan,exige,art,...r)=>pt(ESCALIERS,id+'-'+e.k,etat,`${e.nom}, ${quoi}`,plan,exige,art,f,...r);
+ function escaliers(d,pt){const E=d.niveaux.flatMap(n=>n.escs.map(e=>({...e,k:n.k}))),f='FT-9.8.2. -01',pareils=new Map();
+  // Ceux d'un même niveau qui sont pareils ne font qu'un point.
+  for(const n of d.niveaux)n.escs.forEach((e,i)=>{const c=n.k+JSON.stringify(e),o=pareils.get(c)||{...e,k:n.k,i,nos:[],ou:` du ${n.nom} au ${e.vers}`,seul:n.escs.length<2};o.nos.push(String(i+1));pareils.set(c,o)});
+  for(const e of pareils.values()){e.nom=(e.seul?'Escalier':e.nos.length>1?`Escaliers ${liste(e.nos)}`:`Escalier ${e.nos[0]}`)+e.ou;const p=(id,etat,quoi,plan,exige,art,...r)=>pt(ESCALIERS,id+'-'+e.k+(e.i?'-'+e.i:''),etat,`${e.nom}, ${quoi}`,plan,exige,art,f,...r);
    // Entre la largeur permise et celle qui laisse la place du gypse des deux côtés, la page a déjà son constat.
    if(e.large>=35.5)p('largeur','ok','largeur',D.pouces(e.large),`${mini(860)} au moins une fois le gypse posé`,'9.8.2.1.');
    p('marches',e.r<=mm(200)+.001&&e.r>=mm(125)&&e.giron>=mm(255)-.001&&e.giron<=mm(355)?'ok':'faux','marches',`${nf(e.n)} contremarches de ${D.pouces(arr(e.r))}, giron de ${D.pouces(e.giron)}`,`contremarches de ${mini(125)} à ${maxi(200)}, giron de ${mini(255)} à ${maxi(355)}`,'9.8.4.1. et 9.8.4.2.');
@@ -121,7 +123,7 @@ const REGLES=[
    if(e.palier)p('palier',Math.min(...e.palier)>=e.large-.01?'ok':'faux','palier',`${D.pieds(arr(e.palier[0]))} × ${D.pieds(arr(e.palier[1]))}`,`aussi large et aussi long que l’escalier, ${D.pouces(e.large)}`,'9.8.6.3.')}
   const n=E.filter(e=>e.n>2).length;if(!n)return;
   pt(ESCALIERS,'main-courante','voir',n>1?`Main courante des ${n} escaliers`:'Main courante de l’escalier',n>1?'plus de deux contremarches chacun':`${nf(E[0].n)} contremarches`,`une au moins, continue, de ${mini(865)} à ${maxi(1070)} au-dessus du nez des marches, et à ${mini(50)} du mur`,'9.8.7.1., 9.8.7.4. et 9.8.7.5.','FT-9.8.7. -01');
-  pt(ESCALIERS,'garde-corps','voir','Garde-corps',`${E.length>1?'une trémie':'la trémie'} ${liste(E.map(e=>'au '+e.vers))}`,`autour de chaque trémie et du côté ouvert des marches, ${mini(900)} de haut au moins, sans jour de plus de ${maxi(100)}`,'9.8.8.1., 9.8.8.3. et 9.8.8.5.')},
+  pt(ESCALIERS,'garde-corps','voir','Garde-corps',`${E.length>1?'une trémie':'la trémie'} ${liste([...new Set(E.map(e=>e.vers))].map(v=>{const n=E.filter(e=>e.vers===v).length;return`au ${v}${n>1?` (${n})`:''}`}))}`,`autour de chaque trémie et du côté ouvert des marches, ${mini(900)} de haut au moins, sans jour de plus de ${maxi(100)}`,'9.8.8.1., 9.8.8.3. et 9.8.8.5.')},
  // Une porte haute au-dessus du sol : la galerie dessinée devant règle la question. Pour un étage sans balcon, la page a déjà son constat.
  function portesHautes(d,pt){if(!d.logement)return;for(const n of d.niveaux){const P=n.pieces.filter(p=>!p.garage).flatMap(p=>p.baies.filter(exterieure)),s=P.filter(b=>!b.galerie).length;if(P.length&&n.cote>mm(600)+.01&&!(s&&n.k))
    pt(ESCALIERS,'portes-hautes-'+n.k,s?'voir':'ok',`Palier des portes extérieures${n.du}`,`plancher à ${D.pieds(arr(n.cote))} du sol, ${s?`${s} porte${s_(s)} sans galerie dessinée`:`${n.k?'un balcon':'une galerie'} devant ${P.length>1?'chacune':'la porte'}`}`,`au-dessus de ${maxi(600)}, un palier bordé d’un garde-corps, ou une ouverture limitée à ${maxi(100)}`,'9.8.8.1. 1) et 3)')}},
@@ -206,7 +208,7 @@ const REGLES=[
 // ── Au chantier ──
 // Ce qui se vérifie sur place, étape par étape, avec les quantités de ce plan. Une ligne : ce qu'il faut voir, son article, et la fiche GCR qui en traite.
 function chantier(d){const E=[],etape=(titre,L)=>{L=L.filter(Boolean);if(L.length)E.push({titre,lignes:L})},li=(dit,article,fiche='')=>({dit,article,fiche}),b=d.beton,c=d.comptes,x=isolants(d),hors=d.niveaux.filter(n=>!n.ss),Maj=s=>s[0].toUpperCase()+s.slice(1),P=d.niveaux.filter(n=>n.plancher),
-  C=d.niveaux.reduce((s,n)=>s+n.pieces.filter(p=>p.chambre&&p.baies.some(o=>o.sorte==='fenetre')).length,0),vie=d.niveaux.filter(n=>n.ss||n.pieces.some(p=>!p.garage)),ch=d.niveaux.reduce((s,n)=>s+n.pieces.filter(p=>p.chambre).length,0),esc=d.niveaux.filter(n=>n.esc),bas=d.lisses.filter(l=>l.l>12&&l.h<mm(150)-.01);
+  C=d.niveaux.reduce((s,n)=>s+n.pieces.filter(p=>p.chambre&&p.baies.some(o=>o.sorte==='fenetre')).length,0),vie=d.niveaux.filter(n=>n.ss||n.pieces.some(p=>!p.garage)),ch=d.niveaux.reduce((s,n)=>s+n.pieces.filter(p=>p.chambre).length,0),esc=d.niveaux.flatMap(n=>n.escs||(n.esc?[n.esc]:[])),bas=d.lisses.filter(l=>l.l>12&&l.h<mm(150)-.01);
  etape('Fondation',d.fondations?[
   li('Fond de l’excavation : sol non remanié, sans eau, à l’abri du gel, qui porte 75 kPa au moins.','9.12.1., 9.12.2.1. et 9.15.1.1.','FT-9.15.3. -01'),
   b&&li(`Semelles des murs, ${nf(b.tour)} pi : ${!d.filante?'selon le calcul':b.choisie&&!b.choisie.petite?semelleDe(b.choisie):`${d.filante.l} × ${d.filante.ep} po au moins`}, sans saillie plus grande que leur épaisseur.`,'9.15.3.4. et 9.15.3.8.','FT-9.15.3. -01'),
@@ -263,13 +265,13 @@ function correction(d,c){const A=[...d.niveaux.flatMap(n=>[...(n.poteaux?[n.pote
  if(/9\.23\.10\.1/.test(c.a)&&c.g===2){const v=Math.min(...A);return d.E>v&&!/ne suffisent pas/.test(c.t)?{cle:'E',v,dit:`poteaux aux ${v} po`}:null}
  if(/9\.15\.4\.2/.test(c.a)&&c.g===2&&b&&b.ep<10&&b.retenue<=b.max10+.01)return{cle:'ep',v:10,dit:'murs de 10 po'};
  // Deux escaliers ont souvent la même largeur : le constat dit alors lequel.
- if(/9\.8\.2\.1/.test(c.a)){const E=d.niveaux.filter(n=>n.esc&&n.esc.large<35.5&&c.t.startsWith(`Escalier de ${D.pouces(n.esc.large)}`)),n=E.find(n=>c.t.includes(`, du ${n.nom} au ${n.esc.vers} :`))||E[0];return n?{cle:'large',k:n.k,v:36,dit:'escalier de 36 po'}:null}
+ if(/9\.8\.2\.1/.test(c.a)){const E=d.niveaux.flatMap(n=>n.escs.map((e,i)=>({...e,k:n.k,i,nom:n.nom,no:n.escs.length>1?' '+(i+1):''}))).filter(e=>e.large<35.5&&c.t.startsWith(`Escalier${e.no} de ${D.pouces(e.large)}`)),e=E.find(e=>c.t.includes(`, du ${e.nom} au ${e.vers} :`))||E[0];return e?{cle:'large',k:e.k,i:e.i,v:36,dit:`escalier${e.no} de 36 po`}:null}
  if(/9\.26\.3\.1/.test(c.a)){const p=d.toit?.pentes.find(p=>p<4&&c.t.includes(`${nf(p,p%1?1:0)}/12`));return p==null?null:{cle:'pente',de:p,v:4,dit:'pente de 4/12'}}
  return null}
 
 const GRAVITE={faux:0,voir:1,ok:2},rangDe=p=>GRAVITE[p.etat]*100+(p.etat==='faux'&&!p.quoi?0:1+THEMES.indexOf(p.theme));
 // Tous les points d'une maison : ce qui contredit le Code d'abord, puis ce qui reste à confirmer et ce qui est respecté, par sujet.
-function relever(D_){const d={...D_,niveaux:D_.niveaux.map(n=>({...n,pieces:n.pieces.map(p=>({...usage(p.nom),...p}))}))},r=(d.constats||[]).map((c,i)=>({id:'constat-'+i,...sujetDe(c),etat:c.g===2?'faux':'voir',quoi:'',plan:'',exige:'',dit:c.t,article:c.a,corrige:correction(d,c)}));
+function relever(D_){const d={...D_,niveaux:D_.niveaux.map(n=>({...n,escs:n.escs||(n.esc?[n.esc]:[]),pieces:n.pieces.map(p=>({...usage(p.nom),...p}))}))},r=(d.constats||[]).map((c,i)=>({id:'constat-'+i,...sujetDe(c),etat:c.g===2?'faux':'voir',quoi:'',plan:'',exige:'',dit:c.t,article:c.a,corrige:correction(d,c)}));
  const pt=(theme,id,etat,quoi,plan,exige,article,fiche='',corrige=null)=>r.push({id,theme,etat,quoi,plan,exige,dit:`${quoi} : ${plan} ; ${exige}.`,article,fiche,corrige});
  for(const f of REGLES)f(d,pt);return r.map((p,i)=>({p,i})).sort((a,b)=>rangDe(a.p)-rangDe(b.p)||a.i-b.i).map(o=>o.p)}
 // « 31 points respectés, 1 à corriger, 6 à confirmer ».
