@@ -1,0 +1,399 @@
+/// Le plafond en pente du dernier étage : l'entrait des fermes suit une ligne brisée au lieu d'être de niveau. En ciseaux, il monte de chaque
+/// mur jusqu'au milieu ; en cathédrale, il reste plat un bout devant chaque mur, puis monte ; à plateau, il redevient plat en haut. Le reste de
+/// la ferme ne change pas : mêmes appuis, même talon, mêmes arbalétriers.
+/// C'est une proposition : sections, membrures et attaches restent à confirmer par le fabricant et son ingénieur.
+namespace charpente
+
+/// Premier nombre des enregistrements qui le règlent, à la suite des options.
+const NUMERO_PLAFOND: f32 = 393216.0
+/// Ce qui doit rester libre entre l'entrait et les arbalétriers, là où la ferme est la plus haute.
+const HAUT_LIBRE: f32 = 8.0
+/// Un poteau de ferme plus court n'est pas posé.
+const POTEAU_DE_FERME: f32 = 6.0
+
+/// Le plafond demandé. `forme` : 0 plat, 1 ciseaux, 2 cathédrale, 3 plateau.
+@derive(Copy)
+pub struct Plafond {
+    pub forme: u32 = 0
+    pub pente: f32 = 0.0
+    /// L'étendue, le long du faîte, depuis la face extérieure du mur de l'ouest, ou du sud ; deux zéros : toute l'aile.
+    pub de: f32 = 0.0
+    pub a: f32 = 0.0
+    /// Ce qui reste plat devant chaque mur, depuis sa face intérieure, et la montée d'un plateau.
+    pub cote: f32 = 0.0
+    pub montee: f32 = 0.0
+}
+
+/// Deux enregistrements : le numéro, la forme, la pente, et l'étendue ; puis, pour une cathédrale ou un plateau, le même numéro, un zéro, ce qui
+/// reste plat devant chaque mur et la montée. Un nombre absurde fait ignorer l'enregistrement.
+pub fn lire_plafond(o: [f32]) -> Plafond {
+    let p = Plafond {}
+    let i = SUITE_OPTIONS
+    while i + 5 <= o.len() {
+        if o[i] == NUMERO_PLAFOND {
+            if (o[i + 1] == 1.0 || o[i + 1] == 2.0 || o[i + 1] == 3.0) && o[i + 2] > 0.01 && o[i + 2] <= 2.0 && o[i + 3] >= 0.0 && o[i + 3] < 1.0e5 && o[i + 4] >= 0.0 && o[i + 4] < 1.0e5 {
+                p.forme = o[i + 1].to_u32()
+                p.pente = o[i + 2]
+                p.de = o[i + 3]
+                p.a = o[i + 4]
+            }
+            if o[i + 1] == 0.0 && o[i + 2] >= 0.0 && o[i + 2] < 1.0e5 && o[i + 3] >= 0.0 && o[i + 3] < 1.0e4 {
+                p.cote = o[i + 2]
+                p.montee = o[i + 3]
+            }
+        }
+        i += 5
+    }
+    p
+}
+
+/// Le plafond que le toit permet. Une distance « en travers » se mesure de la face extérieure d'un mur d'égout ; une distance « le long », depuis
+/// le départ de l'égout qui compte les fermes.
+@derive(Copy)
+pub struct Voute {
+    /// Ce qui est bâti : rien, ou la forme demandée.
+    pub forme: u32 = 0
+    /// Ce qui l'empêche, s'il y a lieu : voir `c_plafond`.
+    pub raison: u32 = 0
+    pub p: f32 = 0.0
+    /// Le départ de cet égout, sa direction et sa longueur ; la portée des fermes, hors tout ; l'épaisseur des murs.
+    pub x: f32 = 0.0
+    pub y: f32 = 0.0
+    pub ux: f32 = 1.0
+    pub uy: f32 = 0.0
+    pub long: f32 = 0.0
+    pub w: f32 = 0.0
+    pub ep: f32 = 0.0
+    /// En travers : où la pente commence, et où elle finit.
+    pub f0: f32 = 0.0
+    pub f1: f32 = 0.0
+    /// Le long : les places dont la ferme suit le plafond en pente, puis l'étendue de celui-ci, de la face d'une ferme plate à l'autre.
+    pub de: f32 = 0.0
+    pub a: f32 = 0.0
+    pub u0: f32 = 0.0
+    pub u1: f32 = 0.0
+    /// Combien de fermes le suivent.
+    pub nombre: u32 = 0
+}
+
+@inline pub fn Voute.mesurer(v: Voute, x: f32, y: f32) -> (f32, f32) { ((x - v.x) * v.ux + (y - v.y) * v.uy, (y - v.y) * v.ux - (x - v.x) * v.uy) }
+@inline pub fn Voute.point(v: Voute, u: f32, b: f32) -> (f32, f32) { (v.x + v.ux * u - v.uy * b, v.y + v.uy * u + v.ux * b) }
+/// Vrai si la ferme placée à `u` suit le plafond en pente.
+@inline pub fn Voute.porte(v: Voute, u: f32) -> bool { v.forme > 0 && u > v.de - 0.02 && u < v.a + 0.02 }
+/// Ce dont le plafond dépasse un plafond plat, à `b` en travers.
+@inline pub fn Voute.monte(v: Voute, b: f32) -> f32 { v.p * (std.f32.min(std.f32.max(std.f32.min(b, v.w - b), v.f0), v.f1) - v.f0) }
+/// Sa montée au milieu.
+@inline pub fn Voute.montee(v: Voute) -> f32 { v.p * (v.f1 - v.f0) }
+@inline pub fn Voute.biais(v: Voute) -> f32 { std.f32.sqrt(1.0 + v.p * v.p) }
+/// L'aire d'aplomb entre le plafond en pente et un plafond plat : celle de la cloison qui les sépare, ou du pignon au-dessus de son mur.
+pub fn Voute.aire_du_bout(v: Voute) -> f32 { v.montee() * ((v.w - 2.0 * v.f0) + (v.w - 2.0 * v.f1)) * 0.5 }
+
+/// Le plan du plafond à l'aplomb d'un point, compté d'un plafond plat ; de niveau hors de l'étendue.
+pub fn Voute.plan(v: Voute, x: f32, y: f32) -> Pente {
+    let plat = Pente { z0: 0.0, px: 0.0, py: 0.0 }
+    if v.forme == 0 { return plat }
+    let (u, b) = v.mesurer(x, y)
+    if u < v.u0 || u > v.u1 { return plat }
+    let d = std.f32.min(b, v.w - b)
+    if d <= v.f0 { return plat }
+    if d >= v.f1 && v.forme == 3 { return Pente { z0: v.montee(), ..plat } }
+    let (z, k) = if b < v.w * 0.5 { (-v.p * v.f0, v.p) } else { (v.p * (v.w - v.f0), -v.p) }
+    Pente { z0: z + k * (v.x * v.uy - v.y * v.ux), px: -k * v.uy, py: k * v.ux }
+}
+
+/// Une ligne droite coupée là où le plafond change de pente : de `a` à `b`, le long d'elle, quand elle va de `p` à `q`.
+pub fn Voute.couper(v: Voute, p: (f32, f32), q: (f32, f32), a: f32, b: f32) -> Vec<(f32, f32)> {
+    let out: Vec<(f32, f32)> = []
+    if v.forme == 0 || b - a < 0.25 {
+        out.push((a, b))
+        return out
+    }
+    let ((u0, b0), (u1, b1)) = (v.mesurer(p.0, p.1), v.mesurer(q.0, q.1))
+    let l: Vec<f32> = [a]
+    for (g, d, k) in [(u0, u1, v.u0), (u0, u1, v.u1), (b0, b1, v.f0), (b0, b1, v.f1), (b0, b1, v.w - v.f1), (b0, b1, v.w - v.f0)] {
+        if std.f32.abs(d - g) < 0.01 { continue }
+        let s = a + (b - a) * (k - g) / (d - g)
+        if s > a + 0.3 && s < b - 0.3 { l.push(s) }
+    }
+    l.push(b)
+    l.sort_by { a, b => if a < b { Ordering.Less } else if a > b { Ordering.Greater } else { Ordering.Equal } }
+    for i in 1..l.len() { if l[i] - l[i - 1] > 0.05 || l.len() == 2 { out.push((l[i - 1], l[i])) } }
+    out
+}
+
+// ── Ce que le toit permet ───────────────────────────────────────────────────────────────────
+
+/// Le plafond demandé sous ce toit. `propre` : vrai si le contour du toit n'est pas celui des murs qui le portent.
+pub fn Couvert.vouter(o: Couvert, d: Plafond, propre: bool) -> Voute {
+    let v = Voute { p: d.pente, ep: o.t.ep }
+    if d.forme == 0 { return v }
+    if o.seul { return Voute { raison: 1, ..v } }
+    let (croupe, noue) = (false, false)
+    for a in aretes(o.c, o.h) { match a.sorte { .Aretier => { croupe = true }, .Noue => { noue = true }, _ => {} } }
+    if croupe || noue { return Voute { raison: if !noue { 2 } else if !croupe { 3 } else { 4 }, ..v } }
+    if o.t.mixte || o.d.len() > 0 || o.c.len() != 4 { return Voute { raison: 5, ..v } }
+    if propre { return Voute { raison: 6, ..v } }
+
+    // L'égout qui compte les fermes, et leurs places.
+    let places: Vec<f32> = []
+    let n = o.c.len()
+    for f in trouver_fermes(o.c, o.h, o.t.ep) {
+        if f.pignon { continue }
+        n = f.i
+        v.w = f.portee
+        places.push(f.u)
+    }
+    if n == o.c.len() { return Voute { raison: 5, ..v } }
+    let q = o.c[n]
+    v.x = q.x
+    v.y = q.y
+    v.ux = q.ux
+    v.uy = q.uy
+    v.long = q.long
+
+    // La ligne brisée de l'entrait. Celui d'une ferme en ciseaux pose à plat sur toute la sablière : sa pente part de la face intérieure du mur.
+    let (s, c) = (o.t.s, L4 * v.biais())
+    v.f0 = v.ep + (if d.forme == 1 { 0.0 } else { d.cote })
+    v.f1 = if d.forme == 3 { v.f0 + d.montee / v.p } else { v.w * 0.5 }
+    if d.forme != 3 && v.p > s - 0.0416 { return Voute { raison: 7, ..v } }
+    if v.f0 > v.w * 0.5 - 24.0 || d.forme == 3 && v.f1 > v.w * 0.5 - 12.0 { return Voute { raison: 9, ..v } }
+    if d.forme == 3 && d.montee < 1.0 { return Voute { raison: 9, ..v } }
+    if s * v.f1 - v.montee() - (if d.forme == 3 { L4 } else { c }) < HAUT_LIBRE { return Voute { raison: 8, ..v } }
+
+    // L'étendue se compte de l'ouest, ou du sud, quel que soit le sens de l'égout.
+    let droit = if std.f32.abs(q.ux) > 0.7 { q.ux > 0.0 } else { q.uy > 0.0 }
+    let (g, h): (f32, f32) = if d.a <= d.de { (0.0, q.long) } else { (d.de, d.a) }
+    let (de, a) = if droit { (g, h) } else { (q.long - h, q.long - g) }
+    v.de = de
+    v.a = a
+    v.u1 = q.long
+    for u in places {
+        if u < de - 0.02 { v.u0 = std.f32.max(v.u0, u + EP * 0.5) } else if u > a + 0.02 { v.u1 = std.f32.min(v.u1, u - EP * 0.5) } else { v.nombre += 1 }
+    }
+    if v.nombre == 0 { return Voute { raison: 10, ..v } }
+    v.forme = d.forme
+    v
+}
+
+/// Ce que mesure son étendue, depuis l'ouest ou le sud.
+pub fn Voute.etendue(v: Voute) -> (f32, f32) {
+    if (if std.f32.abs(v.ux) > 0.7 { v.ux > 0.0 } else { v.uy > 0.0 }) { (v.u0, v.u1) } else { (v.long - v.u1, v.long - v.u0) }
+}
+
+/// Entre les murs : l'aire que le plafond en pente couvre en plan, puis son aire réelle.
+pub fn Voute.aires(v: Voute) -> (f32, f32) {
+    if v.forme == 0 { return (0.0, 0.0) }
+    let l = std.f32.min(v.u1, v.long - v.ep) - std.f32.max(v.u0, v.ep)
+    let plan = l * (v.w - 2.0 * v.ep)
+    (plan, plan + l * 2.0 * (v.f1 - v.f0) * (v.biais() - 1.0))
+}
+
+/// Vrai si le plafond en pente va jusqu'au mur du bout, au départ ou à l'arrivée.
+@inline pub fn Voute.au_bout(v: Voute, arrivee: bool) -> bool { v.forme > 0 && (if arrivee { v.u1 > v.long - 0.01 } else { v.u0 < 0.01 }) }
+
+// ── Ses fermes ──────────────────────────────────────────────────────────────────────────────
+
+/// Une droite : sa hauteur à l'origine et sa pente.
+@derive(Copy)
+struct Droite { z: f32, m: f32 }
+@inline fn Droite.en(d: Droite, b: f32) -> f32 { d.z + d.m * b }
+
+/// Une âme de 3 1/2 po, du point `yb` de la droite du bas au point `yh` de celle du haut, coupée au ras de l'une et de l'autre.
+fn lien(yb: f32, yh: f32, bas: Droite, haut: Droite) -> ([f32; 4], [f32; 4]) {
+    let (zb, zh) = (bas.en(yb), haut.en(yh))
+    let l = std.f32.sqrt((yh - yb) * (yh - yb) + (zh - zb) * (zh - zb))
+    let (uy, uz) = ((yh - yb) / l, (zh - zb) / l)
+    let o = L4 * 0.5
+    let (b, z): ([f32; 4], [f32; 4]) = ([0.0; 4], [0.0; 4])
+    for (i, cote, d) in [(0u64, -1.0f32, bas), (1u64, 1.0f32, bas), (2u64, 1.0f32, haut), (3u64, -1.0f32, haut)] {
+        let (y0, z0) = (yb + uz * o * cote, zb - uy * o * cote)
+        let t = (d.en(y0) - z0) / (uz - d.m * uy)
+        b[i] = y0 + uy * t
+        z[i] = z0 + uz * t
+    }
+    (b, z)
+}
+
+/// Le même contour, de l'autre côté du faîte.
+fn en_miroir(l: Vec<(f32, f32)>, w: f32) -> Vec<(f32, f32)> {
+    let out: Vec<(f32, f32)> = []
+    for i in 0..l.len() {
+        let q = l[l.len() - 1 - i]
+        out.push((w - q.0, q.1))
+    }
+    out
+}
+
+/// Le dessus de l'entrait, de l'égout au milieu : ses lignes, et où chacune finit.
+fn Voute.dessus(v: Voute, zt: f32) -> Vec<(f32, Droite)> {
+    let out: Vec<(f32, Droite)> = []
+    let c = L4 * v.biais()
+    let d = (c - L4) / v.p
+    if v.f0 > v.ep + 0.05 { out.push((v.f0 - d, Droite { z: zt + L4, m: 0.0 })) }
+    out.push((if v.forme == 3 { v.f1 - d } else { v.w * 0.5 }, Droite { z: zt + c - v.p * v.f0, m: v.p }))
+    if v.forme == 3 { out.push((v.w * 0.5, Droite { z: zt + v.montee() + L4, m: 0.0 })) }
+    out
+}
+
+/// La ligne qui passe à `b`, et juste après si elle y change.
+fn ligne_en(l: Vec<(f32, Droite)>, b: f32) -> Droite {
+    for q in l { if b < q.0 - 0.001 { return q.1 } }
+    l[l.len() - 1].1
+}
+
+/// Les morceaux d'entrait, de l'égout au milieu. À un pli, deux morceaux se joignent dans la bissectrice.
+fn Voute.entraits(v: Voute, zt: f32, s: f32) -> Vec<Vec<(f32, f32)>> {
+    let out: Vec<Vec<(f32, f32)>> = []
+    let c = L4 * v.biais()
+    let d = (c - L4) / v.p
+    let z1 = zt + v.montee()
+    let plie = v.f0 > v.ep + 0.05
+    if plie { out.push(sommets(rogner([(0.0, zt), (v.f0, zt), (v.f0 - d, zt + L4), (0.0, zt + L4)], -s, 1.0, zt))) }
+    // Ce qui est au-dessus de la sablière, entre les deux bords du morceau en pente, et sous l'arbalétrier.
+    let q: Vec<(f32, f32)> = [(0.0, zt), (v.f1, zt), (v.f1, z1 + c + 1.0), (0.0, z1 + c + 1.0)]
+    q = rogner(q, v.p, -1.0, v.p * v.f0 - zt)
+    q = rogner(q, -v.p, 1.0, zt + c - v.p * v.f0)
+    q = rogner(q, -s, 1.0, zt)
+    if plie { q = rogner(q, -L4, -d, -(L4 * v.f0 + d * zt)) }
+    if v.forme == 3 { q = rogner(q, L4, d, L4 * v.f1 + d * z1) }
+    out.push(sommets(q))
+    out
+}
+
+/// Pose une ferme à plafond en pente, à sa place : `p` la dresse, du bord extérieur d'un appui à l'autre, de `e0` à `e1` dans l'épaisseur.
+/// `gauche` et `droite` : ses avant-toits.
+pub fn poser_en_pente(mut out: Vec<Piece>, t: Toit, p: Plan2, e0: f32, e1: f32, gauche: f32, droite: f32, rang: u32) {
+    let (v, s, c, zt) = (t.voute, t.s, L4 * t.biais, t.zt)
+    let (w, m) = (v.w, v.w * 0.5)
+    let zf = zt + s * m
+    // Les arbalétriers de la ferme plate.
+    out.push(planche(p, [-gauche, m, m, -gauche], [zt - s * gauche, zf, zf + c, zt - s * gauche + c], e0, e1, .Ferme, 4, ETAPE_TOIT, rang))
+    out.push(planche(p, [m, w + droite, w + droite, m], [zf, zt - s * droite, zt - s * droite + c, zf + c], e0, e1, .Ferme, 4, ETAPE_TOIT, rang))
+    for l in v.entraits(zt, s) {
+        if l.len() < 3 || l.len() > 6 { continue }
+        let (a, b) = (l[0], l[1])
+        let plat = v.f0 > v.ep + 0.05 && std.f32.abs(a.1 - b.1) < 0.01
+        let fil = p.u.plus(v3(0.0, 0.0, if plat { 0.0 } else { v.p }))
+        out.push(profil(p, l, e0, e1, .Ferme, fil, 4, ETAPE_TOIT, rang))
+        out.push(profil(p, en_miroir(l, w), e0, e1, .Ferme, p.u.plus(v3(0.0, 0.0, if plat { 0.0 } else { -v.p })), 4, ETAPE_TOIT, rang))
+    }
+    let (z1, d) = (zt + v.montee(), (L4 * v.biais() - L4) / v.p)
+    if v.forme == 3 { out.push(planche(p, [v.f1, w - v.f1, w - v.f1 + d, v.f1 - d], [z1, z1, z1 + L4, z1 + L4], e0, e1, .Ferme, 4, ETAPE_TOIT, rang)) }
+
+    // Les poteaux, de l'égout au poinçon : un à chaque pli, puis de quoi ne pas laisser de panneau de plus de 8 pi.
+    let (lignes, haut, o) = (v.dessus(zt), Droite { z: zt, m: s }, L4 * 0.5)
+    let plis: Vec<f32> = []
+    if v.f0 > v.ep + 0.05 { plis.push(v.f0 - d - L4) }
+    if v.forme == 3 { plis.push(v.f1 - d) }
+    plis.push(m - o)
+    let poteaux: Vec<f32> = []
+    let avant: f32 = 0.0
+    for g in plis {
+        let n = std.f32.ceil((g - avant - 4.0) / 96.0).to_u32()
+        for j in 1..std.num.max(n, 1) {
+            let x = avant + (g - avant) * j.to_f32() / n.to_f32() - o
+            // Un poteau ne chevauche pas un pli.
+            for q in lignes { if x < q.0 && x + L4 > q.0 { x = q.0 + 0.05 } }
+            if x > avant + 12.0 && x + L4 < g - 12.0 && haut.en(x) - ligne_en(lignes, x).en(x) > POTEAU_DE_FERME { poteaux.push(x) }
+        }
+        if haut.en(g) - ligne_en(lignes, g).en(g) > POTEAU_DE_FERME || g > m - L4 { poteaux.push(g) }
+        avant = g + L4
+    }
+    let n = poteaux.len()
+    for i in 0..n {
+        let g = poteaux[i]
+        let bas = ligne_en(lignes, g)
+        if i + 1 == n {
+            // Le poinçon, seul au milieu, pose de niveau sur la pointe de l'entrait.
+            out.push(planche(p, [g, g + L4, g + L4, g], [bas.en(m), bas.en(m), haut.en(g), haut.en(g)], e0, e1, .Ferme, 4, ETAPE_TOIT, rang))
+            continue
+        }
+        let l: Vec<([f32; 4], [f32; 4])> = [([g, g + L4, g + L4, g], [bas.en(g), bas.en(g + L4), haut.en(g + L4), haut.en(g)])]
+        // La diagonale monte vers le milieu, du pied de ce poteau à la tête du suivant.
+        let (d0, g1) = (g + L4, poteaux[i + 1])
+        let pied = ligne_en(lignes, d0 + 0.02)
+        let (a, b): (f32, f32) = (1.0, 1.0)
+        for _n in 0..600u32 {
+            let (x0, x1) = (d0 + a, g1 - b)
+            if x1 - x0 < 6.0 { break }
+            let q = lien(x0, x1, pied, haut)
+            let bon_pied = std.f32.min(q.0[0], q.0[3]) >= d0 + 0.03
+            let bonne_tete = std.f32.max(q.0[1], q.0[2]) <= g1 - 0.03
+            if bon_pied && bonne_tete {
+                l.push(q)
+                break
+            }
+            if !bon_pied { a += 0.125 }
+            if !bonne_tete { b += 0.125 }
+        }
+        for q in l {
+            out.push(planche(p, q.0, q.1, e0, e1, .Ferme, 4, ETAPE_TOIT, rang))
+            out.push(planche(p, [w - q.0[1], w - q.0[0], w - q.0[3], w - q.0[2]], [q.1[1], q.1[0], q.1[3], q.1[2]], e0, e1, .Ferme, 4, ETAPE_TOIT, rang))
+        }
+    }
+}
+
+// ── Les murs intérieurs ─────────────────────────────────────────────────────────────────────
+
+/// Le profil d'un mur intérieur qui monte jusque sous ce plafond. Rien s'il en sort, s'il n'est ni dans le sens du faîte ni en travers, ou s'il lui
+/// faudrait plus de deux pentes. `zt` : la hauteur du niveau.
+pub fn Voute.profil_de_cloison(v: Voute, m: Mur, zt: f32) -> Option<Profil> {
+    if v.forme == 0 { return .None }
+    let long = m.c.long
+    let (a, b, c) = (m.c.point(0.0, 0.0), m.c.point(long, 0.0), m.c.point(0.0, m.prof))
+    let ((ua, ba), (ub, bb), (uc, bc)) = (v.mesurer(a.0, a.1), v.mesurer(b.0, b.1), v.mesurer(c.0, c.1))
+    let (g, d) = (std.f32.min(std.f32.min(ua, ub), std.f32.min(ua, ub) + uc - ua), std.f32.max(std.f32.max(ua, ub), std.f32.max(ua, ub) + uc - ua))
+    if g < v.u0 - 0.5 || d > v.u1 + 0.5 { return .None }
+    if std.f32.abs(bb - ba) < 0.05 {
+        // Le long du faîte : de niveau, sous la plus basse de ses deux faces.
+        let h = zt + std.f32.min(v.monte(ba), v.monte(bc))
+        return if h > zt + 0.05 { .Some(Profil { actif: true, h0: h, h1: h, long }) } else { .None }
+    }
+    if std.f32.abs(ub - ua) > 0.05 { return .None }
+    let plis: Vec<f32> = []
+    for k in [v.f0, v.f1, v.w - v.f1, v.w - v.f0] {
+        let s = (k - ba) / (bb - ba) * long
+        if s < 0.5 || s > long - 0.5 { continue }
+        if plis.len() == 0 || std.f32.abs(plis[plis.len() - 1] - s) > 0.05 { plis.push(s) }
+    }
+    if plis.len() > 1 { return .None }
+    let p = Profil { actif: true, h0: zt + v.monte(ba), h1: zt + v.monte(bb), long }
+    if plis.len() == 1 {
+        p.s = plis[0]
+        p.hs = zt + v.monte(ba + (bb - ba) * p.s / long)
+    }
+    if std.f32.max(std.f32.max(p.h0, p.h1), p.hs) > zt + 0.05 { .Some(p) } else { .None }
+}
+
+// ── Ce qu'on en dit à la page ───────────────────────────────────────────────────────────────
+
+/// Nombres rendus par `c_plafond`.
+pub const PAR_PLAFOND: u64 = 28
+
+/// Les mesures du plafond en pente, décrites dans MOTEUR.md. `o` : le toit principal, avec les pignons que leurs murs remplacent.
+pub fn Couvert.plafond(o: Couvert, d: Plafond) -> [f32; 28] {
+    let (v, t) = (o.t.voute, o.t)
+    let (de, a) = v.etendue()
+    let (plan, aire_) = v.aires()
+    let plates: u32 = 0
+    for f in o.fermes() { if f.role == .Reguliere && f.voute == 0 { plates += 1 } }
+    let (x, y) = v.point(v.u0, 0.0)
+    // Les deux bouts de l'aile, du départ de l'égout à son arrivée : le mur qui ferme chacun, et s'il s'arrête à la hauteur du niveau.
+    let (cloisons, charnieres): (f32, f32) = (0.0, 0.0)
+    let murs: [f32; 2] = [-1.0, -1.0]
+    for i in 0..o.c.len() {
+        let q = o.c[i]
+        if v.forme == 0 || !q.fixe() { continue }
+        let bout: u64 = if v.mesurer(q.x, q.y).0 > v.long * 0.5 { 1 } else { 0 }
+        if !v.au_bout(bout == 1) || !q.pignon || q.garni { continue }
+        charnieres += 1.0
+        murs[bout] = q.origine.to_f32()
+    }
+    for bout in [false, true] { if v.forme > 0 && !v.au_bout(bout) { cloisons += 1.0 } }
+    let milieu = t.zt + v.montee()
+    [
+        v.raison.to_f32(), v.forme.to_f32(), v.p, de, a, v.long, v.w, v.f0, v.f1, t.zt, milieu, t.base + t.s * v.w * 0.5 - milieu,
+        v.nombre.to_f32(), plates.to_f32(), plan / 144.0, aire_ / 144.0, cloisons, v.aire_du_bout() / 144.0, charnieres,
+        x, y, v.ux, v.uy, v.u1 - v.u0, murs[0], murs[1], d.forme.to_f32(), t.s,
+    ]
+}

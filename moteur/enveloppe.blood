@@ -64,7 +64,8 @@ pub fn enveloppe_de(niv: Vec<Niveau>, toits: Vec<Couvert>, baies: [Baie], r: Reg
         out.push((egouts + rives * o.t.biais) / 144.0)
         out.push(triangles(o, niv, r, hauteurs) / 144.0)
         // Sous un seul versant, rien n'est de niveau : le plafond suit les chevrons.
-        out.push(if o.seul { plafond * o.t.biais } else { plafond })
+        let (plan, vrai) = o.t.voute.aires()
+        out.push((if o.seul { plafond * o.t.biais } else { plafond }) + (vrai - plan) / 144.0)
         for x in l { out.push(x / 12.0) }
         out.push((if o.seul { o.aire_du_versant() } else { o.en_chevrons() }) / 144.0)
     }

@@ -119,9 +119,10 @@ fn Piece.grossie(q: Piece, e: f32) -> Piece {
 @inline fn Pente.releve(a: Pente, dz: f32) -> Pente { Pente { z0: a.z0 + dz, ..a } }
 @inline fn Pente.raideur(a: Pente) -> f32 { std.f32.sqrt(a.px * a.px + a.py * a.py) }
 
-/// Toute la finition d'une maison. `sortes` : une par ouverture ; sans elle, la sorte vient des proportions.
+/// Toute la finition d'une maison. `sortes` : une par ouverture ; sans elle, la sorte vient des proportions. `voute` : le plafond en pente du
+/// dernier étage.
 pub fn finir(
-    pieces: [Piece], niv: Vec<Niveau>, baies: [Baie], sortes: [u32], r: Reglages, choix: Choix, interieurs: [Cloison], escaliers: [Escalier], terrasses: Vec<Terrasse>,
+    pieces: [Piece], niv: Vec<Niveau>, baies: [Baie], sortes: [u32], r: Reglages, choix: Choix, interieurs: [Cloison], escaliers: [Escalier], terrasses: Vec<Terrasse>, voute: Voute,
 ) -> Vec<Piece> {
     let f = Atelier { out: Vec.with_capacity<Piece>(1536), lots: [0; 8], choix, dehors: [] }
     for t in terrasses { for e in t.emprises() { f.dehors.push(e) } }
@@ -130,7 +131,7 @@ pub fn finir(
     finir_ouvertures(mut f, pieces, niv, baies, sortes, r)
     finir_murs(mut f, pieces, niv, r, seuls)
     finir_dessous(mut f, niv, r)
-    finir_dedans(mut f, pieces, niv, baies, sortes, r, interieurs, escaliers, seuls)
+    finir_dedans(mut f, pieces, niv, baies, sortes, r, interieurs, escaliers, seuls, voute)
     engazonner(mut f, niv[0].c, r.sol())
     for q in mut f.out {
         let e = q.etape.to_u64() - ETAPES

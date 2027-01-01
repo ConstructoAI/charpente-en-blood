@@ -33,6 +33,8 @@ pub struct Reglages {
     pub pente_basse: f32 = 0.0
     /// Recul des fermes maîtresses de croupe ; 0 : au calcul ; négatif : croupes et noues en chevrons.
     pub recul: f32 = 0.0
+    /// Le plafond du dernier étage, s'il n'est pas plat.
+    pub plafond: Plafond = Plafond {}
 }
 
 /// Le plancher d'un niveau hors sol.

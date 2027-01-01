@@ -64,6 +64,8 @@ pub struct Assemblage {
     /// l'entrait se prolonge sur un mur qui est dans le fil de la ferme. Pour un empannon faîtier : depuis le mur d'about, puis depuis le mur
     /// de côté.
     pub retraits: [f32; 2] = [0.0, 0.0]
+    /// La forme de son plafond : 0 plat, 1 ciseaux, 2 cathédrale, 3 plateau. Seule une ferme régulière en prend une.
+    pub voute: u32 = 0
 }
 
 @inline fn Assemblage.repere(f: Assemblage) -> Plan2 { Plan2 { o: v3(f.x, f.y, 0.0), u: v3(f.ux, f.uy, 0.0), e: v3(f.ex, f.ey, 0.0) } }
@@ -1211,7 +1213,7 @@ pub fn Couvert.fermes(o: Couvert) -> Vec<Assemblage> {
             out.push(Assemblage { role: .Pignon, x: q.x, y: q.y, ux: q.ux, uy: q.uy, ex: -q.uy, ey: q.ux, e: 0.0, portee: q.long, plat: q.long * 0.5, queues: [o.t.egout, o.t.egout] })
         } else {
             let (x, y) = q.point(f.u, 0.0)
-            out.push(Assemblage { role: .Reguliere, x, y, ux: -q.uy, uy: q.ux, ex: -q.ux, ey: -q.uy, portee: f.portee, plat: f.portee * 0.5, queues: [o.t.queue(q, f.u), o.t.queue(o.c[f.j], f.v)] })
+            out.push(Assemblage { role: .Reguliere, x, y, ux: -q.uy, uy: q.ux, ex: -q.ux, ey: -q.uy, portee: f.portee, plat: f.portee * 0.5, queues: [o.t.queue(q, f.u), o.t.queue(o.c[f.j], f.v)], voute: if o.t.voute.porte(f.u) { o.t.voute.forme } else { 0 } })
         }
     }
     out
@@ -1267,6 +1269,11 @@ fn Assemblage.mesures(f: Assemblage, t: Toit) -> [f32; 20] {
             v[19] = talon + t.s * f.pied
         }
         _ => {}
+    }
+    // Une ferme à plafond en pente : sa sorte suit celle de la demi-ferme, et le dernier nombre est la pente de son plafond.
+    if f.voute > 0 {
+        v[1] = 8.0 + f.voute.to_f32()
+        v[19] = t.voute.p
     }
     // Accrochée à la face du fond d'une maîtresse, elle est plus courte et son talon plus haut ; prolongée sur un mur, seul son entrait l'est.
     for k in 0..2u64 {

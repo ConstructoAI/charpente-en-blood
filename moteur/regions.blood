@@ -459,7 +459,15 @@ pub fn ebauches(niv: Vec<Niveau>, r: Reglages) -> Vec<Ebauche> {
 pub fn couverts(niv: Vec<Niveau>, r: Reglages) -> Vec<Couvert> {
     let out: Vec<Couvert> = []
     for e in ebauches(niv, r) { out.push(mettre_en_fermes(couvrir_ebauche(e, niv[e.source.to_u64()].drapeaux), r.recul)) }
+    mettre_les_plafonds(mut out, niv, r)
     out
+}
+
+/// Le plafond en pente du dernier étage, là où le toit principal le permet. Il se refait si un mur de pignon tient lieu de ferme.
+pub fn mettre_les_plafonds(mut toits: Vec<Couvert>, niv: Vec<Niveau>, r: Reglages) {
+    if r.plafond.forme == 0 { return }
+    let propre = niv[LE_TOIT].source != niv[(r.niveaux - 1).to_u64()].source
+    for o in mut toits { if o.niveau + 1 == r.niveaux { o.t.voute = o.vouter(r.plafond, propre) } }
 }
 
 /// Là où le toit s'y prête, des fermes remplacent les chevrons, les arêtiers et les noues ; sa charpente se pose alors à même la sablière.

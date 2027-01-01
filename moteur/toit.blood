@@ -20,6 +20,8 @@ pub struct Toit {
     pub rive: f32
     /// Épaisseur des murs du contour qui le portent.
     pub ep: f32
+    /// Le plafond en pente que suivent ses fermes, s'il y a lieu.
+    pub voute: Voute = Voute {}
 }
 
 pub fn toit(p: Plan, c: Vec<Cote>) -> Toit {
@@ -452,7 +454,8 @@ pub fn poser_toit(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, rang0:
         } else {
             let (x, y) = q.point(f.u, 0.0)
             let p = Plan2 { o: v3(x, y, 0.0), u: v3(-q.uy, q.ux, 0.0), e: v3(-q.ux, -q.uy, 0.0) }
-            poser_ferme(mut out, t, p, f.portee, -EP * 0.5, EP * 0.5, t.queue(q, f.u), t.queue(c[f.j], f.v), rang, false)
+            let (gauche, droite) = (t.queue(q, f.u), t.queue(c[f.j], f.v))
+            if t.voute.porte(f.u) { poser_en_pente(mut out, t, p, -EP * 0.5, EP * 0.5, gauche, droite, rang) } else { poser_ferme(mut out, t, p, f.portee, -EP * 0.5, EP * 0.5, gauche, droite, rang, false) }
         }
         rang += 1
     }

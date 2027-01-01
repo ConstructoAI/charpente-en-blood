@@ -23,19 +23,33 @@ struct Cime { a: f32, b: f32, za: f32, zb: f32 }
 
 /// Un niveau à finir : la cote de son sous-plancher, le dessous de son plafond et le dessus de son plancher mesurés de là ; ses murs, dont les
 /// `n` premiers sont ceux du contour ; l'intérieur de celui-ci ; les trous de son plancher, et ceux de son plafond ; la place de son escalier.
-/// `penche` : son plafond suit les chevrons, dans le plan `voute`.
+/// `penche` : son plafond suit les chevrons, dans le plan `voute`. `arche` : il suit l'entrait de fermes en ciseaux, cathédrales ou à plateau.
 struct Logis {
     k: u32, sol: f32, haut: f32, pas: f32, n: u64, murs: Vec<Mur>, dans: Vec<Cote>, trous: Vec<Carre>, percees: Vec<Carre>, marches: Vec<Carre>,
-    voute: Pente, penche: bool,
+    voute: Pente, penche: bool, arche: Voute,
 }
 
 /// Le dessous du plafond à l'aplomb d'un point, mesuré du plancher.
-@inline fn Logis.plafond(l: Logis, x: f32, y: f32) -> f32 { if l.penche { l.voute.en(x, y) - l.sol } else { l.haut } }
+@inline fn Logis.plafond(l: Logis, x: f32, y: f32) -> f32 { if l.penche { l.voute.en(x, y) - l.sol } else if l.arche.forme > 0 { l.haut + l.arche.plan(x, y).en(x, y) } else { l.haut } }
 
-/// Jusqu'où monte une paroi à `s` de son départ : au plafond, où elle entre un peu.
-fn Logis.contre(l: Logis, w: Face, s: f32) -> f32 {
-    let q = w.p.en(s, 0.0, w.d)
-    l.plafond(q.x, q.y) + 0.4
+/// Le même, aux deux bouts d'une ligne au-dessus de laquelle il n'a qu'une pente : celle de son milieu.
+fn Logis.plafonds(l: Logis, p: (f32, f32), q: (f32, f32)) -> (f32, f32) {
+    if l.arche.forme == 0 { return (l.plafond(p.0, p.1), l.plafond(q.0, q.1)) }
+    let m = l.arche.plan((p.0 + q.0) * 0.5, (p.1 + q.1) * 0.5)
+    (l.haut + m.en(p.0, p.1), l.haut + m.en(q.0, q.1))
+}
+
+/// Les morceaux d'une paroi, de `a` à `b`, au-dessus desquels le plafond n'a qu'une pente ; pour chacun, jusqu'où elle monte à ses deux bouts : au
+/// plafond, où elle entre un peu.
+fn Logis.contre(l: Logis, w: Face, a: f32, b: f32) -> Vec<Cime> {
+    let (p, q) = (w.p.en(a, 0.0, w.d), w.p.en(b, 0.0, w.d))
+    let out: Vec<Cime> = []
+    for (g, d) in l.arche.couper((p.x, p.y), (q.x, q.y), a, b) {
+        let (p, q) = (w.p.en(g, 0.0, w.d), w.p.en(d, 0.0, w.d))
+        let (za, zb) = l.plafonds((p.x, p.y), (q.x, q.y))
+        out.push(Cime { a: g, b: d, za: za + 0.4, zb: zb + 0.4 })
+    }
+    out
 }
 
 /// Le niveau où mène l'escalier qui part du niveau `k`.
@@ -44,7 +58,7 @@ fn Logis.contre(l: Logis, w: Face, s: f32) -> f32 {
 /// Vrai si cet escalier est bâti.
 @inline fn Reglages.monte(r: Reglages, e: Escalier) -> bool { if e.niveau == SOUS_SOL { r.sous_sol } else { e.niveau + 1 < r.niveaux } }
 
-fn loger(r: Reglages, c: Vec<Cote>, interieurs: [Cloison], escaliers: [Escalier], seuls: Vec<SeulVersant>, k: u32) -> Logis {
+fn loger(r: Reglages, c: Vec<Cote>, interieurs: [Cloison], escaliers: [Escalier], seuls: Vec<SeulVersant>, arche: Voute, k: u32) -> Logis {
     let murs: Vec<Mur> = []
     for i in 0..c.len() { murs.push(Mur { no: k * PAR_NIVEAU + i.to_u32(), ..mur_bati(c, i, r.ep_mur(k)) }) }
     // Une poutre sur colonnes compte dans les numéros, mais ce n'est pas un mur : on passe dessous.
@@ -65,7 +79,7 @@ fn loger(r: Reglages, c: Vec<Cote>, interieurs: [Cloison], escaliers: [Escalier]
         penche = true
     }
     Logis {
-        k, sol, haut, voute, penche, pas: if k == SOUS_SOL { 0.08 } else { EP_PARQUET }, n: c.len(), murs, dans: interieur_de(c, r.ep_mur(k)),
+        k, sol, haut, voute, penche, arche: if k + 1 == r.niveaux { arche } else { Voute {} }, pas: if k == SOUS_SOL { 0.08 } else { EP_PARQUET }, n: c.len(), murs, dans: interieur_de(c, r.ep_mur(k)),
         trous: tremies(r, escaliers, k), percees: tremies(r, escaliers, au_dessus(k)), marches,
     }
 }
@@ -96,15 +110,20 @@ fn Logis.dressee(l: Logis, hauts: Vec<Vec<Cime>>, x: f32, y: f32, sauf: u64) -> 
 }
 
 /// Tout l'intérieur, niveau par niveau.
-pub fn finir_dedans(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, baies: [Baie], sortes: [u32], r: Reglages, interieurs: [Cloison], escaliers: [Escalier], seuls: Vec<SeulVersant>) {
+pub fn finir_dedans(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, baies: [Baie], sortes: [u32], r: Reglages, interieurs: [Cloison], escaliers: [Escalier], seuls: Vec<SeulVersant>, arche: Voute) {
     for k in r.ordre() {
         let c = niv[k.to_u64()].c
-        let l = loger(r, c, interieurs, escaliers, seuls, k)
+        let l = loger(r, c, interieurs, escaliers, seuls, arche, k)
         poser_sols(mut f, l, c, r)
         let retombees = gainer(mut f, pieces, l)
         eclairer_pieces(mut f, l, baies, sortes, retombees)
         let hauts: Vec<Vec<Cime>> = []
-        for m in l.murs { hauts.push(cimes(pieces, m, l)) }
+        for i in 0..l.murs.len() {
+            // Sous un plafond en pente, le gypse d'un mur de pignon continue devant la ferme, jusqu'en haut.
+            let d = l.murs[i].c
+            let pignon = i < l.n && l.arche.forme > 0 && std.f32.abs(d.ux * l.arche.ux + d.uy * l.arche.uy) < 0.01
+            hauts.push(if pignon { [] } else { cimes(pieces, l.murs[i], l) })
+        }
         for i in 0..l.murs.len() {
             let m = l.murs[i]
             let p = repere_fini(m.c, l.sol)
@@ -135,17 +154,20 @@ pub fn finir_dedans(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, baies: [B
             // Là où il reste sous le plafond, un mur reçoit une tablette, qui avance un peu à un bout libre.
             let dernier = hauts[i].len()
             for j in 0..dernier {
-                let t = hauts[i][j]
-                // Ce dont le mur dépasse, à chaque bout, la place d'une tablette sous le plafond.
-                let (pa, pb) = (m.c.point(t.a, m.prof * 0.5), m.c.point(t.b, m.prof * 0.5))
-                let trop = Cime { za: t.za - l.plafond(pa.0, pa.1) + 0.95, zb: t.zb - l.plafond(pb.0, pb.1) + 0.95, ..t }
-                if std.f32.min(trop.za, trop.zb) > 0.0 { continue }
-                let (g, d) = (if j == 0 && libres[0] { t.a - 1.2 } else { t.a }, if j + 1 == dernier && libres[1] { t.b + 1.2 } else { t.b })
-                if trop.en(g) > 0.0 { g = t.a + (t.b - t.a) * trop.za / (trop.za - trop.zb) }
-                if trop.en(d) > 0.0 { d = t.a + (t.b - t.a) * trop.za / (trop.za - trop.zb) }
-                if d - g < 0.5 { continue }
-                let (h0, h1) = (t.en(g), t.en(d))
-                f.mettre(AUX_BOISERIES, planche(p, [g, d, d, g], [h0, h1, h1 + 0.9, h0 + 0.9], -EP_GYPSE - 0.7, m.prof + EP_GYPSE + 0.7, .Boiserie, 0, 0, 0), 0)
+                let tout = hauts[i][j]
+                for (a, b) in l.arche.couper(m.c.point(tout.a, m.prof * 0.5), m.c.point(tout.b, m.prof * 0.5), tout.a, tout.b) {
+                    let t = if l.arche.forme == 0 { tout } else { Cime { a, b, za: tout.en(a), zb: tout.en(b) } }
+                    // Ce dont le mur dépasse, à chaque bout, la place d'une tablette sous le plafond.
+                    let (ha, hb) = l.plafonds(m.c.point(t.a, m.prof * 0.5), m.c.point(t.b, m.prof * 0.5))
+                    let trop = Cime { za: t.za - ha + 0.95, zb: t.zb - hb + 0.95, ..t }
+                    if std.f32.min(trop.za, trop.zb) > 0.0 { continue }
+                    let (g, d) = (if j == 0 && libres[0] && t.a == tout.a { t.a - 1.2 } else { t.a }, if j + 1 == dernier && libres[1] && t.b == tout.b { t.b + 1.2 } else { t.b })
+                    if trop.en(g) > 0.0 { g = t.a + (t.b - t.a) * trop.za / (trop.za - trop.zb) }
+                    if trop.en(d) > 0.0 { d = t.a + (t.b - t.a) * trop.za / (trop.za - trop.zb) }
+                    if d - g < 0.5 { continue }
+                    let (h0, h1) = (t.en(g), t.en(d))
+                    f.mettre(AUX_BOISERIES, planche(p, [g, d, d, g], [h0, h1, h1 + 0.9, h0 + 0.9], -EP_GYPSE - 0.7, m.prof + EP_GYPSE + 0.7, .Boiserie, 0, 0, 0), 0)
+                }
             }
         }
         for e in escaliers {
@@ -153,7 +175,7 @@ pub fn finir_dedans(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, baies: [B
             let m = tracer_escalier(e, r.montee(k), r.f.prof)
             finir_escalier(mut f, l, m)
             let j = au_dessus(k)
-            garder_tremie(mut f, loger(r, niv[j.to_u64()].c, interieurs, escaliers, seuls, j), m, EP_PLANCHER + r.f.prof + EP_PLAFOND)
+            garder_tremie(mut f, loger(r, niv[j.to_u64()].c, interieurs, escaliers, seuls, arche, j), m, EP_PLANCHER + r.f.prof + EP_PLAFOND)
         }
     }
 }
@@ -210,6 +232,13 @@ fn cimes(pieces: [Piece], m: Mur, l: Logis) -> Vec<Cime> {
             if q.d[j] > 9.0e5 || q.n[j].z < 0.2 { continue }
             let t = Cime { a: q.s0, b: q.s1, za: q.cote_en(j, xa, ya) - l.sol, zb: q.cote_en(j, xb, yb) - l.sol }
             if t.za < l.plafond(xa, ya) - 1.0 || t.zb < l.plafond(xb, yb) - 1.0 { bas = true }
+            // Le plafond peut monter entre les deux bouts.
+            if l.arche.forme > 0 {
+                for (_a, s) in l.arche.couper((xa, ya), (xb, yb), t.a, t.b) {
+                    let (x, y) = m.c.point(s, m.prof * 0.5)
+                    if t.en(s) < l.plafond(x, y) - 1.0 { bas = true }
+                }
+            }
             rangs.push(t)
         }
     }
@@ -279,13 +308,13 @@ fn Atelier.appliquer(mut f: Atelier, temps: u64, w: Face, a: f32, b: f32, e0: f3
 
 /// Monte le gypse de `a` à `b`, de `z0` au dessus du mur, ou au plafond.
 fn Atelier.monter(mut f: Atelier, l: Logis, w: Face, hauts: Vec<Cime>, a: f32, b: f32, z0: f32) {
-    if hauts.len() == 0 { f.appliquer(AU_GYPSE, w, a, b, 0.0, EP_GYPSE, z0, l.contre(w, a), l.contre(w, b), .Gypse, 0) }
+    if hauts.len() == 0 { for c in l.contre(w, a, b) { f.appliquer(AU_GYPSE, w, c.a, c.b, 0.0, EP_GYPSE, z0, c.za, c.zb, .Gypse, 0) } }
     for t in hauts {
-        let (g, d) = (std.f32.max(a, t.a), std.f32.min(b, t.b))
-        let (h0, h1) = (t.en(g), t.en(d))
-        let (c0, c1) = (l.contre(w, g), l.contre(w, d))
-        let perdu = h0 > c0 && h1 > c1
-        f.appliquer(AU_GYPSE, w, g, d, 0.0, EP_GYPSE, z0, if perdu { c0 } else { h0 }, if perdu { c1 } else { h1 }, .Gypse, 0)
+        for c in l.contre(w, std.f32.max(a, t.a), std.f32.min(b, t.b)) {
+            let (h0, h1) = (t.en(c.a), t.en(c.b))
+            let perdu = h0 > c.za && h1 > c.zb
+            f.appliquer(AU_GYPSE, w, c.a, c.b, 0.0, EP_GYPSE, z0, if perdu { c.za } else { h0 }, if perdu { c.zb } else { h1 }, .Gypse, 0)
+        }
     }
 }
 
@@ -361,7 +390,9 @@ fn fermer_bouts(mut f: Atelier, l: Logis, i: u64, hauts: Vec<Vec<Cime>>) -> [boo
 /// Le plancher d'un niveau et son plafond, autour des trémies ; au sous-sol et au garage, du béton peint.
 fn poser_sols(mut f: Atelier, l: Logis, c: Vec<Cote>, r: Reglages) {
     f.lot(AU_GYPSE)
+    if l.arche.forme > 0 { poser_les_pans(mut f, l) }
     for t in trapezes(l.dans) {
+        if l.arche.forme > 0 { break }
         for q in retrancher([t[0], t[1], t[2], t[3]], l.percees) {
             let coins = sommets(q)
             if coins.len() > 2 && coins.len() < 7 { f.mettre(AU_GYPSE, entre_deux(coins, l.voute.releve(1.0), l.voute, .Gypse, v3(1.0, 0.0, 0.0)).grossie(0.1), 1) }
@@ -377,6 +408,38 @@ fn poser_sols(mut f: Atelier, l: Logis, c: Vec<Cote>, r: Reglages) {
             let coins = sommets(q)
             if coins.len() > 2 && coins.len() < 7 { f.mettre(AUX_BOISERIES, entre_deux(coins, de_niveau(l.sol + l.pas), de_niveau(l.sol - 0.1), .Parquet, fil).grossie(0.1), if l.k == SOUS_SOL { 256 } else { f.choix.plancher }) }
         }
+    }
+}
+
+/// Un plafond en pente, pan par pan : ce qu'il reste de plat au-delà de son étendue, puis les bandes de celle-ci, d'un mur d'égout à l'autre ; et
+/// la cloison d'aplomb qui le ferme là où il redevient plat.
+fn poser_les_pans(mut f: Atelier, l: Logis) {
+    let v = l.arche
+    let (u0, u1, b0, b1) = (1.0e9f32, -1.0e9f32, 1.0e9f32, -1.0e9f32)
+    for q in l.dans {
+        let (u, b) = v.mesurer(q.x, q.y)
+        u0 = std.f32.min(u0, u)
+        u1 = std.f32.max(u1, u)
+        b0 = std.f32.min(b0, b)
+        b1 = std.f32.max(b1, b)
+    }
+    let (g, d) = (std.f32.max(v.u0, u0), std.f32.min(v.u1, u1))
+    let z = l.sol + l.haut
+    for (ua, ub, ba, bb) in [(u0, g, b0, b1), (d, u1, b0, b1), (g, d, b0, v.f0), (g, d, v.f0, v.f1), (g, d, v.f1, v.w - v.f1), (g, d, v.w - v.f1, v.w - v.f0), (g, d, v.w - v.f0, b1)] {
+        if ub - ua < 0.1 || bb - ba < 0.1 { continue }
+        let (x, y) = v.point((ua + ub) * 0.5, (ba + bb) * 0.5)
+        let pan = v.plan(x, y).releve(z)
+        f.mettre(AU_GYPSE, entre_deux([v.point(ua, ba), v.point(ub, ba), v.point(ub, bb), v.point(ua, bb)], pan.releve(1.0), pan, .Gypse, v3(1.0, 0.0, 0.0)).grossie(0.1), 1)
+    }
+    // Le bas de la cloison ferme aussi la tranche du plafond plat.
+    let (haut, e) = (v.montee() + 0.4, 0.4 / v.p)
+    for (u, sens, arrivee) in [(g, 1.0f32, false), (d, -1.0f32, true)] {
+        if v.au_bout(arrivee) { continue }
+        let (x, y) = v.point(u, 0.0)
+        let p = Plan2 { o: v3(x, y, z), u: v3(-v.uy, v.ux, 0.0), e: v3(v.ux * sens, v.uy * sens, 0.0) }
+        let q = rogner(rogner([(v.f0 - e, 0.0), (v.w - v.f0 + e, 0.0), (v.w - v.f1, haut), (v.f1, haut)], -1.0, 0.0, 0.3 - b0), 1.0, 0.0, b1 + 0.3)
+        let coins = sommets(q)
+        if coins.len() > 2 && coins.len() < 7 { f.mettre(AU_GYPSE, profil(p, coins, 0.0, EP_GYPSE, .Gypse, p.u, 0, 0, 0), 0) }
     }
 }
 
@@ -494,7 +557,8 @@ fn eclairer_pieces(mut f: Atelier, l: Logis, baies: [Baie], sortes: [u32], retom
         for (x, y) in places {
             let p = Plan2 { o: v3(x, y, l.sol), u: v3(1.0, 0.0, 0.0), e: v3(0.0, 1.0, 0.0) }
             // Sous un plafond en pente, il reste d'aplomb et s'enfonce du côté bas.
-            let (h, e) = (l.plafond(x, y), LUMINAIRE * (std.f32.abs(l.voute.px) + std.f32.abs(l.voute.py)))
+            let pan = if l.arche.forme > 0 { l.arche.plan(x, y) } else { l.voute }
+            let (h, e) = (l.plafond(x, y), LUMINAIRE * (std.f32.abs(pan.px) + std.f32.abs(pan.py)))
             let libre = if e > 0.0 || h > 150.0 { std.f32.min(std.f32.ceil((h - 9.0 - 2.0 * e) / 6.0), 127.0).to_u32() } else { 0 }
             f.mettre(AUX_BOISERIES, caisse(p, -LUMINAIRE, LUMINAIRE, -LUMINAIRE, LUMINAIRE, h - 3.0 - e, h + 0.05 + e, .Plafonnier), 512 * libre + if aveugle { 256 } else { 0 })
         }

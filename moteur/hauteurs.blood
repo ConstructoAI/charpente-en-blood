@@ -562,7 +562,8 @@ fn Couvert.sous_la_ligne(o: Couvert, k: u64, l: (Trait, u64), s: f32) -> f32 {
 }
 
 /// Pour chaque mur du niveau `k`, le contour puis l'intérieur, le profil qui monte juste sous la charpente du toit ; sous des fermes ou sous
-/// un étage, la hauteur du niveau. Un toit d'un seul versant donne le sien à tous les murs qu'il couvre.
+/// un étage, la hauteur du niveau. Un toit d'un seul versant donne le sien à tous les murs qu'il couvre, et un plafond en pente, aux murs
+/// intérieurs qui sont tout entiers dessous.
 pub fn sous_toit(niv: Vec<Niveau>, interieurs: [Cloison], r: Reglages, k: u32) -> Vec<Saisie> {
     let out: Vec<Saisie> = []
     let h = r.plan_de(k).haut_murs()
@@ -583,7 +584,11 @@ pub fn sous_toit(niv: Vec<Niveau>, interieurs: [Cloison], r: Reglages, k: u32) -
     for q in interieurs {
         if q.niveau != k { continue }
         let v = Saisie { mur: no0 + out.len().to_u32(), h0: h, h1: h }
-        for o in toits { if o.niveau == k { if o.profil_sous_les_chevrons(mur_de(q, v.mur)) is .Some(p) { v = Saisie { mur: v.mur, h0: p.h0, h1: p.h1 } } } }
+        for o in toits {
+            if o.niveau != k { continue }
+            if o.profil_sous_les_chevrons(mur_de(q, v.mur)) is .Some(p) { v = Saisie { mur: v.mur, h0: p.h0, h1: p.h1 } }
+            if o.t.voute.profil_de_cloison(mur_de(q, v.mur), h) is .Some(p) { v = Saisie { mur: v.mur, h0: p.h0, h1: p.h1, s: p.s, hs: p.hs } }
+        }
         out.push(v)
     }
     out
@@ -625,6 +630,7 @@ pub fn couverts_de(niv: Vec<Niveau>, r: Reglages, l: Vec<Saisie>) -> Vec<Couvert
         }
         if garnis && o.d.len() > 0 { o.d = sans_pignons_garnis(o.d, o.c, o.t.ep) }
     }
+    mettre_les_plafonds(mut out, niv, r)
     out
 }
 

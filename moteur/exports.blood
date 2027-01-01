@@ -129,7 +129,7 @@ fn lire_escaliers(l: [f32]) -> Vec<Escalier> {
 /// sous-sol, hauteur et épaisseur du béton, partie hors du sol ; longueur des poteaux du deuxième, puis du troisième niveau ;
 /// enfin, si le tableau compte 28 nombres : côtés du contour propre à chaque niveau, pente des toits bas, côtés du contour du toit principal,
 /// recul des fermes maîtresses de croupe, épaisseur des murs du contour (3,5 : des 2 × 4 ; tout autre nombre : des 2 × 6). Au-delà, des
-/// enregistrements de cinq nombres : voir `regler_poutres` et `lire_conduit`.
+/// enregistrements de cinq nombres : voir `regler_poutres`, `lire_conduit` et `lire_plafond`.
 fn lire_reglages(o: [f32]) -> Reglages {
     let plus = o.len() >= 28
     Reglages {
@@ -138,7 +138,7 @@ fn lire_reglages(o: [f32]) -> Reglages {
         plan: Plan { poteau: o[0], entraxe: o[1], pente: o[2], egout: o[7], rive: o[8], ep: if plus && o[27] == L4 { L4 } else { L6 } },
         f: Plancher { sorte: o[3].to_u32(), prof: o[4], entraxe: o[5], sens: o[11].to_u32(), portee: o[6], conduit: lire_conduit(o) },
         etages: o[9].to_u32(), niveaux: o[10].to_u32(), sens: [o[11].to_u32(), o[12].to_u32(), o[13].to_u32()],
-        sous_sol: o[14] > 0.5, beton: o[15], ep_beton: o[16], hors_sol: o[17], poteaux: [o[0], o[18], o[19]],
+        sous_sol: o[14] > 0.5, beton: o[15], ep_beton: o[16], hors_sol: o[17], poteaux: [o[0], o[18], o[19]], plafond: lire_plafond(o),
     }
 }
 
@@ -279,7 +279,10 @@ pub fn c_finir(
 ) -> u32 {
     let r = lire_reglages(options)
     let niv = lire_niveaux(contour, pignons, r)
-    let l = finir(pieces, niv, lire_baies(baies), sortes, r, lire_choix(choix), lire_cloisons(cloisons), lire_escaliers(escaliers), tracer_terrasses(niv, r, options))
+    // Le plafond en pente, s'il y en a un : sans lui, rien à chercher.
+    let voute = Voute {}
+    if r.plafond.forme > 0 { for o in couverts_de(niv, r, lire_saisies(options)) { if o.niveau + 1 == r.niveaux { voute = o.t.voute } } }
+    let l = finir(pieces, niv, lire_baies(baies), sortes, r, lire_choix(choix), lire_cloisons(cloisons), lire_escaliers(escaliers), tracer_terrasses(niv, r, options), voute)
     for i in 0..std.num.min(l.len(), sortie.len()) { sortie[i] = l[i] }
     l.len().to_u32()
 }
@@ -461,8 +464,20 @@ pub fn c_disposition(contour: [f32], pignons: [u32], options: [f32], mut sortie:
     l.len().to_u32()
 }
 
-/// Les fermes ordinaires, de pignon et régulières. Sept nombres chacune : portée en pouces, 1 pour une ferme de pignon, numéro du toit, puis
-/// ses deux bouts (x0, y0, x1, y1), à la face extérieure de ses appuis.
+/// Le plafond en pente du dernier étage : vingt-huit nombres, décrits dans MOTEUR.md. Rend 1 s'il est bâti, 0 si rien n'est demandé ou si le
+/// toit ne le permet pas ; le premier nombre en dit la raison.
+@export("c_plafond")
+pub fn c_plafond(contour: [f32], pignons: [u32], options: [f32], mut sortie: [f32]) -> u32 {
+    let r = lire_reglages(options)
+    let toits = couverts_de(lire_niveaux(contour, pignons, r), r, lire_saisies(options))
+    let o = toits[toits.len() - 1]
+    let v = o.plafond(r.plafond)
+    for i in 0..std.num.min(PAR_PLAFOND, sortie.len()) { sortie[i] = v[i] }
+    if o.t.voute.forme > 0 { 1 } else { 0 }
+}
+
+/// Les fermes ordinaires, de pignon et régulières. Sept nombres chacune : portée en pouces, 1 pour une ferme de pignon ou 2 pour une ferme à
+/// plafond en pente, numéro du toit, puis ses deux bouts (x0, y0, x1, y1), à la face extérieure de ses appuis.
 @export("c_fermes")
 pub fn c_fermes(contour: [f32], pignons: [u32], options: [f32], mut sortie: [f32]) -> u32 {
     let r = lire_reglages(options)
@@ -473,7 +488,7 @@ pub fn c_fermes(contour: [f32], pignons: [u32], options: [f32], mut sortie: [f32
             if (n + 1) * 7 > sortie.len() { break }
             if !(f.role is .Reguliere | .Pignon) { continue }
             let (a, b) = (f.point(0.0, 0.0), f.point(f.portee, 0.0))
-            let v: [f32; 7] = [f.portee, if f.role == .Pignon { 1.0 } else { 0.0 }, i.to_f32(), a.0, a.1, b.0, b.1]
+            let v: [f32; 7] = [f.portee, if f.role == .Pignon { 1.0 } else if f.voute > 0 { 2.0 } else { 0.0 }, i.to_f32(), a.0, a.1, b.0, b.1]
             for j in 0..7u64 { sortie[n * 7 + j] = v[j] }
             n += 1
         }

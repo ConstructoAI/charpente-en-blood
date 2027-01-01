@@ -4,14 +4,16 @@
 'use strict';
 const D=typeof module!=='undefined'?require('./dessin.js'):racine.Dessin;
 // Vingt nombres par ferme, dans l'ordre de `c_disposition`.
-const NB=20,REGULIERE=0,PIGNON=1,TRONQUEE=2,CROUPE=3,JONCTION=4,EMPANNON=5,FAITIER=6,NOUE=7,DEMI=8;
+const NB=20,REGULIERE=0,PIGNON=1,TRONQUEE=2,CROUPE=3,JONCTION=4,EMPANNON=5,FAITIER=6,NOUE=7,DEMI=8,CISEAUX=9,CATHEDRALE=10,PLATEAU=11;
 // Les repères d'un plan de montage de MiTek Canada : FM maîtresse, F ferme (G à la fin pour un pignon), M empannon, AR arêtier de coin, N noue.
 const SORTES=[
  {nom:'Ferme',plusieurs:'Fermes',lettre:'F'},{nom:'Ferme de pignon',plusieurs:'Fermes de pignon',lettre:'F'},{nom:'Ferme tronquée',plusieurs:'Fermes tronquées',lettre:'F'},
  {nom:'Ferme maîtresse de croupe',plusieurs:'Fermes maîtresses de croupe',lettre:'FM'},{nom:'Ferme maîtresse de noue',plusieurs:'Fermes maîtresses de noue',lettre:'FM'},
  {nom:'Empannon',plusieurs:'Empannons',lettre:'M'},{nom:'Empannon faîtier',plusieurs:'Empannons faîtiers',lettre:'AR'},
- {nom:'Ferme de noue',plusieurs:'Fermes de noue',lettre:'N'},{nom:'Demi-ferme',plusieurs:'Demi-fermes',lettre:'D'}];
-const maitresse=f=>f.sorte===CROUPE||f.sorte===JONCTION;
+ {nom:'Ferme de noue',plusieurs:'Fermes de noue',lettre:'N'},{nom:'Demi-ferme',plusieurs:'Demi-fermes',lettre:'D'},
+ // À plafond en pente : leur entrait suit une ligne brisée au lieu d'être de niveau.
+ {nom:'Ferme en ciseaux',plusieurs:'Fermes en ciseaux',lettre:'F'},{nom:'Ferme cathédrale',plusieurs:'Fermes cathédrales',lettre:'F'},{nom:'Ferme à plateau',plusieurs:'Fermes à plateau',lettre:'F'}];
+const maitresse=f=>f.sorte===CROUPE||f.sorte===JONCTION,enPente=f=>f.sorte>=CISEAUX;
 
 function lire(v,n){
   const r=[];for(let i=0;i<n;i++){const o=i*NB;r.push({i,toit:v[o],sorte:v[o+1],plis:v[o+2],portee:v[o+3],haut:v[o+4],plat:v[o+5],talon:[v[o+6],v[o+7]],pente:v[o+8],debord:[v[o+9],v[o+10]],a:[v[o+11],v[o+12]],b:[v[o+13],v[o+14]],appui:[v[o+15],v[o+16]],modele:v[o+17],cime:v[o+18],base:v[o+19]})}
@@ -28,7 +30,7 @@ function modeles(F,principal=0){
   for(const m of types){const o=tete.find(q=>pareilles(un.get(q),un.get(m)));if(o==null)tete.push(m);vers.set(m,o??m)}
   for(const f of F)f.modele=vers.get(f.modele);F=[...F].sort((a,b)=>(un.get(b.modele)===b)-(un.get(a.modele)===a));
   const par=new Map();for(const f of F){const m=par.get(f.modele);if(m){m.n++;m.fermes.push(f)}else par.set(f.modele,{...f,n:1,fermes:[f]})}
-  const rang=[1,2,3,0,0,4,5,6,7],L=[...par.values()].sort((a,b)=>(a.toit!==principal)-(b.toit!==principal)||b.toit-a.toit||rang[a.sorte]-rang[b.sorte]||b.portee-a.portee||b.haut-a.haut);
+  const rang=[1,2,3,0,0,4,5,6,7,.5,.5,.5],L=[...par.values()].sort((a,b)=>(a.toit!==principal)-(b.toit!==principal)||b.toit-a.toit||rang[a.sorte]-rang[b.sorte]||b.portee-a.portee||b.haut-a.haut);
   const compte={},frere=m=>L.find(o=>o.sorte===REGULIERE&&o.toit===m.toit&&Math.abs(o.portee-m.portee)<.1&&Math.abs(o.pente-m.pente)<1e-4);
   const numero=m=>{const l=SORTES[m.sorte].lettre;return l+(compte[l]=(compte[l]||0)+1)};
   for(const m of L)if(m.sorte!==PIGNON)m.repere=numero(m);
@@ -38,10 +40,14 @@ function modeles(F,principal=0){
 
 // La pente en pouces par pied, comme on la dit : 6/12. Celle d'un empannon faîtier se mesure le long de la diagonale.
 const pente=m=>{const v=m.pente*12;return`${Math.abs(v-Math.round(v))<.005?Math.round(v):v.toFixed(2).replace('.',',')}/12`};
+// Le plafond d'une ferme en ciseaux, cathédrale ou à plateau, pour son fabricant : `plafond` {p, debut, fin, monte, portee, ep}, en pouces, la pente
+// par pied. La hauteur est celle du dessous de l'entrait au milieu, mesurée de ses appuis.
+const ditPlafond=q=>`plafond à ${Math.abs(q.p-Math.round(q.p))<.005?Math.round(q.p):q.p.toFixed(2).replace(/0$/,'').replace('.',',')}/12${q.debut>q.ep+.1?` à partir de ${D.pieds(Math.round(q.debut*16)/16)} du nu extérieur`:''}, milieu à ${D.pieds(Math.round(q.monte*16)/16)} au-dessus des appuis`;
 // Ce qu'un fabricant veut savoir d'un modèle, en une ligne.
 function decrire(m){
   const r=[`${m.sorte===FAITIER?'longueur':'portée'} de ${D.pieds(m.portee)}`,`pente ${pente(m)}`];
   if(m.plat>1)r.push(`dessus plat de ${D.pieds(m.plat)}`);
+  if(m.plafond)r.push(ditPlafond(m.plafond));
   r.push(`hauteur de ${m.haut<24?D.pouces(m.haut):D.pieds(m.haut)}`);
   if(m.plis>1)r.push(`${m.plis} plis, à confirmer`);
   return r.join(', ')}
@@ -53,7 +59,9 @@ function profil(m){
   if(m.sorte===EMPANNON||m.sorte===FAITIER||m.sorte===DEMI)P.push([m.cime>1?Math.min(m.cime,m.portee):m.portee,m.talon[1]]);
   else{P.push([m.cime,m.haut]);if(m.plat>.5)P.push([m.cime+m.plat,m.haut]);P.push([m.portee,m.talon[1]])}
   const bout=(p,q,d)=>d>.5?[p[0]+(p[0]<q[0]?-d:d),p[1]-Math.abs((q[1]-p[1])/(q[0]-p[0]))*d]:null,g=bout(P[0],P[1],m.debord[0]),d=bout(P[P.length-1],P[P.length-2],m.debord[1]);
-  return{dessus:[...(g?[g]:[]),...P,...(d?[d]:[])],epais:c,entrait:[[0,0],[m.portee,0]],droite:m.talon[1]>m.talon[0]+6&&P.length===2}}
+  // Sous un plafond en pente, l'entrait suit une ligne brisée : le dessous de ses membrures, d'un appui à l'autre.
+  const q=m.plafond,w=m.portee,bas=q?[[0,0],[q.debut,0],[q.fin,q.monte],...(q.fin<w/2-.1?[[w-q.fin,q.monte]]:[]),[w-q.debut,0],[w,0]]:[[0,0],[w,0]];
+  return{dessus:[...(g?[g]:[]),...P,...(d?[d]:[])],epais:c,entrait:bas,montant:q?3.5*Math.hypot(1,q.p/12):3.5,droite:m.talon[1]>m.talon[0]+6&&P.length===2}}
 
 // Ce qui attache les fermes : un étrier par bout que porte une ferme maîtresse, et le 2 × 4 continu au pied de chaque ferme de noue. La membrure
 // d'un empannon de coin se cloue à l'empannon faîtier ; son entrait, quand il continue jusqu'à la ferme maîtresse, y veut son étrier.
@@ -96,6 +104,6 @@ function etiqueter(S,P,taille,pris=[],dehors=4){
     boites.push(choix.b);r.push({...s,texte:t,x:choix.x,y:choix.y,w,h,serre:!choix.libre})}
   return r}
 
-const api={NB,SORTES,REGULIERE,PIGNON,TRONQUEE,CROUPE,JONCTION,EMPANNON,FAITIER,NOUE,DEMI,maitresse,lire,modeles,pente,decrire,profil,attaches,suites,marques,etiqueter};
+const api={NB,SORTES,REGULIERE,PIGNON,TRONQUEE,CROUPE,JONCTION,EMPANNON,FAITIER,NOUE,DEMI,CISEAUX,CATHEDRALE,PLATEAU,maitresse,enPente,ditPlafond,lire,modeles,pente,decrire,profil,attaches,suites,marques,etiqueter};
 if(typeof module!=='undefined')module.exports=api;else racine.Fermes=api;
 })(typeof window!=='undefined'?window:globalThis);
