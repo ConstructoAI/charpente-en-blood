@@ -438,11 +438,8 @@ function parPiece(d,p){
     for(const l of g.lignes){suite(t);const x=M+Pdf.largeur(l.nom,10.5)+6,tient=x+Pdf.largeur(l.dit,8.5)<X[0]-50;filet();p.texte(M,y+13,l.nom,{t:10.5}).texte(tient?x:M,y+(tient?13:23.5),l.dit,{t:8.5,c:GRIS});rang(l);y+=tient?18:28.5}
     suite(t);p.trait(M,y,L_,y,{e:1,c:MARINE}).texte(M,y+13,'Total',{t:10.5,g:true});rang(g.total,true);y+=20}}
 
-// Ce que la page a vérifié dans le plan, avec l'article du Code.
-function selonLeCode(d,p){
-  const nom='Selon le Code';let y=entete(d,p,nom,'CNB 2020 modifié pour le Québec')+6;
-  for(const c of d.code.liste){const l=couper(c.t,W-16,10.5,c.g===2);if(y+l.length*14+14>736)y=entete(d,p,nom+' (suite)','')+6;p.rect(M,y-9,3,l.length*14+13,{f:c.g===2?ROUGE:ORANGE,c:null});for(const t of l){p.texte(M+12,y,t,{t:10.5,g:c.g===2,c:c.g===2?ROUGE:'#000000'});y+=14}p.texte(M+12,y,`${c.g===2?'À corriger':'À confirmer'}, ${c.a}`,{t:8.5,c:GRIS});y+=20}
-  y+=4;for(const t of[d.code.neige,'La page vérifie les linteaux, l’entraxe des poteaux, les murs de béton et les appuis. Le reste du Code, les charges, le sol et les règlements de la municipalité sont à vérifier.'])for(const l of couper(t,W,9.5)){p.texte(M,y,l,{t:9.5,c:GRIS});y+=12.5}}
+// Ce que la page a vérifié dans le plan, avec l'article du Code et la fiche de GCR, puis ce qui se vérifie au chantier.
+const selonLeCode=(d,p)=>Conformite.dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,BLEU});
 
 // La page couverture : la maison finie, sa charpente de face et de l'arrière, l'essentiel du projet et ce que contiennent les fiches.
 const LEGENDES=['Aperçu de la maison finie','Charpente, vue de face','Charpente, vue de l’arrière'];
@@ -483,6 +480,8 @@ function finir(d,p){p.pages.forEach((o,i)=>{p.o=o;p.trait(M,758,L-M,758,{e:.4,c:
 
 const api={
   chantier(d){const p=new Pdf(d.nom),bas=d.images?couverture(d,p):0;let dit=false;d.niveaux.forEach((N,i)=>{plan(d,p,N,!i);if(N.implantation)implantation(d,p,N);if(N.plancher)plancher(d,p,N);if(N.escalier)escalier(d,p,N.escalier);for(const T of N.montage||[]){montage(d,p,N,T);if(T.modeles.length)modelesFermes(d,p,T)}const B=N.murs.filter(m=>m.beton);if(B.length)beton(d,p,N,B);if(N.sections)sections(d,p,N);for(const m of N.murs)if(!m.beton){const note=m.revetu&&!dit?noteFeuilles(m):'';mur(d,p,m,note);dit||=!!note}});for(const t of d.terrasses||[])Ter.dessiner(d,p,t,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,ECHELLES,Pdf,D});if(d.coupe)Coupe.dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,BLEU,ECHELLES,Pdf,D});if(d.charges)charges(d,p);if(d.code?.liste.length)selonLeCode(d,p);if(d.pieces?.length)parPiece(d,p);commande(d,p);if(bas)sommaire(d,p,bas);return finir(d,p)},
+  // Les pages de conformité seules, à joindre à une soumission.
+  conformite(d){const p=new Pdf('Conformité, '+d.nom);selonLeCode(d,p);return finir(d,p)},
   commande(d){const p=new Pdf('Commande, '+d.nom);commande(d,p);return finir(d,p)},
   // Des étiquettes à coller sur les sections de murs : dix par feuille, de 2 × 4 po chacune. Le nom se lit du sol quand la section est levée.
   etiquettes(d){const p=new Pdf('Étiquettes, '+d.nom),E=d.entreprise||{},I=d.infos||{},projet=[d.nom,I.client,I.no&&'projet '+I.no].filter(Boolean).join(', ');
