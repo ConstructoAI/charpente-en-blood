@@ -2673,7 +2673,7 @@ function horsReseau(){
 
 // ── Démarrage ──
 function panne(m){if(scene.dataset.panne)return;scene.dataset.panne=1;for(const p of equipe)p.terminate?.();equipe=[];
- const i=new Image();i.src='affiche.jpg';i.alt='Charpente de bois au soleil d’hiver, calculée d’avance';$('fin').after(i);
+ const i=new Image();i.src='affiche.jpg';i.alt='Maison finie devant la forêt d’automne, calculée d’avance';$('fin').after(i);
  $('stat').parentNode.style.whiteSpace='normal';
  // Sans WebAssembly, rien ne se calcule : on montre l’image seule. Sinon, le dessin et les quantités restent disponibles.
  if(!x){onglet('maison');$('onglets').hidden=$('c-maison').hidden=true}
