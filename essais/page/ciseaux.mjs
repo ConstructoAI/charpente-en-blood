@@ -102,5 +102,6 @@ for(const w of[320,360,390,412])for(const theme of["light","dark"]){await p.setV
    const d=e=>Math.round(e.getBoundingClientRect().right),D=[...document.querySelectorAll("#b-toit,#b-plafond,#b-etendue")].filter(e=>e.offsetWidth).map(d);return{o,large:document.documentElement.scrollWidth-innerWidth,D}});
   dit(`${w} points, ${theme==="dark"?"sombre":"clair"}, ${["","ciseaux","cathédrale","plateau"][f]} : rien ne déborde`,!e.o.length&&e.large<=0&&new Set(e.D).size===1,JSON.stringify(e))}
  await toucher('#b-plafond [data-x="1"]');await p.locator("#l-plafond").evaluate(e=>scrollBy(0,e.getBoundingClientRect().top-300));await p.waitForTimeout(200);await p.screenshot({path:`ciseaux-${w}-${theme}.png`})}
-await A.fin();
+// Sur un poste occupé, un navigateur met des minutes à se fermer : on ne l'attend pas plus de huit secondes.
+await Promise.race([A.fin(),new Promise(r=>setTimeout(r,8000))]);
 console.log(`${bon} justes, ${mal} faux`);process.exit(mal?1:0);
