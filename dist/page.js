@@ -331,7 +331,7 @@ function calculer(){
   bati.charges=Charges.lire(F(mem.q,nc_*Charges.NB).slice(),nc_);bati.semelles=Charges.semelles(bati.charges,voisinsDe,(c,e)=>solivesSur(c,e).max);charge_=null;
   trouverPieces();sale=true;montrer();
  }
- const a=!!etat.forme&&!!bati;$('b-cotes').hidden=$('s-murs').hidden=$('s-quantites').hidden=!a;$('b-bref').hidden=!!etat.forme;
+ const a=!!etat.forme&&!!bati;$('b-cotes').hidden=$('s-murs').hidden=$('s-quantites').hidden=!a;$('b-bref').hidden=!!etat.forme;document.body.toggleAttribute('data-barre',a);
  if(a){etat.mur=borne(etat.mur,0,bati.tous.length-1);if(bati.tous[etat.mur].absent)etat.mur=bati.ici.r.part[etat.mur]?.m??premier();cotes();fiche();quantites();selonLeCode();ficheCharges()}
  escalier_();dessiner();statut();
 }
@@ -384,6 +384,8 @@ $('t-plan').onclick=()=>{grand=!grand;dessiner()};
 addEventListener('scroll',()=>{if(defile++)return;requestAnimationFrame(()=>{defile=0;const avant=creuse,e=reduit();replier();if(creuse===avant&&reduit()===e)return;clearTimeout(bientot);bientot=setTimeout(()=>{bientot=0;dessiner()},photo_()?0:90)})},{passive:true});
 // Le clavier et les cartes ramènent au dessin, en haut de la page ; une fois fermés, on revient où l'on était.
 function monterAuPlan(){if(large.matches)return;if(document.body.dataset.clavier==null)revenirA=scrollY;scrollTo({top:0})}
+// La barre du bas mène à une partie de la page : le plan revient à l'écran, réduit, et la partie se place dessous.
+Barre.monter(()=>{onglet('plan');if(grand){grand=false;dessiner()}else replier()});
 // Un signe double ne commence jamais une ligne.
 const insecable=t=>t.replace(/ ([:;?!»])/g,'\u00a0$1').replace(/« /g,'«\u00a0');
 // Une mesure ne se coupe pas en bout de ligne : 92 5/8 po, 4 × 8.
@@ -857,7 +859,7 @@ function toucher(d){
 function essayer(forcer){
  if(!traits.length){ouvert=null;dessiner();statut();return}
  const r=D.redresser(traits.flat(),forcer);
- if(r.ferme){const i=D.avale(traits.flat(),r.pts);tenirPhoto(r.pts);adopter(D.forme(r.pts));if(i>=0)annoncer(`Le mur ${D.lettre(i)} semblait avoir un petit décroché : il a été redressé. Pour l’ajouter, allez à « Forme du mur », dans la fiche du mur ${D.lettre(i)}.`,'Y aller',()=>{fermerClavier();etat.mur=i;fiche();dessiner();$('s-murs').scrollIntoView({behavior:'smooth'})})}else{ouvert=r.pts.length>1?r.pts:null;if(!ouvert)traits=[];dessiner();statut();
+ if(r.ferme){const i=D.avale(traits.flat(),r.pts);tenirPhoto(r.pts);adopter(D.forme(r.pts));if(i>=0)annoncer(`Le mur ${D.lettre(i)} semblait avoir un petit décroché : il a été redressé. Pour l’ajouter, allez à « Forme du mur », dans la fiche du mur ${D.lettre(i)}.`,'Y aller',()=>{fermerClavier();etat.mur=i;fiche();dessiner();Barre.mener($('m-titre').parentNode)})}else{ouvert=r.pts.length>1?r.pts:null;if(!ouvert)traits=[];dessiner();statut();
   if(forcer)$('stat').textContent='La forme n’est pas reconnue : il faut au moins trois murs qui ne se croisent pas.'}
 }
 const vider=()=>etat.niveaux=etat.niveaux.map(q=>({...niveauVide(),H:q.H}));
@@ -1115,7 +1117,7 @@ const NOMS={1:'Lisse basse',2:'Poteau',3:'Poteau de huisserie',4:'Petit poteau',
 let vueElev=null;
 function fiche(){
  if(!bati)return;remplirCarte();const k=etat.niv,M=bati.tous[etat.mur],l=etat.mur,n=bati.n,z=M.z,beton=k===SS&&!z;
- $('m-titre').textContent=(z?`${z.poutre?'Poutre':'Mur intérieur'} ${M.nom}`:beton?`Mur de béton ${M.nom}`:`Mur ${M.nom}`)+`, ${D.pieds(Math.max(0,M.L))}`;$('m-niveau').textContent=NIVEAU[k];$('m-niveau').hidden=!plusieurs();
+ $('m-titre').textContent=(z?`${z.poutre?'Poutre':'Mur intérieur'} ${M.nom}`:beton?`Mur de béton ${M.nom}`:`Mur ${M.nom}`)+`, ${D.pieds(Math.max(0,M.L))}`;$('m-niveau').textContent=NIVEAU[k];$('m-niveau').hidden=!plusieurs();Barre.mur(M.nom,!!z,z?.poutre?'de la poutre':'du mur');
  $('lettres').innerHTML=bati.tous.map((t,j)=>t.absent?'':`<button data-i="${j}"${t.z?' class="interieur"':''} aria-pressed="${j===l}" aria-label="Mur ${t.nom}">${t.nom}</button>`).join('');
  const i=M.i,s=$('elev'),plage=bati.plages[i];$('ajouts').querySelectorAll('button').forEach(b=>b.hidden=!!SORTES[b.dataset.t]!==!!z||b.dataset.t==='garage'&&(k===1||k===2));$('m-coupe').hidden=beton||!!M.existant||!!z?.poutre;$('m-ouvertures').hidden=!!M.existant||!!z?.poutre;
  const pos=!z&&!M.existant&&!!bati.ici.possibles[i];{const v=i==null?0:bati.ici.pignons[i],h=!z&&!M.existant&&k===bati.der&&!fautes.length&&hautsDe().some(g=>g.L.includes(l)),t=!z&&!M.existant&&bati.ici.seul;$('m-toit').hidden=!(pos||h||t);
