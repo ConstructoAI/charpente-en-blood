@@ -11,6 +11,8 @@ const place=(p,s)=>p.evaluate(s=>{const e=document.querySelector(s),b=e.getBound
 
 let port=8600;
 for(const[w,h,theme]of[[320,568,"dark"],[360,740,"light"],[390,844,"light"],[412,915,"dark"],[768,1024,"light"]]){const{p,cote,fin}=await ouvrir({w,h,theme,port:port++}),n=w+" : ";
+ // À 390 points, la page glisse vers sa partie ; aux autres largeurs, elle y saute, comme quand l'appareil demande moins de mouvement : c'est plus vite essayé.
+ if(w!==390)await p.emulateMedia({reducedMotion:"reduce"});
  verifier(n+"pas de barre avant le premier dessin",!await vue(p));await maison(p,cote);await p.waitForTimeout(250);
  const r=await p.evaluate(()=>{const b=document.querySelector("#barre").getBoundingClientRect();return{haut:b.top,bas:b.bottom,ecran:innerHeight,large:b.width,B:[...document.querySelectorAll("#barre button")].map(e=>{const k=e.getBoundingClientRect(),g=document.createRange();g.selectNodeContents(e.querySelector("span"));const t=g.getBoundingClientRect();return{mot:e.querySelector("span").textContent,l:k.width,h:k.height,serre:t.left<k.left+4||t.right>k.right-4||t.bottom>k.bottom}})}});
  verifier(n+"la barre est au bas de l’écran, d’un bord à l’autre",Math.abs(r.bas-r.ecran)<1&&Math.abs(r.large-w)<1,r);
@@ -78,4 +80,5 @@ for(const[w,h,theme]of[[320,568,"dark"],[360,740,"light"],[390,844,"light"],[412
  await p.tap('#m-proposees [data-x="0"]');await p.waitForTimeout(250);let b=await baies();verifier("retirées d’un coup, sauf celle qu’on a posée",JSON.stringify(b)===JSON.stringify([mien,[]])&&!await p.isVisible("#m-proposees"),b);verifier("et l’avis le dit",/ouvertures proposées sont retirées/.test(await p.textContent("#avis span")));
  await p.tap("#avis .bouton.plein");await p.waitForTimeout(250);verifier("« Annuler » les ramène toutes",JSON.stringify(await baies())===JSON.stringify(avant)&&await p.isVisible("#m-proposees"),await baies());
  await p.tap('#m-proposees [data-x="1"]');await p.waitForTimeout(250);b=await baies();verifier("« Tout garder » les confirme sans les bouger",b.every(l=>l.length&&l.every(o=>!o.p))&&JSON.stringify(b[0].map(o=>[o.m,o.a,o.l]))===JSON.stringify(avant[0].map(o=>[o.m,o.a,o.l]))&&!await p.isVisible("#m-proposees"),b);
+ await p.evaluate(()=>document.querySelector("#redessiner").click());await p.waitForTimeout(300);verifier("« Redessiner » : plus de contour, plus de barre",!await vue(p));
  await fin()}

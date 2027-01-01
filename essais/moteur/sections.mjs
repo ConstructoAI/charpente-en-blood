@@ -1,7 +1,7 @@
 // Les murs préfabriqués, coupés en sections : node essais/moteur/sections.mjs [nombre] [première]
 // D'abord un mur compté à la main, puis des maisons au hasard dont les murs reçoivent des joints, possibles ou non. À chaque joint, rien ne passe
 // d'une section à l'autre, sauf le rang du haut de la sablière ; chacune finit sur son poteau ; et le reste du mur ne change pas.
-import {M,OPT,maison,reunir} from "./etages.mjs";import {auHasard,batir,rect} from "./niveaux.mjs";import {recouvrements,genresDe} from "./hauteurs.mjs";
+import {M,OPT,maison,reunir} from "./etages.mjs";import {auHasard,batir,rect} from "./niveaux.mjs";import {recouvrements,genresDe} from "./hauteurs.mjs";import {sommets} from "./moteur.mjs";
 const{x,mettre,F,U,al}=M,N=+process.argv[2]||150,DE=+process.argv[3]||0,NO=196608,f=v=>+v.toFixed(3),vus={},fautes={};let ratees=0;
 const verifier=(quoi,bon,detail)=>{vus[quoi]=(vus[quoi]||0)+1;if(!bon){ratees++;(fautes[quoi]??=[]).push(detail)}};
 const octets=n=>Buffer.from(new Uint8Array(x.memory.buffer,M.pp,n*M.T[0])),vider=()=>new Uint8Array(x.memory.buffer,M.pp,M.T[0]*M.CP).fill(0);
@@ -58,6 +58,12 @@ const SECTIONS=l=>[NO+1024,l,0,0,0],serres={n:0,plus:0};
    for(const g of["Lisse","Sabliere"])verifier("un mur en angle ou intérieur : autant de bois couché",Math.abs(somme(a.filter(q=>q.genre===g),q=>q.s1-q.s0)-somme(b.filter(q=>q.genre===g),q=>q.s1-q.s0))<.05,`${ici} : ${g}`);
    verifier("un mur en angle ou intérieur : 16 pi au plus",b.every(q=>!["Lisse","Sabliere"].includes(q.genre)||Math.hypot(q.haut[0]-q.bas[0],q.haut[1]-q.bas[1])<192.1),ici)}
   const g=l=>{const r={};for(const t of recouvrements(l.filter(q=>q.mur<5&&q.genre!=="Pied")))r[genresDe(t)]=(r[genresDe(t)]||0)+1;return r},u=g(A),v=g(B);for(const n in v)verifier("un mur en angle ou intérieur : rien ne se traverse",v[n]<=(u[n]||0),`${n}, ${u[n]||0} puis ${v[n]}, aux ${E} po`);verifier("un mur en angle ou intérieur : rien ne se traverse",true)}}
+
+// ── Les poteaux d'un pignon, contre un bâtiment existant ──
+// Leur tête suit le toit, et leur longueur est celle du côté le plus long, où le toit monte : c'est ce que la fiche du pignon dit de couper.
+for(const[pente,existants,pignons,sens]of[[3/12,[2],[0,1,2,1],1],[6/12,[2],[0,1,2,1],1],[3/12,[0],[2,1,0,1],-1]])for(const q of maison({contour:rect(0,0,288,192),pignons,existants,options:OPT({pente})}).P.filter(q=>q.genre==="PetitPoteau"&&q.z0>90)){
+ const S=sommets(q),H=s=>Math.max(...S.filter(p=>Math.abs(p[1]-s)<.01).map(p=>p[2]))-q.z0,Y=S.map(p=>p[1]),[g,d]=[H(Math.min(...Y)),H(Math.max(...Y))];
+ verifier("un poteau de pignon se coupe à la pente du toit, et se mesure du côté le plus long",Math.abs(Math.max(g,d)-q.longueur)<.01&&Math.abs((d-g)*sens-1.5*pente)<.01,`pente ${pente*12}/12, mur ${q.mur}, à ${f(q.s0)} : ${f(g)} et ${f(d)}, longueur ${f(q.longueur)}`)}
 
 // ── Une poutre qui entre dans un mur ──
 // Des poteaux d'appui la portent : aucun joint n'y tombe, qu'il soit saisi ou choisi. Sous un étage, elle interrompt aussi la sablière, et le joint s'en
