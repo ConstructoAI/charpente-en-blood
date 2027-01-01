@@ -82,14 +82,14 @@ const etendue=pts=>[0,1].flatMap(k=>{const v=pts.map(q=>q[k]);return[Math.min(..
 // Ce que les cotes et les lettres prennent autour du plan, à `z` points par pouce. `air` : un supplément en haut et en bas.
 function marges(I,z,air=0){
   const m={b:18,h:18,g:18,d:18},[x0,x1,y0,y1]=etendue(I.pts);
-  for(const c of I.cotes){const s=vers(c);if(!s)continue;const veut=c.baies.length?22+Math.max(...marques(c).map(m=>m.w)):/[gd]/.test(s)?58:30;m[s]=Math.max(m[s],veut-z*(s==='b'?c.p[1]-y0:s==='h'?y1-c.p[1]:s==='g'?c.p[0]-x0:x1-c.p[0]))}
+  for(const c of I.cotes){const s=vers(c);if(!s)continue;const veut=(c.baies.length?22+Math.max(...marques(c).map(m=>m.w)):/[gd]/.test(s)?58:30)+(c.existant?I.ep*z+4:0);m[s]=Math.max(m[s],veut-z*(s==='b'?c.p[1]-y0:s==='h'?y1-c.p[1]:s==='g'?c.p[0]-x0:x1-c.p[0]))}
   m.b+=air;m.h+=air;return{...m,l:(x1-x0)*z+m.g+m.d,H:(y1-y0)*z+m.b+m.h}}
 
 // La place de chaque chose sur la feuille, à une échelle donnée, à partir de la hauteur `y`. Rien n'est encore dessiné.
 function disposer(I,[pi,echelle],y,air=0){
   const C=I.cotes,z=pi/12,m=marges(I,z,air),[x0,,,y1]=etendue(I.pts),ox=M+m.g+(W-m.l)/2,X=v=>ox+(v-x0)*z,Y=v=>y+m.h+(y1-v)*z,P=q=>[X(q[0]),Y(q[1])],le=(c,s,t=0)=>P([c.p[0]+c.u[0]*s-c.n[0]*t,c.p[1]+c.u[1]*s-c.n[1]*t]);
   // Ce que les étiquettes évitent : les murs, les marches, les lignes de cotes, puis les étiquettes déjà posées.
-  const dedans=D.decaler(I.pts,I.ep),bords=C.flatMap((c,i)=>[[P(c.p),P(c.q)],[P(dedans[i]),P(dedans[(i+1)%C.length])]]),pris=[],fils=[];
+  const dedans=D.decaler(I.pts,C.map(c=>c.existant?0:I.ep)),bords=C.flatMap((c,i)=>[[P(c.p),P(c.q)],[P(dedans[i]),P(dedans[(i+1)%C.length])]]),pris=[],fils=[];
   const inter=[...I.murs.map(w=>w.coins),...I.tremies.map(t=>[[t.x0,t.y0],[t.x1,t.y0],[t.x1,t.y1],[t.x0,t.y1]])].flatMap(q=>[0,1,2,3].map(i=>[P(q[i]),P(q[(i+1)%4])])),marches=I.dessins.flatMap(e=>(e.vide?e.trous:e.corps).map(b=>[X(b.x0),Y(b.y1),X(b.x1),Y(b.y0)]));
   const hors=B=>Math.max(0,M-10-B[0])+Math.max(0,B[2]-L+M-10)+Math.max(0,y-6-B[1])+Math.max(0,B[3]-y-m.H-8),coupe=(S,B)=>S.reduce((s,[a,b])=>s+dansBoite(a,b,B),0),sur=(L,B)=>L.reduce((s,q)=>s+commun(q,B),0);
   const libre=(B,fil)=>!hors(B)&&!pris.some(q=>commun(q,B)>.5)&&(fil||!fils.some(q=>commun(q,B)>.5))&&coupe(bords,B)<.5;
@@ -106,7 +106,7 @@ function disposer(I,[pi,echelle],y,air=0){
   // Les lettres des murs, avec leur longueur quand aucune cote cumulée ne la donne.
   const noms=C.map(c=>{const k=chaines.get(c),t=k?'':coter(c.l,!c.estime)+(tableau.includes(c)?' *':''),w=t?Pdf.largeur(t,9,true):0,loin=k?Math.max(...k.l.map(m=>m.w)):0,places=[];
     // Un mur en biais se nomme dans l'axe de sa normale, ou droit vers un bord de la feuille.
-    for(const[i,n]of[[c.n[0],-c.n[1]],...(vers(c)?[]:[[0,-Math.sign(c.n[1])],[Math.sign(c.n[0]),0]])].entries())for(const f of[.5,.4,.6,.3,.7,.2,.8,.1,.9])for(const g of k?[k.o+6,k.o+9+loin,-I.ep*z-3]:i?[7,16,25,34]:[7,16,25,-I.ep*z-3])for(const sous of t?[false,true]:[false]){const a=sous?Math.max(14,w):14+(t?3+w:0),b=sous?24:14,q=le(c,c.l*f),e=g+Math.sign(g)*(Math.abs(n[0])*a+Math.abs(n[1])*b)/2,x=q[0]+n[0]*e,y=q[1]+n[1]*e;
+    for(const[i,n]of[[c.n[0],-c.n[1]],...(vers(c)?[]:[[0,-Math.sign(c.n[1])],[Math.sign(c.n[0]),0]])].entries())for(const f of[.5,.4,.6,.3,.7,.2,.8,.1,.9])for(const g of k?[k.o+6,k.o+9+loin,-I.ep*z-3]:c.existant?[7,16,25].map(g=>g+I.ep*z):i?[7,16,25,34]:[7,16,25,-I.ep*z-3])for(const sous of t?[false,true]:[false]){const a=sous?Math.max(14,w):14+(t?3+w:0),b=sous?24:14,q=le(c,c.l*f),e=g+Math.sign(g)*(Math.abs(n[0])*a+Math.abs(n[1])*b)/2,x=q[0]+n[0]*e,y=q[1]+n[1]*e;
       places.push({x,y,sous,dedans:g<0,B:[x-a/2,y-b/2,x+a/2,y+b/2],n:Math.abs(f-.5)*12+(g<0?14:g*.15)+(t&&sous===Math.abs(n[1])>.75?3:0)+(i?2:0)})}
     return{t,nom:c.nom,places,chaine:!!k}}),gros=B=>[B[0]-2,B[1]-2,B[2]+2,B[3]+2];
   const lettres=placer(noms,({B})=>hors(B)*40+(coupe(bords,B)+coupe(inter,B))*12+sur([...pris,...fils],gros(B))*4,(j,{B},autres)=>sur(autres.map(o=>o.c.B),gros(B))*4)
@@ -142,6 +142,10 @@ function dessinerImplantation(p,I,G,beton){
   const{X,Y,P,le}=G;
   for(const r of I.equerre)for(const g of r.diagonales)p.trait(...P(g.de),...P(g.a),{e:.5,c:'#b3c0d0',d:[7,3,1.5,3]});
   p.poly([I.pts.map(P),[...G.dedans].reverse().map(P)],{f:beton?'#d5dbe1':'#dbe6f2',c:MARINE,e:.8});
+  // Le bâtiment existant : son mur est au dehors du contour, hachuré. On ne le bâtit pas, on s'y appuie.
+  for(const c of I.cotes)if(c.existant){const e=I.ep,n=Math.ceil((c.l+e)/e/1.2),sur=c.l*G.z>150?.22:.5,mot='mur existant',w=Pdf.largeur(mot,7.5)+6,[x,y]=le(c,c.l*sur,-e/2),v=Math.abs(c.u[1])>.7;
+    p.poly([[le(c,0),le(c,c.l),le(c,c.l,-e),le(c,0,-e)]],{f:'#f1f3f6',c:GRIS,e:.5});for(let i=0;i<n;i++){const s=i*e*1.2,a=Math.max(0,s-e),b=Math.min(c.l,s);if(b>a)p.trait(...le(c,b,-(s-b)),...le(c,a,-(s-a)),{e:.35,c:'#8fa0b3'})}
+    if(w<c.l*G.z)v?p.rect(x-4.5,y-w/2,9,w,{f:'#ffffff',c:null}).texte(x+2.6,y,mot,{t:7.5,a:'c',v:true,c:GRIS}):p.rect(x-w/2,y-4.5,w,9,{f:'#ffffff',c:null}).texte(x,y+2.6,mot,{t:7.5,a:'c',c:GRIS})}
   for(const c of I.cotes)for(const b of c.baies){p.poly([[le(c,b.g),le(c,b.d),le(c,b.d,I.ep),le(c,b.g,I.ep)]],{f:'#ffffff',c:MARINE,e:.5});if(b.vitre)p.trait(...le(c,b.g,I.ep/2),...le(c,b.d,I.ep/2),{c:BLEU,e:1})}
   for(const e of I.dessins)if(!e.vide)dessus(p,e,X,Y);
   // Une trémie en deux parties se dessine d'un seul contour : on passe la ligne qu'elles ont en commun.
