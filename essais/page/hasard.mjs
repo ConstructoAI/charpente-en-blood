@@ -61,6 +61,8 @@ function plan(graine) {
     choix("bas", .25, [0, 1.5, 7, 14, 30]); choix("esc", .4, [0, 1, 2, 3]); choix("le", .15, [30, 36, 60]); choix("pe", .2, [0, 24, 96]); choix("g", .25, [0, 36, 42]); choix("s", .25, [5.5, 7.25, 9.25, 11.25]); choix("e", .2, [12, 16, 24]); choix("o", .15, [60, 72, 120]); choix("ap", .35, [0, 1]); choix("au", .3, [0, 1]);
     return T;
   });
+  // La charpente en retrait du béton, deux maisons sur trois, avec des cotes parfois lues à la face du béton ; tirée en dernier, elle aussi.
+  if (t.oui(.67)) Object.assign(q.bat, { recul: t.un([1.125, 1.125, 1.125, .5, 2, 4]), cotes: t.oui(.35) ? 1 : 0 });
   return q;
 }
 const SALE = /NaN|undefined|Infinity|\[object|\bnull\b/;

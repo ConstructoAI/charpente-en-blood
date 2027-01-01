@@ -199,7 +199,7 @@ html.plein{overflow:hidden}html.plein .scene{position:fixed;inset:0;height:100vh
   <li><span><b>Réglez la construction.</b> Étages, sous-sol, toit et planchers ; puis les portes, les fenêtres, les murs intérieurs et l’escalier.</span></li>
   <li><span><b>Vérifiez.</b> « Conformité » dit ce qui respecte le Code, ce qui est à corriger et ce qui reste à confirmer.</span></li>
   <li><span><b>Emportez le tout.</b> Quantités, liste à commander en Excel, fiches de chantier en PDF, vue 3D et visite à pied.</span></li></ol></section>
- <section class="bloc" id="b-cotes" hidden><div class="ligne"><h2><i class="no">01</i>Cotes<small class="niveau" id="c-niveau" hidden></small></h2><button class="bouton" id="redessiner">Redessiner</button></div><p class="etat" id="etat" role="status"></p><ol class="cotes chiffres" id="cotes"></ol><p class="note" id="c-note">Cotes hors tout de la charpente, à la face extérieure des poteaux. Sur le dessin, un mur, un coin, une fenêtre ou une cloison se tire aussi du doigt.</p>
+ <section class="bloc" id="b-cotes" hidden><div class="ligne"><h2><i class="no">01</i>Cotes<small class="niveau" id="c-niveau" hidden></small></h2><button class="bouton" id="redessiner">Redessiner</button></div><p class="etat" id="etat" role="status"></p><ol class="cotes chiffres" id="cotes"></ol><p class="note" id="c-note"></p>
   <div class="ligne" id="l-photo"><span>Photo du plan</span><div class="choix" id="b-photo" role="group" aria-label="Photo du plan, sous le dessin"><button data-a="photo">Ajouter</button><button data-a="viser">Ajuster</button><button data-a="retirer">Retirer</button></div></div></section>
  <section class="bloc" id="b-reglages"><h2><i class="no">02</i>Construction</h2>
   <div class="ligne"><span>Étages hors sol</span><div class="choix" id="b-n" role="group" aria-label="Nombre d'étages hors sol"><button data-x="1">1</button><button data-x="2">2</button><button data-x="3">3</button></div></div>
@@ -211,6 +211,10 @@ html.plein{overflow:hidden}html.plein .scene{position:fixed;inset:0;height:100vh
    <div class="distances" id="m-semelle"><button id="b-sl"><small>semelle, largeur</small><span></span></button><button id="b-se"><small>semelle, épaisseur</small><span></span></button></div>
    <p class="note" id="n-semelle"></p>
   </div>
+  <div class="ligne" id="l-debord"><span>Recul de la charpente</span><div class="choix" id="b-debord" role="group" aria-label="Recul de la charpente, de la face du béton"><button data-x="0">Aucun</button><button data-x="1.125">1 1/8 po</button><button data-x="-1">Autre</button></div></div>
+  <div class="distances" id="m-debord" hidden><button id="b-debord-po"><small>de la face du béton à celle des poteaux</small><span></span></button></div>
+  <div class="ligne" id="l-face"><span>Cotes du contour</span><div class="choix" id="b-face" role="group" aria-label="Face où se lisent les cotes du contour"><button data-x="0">Charpente</button><button data-x="1">Béton</button></div></div>
+  <p class="note" id="n-debord"></p>
   <div class="ligne"><span>Bâtiment chauffé</span><div class="choix" id="b-chauffe" role="group" aria-label="Bâtiment chauffé"><button data-x="1">Oui</button><button data-x="0">Non</button></div></div>
   <div class="ligne" id="l-garage" hidden><span>Garage chauffé</span><div class="choix" id="b-garage" role="group" aria-label="Garage chauffé"><button data-x="1">Oui</button><button data-x="0">Non</button></div></div><p class="note" id="n-garage" hidden></p>
   <div class="ligne"><span>Murs extérieurs</span><div class="choix" id="b-murs" role="group" aria-label="Poteaux des murs extérieurs"><button data-x="5.5">2 × 6</button><button data-x="3.5">2 × 4</button></div></div>
