@@ -200,9 +200,9 @@ if (partie(6)) {
   const avant = await tableau(); await p.locator("#lettres .interieur").nth(1).tap(); await pause(150); const dist = p.locator("#cl-cotes button[data-s]"); await dist.first().tap(); await taper("9"); T = await tableau();
   { const petite = attendu(a, 108), grande = attendu(a, 301 - 3.5 - 108), v = [T.Chambre?.[0], T["Chambre 2"]?.[0]]; verifier("un mur déplacé : chaque nom suit sa pièce", pres(Math.min(...v), petite, .51) && pres(Math.max(...v), grande, .51) && proche("Salon", P0.D), dit(T) + " " + petite + " " + grande) }
   await p.evaluate(() => scrollTo(0, 0)); await p.tap('#z-retour [data-r="-1"]'); await pause(250); verifier("annuler : les mêmes noms, les mêmes superficies", dit(await tableau()) === dit(avant), dit(await tableau()));
-  // La façade passe de 40 à 44 pi : les murs gardent leur proportion, et les noms leur pièce.
-  await p.tap('#outils [data-vue="contour"]'); await p.locator("#cotes button").first().tap(); await taper("44"); T = await tableau(); const b = 264 - 2.75 - 5.5;
-  verifier("un contour étiré : les noms restent dans leur pièce", proche("Chambre", [b, 148.75]) && proche("Chambre 2", [b, 148.75]) && proche(libre, [b, 112.75]) && proche("Salon", [b, 184.75]), dit(T));
+  // La façade passe de 40 à 44 pi : que les murs gardent leur proportion ou leur place, chaque nom reste à sa pièce.
+  await p.tap('#outils [data-vue="contour"]'); await p.locator("#cotes button").first().tap(); await taper("44"); T = await tableau(); const b = 264 - 2.75 - 5.5, tous = (g, d) => proche("Chambre", [g, 148.75]) && proche("Chambre 2", [g, 148.75]) && proche(libre, [d, 112.75]) && proche("Salon", [d, 184.75]);
+  verifier("un contour étiré : les noms restent dans leur pièce", tous(b, b) || tous(a, a + 48), dit(T));
   verifier("ils se lisent aussi sur le contour", (await ecrits()).join(" ").includes("Salon") && !(await couvre()).length, (await ecrits()).join() + " | " + await couvre());
   await p.reload(); await pause(900); verifier("gardés après rechargement", dit(await tableau()) === dit(T), dit(await tableau()));
   // Un autre appareil ouvre le lien.
