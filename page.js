@@ -394,7 +394,7 @@ function dessiner(){
  // Le niveau affiché ; ses murs gardent les lettres du rez-de-chaussée. Quand il n'a pas la même forme, le contour de l'autre paraît dessous.
  const niv_=etat.niv,r=forme_(),n=r.pts.length,vise=i=>cible?.cote===i||cible?.recul===i,textes=r.L.map((v,i)=>petit||m==='escalier'?'':cible?.cote===r.cote[i]&&k.touche?D.plan(saisie()):(r.etat[i]==='est'?'≈ ':'')+D.plan(v)),
   autre=niv_?formes[appuiDe(niv_)]:[formes[1],formes[SS]].sort(()=>m==='poutrelles'?-1:0).find(f=>f&&!f.pareil),fond=autre&&autre!==r&&!(autre.pareil&&r.pareil)?autre.pts:null;
- const bas=petit||document.body.dataset.clavier!=null?0:out.offsetHeight+16,vide=petit?35:46;G=D.mettre(r,textes,w,h,{petit,mb:bas?bas+(m==='escalier'?44:32):vide,bas,mt:bas&&(plusieurs()||r.nus?.some(Boolean))?58:vide,obstacles:petit?[[w-58,0,w,54],[0,0,110,24]]:bas?[[w-140,0,w,50],...(photo?[[w-54,50,w,104]]:[]),...(plusieurs()?[[0,0,$('n-plan').offsetWidth+12,50]]:[])]:[],loupe:petit?null:loupes.plan,avec:fond||[]});const{X,Y,E,ep}=G,d=chemin(E,true),seg=i=>[E[i],E[(i+1)%n]],pt=p=>[X(p[0]),Y(p[1])];
+ const bas=petit||document.body.dataset.clavier!=null?0:out.offsetHeight+16,vide=petit?35:46;G=D.mettre(r,textes,w,h,{petit,mg:petit&&plusieurs()?$('n-plan').offsetWidth-16:0,mb:bas?bas+(m==='escalier'?44:32):vide,bas,mt:bas&&(plusieurs()||r.nus?.some(Boolean))?58:vide,obstacles:petit?[[w-58,0,w,54],...(plusieurs()?[[0,0,$('n-plan').offsetWidth+12,h]]:[])]:bas?[[w-140,0,w,50],...(photo?[[w-54,50,w,104]]:[]),...(plusieurs()?[[0,0,$('n-plan').offsetWidth+12,50]]:[])]:[],loupe:petit?null:loupes.plan,avec:fond||[]});const{X,Y,E,ep}=G,d=chemin(E,true),seg=i=>[E[i],E[(i+1)%n]],pt=p=>[X(p[0]),Y(p[1])];
  if(photo?.vu&&['contour','cloisons','escalier'].includes(m)){if(!resolu.erreurs.length&&!r.erreurs.length&&photo.n===n)photo.M=Calque.caler(photo.de,photo.i.map(i=>r.pts[i]))||photo.M;const M=photo.M,z=G.z;placerPhoto(M&&[M[0]*z,-M[1]*z,M[2]*z,-M[3]*z,X(M[4]),Y(M[5])])}else placerPhoto(null);
  const faux=resolu.erreurs.length+r.erreurs.length>0,pret=!fautes.length&&!!bati,cl=el('clipPath',{id:'dedans'});cl.append(el('path',{d}));if(fond)svg.append(el('path',{class:'fond',d:D.horsDe(fond,r.pts).map(s=>chemin(s.map(pt))).join('')}));svg.append(cl,el('path',{class:'sol',d}));
  if(pret){
@@ -430,7 +430,6 @@ function dessiner(){
  G.places.forEach((m,i)=>{const g=el('g',{'data-mur':m.i,style:'cursor:pointer'});pastille(g,m.gx,m.gy,m.nom,vise(m.i),G.R);
   if(m.texte)g.append(el('text',{class:cible?.cote===m.i&&k.touche?'sai':r.etat[i],x:m.tx,y:m.ty,'text-anchor':m.col?'middle':'start'},m.texte));svg.append(g)});
  if(pret)tracerCharges(m,pt);
- if(petit&&plusieurs())svg.append(el('text',{class:'dit-niveau',x:10,y:20},COURT[niv_]));
  if(pret&&!petit&&m==='escalier'&&bati.ici.esc)jaugesEsc(bati.ici.esc,X,Y,w,h-bas);
  if(pret&&m!=='poutrelles'&&m!=='escalier'&&m!=='toit'){
   // Distances libres du mur choisi. Quand leurs étiquettes se toucheraient, elles s'écartent le long du mur.
