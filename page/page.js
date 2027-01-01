@@ -2065,10 +2065,11 @@ const notePieces=(K=partie().K)=>{const q=[etat.bat.chauffe&&'de gypse',K.some(s
 function froideur(k){
  const B=bati.niv,N=B[k],lieu=j=>B[j]?{N:B[j],P:B[j].P}:null,h=dessus(k);if(!etat.bat.chauffe||!bati.ordre.some(j=>B[j].P.pieces.some(p=>p.froid)))return null;
  const vides=B[h]?.venu?.trous||[],haut=h==null?{rive:0,aire:0}:Pieces.plancher(sousPlancher(h),lieu(k),lieu(h),vides),pied=k===0&&sorteDe(0)?Pieces.plancher(sousPlancher(0),lieu(dessous(0)),lieu(0)).rive:0;
- const f=Pieces.froidure({N,P:N.P,h:hauteurDedans(k),ep:epDe(k),toits:bati.toits.filter(T=>T.niveau===k),vides,ss:k===SS,sous:k===0&&partiel()?boisDe(B[SS]):null,bas:k&&k!==SS?B[k-1]:null}),
-  // Les pièces se mesurent à la charpente, et la dalle du rez-de-chaussée à la face du béton : chaque pièce y garde sa part.
-  q=k||!debord()||!coule()?1:(partiel()?dalleHors():bati.emprise.aire)/Math.max(1,N.aire-(partiel()?boisDe(B[SS]).aire:0));
- return{...f,dalle:f.dalle*q,seche:f.seche*q,plancher:haut.aire,rive:k===SS?0:haut.rive+pied}}
+ const f=Pieces.froidure({N,P:N.P,h:hauteurDedans(k),ep:epDe(k),toits:bati.toits.filter(T=>T.niveau===k),vides,ss:k===SS,sous:k===0&&surPoutrelles()?sousPlancher(0):null,logis:k?null:N.logis,bas:k&&k!==SS?B[k-1]:null}),
+  // Les pièces se mesurent à la charpente, et la dalle du rez-de-chaussée à la face du béton : chaque pièce y garde sa part. Un garage plus bas a sa propre dalle.
+  c=f.creux||{dalle:0,seche:0},G=f.creux?bati.garage:{aire:0,beton:0},plat=!!k||!debord()||!coule(),q=plat?1:((partiel()?dalleHors():bati.emprise.aire)-G.beton)/Math.max(1,N.aire-(partiel()?boisDe(B[SS]).aire:0)-G.aire),
+  part=n=>f.creux?(f[n]-c[n])*(surPoutrelles()&&!partiel()?0:q)+c[n]*(plat?1:G.beton/Math.max(1,G.aire)):f[n]*q;
+ return{...f,dalle:part('dalle'),seche:part('seche'),plancher:haut.aire,rive:k===SS?0:haut.rive+pied}}
 
 // ── Quantités ──
 const P_=0xffff0000,E_=0xffff0100,FR_PROF={9.5:'9 1/2',11.875:'11 7/8',14:'14',16:'16'},conf='section à confirmer';
