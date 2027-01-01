@@ -10,21 +10,21 @@ const local=(m,x,y)=>{const a=x-m.o[0],b=y-m.o[1];return[a*m.u[0]+b*m.u[1],-a*m.
 const boite=r=>({o:[r.x0,r.y0],u:[1,0],a:0,b:r.x1-r.x0,e:r.y1-r.y0});
 
 // Ce qu'il faut savoir de la maison pour y marcher.
-// `niveaux` : { k : {z, contour, murs, esc, venu} }, avec murs = [{o, u, l, e, portes:[[a, b]], contour}] ; `esc` part du niveau, `venu` y arrive.
+// `niveaux` : { k : {z, contour, murs, escs, venus} }, avec murs = [{o, u, l, e, portes:[[a, b]], contour}] ; les `escs` partent du niveau, les `venus` y arrivent.
 // Un escalier : {k, K, z, r, giron, large, zPalier, palier, volees:[{o, u, e, base, n}], trous}. `sol` : la hauteur du terrain. `plates` : les terrasses du
 // rez-de-chaussée, {o, u, a, b, prof, z, esc:{cote, coins}}, mesurées le long du mur et vers le dehors.
 function monde(niveaux,sol,plates=[]){
   const M={niv:niveaux,sol,plates:plates.map(T=>{const sd=p=>placeSur(T,...p),E=T.esc?.coins.map(sd);return{...T,esc:E&&{cote:T.esc.cote,s0:Math.min(...E.map(p=>p[0])),s1:Math.max(...E.map(p=>p[0])),d0:Math.min(...E.map(p=>p[1])),d1:Math.max(...E.map(p=>p[1]))}}}),ordre:Object.keys(niveaux).map(Number)},X=niveaux[0].contour.map(p=>p[0]),Y=niveaux[0].contour.map(p=>p[1]);
   M.cadre=[Math.min(...X),Math.min(...Y),Math.max(...X),Math.max(...Y)];
-  for(const k of M.ordre){const N=niveaux[k];N.k=k;N.blocs=[];
+  for(const k of M.ordre){const N=niveaux[k];N.k=k;N.blocs=[];N.escs||=N.esc?[N.esc]:[];N.venus||=N.venu?[N.venu]:[];
     for(const m of N.murs){let s=0;for(const[a,b]of[...m.portes].sort((p,q)=>p[0]-q[0])){if(a>s)N.blocs.push({o:m.o,u:m.u,e:m.e,a:s,b:a});s=Math.max(s,b)}if(s<m.l)N.blocs.push({o:m.o,u:m.u,e:m.e,a:s,b:m.l})}
     // Le dessous d'un escalier, là où la tête n'y passe pas ; et le vide d'une trémie, pour qui marche à l'étage.
-    if(N.esc){const E=N.esc;for(const v of E.volees){const a=v.base?0:E.giron,b=Math.min((v.n-1)*E.giron+.75,((76+12)/E.r-v.base-.5)*E.giron);if(b>a+1)N.blocs.push({...boite(volee(E,v,a,b,0)),esc:E})}if(E.palier&&E.zPalier<88)N.blocs.push({...boite(E.palier),esc:E})}
-    if(N.venu)for(const t of N.venu.trous)N.blocs.push({...boite(t),esc:N.venu,trou:true})}
+    for(const E of N.escs){for(const v of E.volees){const a=v.base?0:E.giron,b=Math.min((v.n-1)*E.giron+.75,((76+12)/E.r-v.base-.5)*E.giron);if(b>a+1)N.blocs.push({...boite(volee(E,v,a,b,0)),esc:E})}if(E.palier&&E.zPalier<88)N.blocs.push({...boite(E.palier),esc:E})}
+    for(const E of N.venus)for(const t of E.trous)N.blocs.push({...boite(t),esc:E,trou:true})}
   // On ne monte sur une terrasse, et on n'en descend, que par son escalier ou sa porte, à moins qu'elle soit presque au sol.
   for(const T of M.plates)if(T.z-sol>12){const E=T.esc,dehors_=[T.u[1],-T.u[0]],P=(s,d)=>[T.o[0]+T.u[0]*s+dehors_[0]*d,T.o[1]+T.u[1]*s+dehors_[1]*d],bord=(o,u,l,v)=>{for(const[a,b]of v?[[0,v[0]],[v[1],l]]:[[0,l]])if(b>a+1)niveaux[0].blocs.push({o,u,e:2,a,b})};
     bord(P(T.a,T.prof),T.u,T.b-T.a,E?.cote===1&&[E.s0-T.a,E.s1-T.a]);for(const[c,s]of[[2,T.a],[3,T.b]])bord(P(s,0),dehors_,T.prof,E?.cote===c&&[E.d0,E.d1])}
-  for(const k of M.ordre){const E=niveaux[k].esc;if(E)E.zones=zones(E)}
+  for(const k of M.ordre)for(const E of niveaux[k].escs)E.zones=zones(E);
   return M}
 
 // Un point, le long du mur d'une terrasse et vers le dehors ; puis la hauteur qu'elle donne aux pieds, ou rien.
@@ -68,8 +68,8 @@ function pas(M,e,dx,dy){
     if(w>(b.n-.5)*E.giron&&sur)return{...e,x,y,esc:null,k:E.K};
     return{...e,x,y}}
   const N=M.niv[e.k];
-  if(N.esc){const E=N.esc,v=E.volees[0],[s,t]=placeDans(E,v,x,y);if(s>-RAYON-2&&s<E.giron*1.5&&t>2&&t<E.large-2&&dx*v.u[0]+dy*v.u[1]>.2*Math.hypot(dx,dy))return pas(M,{...e,x,y,esc:E},Math.max(0,-E.giron*.4-s)*v.u[0],Math.max(0,-E.giron*.4-s)*v.u[1])}
-  if(N.venu){const E=N.venu,v=E.volees[E.volees.length-1],[s,t]=placeDans(E,v,x,y),f=(v.n-1)*E.giron;if(s<f+RAYON+2&&s>f-E.giron&&t>2&&t<E.large-2&&dx*v.u[0]+dy*v.u[1]<-.2*Math.hypot(dx,dy)){const r=Math.max(0,s-f-E.giron*.4);return pas(M,{...e,x,y,esc:E},-r*v.u[0],-r*v.u[1])}}
+  for(const E of N.escs){const v=E.volees[0],[s,t]=placeDans(E,v,x,y);if(s>-RAYON-2&&s<E.giron*1.5&&t>2&&t<E.large-2&&dx*v.u[0]+dy*v.u[1]>.2*Math.hypot(dx,dy))return pas(M,{...e,x,y,esc:E},Math.max(0,-E.giron*.4-s)*v.u[0],Math.max(0,-E.giron*.4-s)*v.u[1])}
+  for(const E of N.venus){const v=E.volees[E.volees.length-1],[s,t]=placeDans(E,v,x,y),f=(v.n-1)*E.giron;if(s<f+RAYON+2&&s>f-E.giron&&t>2&&t<E.large-2&&dx*v.u[0]+dy*v.u[1]<-.2*Math.hypot(dx,dy)){const r=Math.max(0,s-f-E.giron*.4);return pas(M,{...e,x,y,esc:E},-r*v.u[0],-r*v.u[1])}}
   [x,y]=degager(N,x,y);const C=M.cadre;return{...e,x:borne(x,C[0]-LOIN,C[2]+LOIN),y:borne(y,C[1]-LOIN,C[3]+LOIN)}}
 // Marche de (dx, dy), par petits pas : on ne traverse jamais un mur. Les pieds suivent tout de suite ; l'œil les rejoint dans `suivre`.
 function marcher(M,e,dx,dy){const n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/4));let v=e;for(let i=0;i<n;i++)v=pas(M,v,dx/n,dy/n);return v}

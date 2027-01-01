@@ -273,11 +273,12 @@ fn atteint_le_bout(l: Vec<(f32, f32)>, long: f32) -> bool {
 enum Garniture { Courante, Serree, Jumelee }
 
 /// Un rang à garnir : sa place en travers, son étendue libre. Pour une jumelée : l'étendue de la trémie, de `t0` à `t1`, le côté de la
-/// trémie où elle se trouve (-1 ou 1), si c'est elle qui touche la trémie, et laquelle c'est. Pour une serrée : la place de la jumelée voisine.
+/// trémie où elle se trouve (-1 ou 1), si c'est elle qui touche la trémie (`bord`), si c'est la dernière de ce côté (`fin`), et de quelle trémie il
+/// s'agit. Pour une serrée : la place de la jumelée voisine.
 @derive(Copy)
-struct Rang { p: f32, a: f32, b: f32, sorte: Garniture, t0: f32, t1: f32, cote: f32, bord: bool, contre: f32, trou: u64 }
+struct Rang { p: f32, a: f32, b: f32, sorte: Garniture, t0: f32, t1: f32, cote: f32, bord: bool, fin: bool, contre: f32, trou: u64 }
 
-@inline fn un_rang(p: f32, l: (f32, f32), sorte: Garniture) -> Rang { Rang { p, a: l.0, b: l.1, sorte, t0: 0.0, t1: 0.0, cote: 0.0, bord: false, contre: 0.0, trou: 0 } }
+@inline fn un_rang(p: f32, l: (f32, f32), sorte: Garniture) -> Rang { Rang { p, a: l.0, b: l.1, sorte, t0: 0.0, t1: 0.0, cote: 0.0, bord: false, fin: false, contre: 0.0, trou: 0 } }
 
 /// Une poutrelle doit tenir dans le contour sur toute sa largeur.
 fn libres(r: Vec<Cote>, f: Plancher, p: f32) -> Vec<(f32, f32)> {
@@ -285,16 +286,22 @@ fn libres(r: Vec<Cote>, f: Plancher, p: f32) -> Vec<(f32, f32)> {
     communs(communs(traverser(r, f.sens, p - demi), traverser(r, f.sens, p + demi)), traverser(r, f.sens, p))
 }
 
-/// Les poutrelles jumelées de chaque côté des trémies : deux où il y a place, une sur le dessus d'un mur, aucune au-delà. `combien` : ce que
+/// Un côté de trémie : combien de poutrelles jumelées elle y garde, et l'étendue qu'elles longent. C'est la sienne, ou davantage quand la trémie
+/// d'un autre escalier s'en sert aussi.
+@derive(Copy)
+struct Jumelage { n: u32, a: f32, b: f32 }
+
+/// Les poutrelles jumelées de chaque côté des trémies : deux où il y a place, une sur le dessus d'un mur, aucune au-delà. `flancs` : ce que
 /// chaque trémie en garde, du côté de son départ et de son arrivée en travers.
-fn jumelles(r: Vec<Cote>, f: Plancher, trous: Vec<Carre>, combien: Vec<[u32; 2]>) -> Vec<Rang> {
+fn jumelles(r: Vec<Cote>, f: Plancher, trous: Vec<Carre>, flancs: Vec<[Jumelage; 2]>) -> Vec<Rang> {
     let out: Vec<Rang> = []
     let demi = f.demi()
     for i in 0..trous.len() {
         let t = trous[i]
         let (s0, s1, p0, p1) = t.tourne(f.sens)
         for k in 0..4u32 {
-            if k / 2 >= combien[i][(k % 2).to_u64()] { continue }
+            let c = flancs[i][(k % 2).to_u64()]
+            if k / 2 >= c.n { continue }
             let recul = demi + (k / 2).to_f32() * (2.0 * demi + 0.02)
             let p = if k % 2 == 0 { p0 - recul } else { p1 + recul }
             for l in libres(r, f, p) {
@@ -303,12 +310,12 @@ fn jumelles(r: Vec<Cote>, f: Plancher, trous: Vec<Carre>, combien: Vec<[u32; 2]>
                 let deja = false
                 for q in mut out {
                     if trous[q.trou].de == t.de && std.f32.abs(q.p - p) < 0.05 && std.f32.abs(q.a - l.0) < 0.05 {
-                        q.t0 = std.f32.min(q.t0, s0)
-                        q.t1 = std.f32.max(q.t1, s1)
+                        q.t0 = std.f32.min(q.t0, c.a)
+                        q.t1 = std.f32.max(q.t1, c.b)
                         deja = true
                     }
                 }
-                if !deja { out.push(Rang { t0: s0, t1: s1, cote: if k % 2 == 0 { -1.0 } else { 1.0 }, bord: k < 2, trou: i, ..un_rang(p, l, .Jumelee) }) }
+                if !deja { out.push(Rang { t0: c.a, t1: c.b, cote: if k % 2 == 0 { -1.0 } else { 1.0 }, bord: k < 2, fin: k / 2 + 1 == c.n, trou: i, ..un_rang(p, l, .Jumelee) }) }
             }
         }
     }
@@ -322,7 +329,7 @@ fn serrer(f: Plancher, q: Rang, p: f32) -> Option<f32> {
     let large = 2.0 * f.demi()
     let e = (p - q.p) * q.cote
     if std.f32.abs(e) > large - 0.02 { return .None }
-    if !q.bord && e > 0.0 { return .Some(q.p + q.cote * large + q.cote * 0.02) }
+    if q.fin && e > 0.0 { return .Some(q.p + q.cote * large + q.cote * 0.02) }
     if q.bord && e < 0.0 { return .Some(q.p - q.cote * large - q.cote * 0.02) }
     .None
 }
@@ -362,24 +369,64 @@ fn demeler(f: Plancher, trous: Vec<Carre>, doubles: Vec<Portee>, origines: Vec<(
     out
 }
 
-/// Accorde les trémies voisines de deux escaliers, `larges`, dont le bord s'écarte un peu pour rejoindre les poutrelles qu'elles partagent, et le
-/// nombre de jumelées que chacune garde, `combien`. Rend vrai si quelque chose a changé.
-/// - Du même côté : la trémie dont le bord est en retrait prend les jumelées de l'autre ; si la première des siennes a sa place, elle la garde.
+/// Écarte jusqu'en `e` le bord de la trémie `i`, et celui de l'autre trémie du même escalier s'ils sont alignés.
+fn ecarter(sens: u32, mut larges: Vec<Carre>, i: u64, cote: u64, e: f32) -> bool {
+    let ici = larges[i].bord(sens, cote)
+    let change = false
+    for k in 0..larges.len() {
+        if larges[k].de == larges[i].de && k != i && std.f32.abs(larges[k].bord(sens, cote) - ici) < 0.05 && larges[k].porter_le_bord(sens, cote, e) { change = true }
+    }
+    if larges[i].porter_le_bord(sens, cote, e) { change = true }
+    change
+}
+
+/// Ne laisse qu'une jumelée de ce côté de la trémie `i`, et de l'autre trémie du même escalier si leurs bords sont alignés.
+fn alleger(sens: u32, larges: Vec<Carre>, mut flancs: Vec<[Jumelage; 2]>, i: u64, cote: u64) -> bool {
+    let change = false
+    for k in 0..larges.len() {
+        if larges[k].de != larges[i].de || std.f32.abs(larges[k].bord(sens, cote) - larges[i].bord(sens, cote)) >= 0.05 || flancs[k][cote].n < 2 { continue }
+        flancs[k][cote].n = 1
+        change = true
+    }
+    change
+}
+
+/// Fait longer aussi la trémie `i`, du côté `a`, par les jumelées que la trémie `j` garde du côté `b` : les deux s'en servent.
+fn prolonger(sens: u32, larges: Vec<Carre>, mut flancs: Vec<[Jumelage; 2]>, j: u64, b: u64, i: u64, a: u64) -> bool {
+    let v = flancs[i][a]
+    for k in 0..larges.len() {
+        if larges[k].de != larges[i].de || std.f32.abs(larges[k].bord(sens, a) - larges[i].bord(sens, a)) >= 0.05 { continue }
+        v.a = std.f32.min(v.a, flancs[k][a].a)
+        v.b = std.f32.max(v.b, flancs[k][a].b)
+    }
+    let q = flancs[j][b]
+    if v.a > q.a - 0.01 && v.b < q.b + 0.01 { return false }
+    flancs[j][b].a = std.f32.min(q.a, v.a)
+    flancs[j][b].b = std.f32.max(q.b, v.b)
+    true
+}
+
+/// Accorde les trémies voisines de deux escaliers, `larges`, dont le bord s'écarte un peu pour rejoindre les poutrelles qu'elles partagent, et les
+/// jumelées que chacune garde, `flancs`. Rend vrai si quelque chose a changé.
+/// - Du même côté : la trémie dont le bord est en retrait prend les jumelées de l'autre ; si la première des siennes a sa place, elle la garde, et
+///   celles de l'autre la longent aussi.
 /// - Dos à dos, selon ce qu'il y a entre elles : moins d'une poutrelle, chacune s'étend jusqu'au milieu et ses jumelées finissent sur le chevêtre de
 ///   l'autre ; d'une à deux, une seule au milieu, qui sert aux deux ; de deux à trois, une contre chaque bord ; de trois à quatre, une de plus.
-fn accorder(f: Plancher, heurts: Vec<Heurt>, mut larges: Vec<Carre>, mut combien: Vec<[u32; 2]>) -> bool {
+fn accorder(f: Plancher, heurts: Vec<Heurt>, mut larges: Vec<Carre>, mut flancs: Vec<[Jumelage; 2]>) -> bool {
     let w = 2.0 * f.demi()
     let change = false
     for h in heurts {
         let (ei, ej) = (larges[h.i].bord(f.sens, h.a), larges[h.j].bord(f.sens, h.b))
         if h.a == h.b {
             let avance = if h.a == 0 { ei - ej } else { ej - ei }
-            // `i` est la trémie en retrait, `e` le bord de l'autre.
-            let (i, e) = if avance > 0.0 { (h.i, ej) } else { (h.j, ei) }
-            if std.f32.abs(avance) < w - 0.02 { if larges[i].porter_le_bord(f.sens, h.a, e) { change = true } } else if combien[i][h.a] > 1 {
-                combien[i][h.a] = 1
-                change = true
+            // `i` est la trémie en retrait, `j` l'autre, `e` le bord de celle-ci.
+            let (i, j, e) = if avance > 0.0 { (h.i, h.j, ej) } else { (h.j, h.i, ei) }
+            if std.f32.abs(avance) < w - 0.02 {
+                if ecarter(f.sens, mut larges, i, h.a, e) { change = true }
+                continue
             }
+            if alleger(f.sens, larges, mut flancs, i, h.a) { change = true }
+            if prolonger(f.sens, larges, mut flancs, j, h.a, i, h.a) { change = true }
             continue
         }
         // `i` est avant le vide, et `j` après.
@@ -389,17 +436,15 @@ fn accorder(f: Plancher, heurts: Vec<Heurt>, mut larges: Vec<Carre>, mut combien
         if jeu <= 0.0 { continue }
         if jeu < 2.0 * w - 0.02 {
             let demi = if jeu < w - 0.02 { 0.0 } else { f.demi() }
-            if larges[i].porter_le_bord(f.sens, 1, milieu - demi) { change = true }
-            if larges[j].porter_le_bord(f.sens, 0, milieu + demi) { change = true }
+            if ecarter(f.sens, mut larges, i, 1, milieu - demi) { change = true }
+            if ecarter(f.sens, mut larges, j, 0, milieu + demi) { change = true }
             continue
         }
-        if combien[i][1] > 1 {
-            combien[i][1] = 1
-            change = true
-        }
-        if jeu < 3.0 * w && combien[j][0] > 1 {
-            combien[j][0] = 1
-            change = true
+        if alleger(f.sens, larges, mut flancs, i, 1) { change = true }
+        if prolonger(f.sens, larges, mut flancs, j, 0, i, 1) { change = true }
+        if jeu < 3.0 * w - 0.02 {
+            if alleger(f.sens, larges, mut flancs, j, 0) { change = true }
+            if prolonger(f.sens, larges, mut flancs, i, 1, j, 0) { change = true }
         }
     }
     change
@@ -417,7 +462,7 @@ fn Carre.porter_le_bord(mut t: Carre, sens: u32, cote: u64, e: f32) -> bool {
 }
 
 /// Tous les rangs, triés d'un bord à l'autre.
-fn rangs(c: Vec<Cote>, f: Plancher, trous: Vec<Carre>, combien: Vec<[u32; 2]>) -> Vec<Rang> {
+fn rangs(c: Vec<Cote>, f: Plancher, trous: Vec<Carre>, flancs: Vec<[Jumelage; 2]>) -> Vec<Rang> {
     let bas: f32 = 1.0e9
     let haut: f32 = -1.0e9
     for q in c {
@@ -426,7 +471,7 @@ fn rangs(c: Vec<Cote>, f: Plancher, trous: Vec<Carre>, combien: Vec<[u32; 2]>) -
         haut = std.f32.max(haut, u)
     }
     let r = sans_rive(c, EP_RIVE)
-    let out = jumelles(r, f, trous, combien)
+    let out = jumelles(r, f, trous, flancs)
     let paires: Vec<Rang> = []
     for q in out { paires.push(q) }
     let k = bas + f.entraxe
@@ -618,18 +663,21 @@ fn degager(f: Plancher, q: Portee, doubles: Vec<Portee>) -> Vec<(f32, f32)> {
 /// gênent, leurs trémies s'accordent, et on recommence.
 pub fn solivage(c: Vec<Cote>, f: Plancher, trous: Vec<Carre>, porteurs: Vec<Cloison>) -> Solivage {
     let larges = trous.clone()
-    let combien: Vec<[u32; 2]> = []
-    for _t in trous { combien.push([2, 2]) }
+    let flancs: Vec<[Jumelage; 2]> = []
+    for t in trous {
+        let (s0, s1, _p0, _p1) = t.tourne(f.sens)
+        flancs.push([Jumelage { n: 2, a: s0, b: s1 }, Jumelage { n: 2, a: s0, b: s1 }])
+    }
     for _tour in 0..12u32 {
         let heurts: Vec<Heurt> = []
-        let s = tracer_solivage(c, f, larges, combien, porteurs, mut heurts)
-        if heurts.len() == 0 || !accorder(f, heurts, mut larges, mut combien) { return s }
+        let s = tracer_solivage(c, f, larges, flancs, porteurs, mut heurts)
+        if heurts.len() == 0 || !accorder(f, heurts, mut larges, mut flancs) { return s }
     }
     let heurts: Vec<Heurt> = []
-    tracer_solivage(c, f, larges, combien, porteurs, mut heurts)
+    tracer_solivage(c, f, larges, flancs, porteurs, mut heurts)
 }
 
-fn tracer_solivage(c: Vec<Cote>, f: Plancher, trous: Vec<Carre>, combien: Vec<[u32; 2]>, porteurs: Vec<Cloison>, mut heurts: Vec<Heurt>) -> Solivage {
+fn tracer_solivage(c: Vec<Cote>, f: Plancher, trous: Vec<Carre>, flancs: Vec<[Jumelage; 2]>, porteurs: Vec<Cloison>, mut heurts: Vec<Heurt>) -> Solivage {
     let plusieurs = false
     for t in trous { if t.de != trous[0].de { plusieurs = true } }
     let origines: Vec<(u64, u64)> = []
@@ -641,7 +689,7 @@ fn tracer_solivage(c: Vec<Cote>, f: Plancher, trous: Vec<Carre>, combien: Vec<[u
     let appuis: Vec<Portee> = []
     let avant: Vec<f32> = []
     // Les appuis de chaque rang entier, comme si la trémie n'y était pas : ce qui reste de part et d'autre s'aligne dessus.
-    let rangees = rangs(c, f, trous, combien)
+    let rangees = rangs(c, f, trous, flancs)
     let entiers: Vec<Appuis> = []
     for r in rangees {
         let e = Appuis { murs: [], demis: [], coupes: [], lignes: [] }
@@ -761,7 +809,9 @@ fn fermer(c: Vec<Cote>, f: Plancher, trous: Vec<Carre>, portes: Vec<BordPorte>, 
                 // Devant la trémie d'un autre escalier, trop proche pour deux chevêtres, un seul ferme les deux, au milieu ; aucun s'il n'y entre pas.
                 let jeu = if bout == 0 { s - a1 } else { a0 - s }
                 let serre = trous[j].de != trous[i].de && jeu > -0.01 && jeu < 2.0 * e - 0.02
-                if !serre && (milieu < a0 || milieu > a1) { continue }
+                // Les deux trémies d'un même escalier finissent parfois sur la même ligne : là où l'une s'est élargie, un seul chevêtre.
+                let double = j < i && trous[j].de == trous[i].de && std.f32.abs((if bout == 0 { a0 } else { a1 }) - s) < 0.01 && std.f32.min(p1, b1) - std.f32.max(p0, b0) > 0.05
+                if !serre && !double && (milieu < a0 || milieu > a1) { continue }
                 let reste: Vec<(f32, f32)> = []
                 for q in bords {
                     let (g, d) = (std.f32.max(q.0, b0), std.f32.min(q.1, b1))
