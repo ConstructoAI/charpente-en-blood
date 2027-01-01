@@ -27,4 +27,11 @@ const plans=P.filter(q=>q.some(o=>/^Sections de murs/.test(o.s))).map(q=>q.map(o
 verifier("la longueur d’une section, sans son poids, dans la liste de coupe",X["Liste de coupe"].filter(r=>/^Section/.test(r[1])).every(r=>/^[\d/ ]+(pi|po)( [\d/ ]+po)?$/.test(r[2])),X["Liste de coupe"].find(r=>/^Section/.test(r[1])));
 await regler('#b-usine [data-x="0"]');const X0=feuilles(await fichier("#c-excel"));
 for(const quoi of["Sablière","Lisse"])verifier(`${quoi} : autant de bois en usine que sur place`,rangs.length>8&&Math.abs(pieds(X,quoi)-pieds(X0,quoi))<.3,[pieds(X,quoi),pieds(X0,quoi)]);
+// ── Chalet à un versant ── Les murs de côté montent jusqu'au toit : leurs panneaux du haut, en pente, se pèsent et se mesurent aussi.
+await modele(4);await regler('#b-usine [data-x="1"]');const P4=pages(await fichier("#f-pdf")).map(q=>q.map(o=>o.s).join(" ")),X4=feuilles(await fichier("#c-excel")),S4=X4.Sections.filter(r=>/^[A-D]\d?$/.test(r[1])),LB=.0254**3*2.20462,LARGE={4:3.5,6:5.5,8:7.25,10:9.25};
+const du=m=>{const haut=c=>po(S4.find(r=>r[1][0]===c)[3]),mes=S4.filter(r=>r[1][0]===m),nom=r=>new RegExp(`^(Section|Mur) ${m}\\d?$`).test(r[1]),bois=X4["Liste de coupe"].filter(r=>nom(r)&&!/rang du haut/.test(r[3])).reduce((s,r)=>s+r[4]*r[6]*1.5*LARGE[r[3].match(/× (\d+)$/)?.[1]||6],0)*450*LB,
+  trous=X4.Ouvertures.filter(nom).reduce((s,r)=>s+r[3]*r[4],0),aire=mes.reduce((s,r)=>s+po(r[2]),0)*((haut("A")+haut("C"))/2+6)-trous;return[mes.reduce((s,r)=>s+r[4],0),bois+aire*.4375*650*LB]};
+for(const m of["B","D"]){const[dit,calcul]=du(m);verifier(`le mur ${m}, en pente : ${dit} lb, ${Math.round(calcul)} recomptées`,calcul>600&&Math.abs(dit-calcul)<calcul*.05,[dit,calcul])}
+const B2=P4.find(q=>/Section B2/.test(q))||"";verifier("la fiche dit où la section commence, et ce que ses panneaux dépassent",/Section 2 de 2 du mur B, à 8 pi du coin gauche\. Les panneaux dépassent le bois de [\d/ ]+ po en haut\./.test(B2),B2.slice(0,700));
+const A1=P4.find(q=>/Section A1/.test(q))||"";verifier("la première section d’un mur pris entre deux autres commence à 5 1/2 po du coin",/Section 1 de 2 du mur A, à 5 1\/2 po du coin gauche\. Les panneaux dépassent le bois de 5 15\/16 po à gauche/.test(A1),A1.slice(0,700));
 await fin();
