@@ -1437,8 +1437,10 @@ const conformite=(P=TOUTE())=>!bati||!etat.forme?[]:Conformite.relever({...dossi
  // L'article du Code, et la fiche technique de GCR qui en traite, d'un seul tenant. Un nombre garde son unité au bout d'une ligne.
  referer=p=>insecable(p.article)+(p.fiche?` · <span class="fiche">fiche GCR ${p.fiche}</span>`:''),uni=t=>insecable(mesure_(t)).replace(/(\d) (?=(mm|m|m²|kPa|MPa|%)(?![\wà-ÿ²]))/g,'$1\u00a0');
 // Les mêmes points pour les PDF, avec ce qui se vérifie au chantier.
+// Ce qui se juge à 3 kPa tant qu'on ne connaît pas la neige.
+const jugesA3=()=>ordre().some(k=>bati.niv[k].T?.length)?'les linteaux et les solives de terrasse':'les linteaux';
 function codeDe(P){const v=Normes.VILLES.get(etat.ville),L=conformite(P).map(p=>({...p,quoi:uni(p.quoi),plan:uni(p.plan),exige:uni(p.exige),dit:uni(p.dit)}));return{liste:L,partie:P.nom,bilan:Conformite.bilan(L),etapes:L.length?Conformite.chantier(dossier(P)).map(e=>({...e,lignes:e.lignes.map(l=>({...l,dit:uni(l.dit)}))})):[],
- neige:uni(v?`${neigeA(v)}, soit ${nf(Normes.neige(etat.ville),1)} kPa sur le toit avant les accumulations.`:(etat.ville?'Charges de neige à saisir':'Municipalité à choisir')+' : les linteaux sont jugés pour 3 kPa de neige, la colonne la plus sévère du Code.')}}
+ neige:uni(v?`${neigeA(v)}, soit ${nf(Normes.neige(etat.ville),1)} kPa sur le toit avant les accumulations.`:(etat.ville?'Charges de neige à saisir':'Municipalité à choisir')+` : ${jugesA3()} sont jugés pour 3 kPa de neige, la colonne la plus sévère du Code.`)}}
 // Les charges de neige d'une municipalité, celles du tableau ou celles qu'on a saisies. Une valeur hors des bornes reste à l'écran, mais ne sert pas.
 const kpa=v=>nf(v,Math.abs(v*10-Math.round(v*10))<1e-6?1:2),neigeA=v=>`Neige${v.nom?` à ${v.nom}`:''}${v.saisie?', charges saisies':''} : Ss ${kpa(v.Ss)} kPa, Sr ${kpa(v.Sr)} kPa`,BORNES_NEIGE={Ss:[1,12],Sr:[0,2]},
  lireNeige=(c,t)=>{const v=/\d/.test(t)?parseFloat(t.replace(',','.').replace(/[^\d.]/g,'')):NaN,[a,b]=BORNES_NEIGE[c];return v>=a&&v<=b?Math.round(v*100)/100:null};
@@ -1452,7 +1454,7 @@ function selonLeCode(){const P=points_=conformite(),v=Normes.VILLES.get(etat.vil
  const parSujet=e=>Conformite.groupes(P.filter(p=>p.etat===e)).map(g=>`<h4>${g.titre}</h4><ul>${g.points.map(li).join('')}</ul>`).join(''),F=P.filter(p=>p.etat==='faux');
  $('code-liste').innerHTML=(F.length?`<ul>${F.map(li).join('')}</ul>`:'')+parSujet('voir');$('code-respecte').hidden=!n;$('code-combien').textContent=`Ce qui est respecté : ${n} point${n>1?'s':''}`;
  $('code-ok').innerHTML=parSujet('ok');
- $('code-neige').textContent=uni(v?`${neigeA(v)}. Soit ${nf(Normes.neige(etat.ville),1)} kPa sur le toit, avant les accumulations.`:etat.ville?'En attendant les deux charges de neige, les linteaux sont jugés pour 3 kPa, la colonne la plus sévère du Code.':'Sans municipalité, les linteaux sont jugés pour 3 kPa de neige, la colonne la plus sévère du Code.')}
+ $('code-neige').textContent=uni(v?`${neigeA(v)}. Soit ${nf(Normes.neige(etat.ville),1)} kPa sur le toit, avant les accumulations.`:(etat.ville?'En attendant les deux charges de neige, ':'Sans municipalité, ')+`${jugesA3()} sont jugés pour 3 kPa de neige, la colonne la plus sévère du Code.`)}
 // Un point se corrige d'un seul réglage, et seulement quand on le demande : « Annuler » ramène le plan d'avant.
 const CORRIGER={E:c=>{etat.E=c.v},semelle:c=>{etat.bat={...etat.bat,sl:c.l,se:c.v}},beton:c=>{etat.bat={...etat.bat,beton:c.v}},ep:c=>{etat.bat={...etat.bat,ep:c.v}},pente:c=>{if(etat.S===c.de)etat.S=c.v;if(etat.Sb===c.de)etat.Sb=c.v},large:c=>{const E=bati.niv[c.k].esc;poser(c.k,{esc:{...E.src,p:partDe(E.c),large:c.v,auto:0}})}};
 $('code').onclick=e=>{const c=points_.find(p=>p.id===e.target.closest('[data-corrige]')?.dataset.corrige)?.corrige;if(!c)return;if(choisie||cible)fermerClavier();CORRIGER[c.cle](c);montrer();calculer();memoriser();annoncer(`Corrigé : ${c.dit}.`,'Annuler',()=>revenir(passe,futur))};
@@ -1695,7 +1697,7 @@ function numerosTer(pt,w,h,petit,cotes_,bas){
     const vu=cible?.ter===T.j&&cible.champ===champ,t=D.plan(vu&&k.touche?saisie():v),l=t.length*7.7+12,u=placer([.5,.3,.7,.12,.88,1.2,-.2].map(f=>[p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f]),l,26),b=el('g',{'data-ter':T.j,'data-champ':champ,style:'cursor:pointer'});
     b.append(el('line',{class:'jauge',x1:p[0],y1:p[1],x2:q[0],y2:q[1]}),el('rect',{class:vu?'cote vise':'cote',x:u[0]-l/2,y:u[1]-13,width:l,height:26,rx:5}),el('text',{x:u[0],y:u[1]+6,'text-anchor':'middle'},t));svg.append(b)}}
   svg.append(g)}}
-function choisirTer(j){const T=bati?.ici.T?.[j];if(!T)return;if(choisie||cible)fermerClavier();manie=null;etat.mur=T.src.m;ter_={k:etat.niv,mur:etat.mur,j};fiche();dessiner();statut();memoriser()}
+function choisirTer(j){const T=bati?.ici.T?.[j];if(!T)return;if(choisie||cible)fermerClavier();manie=null;etat.mur=T.src.m;ter_={k:etat.niv,mur:etat.mur,j};fiche();dessiner();statut();memoriser();Barre.venir('s-murs')}
 // Modifie une copie de la terrasse `j` du niveau affiché : l'historique des plans garde l'ancienne.
 const changerTer=(j,f)=>poser(etat.niv,{terrasses:ici().terrasses.map((q,i)=>{if(i!==j)return q;const n={...q};f(n);return n})});
 // Une terrasse neuve : devant la porte la plus large du mur, sinon au milieu, à côté de celles qui y sont déjà. 12 pi sur 10 au rez-de-chaussée, 8 sur 5 à un étage.
@@ -1716,7 +1718,7 @@ function boisTer(T){if(!T.batie)return[];const n=x.c_bois(mem.p,pieces,Terrasses
 // La terrasse choisie : son plan de charpente, ses réglages, ce qui la gêne, puis sa liste de coupe. Rend faux si la fiche est celle d'un mur.
 function ficheTer(){
  const T=terElue(),s=$('elev');$('s-murs').toggleAttribute('data-ter',!!T);if(!T)return false;vueElev=null;const q=T.src,v=T.v||{},A=avisTer(T),dit=g=>insecable(A.filter(a=>a.g===g).map(ditAvis).join(' '));
- $('m-titre').textContent=`${T.nom} ${T.no}, ${D.pieds(q.l)} × ${D.pieds(q.p)}`;$('t-alerte').textContent=dit(2);$('t-avis').textContent=dit(1);$('t-retirer').textContent=`Retirer ${T.k?'ce balcon':'cette terrasse'}`;
+ $('m-titre').textContent=`${T.nom} ${T.no}, ${D.pieds(q.l)} × ${D.pieds(q.p)}`;Barre.mur(T.no,false,T.k?'du balcon':'de la terrasse');$('t-alerte').textContent=dit(2);$('t-avis').textContent=dit(1);$('t-retirer').textContent=`Retirer ${T.k?'ce balcon':'cette terrasse'}`;
  const presse=(c,w)=>{for(const b of $('t-'+c).children)b.setAttribute('aria-pressed',b.dataset.x===String(w??''))},bouton=c=>`<button data-h="${c}"><small>${c==='le'?'largeur de l’escalier':c==='pe'?dOuEsc(T):MESURES_TER[c]}${c==='pe'&&q.pe==null||c==='bas'&&q.bas==null?', proposée':''}</small>${(c==='bas'?D.pouces:D.pieds)(valeurTer(T,c))}</button>`;
  $('t-cotes').innerHTML=['l','p','a','bas'].map(bouton).join('');$('t-marches').innerHTML=v.esc?['le','pe'].map(bouton).join(''):'';$('t-marches').hidden=!v.esc;presse('esc',v.esc??q.esc??0);presse('g',q.g);presse('ap',q.ap||0);presse('s',q.s);presse('e',q.e||16);presse('au',q.au||0);presse('pl',q.pl||0);
  s.replaceChildren();s.toggleAttribute('hidden',!T.batie);$('z-elev').hidden=!T.batie;$('m-coupe').hidden=!T.batie;$('coupe').innerHTML='';$('m-note').textContent=$('t-note').textContent='';if(!T.batie)return true;
