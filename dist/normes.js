@@ -19,8 +19,10 @@ function linteau({S=3,etages=0,dedans=false,bout=false,solives=0,fermes=0,seul=f
   const c=colonne(S),n=Math.min(3,etages);if(!dedans&&c<0||n&&solives>po(4.9)||!dedans&&!bout&&fermes>po(9.8))return 0;
   const m=dedans?DEDANS[n]:bout&&!n?BOUT[c]:DEHORS[n][c];return po(m*(seul&&n?[1,.85,.8,.75][n]:1))}
 
-// Entraxe permis des poteaux, en pouces (tableau 9.23.10.1.) ; 0 quand cette grosseur ne convient pas. `e` : 4 ou 6.
-function poteaux({e,etages=0,dedans=false}){
+// Entraxe permis des poteaux, en pouces (tableau 9.23.10.1.) ; 0 quand cette grosseur ne convient pas. `e` : 4 ou 6. `toit` : un mur intérieur qui reçoit aussi
+// le toit, comme sous les chevrons d'un seul versant ; sous des fermes, il ne porte que les planchers et un comble inaccessible.
+function poteaux({e,etages=0,dedans=false,toit=false}){
+  if(dedans&&toit)return e===6?[24,16,16,12][Math.min(3,etages)]:[24,16,12,0][Math.min(3,etages)];
   if(dedans)return etages<2?24:etages===2?16:e===6?12:0;
   return e===6?[24,24,16,12][Math.min(3,etages)]:[24,16,12,0][Math.min(3,etages)]}
 
