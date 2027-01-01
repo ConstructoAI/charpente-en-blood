@@ -763,6 +763,12 @@ fn finir_escalier(mut f: Atelier, l: Logis, m: Montee) {
     }
 }
 
+/// Vrai si cette trémie est l'une des siennes.
+fn Montee.a_lui(m: Montee, t: Carre) -> bool {
+    for q in m.trous { if q.x0 == t.x0 && q.y0 == t.y0 && q.x1 == t.x1 && q.y1 == t.y1 { return true } }
+    false
+}
+
 /// Les portions du bord `q` d'une trémie où ce bord est libre. `garde` : là où l'on pourrait tomber, sans l'arrivée de l'escalier, ni ce qui
 /// longe un mur, ni ce que couvre l'escalier suivant.
 fn bords_libres(l: Logis, m: Montee, trou: u64, q: Cote, garde: bool) -> Vec<(f32, f32)> {
@@ -784,6 +790,9 @@ fn bords_libres(l: Logis, m: Montee, trou: u64, q: Cote, garde: bool) -> Vec<(f3
             let t = m.trous[j]
             if j != trou && x > t.x0 && x < t.x1 && y > t.y0 && y < t.y1 { libre = false }
         }
+        // Une bande trop étroite entre deux escaliers ne reçoit pas de garde-corps : personne ne s'y tient.
+        let (x3, y3) = if garde { q.point(s, -4.5) } else { (x, y) }
+        for t in l.trous { if !m.a_lui(t) && x3 > t.x0 && x3 < t.x1 && y3 > t.y0 && y3 < t.y1 { libre = false } }
         if garde && libre {
             if arrive && s > std.f32.min(sa, sb) - 0.5 && s < std.f32.max(sa, sb) + 0.5 { libre = false }
             let (x2, y2) = q.point(s, -3.5)
