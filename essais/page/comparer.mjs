@@ -23,7 +23,7 @@ verifier("trop haut pour le tableau : à faire calculer, jamais permis", dit([ni
 verifier("isolant continu : RSI 0,53 aux 600 mm ou plus, 0,70 en deçà", C.isolant(24) === .53 && C.isolant(16) === .7 && C.isolant(12) === .7 && C.isolant(23.6) === .7);
 verifier("les colonnes", C.entraxes(16).join() === "16,24" && C.entraxes(24).join() === "16,24" && C.entraxes(12).join() === "12,16,24");
 verifier("l'écart se dit d'après les nombres affichés", net(C.ecart({ poteaux: 179, pmp: 2800.4 }, { poteaux: 139, pmp: 2481.6 })) === "40 poteaux et 318 PMP de moins dans les murs, soit 11 %" && net(C.ecart({ poteaux: 20, pmp: 300 }, { poteaux: 21, pmp: 305 })) === "1 poteau et 5 PMP de plus dans les murs, soit 2 %" && C.ecart({ poteaux: 2, pmp: 9 }, { poteaux: 2, pmp: 9 }) === "les mêmes poteaux", net(C.ecart({ poteaux: 179, pmp: 2800.4 }, { poteaux: 139, pmp: 2481.6 })));
-{ const g = (...l) => [{ lignes: l.map(([nom, t, r = 0]) => ({ nom, t, u: "", r, total: t == null ? "à confirmer" : String(t) })) }], A = C.articles([g(["a", 9], ["b", 4], ["c", null]), g(["a", 7], ["b", 4], ["c", null], ["d", 2])]); verifier("seuls les articles qui changent, zéro où l'article n'existe pas", A.map(a => a.nom + a.total.join("/")).join() === "a9/7,d0/2", A) }
+{ const g = (...l) => [{ lignes: l.map(([nom, t, r = 0]) => ({ nom, t, u: "", r, total: t == null ? "à confirmer" : String(t) })) }], A = C.articles([g(["a", 9], ["b", 4], ["c", null]), g(["a", 7], ["e", 3], ["b", 4], ["c", null], ["d", 2], ["a", 5, 1])]); verifier("seuls les articles qui changent, zéro où l'article n'existe pas, et chacun à sa place", A.map(a => a.nom + a.total.join("/")).join() === "a9/7,e0/3,d0/2,a, traité0/5", A) }
 
 // ── 2. La page ──
 const { p, c, fin } = await ouvrir({ port: 8420, w: 390, h: 844, dpr: 1 }), pause = t => p.waitForTimeout(t);
@@ -38,7 +38,7 @@ const tableau = () => p.evaluate(() => { const nom = th => [...th.childNodes].fi
 // Ce que la page dit du plan lui-même : les lignes « Par partie », le bois des murs, la commande par article, et le Code.
 const plan = () => p.evaluate(() => { const nom = th => [...th.childNodes].filter(n => n.nodeName !== "SMALL").map(n => n.textContent).join("").trim(), somme = { Poteaux: 0, "Petits poteaux": 0 };
   for (const tr of document.querySelectorAll("#q-corps tr")) { const n = nom(tr.cells[0]); if (n in somme) somme[n] += +tr.cells[1].textContent.replace(/\D/g, "") }
-  return { E: +document.querySelector("#E [aria-pressed=true]").dataset.x, somme, pmp: document.querySelector("#g-pmp").textContent, achat: Object.fromEntries([...document.querySelectorAll("#q-achat tr:not(.groupe)")].map(tr => [nom(tr.cells[0]), tr.cells[2].textContent])),
+  return { E: +document.querySelector("#E [aria-pressed=true]").dataset.x, somme, pmp: document.querySelector("#g-pmp").textContent, achat: (() => { let g = ""; const o = {}; for (const tr of document.querySelectorAll("#q-achat tr")) { if (tr.className) g = tr.textContent; else o[nom(tr.cells[0]) + (g === "Bois traité" ? ", traité" : "")] = tr.cells[2].textContent } return o })(),
     refus: [...document.querySelectorAll("#code-liste .faux")].map(l => l.textContent).filter(t => /9\.23\.10\.1/.test(t)), calcul: [...document.querySelectorAll("#code-liste li:not(.faux)")].some(l => /9\.23\.10\.1/.test(l.textContent)) } });
 const empreinte = () => p.evaluate(() => JSON.stringify([localStorage.getItem("charpente-2"), ...["q-corps", "q-achat", "plan", "elev", "coupe", "code", "n-usine", "posees"].map(i => document.getElementById(i)?.innerHTML)]));
 const nombre = t => +String(t).replace(/\D/g, ""), entraxe = async E => { await clic(`#E [data-x="${E}"]`); await pause(60) };
@@ -68,7 +68,7 @@ if (gains.length) console.log(`${noms.length} modèles : ${permis} permettent le
 
 // ── 3. Les cas à part ──
 const deux = noms.findIndex((_, i) => i === 2), un = 0;
-{ const { T } = await comparerPlan("trois étages", deux, "q.bat.n=3"); verifier("trois étages : le rez-de-chaussée refuse les 24 po, avec son article", T.r["Selon le Code"].join() === "permis,non permis" && /Aux 24 po\. Murs du contour du rez-de-chaussée : sous deux étages, les poteaux de 2 × 6 vont aux 16 po au plus\. tableau 9\.23\.10\.1\./.test(net(T.texte)) && !T.garder.length, net(T.texte).slice(0, 400)) }
+{ const { T } = await comparerPlan("trois étages", deux, "q.bat.n=3"); verifier("trois étages : le rez-de-chaussée refuse les 24 po, avec son article", T.r["Selon le Code"].join() === "permis,non permis" && /Aux 24 po\. Murs du contour du rez-de-chaussée : sous deux étages, les poteaux de 2 × 6 vont aux 16 po au plus\. tableau 9\.23\.10\.1\./.test(net(T.texte)) && !T.garder.length && !/vinyle|natte isolante/.test(T.texte), net(T.texte).slice(0, 400)) }
 { const { T } = await comparerPlan("murs en 2 × 4, deux étages", deux, "q.bat.n=2;q.bat.murs=3.5"); verifier("2 × 4 sous un étage : les 24 po refusés", T.r["Selon le Code"].join() === "permis,non permis" && !T.garder.length, net(T.texte).slice(0, 300)) }
 { const { T } = await comparerPlan("plan aux 24 po, refusé", deux, "q.bat.n=3;q.E=24"); verifier("le plan est le mauvais : il se dit, et les 16 po s'offrent", /Aux 24 po, au plan\. Murs du contour/.test(net(T.texte)) && /Aux 16 po : \d+ poteaux et [\d ]+ PMP de plus/.test(net(T.texte)) && T.garder.join() === "16", net(T.texte).slice(0, 400)) }
 { const { T } = await comparerPlan("plan aux 12 po", un, "q.E=12"); verifier("plan aux 12 po : trois colonnes, deux offres", T.K.join() === "12,16,24" && T.garder.join() === "16,24" && T.plan === 12, T) }
@@ -76,15 +76,17 @@ await comparerPlan("murs montés en usine", deux, "q.bat.usine=1;q.bat.long=240;
 await comparerPlan("perte de 5 % et partie affichée", deux, "q.perte={bois:5,panneaux:0,enveloppe:10};q.partie='0'");
 // Le chalet à un versant : son mur du milieu porte les chevrons. Posé sur un mur de sous-sol, il lui amène le toit, et non un plancher seulement.
 { const { T } = await comparerPlan("mur de sous-sol sous les chevrons", 4, "q.bat.ss=1;q.niveaux[3].cloisons=[{f:[0,.5,1,.5],g:0,c:[1,1],e:3.5,p:1,portes:[]}]"); verifier("il reçoit le toit en plus du plancher : 24 po refusés", /Mur porteur 1 du sous-sol : sous un plancher et le toit, les poteaux de 2 × 4 vont aux 16 po au plus\./.test(net(T.texte)) && !T.garder.includes(24), net(T.texte).slice(0, 400)) }
-{ const { T } = await comparerPlan("le même, écarté du mur du dessus", 4, "q.bat.ss=1;q.niveaux[3].cloisons=[{f:[0,.3,1,.3],g:0,c:[1,1],e:3.5,p:1,portes:[]}]"); verifier("à côté de lui, le plancher seulement", T.r["Selon le Code"][1] === "permis", net(T.texte).slice(0, 400)) }
+{ const { T } = await comparerPlan("le même, écarté du mur du dessus", 4, "q.bat.ss=1;q.niveaux[3].cloisons=[{f:[0,.3,1,.3],g:0,c:[1,1],e:3.5,p:1,portes:[]}]"); verifier("à côté de lui, le plancher seulement : aucun refus, mais des murs trop hauts pour le tableau, à faire calculer", T.r["Selon le Code"].join() === "à calculer,à calculer" && !/sous un plancher/.test(net(T.texte)) && !T.garder.length, net(T.texte).slice(0, 400)) }
 
 // ── 4. « Garder », puis « Annuler » ──
 const lirePlan = () => p.evaluate(() => { const q = JSON.parse(localStorage.getItem("charpente-2")); return JSON.stringify(q.etat || q) });
-await ouvre(deux); await plier(); const p0 = await lirePlan(); await deplier(); verifier("ouvrir la comparaison n'écrit rien", await lirePlan() === p0); let T = await tableau();
+// Un plan reçu par lien ne s'écrit qu'au premier geste : choisir la vue par partie l'écrit.
+await ouvre(deux); await plier(); await clic('#q-liste [data-x="plan"]'); await pause(200); const p0 = await lirePlan(); await deplier(); verifier("ouvrir la comparaison n'écrit rien", await lirePlan() === p0); let T = await tableau();
 await p.locator('#co-corps [data-garde="24"]').scrollIntoViewIfNeeded(); await p.locator('#co-corps [data-garde="24"]').tap(); await pause(700);
-verifier("garder change l'entraxe du plan, et rien d'autre", await lirePlan() === p0.replace('"E":16', '"E":24') && p0.includes('"E":16'), (await lirePlan()).slice(0, 200)); verifier("la page le dit", /Poteaux aux 24 po\./.test(net(await p.textContent("#avis"))), net(await p.textContent("#avis")));
+const ecarts = (a, b) => { const [q, r] = [a, b].map(t => JSON.parse(t)); return [...new Set([...Object.keys(q), ...Object.keys(r)])].filter(c => JSON.stringify(q[c]) !== JSON.stringify(r[c])).map(c => [c, JSON.stringify(q[c])?.slice(0, 120), JSON.stringify(r[c])?.slice(0, 120)]) };
+verifier("garder change l'entraxe du plan, et rien d'autre", JSON.stringify(ecarts(p0, await lirePlan())) === '[["E","16","24"]]', ecarts(p0, await lirePlan())); verifier("la page le dit", /Poteaux aux 24 po\./.test(net(await p.textContent("#avis"))), net(await p.textContent("#avis")));
 { const U = await tableau(); verifier("le tableau suit : 24 po au plan, 16 po à garder", U.plan === 24 && U.garder.join() === "16" && U.r.Poteaux.join() === T.r.Poteaux.join(), U) }
-await p.locator("#avis .bouton.plein").tap(); await pause(700); verifier("annuler ramène le plan d'avant, à l'octet", await lirePlan() === p0); { const U = await tableau(); verifier("et le tableau d'avant", JSON.stringify(U) === JSON.stringify(T), U) }
+await p.locator("#avis .bouton.plein").tap(); await pause(700); verifier("annuler ramène le plan d'avant, à l'octet", await lirePlan() === p0, ecarts(p0, await lirePlan())); { const U = await tableau(); verifier("et le tableau d'avant", JSON.stringify(U) === JSON.stringify(T), U) }
 
 // ── 5. Ouvert, il suit la maison ──
 await clic('#b-n [data-x="3"]'); verifier("tant qu'il n'est pas refait, il pâlit", await p.evaluate(() => document.querySelector("#co-corps").classList.contains("vieux"))); await avis(); await pause(700); T = await tableau(); verifier("un étage de plus : refait, et les 24 po ne s'offrent plus", T.r["Selon le Code"][1] === "non permis" && !T.garder.length, T.r);
@@ -98,16 +100,19 @@ const cdp = await c.newCDPSession(p), duree = async () => { await cdp.send("Emul
 await ouvre(deux); const t1 = await duree(); console.log(`comparaison d'une maison de deux étages, processeur ralenti quatre fois : ${t1} ms`); if (t1 > 200) console.log("à voir : plus de 200 ms");
 await fin();
 
-// ── 7. À l'écran ──
-for (const [w, h, theme] of [[320, 640, "light"], [390, 844, "light"], [390, 844, "dark"], [412, 915, "light"], [1280, 900, "light"], [1280, 900, "dark"]]) {
-  const { p, fin } = await ouvrir({ port: 8421, w, h, theme, dpr: w < 900 ? 2 : 1 }); const charge = async f => { await p.evaluate(async f => { const m = Maisons.LISTE[2], q = Maisons.plan(m); new Function("q", f)(q); location.hash = "plan=" + await Partage.emballer({ nom: m.nom, plan: q }) }, f); await p.waitForFunction(() => !location.hash); await p.waitForTimeout(500); if (await p.isVisible("#avis .fermer")) await p.locator("#avis .fermer").click({ timeout: 3000 }).catch(() => {}) };
-  verifier(`${w} : replié d'office`, await p.evaluate(() => document.querySelector("#comparer").hidden || !document.querySelector("#comparer").open));
+// ── 7. À l'écran ── Un navigateur pour les téléphones, un autre pour l'ordinateur : la fenêtre change de taille et de thème sans qu'on le rouvre.
+for (const tailles of [[[320, 640, "light"], [390, 844, "light"], [390, 844, "dark"], [412, 915, "light"]], [[1280, 900, "light"], [1280, 900, "dark"]]]) {
+  const { p, fin } = await ouvrir({ port: 8421, w: tailles[0][0], h: tailles[0][1], dpr: tailles[0][0] < 900 ? 2 : 1 }); const charge = async f => { await p.evaluate(async f => { const m = Maisons.LISTE[2], q = Maisons.plan(m); new Function("q", f)(q); location.hash = "plan=" + await Partage.emballer({ nom: m.nom, plan: q }) }, f); await p.waitForFunction(() => !location.hash); await p.waitForTimeout(500); if (await p.isVisible("#avis .fermer")) await p.locator("#avis .fermer").click({ timeout: 3000 }).catch(() => {}) };
+  verifier("replié d'office", await p.evaluate(() => document.querySelector("#comparer").hidden || !document.querySelector("#comparer").open));
   for (const [cas, f] of [["permis", ""], ["refuse", "q.bat.n=3"], ["douze", "q.E=12"]]) {
     await charge(f); await p.evaluate(() => { if (!document.querySelector("#comparer").open) document.querySelector("#co-titre").click() }); await p.waitForTimeout(450);
-    const M = await p.evaluate(() => { const d = document.querySelector("#comparer").getBoundingClientRect(), hors = [...document.querySelectorAll("#comparer *")].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.right > d.right + .6 || b.left < d.left - .6) || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline" }).map(e => e.tagName + " " + e.textContent.slice(0, 40)), b = [...document.querySelectorAll("#co-corps .bouton,#co-titre")].map(e => e.getBoundingClientRect().height); return { page: document.documentElement.scrollWidth <= innerWidth, hors, petit: Math.min(...b) } });
-    verifier(`${w} ${theme} ${cas} : rien ne déborde, et les touches ont 44 points`, M.page && !M.hors.length && M.petit >= 44, M);
-    await p.evaluate(() => { const e = document.querySelector("#E").closest(".ligne"); scrollTo(0, scrollY + e.getBoundingClientRect().top - (document.querySelector(".fixe")?.offsetHeight || 0) * (innerWidth < 960) - 60) }); await p.waitForTimeout(150);
-    await p.locator("#comparer").screenshot({ path: `comparer-${w}-${theme}-${cas}.png` });
+    for (const [w, h, theme] of tailles) {
+      await p.setViewportSize({ width: w, height: h }); await p.emulateMedia({ colorScheme: theme }); await p.waitForTimeout(300);
+      const M = await p.evaluate(() => { const d = document.querySelector("#comparer").getBoundingClientRect(), hors = [...document.querySelectorAll("#comparer *")].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.right > d.right + .6 || b.left < d.left - .6) || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== "inline" }).map(e => e.tagName + " " + e.textContent.slice(0, 40)), b = [...document.querySelectorAll("#co-corps .bouton,#co-titre")].map(e => e.getBoundingClientRect().height); return { page: document.documentElement.scrollWidth <= innerWidth, hors: hors.slice(0, 6), petit: Math.min(...b) } });
+      verifier(`${w} ${theme} ${cas} : rien ne déborde, et les touches ont 44 points`, M.page && !M.hors.length && M.petit >= 44, M);
+      await p.evaluate(() => { const e = document.querySelector("#E").closest(".ligne"); scrollTo(0, scrollY + e.getBoundingClientRect().top - (document.querySelector(".fixe")?.offsetHeight || 0) * (innerWidth < 960) - 60) }); await p.waitForTimeout(150);
+      await p.locator("#comparer").screenshot({ path: `comparer-${w}-${theme}-${cas}.png` });
+    }
   }
   await fin();
 }

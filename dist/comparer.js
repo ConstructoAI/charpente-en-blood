@@ -23,15 +23,16 @@ function ecart(de,a){
  if(!n&&!p)return'les mêmes poteaux';
  return n&&p&&n>0===p>0?`${poteaux} et ${dit(p,'PMP')} ${sens(n)} dans les murs${pc?`, soit ${pc} %`:''}`:[...(n?[`${poteaux} ${sens(n)}`]:[]),...(p?[`${dit(p,'PMP')} ${sens(p)}`]:[])].join(', ')}
 
-// Les articles de la commande dont la quantité change, dans l'ordre de la commande. Un article absent d'un côté y vaut zéro : il n'y en a vraiment pas.
+// Les articles de la commande dont la quantité change. Un article absent d'un côté y vaut zéro, puisqu'il n'y en a vraiment pas, et prend sa place dans l'ordre de
+// la commande. Le bois traité, du même nom que l'autre, se dit.
 function articles(commandes){
- const m=new Map();commandes.forEach((G,i)=>G.flatMap(g=>g.lignes).forEach(l=>{const c=[l.r,l.nom,l.u].join('|'),o=m.get(c)||{nom:l.nom,t:commandes.map(()=>0),total:commandes.map(()=>'0')};o.t[i]=l.t;o.total[i]=l.total;m.set(c,o)}));
- return[...m.values()].filter(o=>o.t.some(v=>v!==o.t[0]))}
+ const A=[];commandes.forEach((G,i)=>{let j=0;for(const l of G.flatMap(g=>g.lignes)){const c=[l.r,l.nom,l.u].join('|');let o=A.find(o=>o.c===c);if(!o)A.splice(j,0,o={c,nom:l.nom+(l.r===1?', traité':''),t:commandes.map(()=>0),total:commandes.map(()=>'0')});o.t[i]=l.t;o.total[i]=l.total;j=A.indexOf(o)+1}});
+ return A.filter(o=>o.t.some(v=>v!==o.t[0]))}
 
 // L'isolant qui recouvre les poteaux d'un logement, en RSI : moins aux 600 mm ou plus (9.36.2.5. 16) a) du Québec).
 const isolant=E=>E*25.4>=600?.53:.7;
 
-// Ce qui change avec les 24 po et qu'une commande de bois ne dit pas.
+// Ce qui change avec les 24 po et qu'une commande de bois ne dit pas. Inutile quand le Code les refuse.
 const avis=C=>[
  ...(C.dehors?[['Bardage de vinyle posé à l’horizontale : ses clous vont aux 16 po au plus, sauf si un rapport d’évaluation du produit permet de les espacer davantage. Des poteaux aux 24 po ne suffisent pas à le fixer : fond de clouage à prévoir.','tableau 9.27.5.4.-A']]:[]),
  ...(C.seisme?[[`${C.seisme} est en zone sismique forte : aux 24 po, un panneau mural contreventé, en OSB ou en contreplaqué, demande 12,5 mm (1/2 po) ou la marque W24. Aux 16 po, les 7/16 po du plan suffisent.`,'tableau 9.23.13.6.']]:[]),
@@ -46,7 +47,7 @@ function rendre(C,dire){
   bilan=c=>c.verdict.etat==='non'?'non permis.':c.verdict.etat==='calcul'?'à faire calculer.':`${ecart(P,c)}. Le Code le permet à chaque niveau.`,
   // Un mur trop haut pour le tableau l'est à tous les entraxes : il se dit une fois.
   points=[...K.filter(c=>c.verdict.etat==='non').flatMap(c=>c.verdict.raisons.map(t=>`<li class="faux"><b>${dire(`Aux ${c.E} po${c===P?', au plan':''}.`)}</b> ${dire(t)}${ref(TABLEAU)}</li>`)),...new Set(K.filter(c=>c.verdict.etat==='calcul').flatMap(c=>c.verdict.raisons.map(t=>`<li>${dire(t)}${ref(TABLEAU)}</li>`)))],
-  A=C.formules?[]:articles(K.map(c=>c.groupes)),notes=K.some(c=>c.E>=24)?avis(C):[];
+  A=C.formules?[]:articles(K.map(c=>c.groupes)),notes=K.some(c=>c.E>=24&&c.verdict.etat!=='non')?avis(C):[];
  return autres.map(c=>`<p class="gain${c.verdict.etat==='non'?' faux':''}"><b>${dire(`Aux ${c.E} po :`)}</b> ${dire(bilan(c))}${c.verdict.etat==='oui'?ref(TABLEAU):''}</p>`).join('')
   +(points.length?`<ul>${points.join('')}</ul>`:'')
   +`<table class="chiffres"><thead><tr><th>Entraxe</th>${K.map(c=>`<th scope="col">${c.E}\u00a0po${c===P?'<small>au plan</small>':''}</th>`).join('')}</tr></thead><tbody>`
