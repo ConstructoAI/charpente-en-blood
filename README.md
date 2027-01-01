@@ -7,10 +7,13 @@
 On dessine le contour d'une maison au doigt ou à la souris, on entre les cotes en pieds, pouces et fractions, et la page donne la charpente :
 
 - murs, planchers de poutrelles, escaliers et toit, d'un à trois étages, avec ou sans sous-sol, à angle droit ou en biais ;
+- fenêtres, portes et portes de garage, à la largeur et à la hauteur voulues ;
 - fiche et liste de coupe de chaque mur ;
-- quantités et liste à commander, pour toute la maison ou niveau par niveau ;
+- quantités et liste à commander, par partie ou par article, pour toute la maison ou niveau par niveau, avec ce que le plan ne compte pas ;
 - fiches de chantier en PDF, au nom de votre entreprise, et commande en Excel ;
 - vue 3D, avec le soleil à l'heure et à la date voulues.
+
+Un décroché ou une avancée s'ajoute à un mur sans tout redessiner. Sur un ordinateur, le dessin reste sous les yeux pendant qu'on règle le reste à droite.
 
 Tout se calcule dans votre appareil, et vos plans y restent. Après une première visite, la page s'ouvre même sans réseau ; elle s'installe aussi comme une application. Un plan s'envoie à un collègue par un simple lien.
 

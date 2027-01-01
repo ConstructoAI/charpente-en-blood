@@ -334,7 +334,7 @@ function toucher(d){
 function essayer(forcer){
  if(!traits.length){ouvert=null;dessiner();statut();return}
  const r=D.redresser(traits.flat(),forcer);
- if(r.ferme)adopter(D.forme(r.pts));else{ouvert=r.pts.length>1?r.pts:null;if(!ouvert)traits=[];dessiner();statut();
+ if(r.ferme){const i=D.avale(traits.flat(),r.pts);adopter(D.forme(r.pts));if(i>=0)annoncer(`Le mur ${D.lettre(i)} semblait avoir un petit décroché : il a été redressé. Pour l’ajouter, allez à « Forme du mur », dans la fiche du mur ${D.lettre(i)}.`,'Y aller',()=>{fermerClavier();etat.mur=i;fiche();dessiner();$('s-murs').scrollIntoView({behavior:'smooth'})})}else{ouvert=r.pts.length>1?r.pts:null;if(!ouvert)traits=[];dessiner();statut();
   if(forcer)$('stat').textContent='La forme n’est pas reconnue : il faut au moins trois murs qui ne se croisent pas.'}
 }
 const vider=()=>etat.niveaux=etat.niveaux.map(q=>({...niveauVide(),H:q.H}));
@@ -385,6 +385,8 @@ function viser(c){
  if(c.champ==='l')return{v:z.L,nom,titre:`Mur intérieur ${nom}, longueur`};
  const o=z.dist.find(o=>o.s===c.s);return{v:o.v,nom,titre:`Mur intérieur ${nom}, distance libre jusqu’à ${o.nom}`};
 }
+// Sur un écran large, le dessin et le clavier ont chacun leur colonne : rien à cacher, rien à faire défiler.
+const large=matchMedia('(min-width:960px)');
 const boutGauche=z=>z.u[0]>.5?'gauche':'du bas';
 function clavier(c,suite){
  if(cible){const avant=JSON.stringify(cible);valider();cible=null;if(avant!==JSON.stringify(c))calculer()}
@@ -393,8 +395,8 @@ function clavier(c,suite){
  k=o.pouces?{pi:'0',po:String(t.pi*12+t.po),fr:t.fr,act:'po',frais:true,touche:false,pouces:true}:{pi:String(t.pi),po:String(t.po),fr:t.fr,act:'pi',frais:true,touche:false};
  if(mur)etat.mur=c.cote;const plan=mur||c.champ==='d'||!!c.esc;
  const etait=document.body.dataset.clavier!=null;$('clavier').hidden=false;$('k-titre').hidden=mur;$('k-angles').hidden=!(mur&&oblique(c.cote));
- if(plan){document.body.style.setProperty('--k',$('clavier').offsetHeight+'px');document.body.dataset.clavier='';onglet('plan')}
- if(!etait&&plan)scrollTo({top:0});
+ if(plan){if(!large.matches){document.body.style.setProperty('--k',$('clavier').offsetHeight+'px');document.body.dataset.clavier=''}onglet('plan')}
+ if(!etait&&plan&&!large.matches)scrollTo({top:0});
  $('k-titre').textContent=o.titre||'';$('k-lettre').textContent=o.nom;$('k-lettre').classList.toggle('bleue',c.cl!=null||!!c.esc);$('clavier').setAttribute('aria-label',mur?'Cote du mur '+o.nom:o.titre);
  cotes();fiche();affiche();
 }
@@ -457,7 +459,7 @@ function fiche(){
  $('lettres').innerHTML=bati.tous.map((t,j)=>`<button data-i="${j}"${t.z?' class="interieur"':''} aria-pressed="${j===l}" aria-label="Mur ${t.nom}">${t.nom}</button>`).join('');
  const i=M.i,s=$('elev'),plage=bati.plages[i];$('ajouts').querySelectorAll('button').forEach(b=>b.hidden=(b.dataset.t==='interieure')!==!!z||b.dataset.t==='garage'&&(k===1||k===2));$('m-coupe').hidden=beton;
  const pos=!z&&bati.possibles[i]&&dessus(k)==null;$('m-toit').hidden=!pos;for(const b of $('pignon').children)b.setAttribute('aria-pressed',+b.dataset.x===bati.pignons[i]);
- $('m-cloison').hidden=!z;
+ $('m-cloison').hidden=!z;$('m-forme').hidden=!!z||!!resolu.erreurs.length;if(!z&&!resolu.erreurs.length)for(const b of $('formes').children)b.hidden=!remanie(b.dataset.f,l);
  if(z){const c=z.src;for(const b of $('cl-role').children)b.setAttribute('aria-pressed',+b.dataset.x===(z.porteur?1:0));for(const b of $('cl-prof').children)b.setAttribute('aria-pressed',+b.dataset.x===z.e);
   const lib=z.dist.filter(o=>o.nom&&z.ok),court=!(z.colle[0]&&z.colle[1]);$('cl-cotes').innerHTML=lib.map(o=>`<button data-s="${o.s}"><small>libre jusqu’à ${o.nom}${c.d!=null&&c.s===o.s?', saisie':''}</small>${D.pieds(o.v)}</button>`).join('')+(court&&z.ok?`<button data-champ="l"><small>longueur${c.l!=null?', saisie':''}</small>${D.pieds(z.L)}</button>`:'');
   $('cl-alerte').textContent=!z.ok?'Ce mur ne tient plus dans le contour : il n’est ni construit ni compté.':z.conflit?`Un bout arrive dans une ouverture du mur ${z.conflit} : déplacez l’un ou l’autre.`:''}
@@ -492,6 +494,16 @@ function elevation(i,k=etat.niv){const np=x.c_elevation(mem.p,pieces,256*k+i,mem
 const largeurDe=(q,M)=>q[0]===5&&q[4]-q[3]>5?10:q[0]===16||M.z?.e===3.5?4:6;
 function coupe(p,M){const g=new Map(),O=[7,1,2,3,5,28,6,4,16];for(const q of p){const c=q[0]+'|'+largeurDe(q,M)+'|'+Math.round(q[6]*16);const o=g.get(c)||{g:q[0],w:largeurDe(q,M),l:q[6],n:0};o.n++;g.set(c,o)}
  return[...g.values()].sort((a,b)=>O.indexOf(a.g)-O.indexOf(b.g)||b.l-a.l).map(o=>({nom:o.g===28?'Linteau composite, à confirmer':`${NOMS[o.g]} 2 × ${o.w}`,n:o.n,l:o.l,long:o.l>=96?D.pieds(o.l):D.pouces(o.l)}))}
+// ── Forme d'un mur ── Un décroché s'ajoute ou se retire sans redessiner : ouvertures, murs intérieurs et escaliers gardent leur place.
+const remanie=(quoi,i)=>quoi==='lisser'?D.lisser(etat.forme,resolu,i):D.couper(etat.forme,resolu,i,quoi);
+function remanier(o){
+ const a=resolu,b=o.r,m=p=>[0,1].map(k=>Math.max(...p.map(q=>q[k]),1)),Ma=m(a.pts),Mb=m(b.pts),d=[0,1].map(k=>b.pts[o.ref[1]][k]-a.pts[o.ref[0]][k]),part=(x,k)=>(x*Ma[k]+d[k])/Mb[k];
+ // Une ouverture suit le morceau de mur où tombe son milieu. Sa place se mesure du coin gauche, vu de l'extérieur.
+ const baie=q=>{const L=a.L[q.m],s=a.direct?q.a:L-q.a-q.l,c=s+q.l/2,l=o.carte[q.m];if(!l.length)return null;const p=l.find(p=>c>=p.de&&c<=p.a)||l[0],t=s-p.de+p.dec;return{...q,m:p.m,a:b.direct?t:b.L[p.m]-t-q.l}};
+ etat.niveaux=etat.niveaux.map(q=>({...q,baies:q.baies&&q.baies.map(baie).filter(Boolean),cloisons:q.cloisons&&q.cloisons.map(c=>({...c,f:c.f.map((v,i)=>part(v,i%2))})),esc:q.esc&&{...q.esc,p:q.esc.p.map(part)}}));
+ if(etat.pig){const p=Array(o.f.v.length).fill(0);o.carte.forEach((l,i)=>{if(l.length===1&&etat.pig[i])p[l[0].m]=1});etat.pig=p}
+ etat.forme=o.f;etat.mur=o.cote;calculer();memoriser()}
+$('formes').onclick=e=>{const b=e.target.closest('button');if(!b)return;fermerClavier();const o=remanie(b.dataset.f,etat.mur);if(!o)return;remanier(o);if(b.dataset.f!=='lisser')clavier({cote:o.cote})};
 let grosElev=1;$('z-elev').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=$('elev').parentNode,m=(c.scrollLeft+c.clientWidth/2)/c.scrollWidth;grosElev=borne(grosElev*(b.dataset.z==='+'?1.6:1/1.6),1,7);if(grosElev<1.05)grosElev=1;$('elev').style.width=grosElev*100+'%';fiche();c.scrollLeft=m*c.scrollWidth-c.clientWidth/2};
 $('lettres').onclick=e=>{const b=e.target.closest('button');if(b){etat.mur=+b.dataset.i;etat.vue=etat.mur>=bati.n?'cloisons':etat.vue==='cloisons'?'contour':etat.vue;fiche();dessiner();statut();memoriser()}};
 for(const[g,c]of[['cl-role','p'],['cl-prof','e']])$(g).onclick=e=>{const b=e.target.closest('button');if(!b)return;changer(etat.mur-bati.n,q=>q[c]=+b.dataset.x);calculer();memoriser()};

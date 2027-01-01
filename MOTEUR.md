@@ -1,6 +1,6 @@
 # Le moteur : conventions et tableaux
 
-Le moteur bâtit de un à trois niveaux hors sol, un sous-sol de béton et un escalier par niveau. Ses 22 essais passent, dont 13 sur 3 000 maisons tirées au hasard. Sur 1 500 maisons d'un seul niveau, il donne exactement les quantités de la version d'avant les étages (`essais/moteur/pareil.mjs`).
+Le moteur bâtit de un à trois niveaux hors sol, un sous-sol de béton et un escalier par niveau. Il compte 23 essais en Blood, dont 13 sur des maisons tirées au hasard. Sur 1 500 maisons d'un seul niveau, il donne exactement les quantités de la version d'avant les étages (`essais/moteur/pareil.mjs`), à une différence voulue près : le revêtement descend maintenant sur la rive du plancher.
 
 ## Conventions
 
@@ -9,6 +9,7 @@ Le moteur bâtit de un à trois niveaux hors sol, un sous-sol de béton et un es
 - Étapes du chantier : `7 × niveau + e`, avec e = poutrelles, sous-plancher, lisses, murs, sablières, murs intérieurs, escalier ; puis 28 pour le toit et 29 pour les panneaux.
 - Les étages reprennent le contour du rez-de-chaussée. Chacun a ses ouvertures, ses murs intérieurs et sa hauteur de mur.
 - Une ouverture garde la hauteur demandée, sauf si son linteau ne tient plus sous la sablière : il s'y arrête, et la page le dit. Au-delà de 8 pi de large, le linteau est une poutre composite (genre `Chevetre`, au numéro du mur), à faire calculer.
+- Sur un plancher de bois, le revêtement du rez-de-chaussée descend jusqu'au béton et couvre la rive.
 - Les murs porteurs d'un niveau portent les poutrelles du niveau au-dessus. Des appuis « à confirmer » ne s'ajoutent que là où la portée permise est dépassée.
 
 ## Tableaux passés au module

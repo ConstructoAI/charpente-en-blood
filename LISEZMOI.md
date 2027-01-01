@@ -36,9 +36,11 @@ cd moteur && blood test          # les essais de géométrie
 
 ```sh
 npm install                      # Playwright ; les essais se servent du Chrome installé
-node essais/page/tout.mjs        # dix-huit parcours dans la page, environ 8 minutes
-node essais/moteur/tout.mjs      # le moteur, sans navigateur, environ 1 minute
+node essais/page/tout.mjs        # une vingtaine de parcours dans la page, environ 10 minutes
+node essais/moteur/tout.mjs      # le moteur, sans navigateur, environ 2 minutes
 ```
+
+Deux copies du projet peuvent s'essayer en même temps : `DECALE=100 node essais/page/tout.mjs` décale les ports de l'une.
 
 Les images et les PDF produits vont dans `essais/images/`.
 

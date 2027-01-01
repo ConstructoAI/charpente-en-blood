@@ -49,6 +49,12 @@ function ecartTrait(r,P){
   const d=r.map(p=>{let m=1e9;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],x=b[0]-a[0],y=b[1]-a[1],l=x*x+y*y||1,t=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/l));m=Math.min(m,Math.hypot(p[0]-a[0]-t*x,p[1]-a[1]-t*y))}return m}).sort((a,b)=>a-b);
   return Math.max(d[Math.floor(d.length*.94)]*1.25,d[Math.floor(d.length*.985)])||0;
 }
+// Un petit décroché que le redressement a fait disparaître : le numéro du côté où le trait s'en écartait sur une bonne longueur, ou -1.
+function avale(pts,P){
+  const{diag,r}=parcours(pts);if(!diag)return-1;const seuil=Math.max(4.5,diag*.012),long=Math.max(30,diag*.1);
+  for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=[(b[0]-a[0])/l,(b[1]-a[1])/l];let t=0,sens=0,av=null;
+    for(const p of r){const s=(p[0]-a[0])*u[0]+(p[1]-a[1])*u[1],d=(p[1]-a[1])*u[0]-(p[0]-a[0])*u[1],g=s>l*.04&&s<l*.96&&Math.abs(d)>seuil&&Math.abs(d)<diag*.12?Math.sign(d):0;if(g&&g===sens&&av!=null&&Math.abs(s-av)<14)t+=Math.abs(s-av);else t=0;sens=g;av=s;if(t>long)return i}}
+  return-1}
 function aLequerre(pts,forcer,seuil){
   const{runs,diag,r}=parcours(pts,seuil);
   if(runs.length<2)return{ferme:false,pts:runs.length?r.filter((_,i)=>i===0||i===r.length-1):[],n:runs.length};
@@ -208,6 +214,35 @@ function resoudreBiais(f){
   const r=conclure(f,L,etat,erreurs,pts);r.angles=A;return r;
 }
 
+// ── Changer la forme d'un côté sans redessiner ──
+// `sorte` : « retrait » ou « saillie » (à partir du milieu, la suite du mur recule ou avance), « creux » ou « avancee » (un U au milieu).
+// Rend la nouvelle forme, le numéro du côté à coter d'abord et, pour chaque ancien côté, ses morceaux : côté `m` de la nouvelle forme,
+// pris de `de` à `a` sur l'ancien et commençant à `dec` sur le nouveau. Rend null si la forme ne s'y prête pas.
+const opposes=(a,b)=>Math.abs(mod(a-b)-180)<.01,pareils=(a,b)=>{const m=mod(a-b);return m<.01||m>359.99},dEquerre=(a,b)=>Math.abs(mod(a-b,180)-90)<.01;
+// Ce qui se déduisait des valeurs saisies reste acquis ; ce qui change redevient libre.
+const acquis=(f,r)=>f.v.map((v,i)=>v!=null?v:r.etat[i]==='ded'?r.L[i]:null);
+function batir(f,cotes){const g=cotes.map(c=>mod(c.g)),n={d:g.map(a=>Math.round(a/90)%4),l0:cotes.map(c=>Math.max(c.l,1)),v:cotes.map(c=>c.v??null)};if(g.some(a=>a%90))n.a=g;return n}
+function couper(f,r,i,sorte,prof=24){
+  const n=f.v.length,A=angles(f),V=acquis(f,r),L=r.L,g=A[i],u=sorte==='creux'||sorte==='avancee',dehors=r.direct?-90:90,vers=sorte==='retrait'||sorte==='creux'?-dehors:dehors,s=(i+1)%n,rond=v=>Math.max(12,Math.round(v/12)*12);
+  if(L[i]<(u?60:36)||n>70)return null;const c=A.map((a,j)=>({g:a,l:L[j],v:V[j]})),carte=L.map((l,j)=>[{m:j>i?j+(u?4:2):j,de:0,a:l,dec:0}]);let neufs;
+  if(u){const w=rond(L[i]/3),p=rond((L[i]-w)/2),q=L[i]-p-w;neufs=[{g,l:p},{g:g+vers,l:prof,v:prof},{g,l:w},{g:g-vers,l:prof},{g,l:q}];carte[i]=[{m:i,de:0,a:p,dec:0},{m:i+2,de:p,a:p+w,dec:0},{m:i+4,de:p+w,a:L[i],dec:0}]}
+  else{if(!dEquerre(A[s],g))return null;const p=rond(L[i]/2),meme=pareils(A[s],g+vers),l=L[s]+(meme?-prof:prof);if(l<12)return null;neufs=[{g,l:p},{g:g+vers,l:prof,v:prof},{g,l:L[i]-p}];carte[i]=[{m:i,de:0,a:p,dec:0},{m:i+2,de:p,a:L[i],dec:0}];
+    c[s]={g:A[s],l,v:null};carte[s]=[{m:s>i?s+2:s,de:meme?prof:0,a:L[s],dec:meme?0:prof}]}
+  c.splice(i,1,...neufs);return valable(batir(f,c),{carte,cote:i+1,ref:[i,i]})}
+// Retirer le décroché ou l'avancée dont le côté `i` est le fond : les deux bouts de mur n'en font plus qu'un.
+function lisser(f,r,i){
+  const n=f.v.length,A=angles(f),V=acquis(f,r),L=r.L,k=j=>(j+n)%n,h=k(i-1),s=k(i+1);if(n<6)return null;
+  const c=A.map((a,j)=>({g:a,l:L[j],v:V[j],de:[[j,0]]}));
+  // `fondre` : les côtés d'une même droite se suivent ; ceux qui tombent disparaissent.
+  const fondre=(l,tombe,change)=>{const t=l[0];c[t]={g:A[t],l:l.reduce((a,j)=>a+L[j],0),v:null,de:l.map((j,q)=>[j,l.slice(0,q).reduce((a,o)=>a+L[o],0)])};if(change)c[change.j]={...c[change.j],l:change.l,v:null,dec:change.dec};
+    const morts=new Set([...l.slice(1),...tombe]),garde=[...Array(n).keys()].filter(j=>!morts.has(j)),carte=L.map(()=>[]);garde.forEach((j,m)=>{for(const[o,d]of c[j].de){const e=j===o&&c[j].dec||0;carte[o].push({m,de:e<0?-e:0,a:L[o],dec:d+Math.max(0,e)})}});
+    return valable(batir(f,garde.map(j=>c[j])),{carte,cote:garde.indexOf(t),ref:[t,garde.indexOf(t)]})};
+  if(pareils(A[h],A[s])&&dEquerre(A[i],A[h])){const q=k(i+2);if(!dEquerre(A[q],A[s])||q===h)return null;const meme=pareils(A[q],A[i]),l=L[q]+(meme?L[i]:-L[i]);return l<12?null:fondre([h,s],[i],{j:q,l,dec:meme?L[i]:-L[i]})}
+  const a=k(i-2),b=k(i+2);if(n>=8&&opposes(A[h],A[s])&&dEquerre(A[i],A[h])&&pareils(A[a],A[i])&&pareils(A[b],A[i])&&Math.abs(L[h]-L[s])<12)return fondre([a,i,b],[h,s]);
+  return null}
+// Une forme modifiée n'est rendue que si elle tient encore debout.
+function valable(f,o){const r=resoudre(f);return r.erreurs.length||croisement(r.pts)?null:{f,r,...o}}
+
 // Le contour tel que le module l'attend : sens antihoraire. `noms[i]` : numéro de lettre du i-ième mur.
 function contour(r){
   const n=r.pts.length,p=r.direct?r.pts:[r.pts[0],...r.pts.slice(1).reverse()],noms=[];
@@ -321,6 +356,6 @@ function mettre(r,textes,w,h,{mt=46,mb=46,marge=0,bas=0,obstacles=[],loupe=null}
   return{X,Y,z,ep,R,E,dehors,places:choix.P.map((m,i)=>{const gx=m.col?m.cx:m.B[0]+R,gy=m.col===1?m.B[1]+R:m.cy;return{col:m.col,gx,gy,nom:lettre(i),texte:m.col<2?textes[i]:'',tx:m.col?m.cx:gx+R+5,ty:m.col?m.B[3]-3:gy+6}})};
 }
 
-const api={reperes,facesDe,poserEscalier,contenu,touche,mettre,decaler,redresser,croisement,forme,resoudre,contour,angles,inclinaison,incliner,poserCloisons,tracerCloisons,dansPoly,lettre,FR,decouper,pieds,pouces,plan};
+const api={reperes,couper,lisser,avale,facesDe,poserEscalier,contenu,touche,mettre,decaler,redresser,croisement,forme,resoudre,contour,angles,inclinaison,incliner,poserCloisons,tracerCloisons,dansPoly,lettre,FR,decouper,pieds,pouces,plan};
 if(typeof module!=='undefined')module.exports=api;else racine.Dessin=api;
 })(typeof window!=='undefined'?window:globalThis);
