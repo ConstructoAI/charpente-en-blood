@@ -1374,21 +1374,23 @@ function ficheSections(M,k){
  const H=[...new Set(S.map(s=>rond16(s.haut)))],une=H.length<2;$('se-titre').textContent='Sections'+(une?`, ${H[0]} de haut`:'');$('se-hauteur').hidden=une;
  $('se-liste').innerHTML=S.map((s,i)=>`<tr><th scope="row">${s.nom}</th>${td(f[i].includes('long'),rond16(s.long))}${une?'':td(f[i].includes('haut'),rond16(s.haut))}<td>${nf(s.poids)} lb</td></tr>`).join('');
  $('se-joints').innerHTML=J.map((s,j)=>S[j+1]?`<div class="baie"><b>Joint ${S[j].nom} et ${S[j+1].nom}</b><button data-x="${j}" aria-label="Retirer ce joint">×</button><div><button data-j="${j}"><small>du ${M.z?'bout '+boutGauche(M.z):'coin gauche'}</small>${rond16(s)}</button></div></div>`:'').join('');
- $('se-auto').hidden=!dits;$('se-alerte').textContent=insecable([horsCamion(S.map((s,i)=>({nom:s.nom,d:f[i]}))),perdus.length?`Pas de joint à ${liste(perdus.map(rond16))} : ${perdus.length>1?'ils tombent':'il tombe'} dans une ouverture, ou trop près d’un coin.`:''].filter(Boolean).join(' '));
+ $('se-auto').hidden=!dits;$('se-alerte').textContent=insecable([horsCamion(S.map((s,i)=>({nom:s.nom,d:f[i]}))),perdus.length?`Pas de joint à ${liste(perdus.map(rond16))} : ${perdus.length>1?'ils tombent':'il tombe'} dans une ouverture, contre une poutre, ou trop près d’un coin.`:''].filter(Boolean).join(' '));
  $('se-note').textContent=insecable('Poids approximatif, panneaux compris. Le rang du haut de la sablière se pose au chantier, par-dessus les joints.')}
 // Le mur tel que `Sections` le regarde pour savoir où couper.
-const coupable=M=>{const S=sectionsDe(M).sections;return{g:S[0].de,d:S.at(-1).a,L:M.L,ouvertures:ouverturesDe(M,bati.ici),porteur:!M.z||M.z.porteur}};
+const coupable=M=>{const S=sectionsDe(M).sections;return{g:S[0].de,d:S.at(-1).a,L:M.L,ouvertures:ouverturesDe(M,bati.ici),porteur:!M.z||M.z.porteur,poches:Sections.poches(elevation(M.i,etat.niv),etat.E)}},
+ ditPoches=mur=>mur.poches.length?'dans une ouverture ni contre une poutre':'dans une ouverture';
 function poserJoints(M,J){const l=J&&[...J].sort((a,b)=>a-b);if(M.z)changer(M.z.k,q=>{if(l)q.j=l;else delete q.j});else{const k=etat.niv,v=Array.from({length:resolu.L.length},(_,i)=>etat.niveaux[k].joints?.[i]??null);v[etat.mur]=l;poser(k,{joints:v.some(Boolean)?v:null})}}
-// Un joint saisi se fait là où on l'a dit, sauf dans une ouverture ou à moins de 2 pi d'un coin ou d'un autre joint : la page propose alors la place voisine.
+// Un joint saisi se fait là où on l'a dit, sauf dans une ouverture, contre une poutre ou à moins de 2 pi d'un coin ou d'un autre joint : la page propose
+// alors la place voisine.
 function deplacerJoint(j,v){
  const l=etat.mur,n=etat.niv,M=bati.tous[l],mur=coupable(M),autres=jointsDe(M).filter((_,i)=>i!==j);
  if(Sections.possible(v,mur)&&autres.every(a=>Math.abs(a-v)>=24-.01)){poserJoints(M,[...autres,v]);return}
  const p=Sections.proche(Sections.places(mur,etat.E,autres),v);
- annoncer(`Pas de joint à ${D.pieds(v)} : il en faut 2 pi entre un joint et un coin ou un autre joint, et rien dans une ouverture.`,p!=null?`Mettre à ${D.pieds(p)}`:'',()=>{if(etat.niv!==n||etat.mur!==l)return;poserJoints(bati.tous[l],[...autres,p]);calculer();memoriser()})}
+ annoncer(`Pas de joint à ${D.pieds(v)} : il en faut 2 pi entre un joint et un coin ou un autre joint, et rien ${ditPoches(mur)}.`,p!=null?`Mettre à ${D.pieds(p)}`:'',()=>{if(etat.niv!==n||etat.mur!==l)return;poserJoints(bati.tous[l],[...autres,p]);calculer();memoriser()})}
 $('m-sections').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.j!=null){clavier({joint:+b.dataset.j});return}if(cible||choisie)fermerClavier();const M=bati.tous[etat.mur],J=jointsDe(M);
  if(b.dataset.x!=null)poserJoints(M,J.filter((_,j)=>j!==+b.dataset.x));else if(b.id==='se-auto')poserJoints(M,null);
- else{const P=Sections.places(coupable(M),etat.E,J),v=[...sectionsDe(M).sections].sort((a,b)=>b.long-a.long).map(s=>Sections.proche(P.filter(p=>p>s.de&&p<s.a),(s.de+s.a)/2)).find(v=>v!=null);
-  if(v==null){annoncer(`Pas de place pour un joint de plus dans le mur ${M.nom} : il faut 2 pi entre deux joints, et rien dans une ouverture.`);return}poserJoints(M,[...J,v])}
+ else{const mur=coupable(M),P=Sections.places(mur,etat.E,J),v=[...sectionsDe(M).sections].sort((a,b)=>b.long-a.long).map(s=>Sections.proche(P.filter(p=>p>s.de&&p<s.a),(s.de+s.a)/2)).find(v=>v!=null);
+  if(v==null){annoncer(`Pas de place pour un joint de plus dans le mur ${M.nom} : il faut 2 pi entre deux joints, et rien ${ditPoches(mur)}.`);return}poserJoints(M,[...J,v])}
  calculer();memoriser()};
 $('m-usine').onclick=e=>{const b=e.target.closest('button');if(b)clavier({camion:b.id.slice(2)})};
 // Sur le plan, un trait en travers du mur à chaque joint.

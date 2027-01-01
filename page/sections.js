@@ -35,14 +35,22 @@ function decouper({nom,interieur=false,pieces,panneaux=[],joints=[],ouvertures=[
 // ── Les joints ──
 // Ce qu'une ouverture prend de chaque côté : ses poteaux de huisserie et son poteau extérieur ; un de plus au-delà de 3 m, dans un mur porteur.
 const jambage=(l,porteur)=>porteur&&l>118.11?3*EP:2*EP;
-// Vrai si l'on peut couper à `s` un mur de `L` pouces, dont la charpente va de `g` à `d` : à 2 pi des bouts, hors des ouvertures et de leurs poteaux.
-const possible=(s,{g,d,L,ouvertures=[],porteur=true})=>s>=Math.max(g,0)+24-.01&&s<=Math.min(d,L)-24+.01&&!ouvertures.some(o=>s+EP>o.a-jambage(o.l,porteur)+.01&&s-EP<o.a+o.l+jambage(o.l,porteur)-.01);
-// Où un joint se cale quand on le tire : les poteaux courants, et le bord des ouvertures. Les autres joints gardent leurs 2 pi.
-function places(mur,entraxe,autres=[]){const l=[];for(let s=entraxe;s<mur.d;s+=entraxe)l.push(s);for(const o of mur.ouvertures||[]){const j=jambage(o.l,mur.porteur??true)+EP;l.push(o.a-j,o.a+o.l+j)}return[...new Set(l)].filter(s=>possible(s,mur)&&autres.every(a=>Math.abs(a-s)>=24-.01)).sort((a,b)=>a-b)}
+// Là où une poutre entre dans un mur, ses poteaux d'appui s'arrêtent sous elle : aucun joint n'y tient. Quand elle interrompt la sablière, il s'en tient
+// à un entraxe (9.23.11.4. 1)). Rend les bouts de mur défendus, [de, à].
+function poches(pieces,entraxe=16){
+  const S=pieces.filter(q=>q[0]===SABLIERE),l=[];
+  for(const q of pieces){if(q[0]!==2||q[3]>2)continue;const m=milieu(q),sur=S.filter(p=>p[1]<=m&&p[2]>=m),coupee=!sur.length;if(!coupee&&Math.min(...sur.map(p=>en(p,m,3,7)))-en(q,m,4,8)<1)continue;
+    const loin=coupee?entraxe:EP,a=Math.min(q[1],coupee?Math.max(-1e9,...S.map(p=>p[2]).filter(v=>v<=m)):1e9)-loin,b=Math.max(q[2],coupee?Math.min(1e9,...S.map(p=>p[1]).filter(v=>v>=m)):-1e9)+loin,u=l.find(o=>a<o[1]&&b>o[0]);if(u){u[0]=Math.min(u[0],a);u[1]=Math.max(u[1],b)}else l.push([a,b])}
+  return l}
+// Vrai si l'on peut couper à `s` un mur de `L` pouces, dont la charpente va de `g` à `d` : à 2 pi des bouts, hors des ouvertures et de leurs poteaux, et
+// loin des poutres qui y entrent.
+const possible=(s,{g,d,L,ouvertures=[],porteur=true,poches=[]})=>!poches.some(([a,b])=>s>a+.01&&s<b-.01)&&s>=Math.max(g,0)+24-.01&&s<=Math.min(d,L)-24+.01&&!ouvertures.some(o=>s+EP>o.a-jambage(o.l,porteur)+.01&&s-EP<o.a+o.l+jambage(o.l,porteur)-.01);
+// Où un joint se cale quand on le tire : les poteaux courants, le bord des ouvertures et des poutres. Les autres joints gardent leurs 2 pi.
+function places(mur,entraxe,autres=[]){const l=[];for(let s=entraxe;s<mur.d;s+=entraxe)l.push(s);for(const o of mur.ouvertures||[]){const j=jambage(o.l,mur.porteur??true)+EP;l.push(o.a-j,o.a+o.l+j)}for(const[a,b]of mur.poches||[])l.push(a,b);return[...new Set(l)].filter(s=>possible(s,mur)&&autres.every(a=>Math.abs(a-s)>=24-.01)).sort((a,b)=>a-b)}
 const proche=(l,s)=>l.length?l.reduce((m,v)=>Math.abs(v-s)<Math.abs(m-s)?v:m):null;
 // Ce qui ne va pas dans une section : trop longue, trop haute pour le camion.
 const defauts=(s,{long=LONG,haut=HAUT}={})=>[...(s.long>long+.05?['long']:[]),...(s.haut>haut+.05?['haut']:[])];
 
-const api={LONG,HAUT,BORNES,dessus,nommer,poidsDe,arrondi,decouper,jambage,possible,places,proche,defauts};
+const api={LONG,HAUT,BORNES,dessus,nommer,poidsDe,arrondi,decouper,jambage,poches,possible,places,proche,defauts};
 if(typeof module!=='undefined')module.exports=api;else racine.Sections=api;
 })(typeof window!=='undefined'?window:globalThis);
