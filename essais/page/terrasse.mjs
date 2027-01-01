@@ -27,6 +27,15 @@ q=(await ter())[0];verifier("rétabli",q.esc===2&&q.a===144&&!("g"in q),JSON.str
 // Le mur s'allonge : la terrasse garde sa distance du coin.
 const a=(await ter())[0].a;await p.evaluate(()=>document.querySelector("#cotes").scrollIntoView());await T(p.locator("#cotes button").nth(0));if(w<900)await cote("40");else{for(const c of"40")await p.keyboard.press(c);await p.keyboard.press("Enter")}if(await p.isVisible("#clavier"))await T("#k-fermer");
 verifier("mur de 40 pi, la terrasse au même endroit",(await ter())[0].a===a&&(await plan()).forme.v[0]===480,JSON.stringify((await ter())[0]));
+// Les quantités, comptées à la main : sur des poutrelles, le plancher est à 21 po du sol. 12 pi sur 10 : dix solives aux 16 po, une lambourde, une rive, deux plis
+// de 12 pi, trois pieux aux 8 pi au plus, vingt et un rangs de planches, trois contremarches. Rien d'autre du plan ne bouge.
+const corps=()=>p.evaluate(()=>[...document.querySelectorAll("#q-corps tr")].map(r=>[...r.children].map(c=>c.childNodes[0]?.textContent||"").join("|")).join("\n")),achat=()=>p.evaluate(()=>[...document.querySelectorAll("#q-achat tr")].map(r=>[...r.children].map(c=>[...c.childNodes].filter(n=>n.nodeName!=="SMALL").map(n=>n.textContent).join("").replace(/[\u00a0\u202f]/g," ")).join("|")).join("\n"));
+await T('#s-t [data-x="1"]');await T('#lettres [data-ter="0"]');await T("#t-retirer");const c0=await corps(),a0=await achat();await mur("A");await T('#ajouts [data-t="terrasse"]');await p.waitForTimeout(200);
+{const c=(await corps()).split("\n"),i=c.findIndex(l=>/^Terrasse T1/.test(l)),t=c.slice(i+1),r=n=>t.find(l=>l.startsWith(n))?.split("|").slice(1,3).join(" "),a=await achat();
+ verifier("quantités comptées à la main",r("Platelage")==="21 256"&&r("Lambourde et solives")==="11 109"&&r("Plis des poutres")==="2 24"&&r("Pieux vissés")==="3 ",[r("Platelage"),r("Lambourde et solives"),r("Plis des poutres"),r("Pieux vissés")].join(" ; "));
+ verifier("à commander",/2 × 10 × 12 pi\|2\|3/.test(a)&&/Étrier à solive 2 × 8\|10\|10/.test(a)&&/Pieu vissé\|3\|3/.test(a));
+ const sansT=a.split("\n"),d=sansT.findIndex(l=>l.startsWith("Terrasse T1")),f=sansT.findIndex((l,i)=>i>d&&!l.includes("|"));verifier("le reste de la commande ne bouge pas",[...sansT.slice(0,d),...sansT.slice(f)].join("\n")===a0);
+ verifier("le reste des quantités ne bouge pas",c.filter((_,j)=>j<i||j>i+c.slice(i).findIndex(l=>l.startsWith("Total"))).join("\n")===c0);}
 // Un balcon à l'étage.
 await T('#b-n [data-x="2"]');if(await p.isVisible("#avis .fermer"))await T("#avis .fermer");await haut();await T('#n-plan [data-n="1"]');await mur("C");verifier("« + Balcon » à l'étage",(await p.textContent('#ajouts [data-t="terrasse"]'))==="+ Balcon");await T('#ajouts [data-t="terrasse"]');
 const B=(await ter(1))?.[0];verifier("balcon de 8 pi sur 5",B?.l===96&&B?.p===60&&/^Balcon T2/.test(await p.textContent("#m-titre")),await p.textContent("#m-titre"));
@@ -36,5 +45,5 @@ await haut();await T("#projet");await T("#pr-liste .plus");await T('[data-a="env
 await T("#pr-fermer");const L=await ouvrir({w:390,h:800,port:port+20,faux:false,url:"/"+envoi.url.slice(envoi.url.indexOf("#"))});await L.p.waitForTimeout(500);const r=await L.p.evaluate(()=>{const t=JSON.parse(localStorage.getItem(Object.keys(localStorage).find(c=>/plans|projets/.test(c)&&JSON.parse(localStorage.getItem(c))?.P)||"charpente-2"));return t.P?Object.values(t.P).sort((a,b)=>b.maj-a.maj)[0].plan:t});
 verifier("le lien garde les terrasses",JSON.stringify(r.niveaux[0].terrasses)===JSON.stringify(t0)&&JSON.stringify(r.niveaux[1].terrasses)===JSON.stringify(t1),JSON.stringify([r.niveaux.map(n=>n.terrasses),t0,t1]));await L.fin();
 // Retirer, puis tout annuler.
-await haut();await T('#n-plan [data-n="0"]');await T('#lettres [data-ter="0"]');await T("#t-retirer");verifier("retirée",!("terrasses"in(await plan()).niveaux[0]));await T(p.locator("#avis .bouton").first());verifier("et remise",(await ter())?.[0]?.esc===2);
+await haut();await T('#n-plan [data-n="0"]');await T('#lettres [data-ter="0"]');await T("#t-retirer");verifier("retirée",!("terrasses"in(await plan()).niveaux[0]));await T(p.locator("#avis .bouton").first());verifier("et remise",(await ter())?.[0]?.l===144);
 await fin()}
