@@ -18,8 +18,9 @@ function entete(d,p,titre,sous){
   else{marque(p,M,24,20);p.texte(M+26,33,'CONSTRUCTO AI',{t:9,g:true,c:MARINE})}
   const ici=E.nom||projet||I.no;if(ici)p.texte(L-M,33,tenir([d.nom,I.no&&'projet '+I.no].filter(Boolean).join(', '),W*.47,10,true),{t:10,g:true,a:'d',c:MARINE}).texte(L-M,44.5,[tenir(projet,W*.47-Pdf.largeur('   '+d.date,8.5),8.5),d.date].filter(Boolean).join('   '),{t:8.5,c:GRIS,a:'d'});
   else p.texte(M+26,43,d.nom,{t:9.5,c:GRIS}).texte(L-M,43,d.date,{t:9.5,c:GRIS,a:'d'});
-  p.texte(M,76,titre,{t:24,g:true,c:MARINE});
-  if(sous){let t=12;while(t>8&&Pdf.largeur(titre,24,true)+Pdf.largeur(sous,t)+14>W)t-=.5;p.texte(L-M,76,sous,{t,a:'d'})}p.trait(M,86,L-M,86,{e:1.4,c:MARINE}).rect(M,86,54,2.6,{f:ORANGE,c:null});return 104}
+  // Un long titre, « Mur intérieur 1 du rez-de-chaussée », ne cache jamais la cote à sa droite : elle maigrit d'abord, lui ensuite.
+  let t=12,T=24;const serre=()=>sous&&Pdf.largeur(titre,T,true)+Pdf.largeur(sous,t)+14>W;while(t>9&&serre())t-=.5;while(T>14&&serre())T-=.5;while(t>7&&serre())t-=.5;
+  p.texte(M,76,titre,{t:T,g:true,c:MARINE});if(sous)p.texte(L-M,76,sous,{t,a:'d'});p.trait(M,86,L-M,86,{e:1.4,c:MARINE}).rect(M,86,54,2.6,{f:ORANGE,c:null});return 104}
 
 // Un escalier vu de dessus : sa trémie barrée d'une croix, ou ses volées, ses marches et sa flèche.
 function dessus(p,e,X,Y){
@@ -244,7 +245,9 @@ function sections(d,p,N){
   lettres(p,g,haut);y+=h+16;
   const ligne=(t,s,o)=>{for(const l of couper(t,W,s,o?.g)){p.texte(M,y,l,{t:s,...o});y+=s+3.5}};
   ligne(`Sections d’au plus ${S.camion}. Un trait orange marque chaque joint. Poids approximatif, panneaux compris, sans portes ni fenêtres.`,9,{c:GRIS});
-  if(S.haute.length){const G=new Map();for(const o of S.haute)G.set(o.nom,[...G.get(o.nom)||[],`${o.n} de ${o.long}`]);y+=3;ligne('À poser au chantier, par-dessus les joints, le rang du haut de la sablière. '+[...G].map(([t,l])=>`${t} : ${l.join(', ')}`).join('. ')+'.',9.5)}
+  // Mur par mur : l'équipe qui pose les sections sait quelle longueur va où.
+  if(S.haute.length){y+=3;ligne('À poser au chantier, par-dessus les joints, le rang du haut de la sablière, de gauche à droite de chaque mur.',9.5);
+    for(const int of[false,true])for(const b of new Set(S.haute.filter(o=>o.interieur===int).map(o=>o.bois)))ligne(`${int?'Murs intérieurs':'Murs du contour'} en ${b} : ${S.haute.filter(o=>o.interieur===int&&o.bois===b).map(o=>`${o.mur}, ${o.dit.map(t=>t.replace(/ /g,'\u00a0')).join(' + ')}`).join(' ; ')}.`,9.5)}
   y+=8;let i=0;const pas=16;
   while(i<n){if(i){y=entete(d,p,titre+' (suite)',sous)+4}
     const libre=Math.max(1,Math.floor((744-y-16)/pas)),c=Math.min(3,Math.ceil((n-i)/libre)),larg=(W-22*(c-1))/c,rangs=Math.min(libre,Math.ceil((n-i)/c)),T=c>2?9:10.5,G=c>2?36:46,R=c>2?7.5:8.5,haut=y+14;

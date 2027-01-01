@@ -1348,12 +1348,18 @@ const INFOS=2048,usine=()=>!!etat.bat.usine,enSections=(M,k)=>usine()&&M?.i!=nul
 // Les joints saisis d'un mur, ou rien quand le moteur les choisit ; puis ceux qui sont faits, du bout gauche.
 const jointsDits=(M,k=etat.niv,l=etat.mur)=>(M.z?M.z.src.j:etat.niveaux[k].joints?.[l])??null,jointsDe=(M,k=etat.niv)=>bati.niv[k].joints[M.i]||[];
 const ouverturesDe=(M,N)=>[...N.baies,...N.portes].filter(b=>b.i===M.i&&!b.hors).sort((a,b)=>a.a-b.a);
+// Une feuille en pente, au-dessus de la sablière : le module n'en dit pas la place le long du mur, elle se lit sur le solide, tranche par tranche.
+function feuilleEnPente(R,o,[ux,uy,x0,y0],sol){
+ const S=[0,3].flatMap(i=>[1,4].map(j=>(R[o+32+i]-x0)*ux+(R[o+32+j]-y0)*uy)),a=Math.min(...S),b=Math.max(...S),n=48;let aire=0;
+ for(let j=0;j<n;j++){const s=a+(b-a)*(j+.5)/n;let h=R[o+37],l=R[o+34];for(let f=o;f<o+24;f+=3){const z=(R[o+24+(f-o)/3]-R[f]*(x0+ux*s)-R[f+1]*(y0+uy*s))/R[f+2];if(R[f+2]>.01)h=Math.min(h,z);else if(R[f+2]<-.01)l=Math.max(l,z)}aire+=Math.max(0,h-l)*(b-a)/n}
+ return[a,b,aire,R[o+34]-sol,R[o+37]-sol]}
 // Les sections d'un mur, avec leurs pièces ; rien quand il se monte sur place. Le calcul se garde avec la maison.
 function sectionsDe(M,k=etat.niv){
  if(!enSections(M,k))return null;const N=bati.niv[k],C=N.sections||=new Map();if(C.has(M.i))return C.get(M.i);
- // Les panneaux de chaque mur, tels que le module les a posés : départ, arrivée et surface.
- if(!bati.feuilles){const pas=mem.tp/4,R=F(mem.p,pieces*pas),E=U(mem.p,pieces*pas),L=bati.feuilles=new Map();for(let o=0;o<pieces*pas;o+=pas)if(E[o+41]===10){const no=E[o+45];if(!L.has(no))L.set(no,[]);L.get(no).push([R[o+46],R[o+47],(R[o+47]-R[o+46])*(R[o+49]-R[o+48])])}}
- const S=Sections.decouper({nom:M.nom,interieur:!!M.z,pieces:elevation(M.i,k),panneaux:bati.feuilles.get(256*k+M.i),joints:N.joints[M.i],ouvertures:ouverturesDe(M,N),large:M.z?M.z.e:epDe(k)});C.set(M.i,S);return S}
+ // Les panneaux de chaque mur, tels que le module les a posés : départ, arrivée, surface, pied et tête. Ceux qui commencent plus haut que le bois du mur
+ // tiennent à la ferme de pignon, et ne partent pas avec lui.
+ if(!bati.feuilles){const pas=mem.tp/4,R=F(mem.p,pieces*pas),E=U(mem.p,pieces*pas),L=bati.feuilles=new Map();for(let o=0;o<pieces*pas;o+=pas)if(E[o+41]===10&&bati.niv[E[o+45]>>8]){const no=E[o+45],n=no>>8;if(!L.has(no))L.set(no,[]);L.get(no).push(R[o+47]>R[o+46]?[R[o+46],R[o+47],(R[o+47]-R[o+46])*(R[o+49]-R[o+48]),R[o+48],R[o+49]]:feuilleEnPente(R,o,axe(no&255,bati.niv[n]),bati.infos[6+6*n]))}}
+ const Q=elevation(M.i,k),cime=Math.max(...Q.flatMap(q=>[q[4],q[8]])),S=Sections.decouper({nom:M.nom,interieur:!!M.z,pieces:Q,panneaux:(bati.feuilles.get(256*k+M.i)||[]).filter(f=>f[3]<cime-1),joints:N.joints[M.i],ouvertures:ouverturesDe(M,N),large:M.z?M.z.e:epDe(k)});C.set(M.i,S);return S}
 const toutesSections=(K=bati.ordre)=>K.flatMap(k=>bati.niv[k].tous.flatMap(M=>(sectionsDe(M,k)?.sections||[]).map(s=>({s,M,k,d:Sections.defauts(s,etat.bat)}))));
 // Ce qui ne passe pas dans le camion, en une phrase.
 function horsCamion(L){const dit=(c,mot)=>{const l=L.filter(o=>o.d.includes(c)).map(o=>o.nom);return l.length?[`${liste(l)} ${l.length>1?'ont':'a'} plus de ${D.pieds(etat.bat[c])} de ${mot}`]:[]},T=[...dit('long','long'),...dit('haut','haut')];return T.length?`Transport : ${T.join(' ; ')}.`:''}
@@ -1368,38 +1374,40 @@ function ficheSections(M,k){
  const H=[...new Set(S.map(s=>rond16(s.haut)))],une=H.length<2;$('se-titre').textContent='Sections'+(une?`, ${H[0]} de haut`:'');$('se-hauteur').hidden=une;
  $('se-liste').innerHTML=S.map((s,i)=>`<tr><th scope="row">${s.nom}</th>${td(f[i].includes('long'),rond16(s.long))}${une?'':td(f[i].includes('haut'),rond16(s.haut))}<td>${nf(s.poids)} lb</td></tr>`).join('');
  $('se-joints').innerHTML=J.map((s,j)=>S[j+1]?`<div class="baie"><b>Joint ${S[j].nom} et ${S[j+1].nom}</b><button data-x="${j}" aria-label="Retirer ce joint">×</button><div><button data-j="${j}"><small>du ${M.z?'bout '+boutGauche(M.z):'coin gauche'}</small>${rond16(s)}</button></div></div>`:'').join('');
- $('se-auto').hidden=!dits;$('se-alerte').textContent=insecable([horsCamion(S.map((s,i)=>({nom:s.nom,d:f[i]}))),perdus.length?`Pas de joint à ${liste(perdus.map(rond16))} : ${perdus.length>1?'ils tombent':'il tombe'} dans une ouverture, ou trop près d’un coin.`:''].filter(Boolean).join(' '));
+ $('se-auto').hidden=!dits;$('se-alerte').textContent=insecable([horsCamion(S.map((s,i)=>({nom:s.nom,d:f[i]}))),perdus.length?`Pas de joint à ${liste(perdus.map(rond16))} : ${perdus.length>1?'ils tombent':'il tombe'} dans une ouverture, contre une poutre, ou trop près d’un coin.`:''].filter(Boolean).join(' '));
  $('se-note').textContent=insecable('Poids approximatif, panneaux compris. Le rang du haut de la sablière se pose au chantier, par-dessus les joints.')}
 // Le mur tel que `Sections` le regarde pour savoir où couper.
-const coupable=M=>{const S=sectionsDe(M).sections;return{g:S[0].de,d:S.at(-1).a,L:M.L,ouvertures:ouverturesDe(M,bati.ici),porteur:!M.z||M.z.porteur}};
+const coupable=M=>{const S=sectionsDe(M).sections;return{g:S[0].de,d:S.at(-1).a,L:M.L,ouvertures:ouverturesDe(M,bati.ici),porteur:!M.z||M.z.porteur,poches:Sections.poches(elevation(M.i,etat.niv),etat.E)}},
+ ditPoches=mur=>mur.poches.length?'dans une ouverture ni contre une poutre':'dans une ouverture';
 function poserJoints(M,J){const l=J&&[...J].sort((a,b)=>a-b);if(M.z)changer(M.z.k,q=>{if(l)q.j=l;else delete q.j});else{const k=etat.niv,v=Array.from({length:resolu.L.length},(_,i)=>etat.niveaux[k].joints?.[i]??null);v[etat.mur]=l;poser(k,{joints:v.some(Boolean)?v:null})}}
-// Un joint saisi se fait là où on l'a dit, sauf dans une ouverture ou à moins de 2 pi d'un coin ou d'un autre joint : la page propose alors la place voisine.
+// Un joint saisi se fait là où on l'a dit, sauf dans une ouverture, contre une poutre ou à moins de 2 pi d'un coin ou d'un autre joint : la page propose
+// alors la place voisine.
 function deplacerJoint(j,v){
  const l=etat.mur,n=etat.niv,M=bati.tous[l],mur=coupable(M),autres=jointsDe(M).filter((_,i)=>i!==j);
  if(Sections.possible(v,mur)&&autres.every(a=>Math.abs(a-v)>=24-.01)){poserJoints(M,[...autres,v]);return}
  const p=Sections.proche(Sections.places(mur,etat.E,autres),v);
- annoncer(`Pas de joint à ${D.pieds(v)} : il en faut 2 pi entre un joint et un coin ou un autre joint, et rien dans une ouverture.`,p!=null?`Mettre à ${D.pieds(p)}`:'',()=>{if(etat.niv!==n||etat.mur!==l)return;poserJoints(bati.tous[l],[...autres,p]);calculer();memoriser()})}
+ annoncer(`Pas de joint à ${D.pieds(v)} : il en faut 2 pi entre un joint et un coin ou un autre joint, et rien ${ditPoches(mur)}.`,p!=null?`Mettre à ${D.pieds(p)}`:'',()=>{if(etat.niv!==n||etat.mur!==l)return;poserJoints(bati.tous[l],[...autres,p]);calculer();memoriser()})}
 $('m-sections').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.j!=null){clavier({joint:+b.dataset.j});return}if(cible||choisie)fermerClavier();const M=bati.tous[etat.mur],J=jointsDe(M);
  if(b.dataset.x!=null)poserJoints(M,J.filter((_,j)=>j!==+b.dataset.x));else if(b.id==='se-auto')poserJoints(M,null);
- else{const P=Sections.places(coupable(M),etat.E,J),v=[...sectionsDe(M).sections].sort((a,b)=>b.long-a.long).map(s=>Sections.proche(P.filter(p=>p>s.de&&p<s.a),(s.de+s.a)/2)).find(v=>v!=null);
-  if(v==null){annoncer(`Pas de place pour un joint de plus dans le mur ${M.nom} : il faut 2 pi entre deux joints, et rien dans une ouverture.`);return}poserJoints(M,[...J,v])}
+ else{const mur=coupable(M),P=Sections.places(mur,etat.E,J),v=[...sectionsDe(M).sections].sort((a,b)=>b.long-a.long).map(s=>Sections.proche(P.filter(p=>p>s.de&&p<s.a),(s.de+s.a)/2)).find(v=>v!=null);
+  if(v==null){annoncer(`Pas de place pour un joint de plus dans le mur ${M.nom} : il faut 2 pi entre deux joints, et rien ${ditPoches(mur)}.`);return}poserJoints(M,[...J,v])}
  calculer();memoriser()};
 $('m-usine').onclick=e=>{const b=e.target.closest('button');if(b)clavier({camion:b.id.slice(2)})};
 // Sur le plan, un trait en travers du mur à chaque joint.
 function tracerJoints(pt){const N=bati.ici;for(const M of N.tous){if(M.i==null||!N.joints?.[M.i])continue;const[ux,uy,x0,y0]=axe(M.i,N),e=Math.max(M.z?M.z.e:epDe(etat.niv),(M.z?3:G.ep)/G.z),d=3/G.z,p=(s,t)=>pt([x0+ux*s-uy*t,y0+uy*s+ux*t]);
  for(const s of N.joints[M.i])if(s<(N.long?.(M.i)??M.L)){const a=p(s,-d),b=p(s,e+d);svg.append(el('line',{class:'joint',x1:a[0],y1:a[1],x2:b[0],y2:b[1]}))}}}
-// Le plan des sections d'un niveau, pour les fiches : où va chacune, ce qu'elle mesure et ce qu'elle pèse, et le bois à poser par-dessus les joints.
+// Le plan des sections d'un niveau, pour les fiches : où va chacune, ce qu'elle mesure et ce qu'elle pèse, et le bois à poser par-dessus les joints, mur par mur, de gauche à droite.
 function planSections(k){
- const N=bati.niv[k],joints=[],marques=[],L=[],H=new Map();
+ const N=bati.niv[k],joints=[],marques=[],L=[],haute=[];
  for(const M of N.tous){const S=sectionsDe(M,k);if(!S?.sections.length)continue;const[ux,uy,x0,y0]=axe(M.i,N),e=M.z?M.z.e:epDe(k),p=(s,t)=>[x0+ux*s-uy*t,y0+uy*s+ux*t];
   for(const s of jointsDe(M,k))joints.push([p(s,-2),p(s,e+2)]);
   for(const s of S.sections){marques.push({nom:s.nom,c:p((s.de+s.a)/2,e/2),u:[ux,uy],n:[uy,-ux],l:s.long,e,interieur:!!M.z});L.push({nom:s.nom,long:rond16(s.long),haut:rond16(s.haut),lb:s.poids,poids:`${nf(s.poids)} lb`,n:s.ouvertures.length,trop:Sections.defauts(s,etat.bat)})}
-  for(const q of S.haute){const o=[...H.values()].find(o=>o.w===largeurDe(q,M)&&Math.abs(o.l-q[6])<.04)||{w:largeurDe(q,M),l:q[6],n:0};o.n++;H.set(`${o.w}|${o.l}`,o)}}
- return L.length?{joints,marques,liste:L,poids:nf(L.reduce((s,o)=>s+o.lb,0)),camion:`${D.pieds(etat.bat.long)} de long et ${D.pieds(etat.bat.haut)} de haut`,haute:[...H.values()].sort((a,b)=>b.w-a.w||b.l-a.l).map(o=>({nom:`2 × ${o.w}`,long:rond16(o.l),n:o.n}))}:null}
+  if(S.haute.length)haute.push({mur:M.nom,interieur:!!M.z,bois:`2 × ${largeurDe(S.haute[0],M)}`,l:[...S.haute].sort((a,b)=>a[1]-b[1]).map(q=>q[6])})}
+ return L.length?{joints,marques,liste:L,poids:nf(L.reduce((s,o)=>s+o.lb,0)),camion:`${D.pieds(etat.bat.long)} de long et ${D.pieds(etat.bat.haut)} de haut`,haute:haute.map(o=>({...o,dit:o.l.map(rond16)}))}:null}
 // Une section, comme un mur à part : ses pièces et ses ouvertures se mesurent de son bout gauche.
-function murDeSection(m,M,s,de){const[g,d]=s.deborde.map(v=>Math.round(v*16)/16),bouts=[g>.1&&`${D.pouces(g)} à gauche`,d>.1&&`${D.pouces(d)} à droite`].filter(Boolean);
- return{...m,titre:(s.n>1?`Section ${s.nom}`:(M.z?'Mur intérieur ':'Mur ')+s.nom)+de,cote:`${rond16(s.long)} × ${rond16(s.haut)}, environ ${nf(s.poids)} lb`,L:s.long,pieces:s.pieces,ouvertures:s.ouvertures,coupe:coupe(s.pieces,M),
-  reperes:[s.n>1?`Section ${s.i+1} de ${s.n} du mur ${M.nom}, ${s.i?`à ${rond16(s.de)} du`:'au'} ${M.z?'bout '+boutGauche(M.z):'coin gauche'}.`:'',m.reperes,bouts.length?`Les panneaux dépassent le bois de ${liste(bouts)}.`:'','La sablière n’a ici que son rang du bas : celui du haut se pose au chantier.'].filter(Boolean).join(' ')}}
+function murDeSection(m,M,s,de){const bouts=s.deborde.map((v,i)=>v>.1&&`${D.pouces(Math.round(v*16)/16)} ${['à gauche','à droite','au bas','en haut'][i]}`).filter(Boolean),coin=`${s.de>.1?`à ${rond16(s.de)} du`:'au'} ${M.z?'bout '+boutGauche(M.z):'coin gauche'}`;
+ return{...m,titre:(s.n>1?`Section ${s.nom}`:(M.z?'Mur intérieur ':'Mur ')+s.nom)+de,cote:`${rond16(s.long)} × ${rond16(s.haut)}, environ ${nf(s.poids)} lb`,long:rond16(s.long),L:s.long,pieces:s.pieces,ouvertures:s.ouvertures,coupe:coupe(s.pieces,M),
+  reperes:[s.n>1?`Section ${s.i+1} de ${s.n} du mur ${M.nom}, ${coin}.`:s.de>.1?`Son bois commence ${coin}.`:'',m.reperes,bouts.length?`Les panneaux dépassent le bois de ${liste(bouts)}.`:'','La sablière n’a ici que son rang du bas : celui du haut se pose au chantier.'].filter(Boolean).join(' ')}}
 
 // ── Forme d'un mur ── Un décroché s'ajoute ou se retire sans redessiner : ouvertures, murs intérieurs et escaliers gardent leur place.
 const remanie=(quoi,i)=>quoi==='lisser'?D.lisser(etat.forme,resolu,i):D.couper(etat.forme,resolu,i,quoi);
@@ -1923,7 +1931,9 @@ function coupeDe(){
  // vingt pieds d'écart avec le milieu ; une porte intérieure, cinq.
  const gene=(p,u)=>{const f=(x,y)=>(y-p[1])*u[0]-(x-p[0])*u[1];let s=0;for(const k of bati.ordre){const N=bati.niv[k];
    for(const b of[...N.baies,...N.portes])if(!b.hors){const[a,c,x0,y0]=axe(b.i,N),g=b.a-3,d=b.a+b.l+3;if(f(x0+a*g,y0+c*g)>0!==f(x0+a*d,y0+c*d)>0)s+=b.c==null?240:60}
-   for(const z of N.Z)if(z.ok&&!z.poutre){const a=f(z.x0,z.y0),c=f(z.x1,z.y1);if(Math.abs(a-c)<1&&Math.abs(a)<z.e/2+.75)s+=240}}return s};
+   for(const z of N.Z)if(z.ok&&!z.poutre){const a=f(z.x0,z.y0),c=f(z.x1,z.y1);if(Math.abs(a-c)<1&&Math.abs(a)<z.e/2+.75)s+=240}
+   // Un mur du contour aussi : sous une ferme de pignon, la coupe ne montrerait que lui.
+   polyDe(k).forEach((q,i,C)=>{const a=f(...q),c=f(...C[(i+1)%C.length]);if(Math.abs(a-c)<1&&Math.abs(a)<epDe(k)+1)s+=240})}return s};
  if(L.length){const h=Math.max(...L.map(f=>f.cime)),f=L.filter(f=>f.cime>h-1).map(f=>{const l=Math.hypot(f.b[0]-f.a[0],f.b[1]-f.a[1]),u=[(f.b[0]-f.a[0])/l,(f.b[1]-f.a[1])/l];return{P:f.a,u,d:loin(f.a,u)+gene(f.a,u)}}).sort((a,b)=>a.d-b.d)[0];P=f.P;u=f.u}
  for(let i=0,d=1e9;i<pieces;i++){const o=i*pas,g=E[o+41],m=E[o+45],z=R[o+37];if(g>=32||g===11)continue;
   if(!L.length&&g===12){const l=Math.hypot(R[o+38],R[o+39]),w=[R[o+38]/l,R[o+39]/l],p=[0,1].map(a=>(R[o+32+a]+R[o+35+a])/2),v=loin(p,w)+gene(p,w);if(v<d){d=v;P=p;u=w;quoi='un chevron'}}
@@ -2066,8 +2076,10 @@ function classeur(){
   for(const g of groupes)for(const l of g.lignes)A.push(f?[g.titre,l.nom,T(l.note,6),T(rond(l.t),Number.isInteger(l.t)?8:9),l.u]:l.t==null?[g.titre,l.nom,T(l.note,7),'',T('à confirmer',7),'']:[g.titre,l.nom,T(l.note,l.doute?7:6),rond(l.n,l.d),T(rond(l.t,l.d),l.d?9:8),l.u||(/^Panneau|^Sous-plancher|^Plancher du palier/.test(l.nom)?'feuilles':'un.')]);return{fige,lignes:A,largeurs:f?[26,46,46,12,10]:[24,44,44,12,14,10]}};
  const parA=d.parArticle,F1=feuille('Commande',d.commande,d.perte),autre=f?null:feuille(parA?'Commande par partie':'Commande par article',parA?commande():parArticle(),d.perte.replace(/ Appliquée au total.*$/,'')+(parA?'':' Appliquée au total de chaque article.'));
  const fiC=C.push(tetes(['Niveau','Mur','Longueur du mur','Pièce','Quantité','Longueur','Longueur, po'])),fiO=O.push(tetes(['Niveau','Mur','Ouverture','Largeur, po','Hauteur, po','Appui, po','Du coin gauche']));
- for(const N of d.niveaux)for(const m of N.murs){const nom=m.titre.replace(/ du (rez|sous|\d).*$/,'');if(!m.beton)for(const c of m.coupe)C.push([N.titre||NIVEAU[0],nom,m.cote,c.nom,T(c.n,8),c.long,Math.round(c.l*16)/16]);
-  for(const o of m.ouvertures)O.push([N.titre||NIVEAU[0],nom,nomBaie(o),o.l,o.tete-o.bas,o.bas,D.pieds(o.a)])}
+ for(const N of d.niveaux){for(const m of N.murs){const nom=m.titre.replace(/ du (rez|sous|\d).*$/,'');if(!m.beton)for(const c of m.coupe)C.push([N.titre||NIVEAU[0],nom,m.long||m.cote,c.nom,T(c.n,8),c.long,Math.round(c.l*16)/16]);
+  for(const o of m.ouvertures)O.push([N.titre||NIVEAU[0],nom,nomBaie(o),o.l,o.tete-o.bas,o.bas,D.pieds(o.coin??o.a)])}
+  // Le rang du haut de la sablière ne part pas avec les sections, mais il se coupe aussi.
+  for(const h of N.sections?.haute||[])h.l.forEach((l,i)=>C.push([N.titre||NIVEAU[0],(h.interieur?'Mur intérieur ':'Mur ')+h.mur,'au chantier',`Sablière ${h.bois}, rang du haut`,T(1,8),h.dit[i],Math.round(l*16)/16]))}
  return Xlsx.classeur([{nom:parA?'Par article':'Commande',...F1},...(autre?[{nom:parA?'Par partie':'Par article',...autre}]:[]),...(C.length>fiC?[{nom:'Liste de coupe',largeurs:[18,18,18,30,11,16,14],fige:fiC,lignes:C}]:[]),...(O.length>fiO?[{nom:'Ouvertures',largeurs:[18,18,24,13,13,12,18],fige:fiO,lignes:O}]:[]),...(d.niveaux.some(N=>N.sections)?[feuilleSections(d,haut,T)]:[]),...(d.pieces.length?[feuillePieces(d,haut,T)]:[])],'Gracieuseté de Constructo AI, constructoai.ca')}
 // La feuille « Par pièce » : une ligne par pièce, un total par niveau, et comment c'est mesuré.
 function feuilleSections(d,haut,T){const A=[...haut('Sections de murs'),[T('Poids approximatif, panneaux compris, sans portes ni fenêtres. Le rang du haut de la sablière se pose au chantier.',10)],[]],fige=A.push([['Niveau',2],['Section',2],['Longueur',2],['Hauteur',2],['Poids, lb',11],['Ouvertures',11],['Remarque',2]].map(c=>T(...c)));
