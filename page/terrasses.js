@@ -80,8 +80,8 @@ function dessiner(d,p,t,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,ECHELLES,
    ga=s0<84?Math.min(0,s0):s0-18,dr=t.L-s1<84?Math.max(t.L,s1):s1+18,S=unique(L(5).map(e=>e.s0)),Dp=unique(L(5).map(e=>e.d0)),
    [pieds,echelle]=ECHELLES.find(([k])=>(dr-ga)*k/12<=W-62&&d1*k/12<=(L(5).length>8?225:300))||ECHELLES.at(-1),z=pieds/12,ox=M+(W-62-(dr-ga)*z)/2,X=s=>ox+(s-ga)*z,haut=y+26,Y=d=>haut+d*z,ligne=(e,s)=>p.trait(X(e.s0),Y(e.d0),X(e.s1),Y(e.d1),s),ep=Math.max(.9,1.5*z);
   const mur0=Math.max(0,ga),mur1=Math.min(t.L,dr);p.rect(X(mur0),haut-7,(mur1-mur0)*z,7,{f:MARINE,c:null});
-  // Les noms des coins passent avant celui d'une porte voisine, qui monte d'une ligne. Sur un mur très court, ils s'écartent l'un de l'autre.
-  const court=t.L*z<96,nomme=x=>[X(mur0),X(mur1)].some((c,i)=>!court&&Math.abs(c+(i?-34:34)-x)<46);
+  // Les noms des coins passent avant celui d'une porte voisine, qui monte d'une ligne. Sur un bout de mur très court, le nom d'un coin s'écrit en dehors.
+  const court=(mur1-mur0)*z<118,nomme=x=>[X(mur0),X(mur1)].some((c,i)=>!(court&&(i?dr>t.L-.1:ga<.1))&&Math.abs(c+(i?-34:34)-x)<46);
   for(const b of t.portes){const a=Math.max(mur0,b.a),c=Math.min(mur1,b.a+b.l),x=X((a+c)/2);if(c>a)p.rect(X(a),haut-7,(c-a)*z,7,{f:'#ffffff',c:MARINE,e:.6}).texte(x,haut-(nomme(x)?19.5:10),'porte',{t:7.5,a:'c',c:GRIS})}
   for(const[s,nom]of[[0,'coin gauche'],[t.L,'coin droit']]){if(s>=ga-.1&&s<=dr+.1)p.texte(X(s),haut-11,nom,{t:8,g:true,a:!s===court?'d':'g',c:MARINE});else{const x=X(s?mur1:mur0);for(const e of[-2.2,2.2])p.trait(x+e-2,haut+1.5,x+e+2,haut-8.5,{c:'#ffffff',e:1.3});p.texte(x+(s?-6:6),haut-11,'vers le '+nom,{t:7.5,a:s?'d':'g',c:GRIS})}}
   p.rect(X(T.a),Y(0),(T.b-T.a)*z,T.prof*z,{f:'#fdf8ef',c:null});for(const e of L(4))p.rect(X(e.s0),Y(e.d0)-Math.max(1.6,.75*e.n*z),(e.s1-e.s0)*z,Math.max(3.2,1.5*e.n*z),{f:'#efd3a8',c:FONCE,e:.5});
