@@ -7,7 +7,7 @@
 On dessine le contour d'une maison au doigt ou à la souris, ou l'on part d'un des six modèles (bungalow, deux étages, garage, chalet, agrandissement), on entre les cotes en pieds, pouces et fractions, et la page donne la charpente :
 
 - murs, planchers de poutrelles, escaliers et toit, d'un à trois étages, avec ou sans sous-sol, à angle droit ou en biais ;
-- murs de 8 ou 9 pieds, ou à la hauteur voulue, niveau par niveau ou mur par mur, droits, en angle ou en pointe ;
+- murs extérieurs en 2 × 6 ou en 2 × 4, de 8 ou 9 pieds ou à la hauteur voulue, niveau par niveau ou mur par mur, droits, en angle ou en pointe ;
 - des étages de formes différentes : garage d'un seul niveau avec son toit bas, sous-sol sous la maison seulement et garage sur dalle, étage en retrait ou en porte-à-faux, agrandissement contre un bâtiment existant ;
 - fenêtres, portes et portes de garage, à la largeur et à la hauteur voulues ;
 - portes et ouvertures des murs intérieurs, posées du doigt sur le plan : battante, double, pliante, escamotable, coulissante, passage libre ou passe-plat, avec le côté, les pentures et les distances ;
