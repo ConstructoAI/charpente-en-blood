@@ -2,7 +2,7 @@
 
 Le moteur bâtit de un à trois niveaux hors sol, un sous-sol de béton et un escalier par niveau. Chaque niveau peut avoir son contour : là où l'étage ne couvre pas le niveau du dessous, un toit bas s'appuie contre lui ; là où il n'y a pas de sous-sol, le rez-de-chaussée est sur dalle. Un côté peut être un mur existant.
 
-Le moteur a 45 essais en Blood, dont 29 sur des maisons tirées au hasard, et vingt séries dans Node (`node essais/moteur/tout.mjs`) ; `normes.mjs` vérifie une règle du Code par essai. Sur 1 500 maisons d'un seul niveau, croupes et noues en chevrons, il donne exactement les quantités de la version d'avant les étages (`essais/moteur/pareil.mjs`).
+Le moteur a 45 essais en Blood, dont 29 sur des maisons tirées au hasard, et vingt et une séries dans Node (`node essais/moteur/tout.mjs`) ; `normes.mjs` vérifie une règle du Code par essai. Sur 1 500 maisons d'un seul niveau, croupes et noues en chevrons, il donne exactement les quantités de la version d'avant les étages (`essais/moteur/pareil.mjs`).
 
 ## Compiler
 
@@ -176,6 +176,7 @@ Sous un toit à deux versants entre deux pignons, sur un rectangle, l'entrait de
 - **Refus.** `c_plafond` en donne la raison, et la maison est alors celle du plafond plat, au bit près : 1 toit d'un seul versant ; 2 croupe ; 3 noue ; 4 les deux ; 5 pas un rectangle entre deux bouts d'équerre ; 6 le toit a son propre contour ; 7 la pente n'est pas d'au moins 1/2 po par pied plus faible que celle du toit (sauf pour un plateau) ; 8 il resterait moins de 8 po entre l'entrait et l'arbalétrier au plus haut ; 9 le plat de côté ou le plateau ne laissent pas de place à la pente, ou le plateau monte de moins de 1 po ; 10 aucune ferme ne tombe dans l'étendue.
 - **Murs.** Un mur de pignon arrêté à la hauteur du niveau fait une charnière sous la partie haute : `c_plafond` en donne le numéro. `c_sous_toit` mène ce mur d'un trait jusqu'au toit, comme sous tout pignon. Pour un mur intérieur, elle donne le profil qui touche le dessous du plafond en pente, s'il est le long du faîte ou en travers, tout entier dans l'étendue, et s'il ne lui faut pas plus de deux pentes ; ailleurs, la hauteur du niveau.
 - **Mesures.** Dans `c_enveloppe`, le plafond est compté selon sa pente ; les cloisons d'aplomb et le haut des murs de pignon sont à part, dans `c_plafond`.
+- **Avec un garage plus bas.** Sous le même toit, ni les fermes, ni le panneau, ni l'aire du plafond ne changent. À l'image, chaque logis reçoit sa part : ses pans suivent son propre contour, et la cloison d'aplomb tombe du côté haut de la limite, dans le logis où elle est, jamais deux fois. Un mur mitoyen qui s'arrête à la hauteur du niveau laisse la partie haute ouverte au-dessus de lui ; la page le dit.
 
 ## Terrasses et galeries
 

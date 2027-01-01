@@ -66,6 +66,27 @@ const separation=R=>R.cloisons?`Là où il redevient plat, ${R.cloisons>1?'deux 
 // L'aire d'aplomb à isoler et à finir au-dessus des plafonds plats et des murs de pignon, en pieds carrés.
 const aplomb=R=>R.bout*(R.cloisons+R.charnieres);
 
-const api={CISEAUX,CATHEDRALE,PLATEAU,NUMERO,NB,FORMES,BORNES,OFFICE,lire,pente,mesure,options,resultat,ditPente,refus,titre,hauteurs,decrire,separation,aire,aplomb,etendue,bout,long,lier};
+// Les deux bandes en pente, vues de dessus, et ce que la pente ajoute à l'aire qu'elles couvrent.
+const bandes=R=>R.forme?[[R.debut,R.fin],[R.portee-R.fin,R.portee-R.debut]].map(([a,b])=>[R.point(0,a),R.point(R.etendue,a),R.point(R.etendue,b),R.point(0,b)]):[];
+const surplus=R=>R.forme?Math.hypot(1,R.pente/12)-1:0;
+// Au-dessus d'un bout de mur, d'un point du plan à un autre : l'aire d'aplomb entre la hauteur du niveau et le plafond en pente, en pouces carrés. Rien hors de la partie haute.
+function auMur(R,[x0,y0,x1,y1]){if(!R.forme)return 0;
+  const au=(x,y)=>[(x-R.x)*R.ux+(y-R.y)*R.uy,(y-R.y)*R.ux-(x-R.x)*R.uy],[u0,b0]=au(x0,y0),[u1,b1]=au(x1,y1),u=(u0+u1)/2;if(u<-.5||u>R.etendue+.5)return 0;
+  // Le plafond casse à quatre endroits au plus : entre deux cassures, un trapèze.
+  const monte=b=>Math.max(0,Math.min(b,R.portee-b,R.fin)-R.debut)*R.pente/12,T=[0,...[R.debut,R.fin,R.portee-R.fin,R.portee-R.debut].map(b=>(b-b0)/(b1-b0)).filter(t=>t>0&&t<1).sort((p,q)=>p-q),1];
+  return T.slice(1).reduce((s,t,i)=>s+(t-T[i])*(monte(b0+(b1-b0)*T[i])+monte(b0+(b1-b0)*t))/2,0)*Math.hypot(x1-x0,y1-y0)}
+
+// Ce qu'il ajoute aux mesures d'une pièce : `pente(T)`, au plafond que couvrent des trapèzes, et `aplomb(s)`, au-dessus d'un bout de mur. `morceaux` et `commun` : ceux des pièces.
+function dessous(R,{morceaux,commun}){if(!R.forme)return null;const B=bandes(R).map(b=>morceaux(b)),q=surplus(R);return{pente:T=>B.reduce((s,b)=>s+commun(T,b),0)*q,aplomb:s=>auMur(R,s)}}
+
+// La distance d'un point du plan au bout d'où l'étendue se mesure, l'ouest ou le sud, le long du faîte.
+const auLong=(R,x,y)=>{const s=(Math.abs(R.ux)>.7?R.ux:R.uy)>0?1:-1;return(s>0?R.de:R.a)+s*((x-R.x)*R.ux+(y-R.y)*R.uy)};
+// L'étendue qui couvre la maison sans son garage, sous le même toit : la plus longue partie de l'aile qu'aucun garage n'occupe. `F` : la place des fermes, dans l'ordre ; `G` : ce que
+// chaque garage prend, entre ses murs ; `l` : la longueur de l'aile. Les fermes plates voisines ferment la partie haute : elles tombent dans le mur mitoyen, ou du côté de la maison.
+function sansGarage(F,G,l){let d=0;const libres=[];for(const[a,b]of[...G].sort((p,q)=>p[0]-q[0]).concat([[l,l]])){if(a>d)libres.push([d,a]);d=Math.max(d,b)}
+  const[g,h]=libres.sort((p,q)=>q[1]-q[0]-p[1]+p[0])[0]||[0,0],L=F.filter((u,i)=>u>=g&&u<=h&&(!g||F[i-1]>=g-.75)&&(h>=l||F[i+1]<=h+.75));
+  return L.length&&L.length<F.length?{de:g?Math.floor(L[0]+.01):0,a:h>=l?Math.ceil(l):Math.ceil(L.at(-1)-.01)}:null}
+
+const api={CISEAUX,CATHEDRALE,PLATEAU,NUMERO,NB,FORMES,BORNES,OFFICE,lire,pente,mesure,options,resultat,ditPente,refus,titre,hauteurs,decrire,separation,aire,aplomb,etendue,bout,long,lier,dessous,auLong,sansGarage};
 if(typeof module!=='undefined')module.exports=api;else racine.Plafond=api;
 })(typeof window!=='undefined'?window:globalThis);
