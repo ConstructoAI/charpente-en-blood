@@ -43,6 +43,13 @@ const api={
   nouveau(){courant=null;garder()},
   renommer(id,nom){nom=nom.trim().slice(0,60);if(!nom||!P[id])return;P[id].nom=nom;P[id].maj=Date.now();garder();if(col)plus_tard(id)},
   dupliquer(id){const p=P[id];if(!p)return;const n=neuf();P[n]={...JSON.parse(JSON.stringify(p)),nom:libre(p.nom+', copie'),maj:Date.now(),sync:0};garder();if(col)plus_tard(n)},
+  // Un plan venu d'un lien : s'il est déjà ici, on rouvre celui qu'on a.
+  recevoir(nom,plan,aire){const t=JSON.stringify(plan),d=Object.entries(P).find(([,p])=>JSON.stringify(p.plan)===t);if(d){courant=d[0];garder();return d[0]}
+    const id=neuf();P[id]={nom:libre(String(nom||'Plan reçu').trim().slice(0,60)||'Plan reçu'),maj:Date.now(),plan:JSON.parse(t),aire,sync:0};courant=id;garder();if(col)plus_tard(id);return id},
+  exporter:()=>Object.entries(P).map(([id,{nom,maj,aire,plan}])=>({id,nom,maj,aire,plan})),
+  // Une sauvegarde : ce qui manque s'ajoute ; un plan déjà ici n'est remplacé que par une version plus récente.
+  importer(l){let ajout=0,maj=0;for(const q of l){const id=typeof q?.id==='string'&&/^[\w-]{1,60}$/.test(q.id)?q.id:neuf(),m=Number.isFinite(q?.maj)?q.maj:Date.now();if(!q?.plan?.forme||typeof q.plan!=='object')continue;const t=JSON.stringify(q.plan);if(P[id]?P[id].maj>=m:Object.values(P).some(p=>JSON.stringify(p.plan)===t))continue;P[id]?maj++:ajout++;delete S[id];
+      P[id]={nom:P[id]?String(q.nom||'Plan').slice(0,60):libre(String(q.nom||'Plan').slice(0,60)),maj:m,aire:Number.isFinite(q.aire)?q.aire:0,plan:JSON.parse(JSON.stringify(q.plan)),sync:0};if(col)plus_tard(id)}garder();return{ajout,maj}},
   supprimer(id){if(!P[id])return;clearTimeout(minuterie[id]);delete P[id];if(courant===id)courant=null;S[id]=1;garder();if(col)col.doc(id).delete().then(()=>{delete S[id];garder()},()=>{})}
 };
 w.Projets=api;
