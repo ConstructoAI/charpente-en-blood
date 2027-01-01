@@ -331,6 +331,17 @@ function etager(r,dec,mini=12){
   else{const c=croisement(pts);if(c)erreurs.push({type:'croise',a:S[c[0]].i,b:S[c[1]].i});else S.forEach((o,j)=>{if(L[j]<mini-.01)erreurs.push({type:'bout',cote:o.i,l:L[j],a:S[(j+S.length-1)%S.length].i,b:S[(j+1)%S.length].i})})}
   return{pts,L,etat:S.map(o=>o.de.some(([i])=>r.etat[i]==='est')?'est':'ded'),erreurs,aire,direct:r.direct,cadre,cote:S.map(o=>o.i),part,pareil:false};
 }
+// Le contour `f` d'un niveau, chaque côté avancé de `e[j]` pouces vers le dehors. Aucun côté ne naît, ne disparaît ni ne se fond dans son voisin : deux
+// côtés d'une même ligne, qui avancent ensemble, restent deux. `part` : un mur garde sa place le long de sa ligne ; le premier commence avec son côté.
+function avancer(f,e){
+  if(!e.some(v=>Math.abs(v||0)>.01))return f;
+  const n=f.pts.length,P=decaler(f.pts,e.map(v=>f.direct?-(v||0):v||0)),u=f.pts.map((p,i)=>{const q=f.pts[(i+1)%n],l=Math.hypot(q[0]-p[0],q[1]-p[1])||1;return[(q[0]-p[0])/l,(q[1]-p[1])/l]}),
+    L=P.map((p,i)=>{const q=P[(i+1)%n];return(q[0]-p[0])*u[i][0]+(q[1]-p[1])*u[i][1]}),erreurs=[...f.erreurs],nom=i=>f.cote[(i+n)%n];
+  if(!erreurs.length)L.forEach((l,i)=>{if(l<1)erreurs.push({type:'bout',cote:nom(i),l:Math.abs(l),a:nom(i-1),b:nom(i+1)})});
+  if(!erreurs.length){const x=croisement(P);if(x)erreurs.push({type:'croise',a:nom(x[0]),b:nom(x[1])})}
+  return{...f,pts:P,L:L.map(Math.abs),erreurs,aire:P.reduce((s,p,i)=>{const q=P[(i+1)%n];return s+p[0]*q[1]-q[0]*p[1]},0)/2,pareil:false,
+    part:f.part.map(t=>{if(!t||Math.abs(t.dec)<.01)return t;const j=f.cote.indexOf(t.m),a=f.pts[j],b=P[j];return{m:t.m,dec:t.dec+(a[0]-b[0])*u[j][0]+(a[1]-b[1])*u[j][1]}})};
+}
 // Le contour `A` sort-il de `B` ? Un pouce de jeu, aux coins comme au milieu des côtés.
 const sortDe=(A,B)=>A.some((p,i)=>{const q=A[(i+1)%A.length];return[p,[(p[0]+q[0])/2,(p[1]+q[1])/2]].some(m=>!dansPoly(B,m)&&B.every((a,j)=>{const b=B[(j+1)%B.length],v=[b[0]-a[0],b[1]-a[1]],s=Math.max(0,Math.min(1,((m[0]-a[0])*v[0]+(m[1]-a[1])*v[1])/(v[0]*v[0]+v[1]*v[1]||1)));return Math.hypot(m[0]-a[0]-v[0]*s,m[1]-a[1]-v[1]*s)>1}))});
 // Les morceaux du contour `A` qui ne suivent aucun côté du contour `B`.
@@ -441,6 +452,6 @@ function vantaux(sorte,l,e,o=0){
   else if(sorte==='escamotable'){for(const t of[-e/2,e/2])ligne([[S(0),t],[S(l/2),t]]);ligne([[S(l/2),-e/2],[S(l/2),e/2]]);ligne([[S(j),0],[S(l/2),0]],{d:1});ligne([[S(l/2),0],[S(l/2+W*.3),0]],{v:1})}
   else for(const t of[-e/2,e/2])ligne([[0,t],[l,t]],sorte==='guichet'?{}:{d:1});
   return r}
-const api={vantaux,avancee,epais,sortDe,horsDe,coeurHors,reperes,couper,lisser,avale,etager,alignements,coteDe,cadreDe,antihoraire,facesDe,poserEscalier,contenu,touche,mettre,decaler,gains,alignes,redresser,croisement,forme,resoudre,contour,angles,inclinaison,incliner,poserCloisons,tracerCloisons,dansPoly,lettre,FR,decouper,pieds,pouces,plan};
+const api={vantaux,avancee,epais,sortDe,horsDe,coeurHors,reperes,couper,lisser,avale,etager,avancer,alignements,coteDe,cadreDe,antihoraire,facesDe,poserEscalier,contenu,touche,mettre,decaler,gains,alignes,redresser,croisement,forme,resoudre,contour,angles,inclinaison,incliner,poserCloisons,tracerCloisons,dansPoly,lettre,FR,decouper,pieds,pouces,plan};
 if(typeof module!=='undefined')module.exports=api;else racine.Dessin=api;
 })(typeof window!=='undefined'?window:globalThis);

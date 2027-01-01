@@ -151,17 +151,15 @@ function avances(){
  const d=debord(),A=D.angles(etat.forme||EXEMPLE),n=A.length,e=A.map((_,i)=>existe(0,i)?0:d);
  if(d&&e.includes(0))for(let i=0;i<n;i++){const j=(i+1)%n;if(e[i]!==e[j]&&D.alignes(A,i))e[i]=e[j]=0}
  return e}
-// `s` : l'écart voulu de chaque mur, avant ce débord.
-function ecarts(k,s=reculs(k)){
- if(k!==SS||!debord())return s;
+// Le long d'un mur du sous-sol, dont `s` dit les écarts, le béton avance comme au rez-de-chaussée s'il le suit, ou s'il prolonge la ligne d'un mur qui avance.
+function avancesSS(s){
  const e=avances(),suit=s.map((v,i)=>Math.abs(v||0)<.01&&!existe(SS,i)?e[i]:0),sur=(i,v,deux)=>{const o=D.alignements(resolu,i,deux).find(o=>suit[o.i]&&Math.abs(o.d-v)<.06);return o?suit[o.i]:0};
- return s.map((v,i)=>{if(suit[i])return-suit[i];if(Math.abs(v||0)<.01)return 0;const a=sur(i,v);return a?v-a:v+sur(i,v,true)})}
-// Le contour d'un niveau, tel qu'il se bâtit. `aligne` : il suit celui du rez-de-chaussée partout, à ce débord près. Au fond d'un renfoncement, le béton est plus
-// court que la charpente, de part et d'autre : on ne le reproche pas à un plan qui tenait sans lui.
-const courtBeton=()=>Math.max(1,12-3*debord()),
- formeDe=(k,s=k&&!resolu.erreurs.length?reculs(k):null)=>{const r=D.etager(resolu,s&&ecarts(k,s),k===SS?courtBeton():12);if(k===SS&&debord()&&!r.erreurs.length)r.erreurs=D.etager(resolu,s).erreurs;r.aligne=!s||s.every(v=>Math.abs(v||0)<.01);return r},
+ return s.map((v,i)=>suit[i]||(Math.abs(v||0)<.01?0:sur(i,v)||-sur(i,v,true)))}
+// Le contour d'un niveau, tel qu'il se bâtit. `aligne` : il suit celui du rez-de-chaussée partout, à ce débord près. Le béton avance à partir de la forme finie
+// de la charpente : un mur qui n'existe plus à ce niveau, devant un garage sur dalle par exemple, ne revient pas pour le pouce que son voisin gagne.
+const formeDe=(k,s=k&&!resolu.erreurs.length?reculs(k):null)=>{let r=D.etager(resolu,s);if(k===SS&&s&&debord()&&!r.erreurs.length){const e=avancesSS(s);r=D.avancer(r,r.cote.map(m=>r.part.reduce((v,q,i)=>q?.m===m&&Math.abs(e[i])>Math.abs(v)?e[i]:v,0)))}r.aligne=!s||s.every(v=>Math.abs(v||0)<.01);return r},
  // L'emprise du béton, sous-sol et dalle : le contour du rez-de-chaussée, et ce dont le béton le dépasse le long de chaque mur neuf.
- emprise=()=>D.etager(resolu,debord()?avances().map(v=>-v):null,courtBeton()),
+ emprise=()=>D.avancer(D.etager(resolu),avances()),
  // Le contour de la charpente que porte un niveau : le sous-sol a le sien quand son béton la dépasse.
  boisDe=N=>N.bois||N;
 // Donne au module le contour d'un seul niveau, et rend les quatre premiers arguments.
@@ -1703,13 +1701,16 @@ function transposer(o){
  // Les joints d'un mur suivent leurs morceaux. Le moteur laisse de côté ceux qui tombent mal, et la page le dit.
  const joints_=v=>{const p=Array(o.f.v.length).fill(null);v.forEach((J,i)=>{if(J)for(const q of o.carte[i])(p[q.m]||=[]).push(...J.filter(s=>s>=q.de&&s<=q.a).map(s=>s-q.de+q.dec))});return p};
  const A=formes;etat.niveaux=etat.niveaux.map((q,k)=>({...q,...(q.joints?{joints:joints_(q.joints)}:{}),rec:aligner_(q.rec,k),exi:etendre(q.exi),pig:q.pig&&pignon_(q.pig),hauts:q.hauts&&haut_(q.hauts)}));resolu=b;
- const suivre=(L,k)=>A[k]&&!A[k].pareil?reporter(L,A[k],formeDe(k,reculs(k)),(i,c)=>{const p=a.pts[i],e=a.pts[(i+1)%a.pts.length],s=((c[0]-p[0])*(e[0]-p[0])+(c[1]-p[1])*(e[1]-p[1]))/a.L[i],l=o.carte[i];return(l.find(t=>s>=t.de&&s<=t.a)||l[0])?.m},d):L.map(baie).filter(Boolean);
+ // Un niveau d'une autre forme reporte ses ouvertures d'après leur vraie place. S'il ne diffère que du recul de la charpente, celle qui tombe à cheval sur un
+ // nouveau coin reste sur son mur, signalée, comme au rez-de-chaussée.
+ const suivre=(L,k)=>{if(!A[k]||A[k].pareil)return L.map(baie).filter(Boolean);const B=formeDe(k,reculs(k)),vers=(i,c)=>{const p=a.pts[i],e=a.pts[(i+1)%a.pts.length],s=((c[0]-p[0])*(e[0]-p[0])+(c[1]-p[1])*(e[1]-p[1]))/a.L[i],l=o.carte[i];return(l.find(t=>s>=t.de&&s<=t.a)||l[0])?.m};
+  return L.flatMap(q=>{const r=reporter([q],A[k],B,vers,d);return r.length||!A[k].aligne?r:[baie(q)].filter(Boolean)})};
  etat.niveaux=etat.niveaux.map((q,k)=>({...q,baies:q.baies&&suivre(q.baies,k),...(q.terrasses?{terrasses:suivre(q.terrasses,k)}:{}),cloisons:q.cloisons&&q.cloisons.map(c=>({...c,f:c.f.map((v,i)=>part(v,i%2))})),esc:q.esc&&{...q.esc,p:q.esc.p.map(part)},...porterNoms(q.pieces,k,part)}));
  if(etat.pig)etat.pig=pignon_(etat.pig)}
 $('formes').onclick=e=>{const b=e.target.closest('button');if(!b)return;fermerClavier();const o=remanie(b.dataset.f,etat.mur);if(!o)return;
  // Ce qui se trouvait sur un mur qui disparaît s'en va avec lui : on le dit.
  const garni=()=>etat.niveaux.reduce(([n,m],q)=>[n+(q.baies||[]).filter(b=>!b.p).length,m+(q.terrasses||[]).length],[0,0]),a=garni();remanier(o);if(b.dataset.f!=='lisser')clavier({cote:o.cote});
- const z=garni(),n=a[0]-z[0],m=a[1]-z[1];if(n+m>0)annoncer(`Le décroché est retiré, avec ${[n>0&&(n>1?`${n} ouvertures`:'une ouverture'),m>0&&(m>1?`${m} terrasses`:'une terrasse')].filter(Boolean).join(' et ')} qui ${n+m>1?'étaient':'était'} sur son mur.`,'Annuler',()=>revenir(passe,futur))};
+ const z=garni(),n=a[0]-z[0],m=a[1]-z[1];if(n+m>0){const quoi=[n>0&&(n>1?`${n} ouvertures`:'une ouverture'),m>0&&(m>1?`${m} terrasses`:'une terrasse')].filter(Boolean).join(' et '),s=n+m>1;annoncer(b.dataset.f==='lisser'?`Le décroché est retiré, avec ${quoi} qui ${s?'étaient':'était'} sur son mur.`:`Le mur a changé de forme : ${quoi} n’y ${s?'avaient':'avait'} plus de place.`,'Annuler',()=>revenir(passe,futur))}};
 let grosElev=1;$('z-elev').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=$('elev').parentNode,m=(c.scrollLeft+c.clientWidth/2)/c.scrollWidth;grosElev=borne(grosElev*(b.dataset.z==='+'?1.6:1/1.6),1,7);if(grosElev<1.05)grosElev=1;$('elev').style.width=grosElev*100+'%';fiche();c.scrollLeft=m*c.scrollWidth-c.clientWidth/2};
 $('lettres').onclick=e=>{const b=e.target.closest('button');if(b?.dataset.ter!=null)return choisirTer(+b.dataset.ter);if(b){ter_=null;etat.mur=+b.dataset.i;manie=etat.mur>=bati.n?etat.mur-bati.n:null;etat.vue=etat.mur>=bati.n?'cloisons':etat.vue==='cloisons'?'contour':etat.vue;fiche();dessiner();statut();memoriser()}};
 for(const[g,c]of[['cl-role','p'],['cl-prof','e']])$(g).onclick=e=>{const b=e.target.closest('button');if(!b)return;let va=0;changer(etat.mur-bati.n,q=>{const neuf=c==='p'&&(q.p||0)!==+b.dataset.x;q[c]=+b.dataset.x;if(q.p===2)q.pt=Poutres.lire(q.pt);if(neuf)va=suivreToit(q,etat.niv===bati.der&&bati.ici.seul)});calculer();memoriser();
@@ -2064,7 +2065,10 @@ const notePieces=(K=partie().K)=>{const q=[etat.bat.chauffe&&'de gypse',K.some(s
 function froideur(k){
  const B=bati.niv,N=B[k],lieu=j=>B[j]?{N:B[j],P:B[j].P}:null,h=dessus(k);if(!etat.bat.chauffe||!bati.ordre.some(j=>B[j].P.pieces.some(p=>p.froid)))return null;
  const vides=B[h]?.venu?.trous||[],haut=h==null?{rive:0,aire:0}:Pieces.plancher(sousPlancher(h),lieu(k),lieu(h),vides),pied=k===0&&sorteDe(0)?Pieces.plancher(sousPlancher(0),lieu(dessous(0)),lieu(0)).rive:0;
- return{...Pieces.froidure({N,P:N.P,h:hauteurDedans(k),ep:epDe(k),toits:bati.toits.filter(T=>T.niveau===k),vides,ss:k===SS,sous:k===0&&partiel()?B[SS]:null,bas:k&&k!==SS?B[k-1]:null}),plancher:haut.aire,rive:k===SS?0:haut.rive+pied}}
+ const f=Pieces.froidure({N,P:N.P,h:hauteurDedans(k),ep:epDe(k),toits:bati.toits.filter(T=>T.niveau===k),vides,ss:k===SS,sous:k===0&&partiel()?boisDe(B[SS]):null,bas:k&&k!==SS?B[k-1]:null}),
+  // Les pièces se mesurent à la charpente, et la dalle du rez-de-chaussée à la face du béton : chaque pièce y garde sa part.
+  q=k||!debord()||!coule()?1:(partiel()?dalleHors():bati.emprise.aire)/Math.max(1,N.aire-(partiel()?boisDe(B[SS]).aire:0));
+ return{...f,dalle:f.dalle*q,seche:f.seche*q,plancher:haut.aire,rive:k===SS?0:haut.rive+pied}}
 
 // ── Quantités ──
 const P_=0xffff0000,E_=0xffff0100,FR_PROF={9.5:'9 1/2',11.875:'11 7/8',14:'14',16:'16'},conf='section à confirmer';
