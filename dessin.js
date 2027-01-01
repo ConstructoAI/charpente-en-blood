@@ -146,10 +146,13 @@ const inclinaison=g=>{const m=mod(g,180);return m>90?180-m:m};
 const incliner=(g,t)=>{const q=Math.floor(mod(g)/90);return mod(q%2?q*90+90-t:q*90+t)};
 
 // Pour chaque sens du plan (0 en largeur, 1 en hauteur), le plus long mur qui le suit : il sert à nommer ce sens.
-const reperes=r=>[0,1].map(k=>{let m=null;r.pts.forEach((p,i)=>{const q=r.pts[(i+1)%r.pts.length];if(Math.abs(q[1-k]-p[1-k])<.01&&(m==null||r.L[i]>r.L[m]+.01))m=i});return m});
+const reperes=r=>[0,1].map(k=>{let m=null;r.pts.forEach((p,i)=>{const q=r.pts[(i+1)%r.pts.length];if(Math.abs(q[1-k]-p[1-k])<.01&&(m==null||r.L[i]>r.L[m]+.01))m=i});return m==null?null:coteDe(r,m)});
 
 const LETTRES='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const lettre=i=>LETTRES[i%26]+(i>=26?Math.floor(i/26)+1:'');
+// Un niveau garde les lettres du rez-de-chaussée, même quand il compte moins de murs : `cote[i]` est le numéro de lettre de son i-ième côté.
+// `cadre` : largeur et hauteur du plan, communes à tous les niveaux, auxquelles se rapportent les places données en fractions.
+const coteDe=(r,i)=>r.cote?r.cote[i]:i,cadreDe=r=>r.cadre||[Math.max(...r.pts.map(p=>p[0]),1),Math.max(...r.pts.map(p=>p[1]),1)];
 
 // ── Cotes ──
 // Les valeurs saisies priment. Le reste est estimé en gardant les proportions du croquis, sauf le dernier côté libre d'un axe,
@@ -246,7 +249,7 @@ function valable(f,o){const r=resoudre(f);return r.erreurs.length||croisement(r.
 // Le contour tel que le module l'attend : sens antihoraire. `noms[i]` : numéro de lettre du i-ième mur.
 function contour(r){
   const n=r.pts.length,p=r.direct?r.pts:[r.pts[0],...r.pts.slice(1).reverse()],noms=[];
-  for(let i=0;i<n;i++)noms.push(r.direct?i:n-1-i);
+  for(let i=0;i<n;i++)noms.push(coteDe(r,r.direct?i:n-1-i));
   return{pts:p.flat(),noms};
 }
 
@@ -261,10 +264,12 @@ function plan(v){const{pi,po,fr}=decouper(v);return pi+"'-"+(fr?(po?po+' ':'')+F
 // Un mur intérieur garde sa place en fraction du plan (`f` : x0, y0, x1, y1), son angle `g`, ses bouts collés ou libres (`c`),
 // et les cotes saisies : distance libre `d` du côté `s` (1 à gauche de son sens, -1 à droite), longueur `l`.
 const PROF=5.5;
+// L'épaisseur de chaque côté du contour, dans le sens antihoraire. Un mur existant (`r.nus`) reste au dehors : sa face suit la ligne.
+const epais=(r,ep)=>{const n=r.pts.length;return r.pts.map((_,i)=>r.nus?.[coteDe(r,r.direct?i:n-1-i)]?0:ep)};
 // `ep` : épaisseur des murs du contour au niveau dessiné.
 function poserCloisons(r,liste,ep=PROF){
-  const C=r.direct?r.pts:[r.pts[0],...r.pts.slice(1).reverse()],n=C.length,In=decaler(C,ep),faces=C.map((_,i)=>({p:In[i],q:In[(i+1)%n],nom:lettre(r.direct?i:n-1-i),mur:r.direct?i:n-1-i}));
-  const mx=Math.max(...C.map(p=>p[0]),1),my=Math.max(...C.map(p=>p[1]),1),sortie=[];
+  const C=r.direct?r.pts:[r.pts[0],...r.pts.slice(1).reverse()],n=C.length,In=decaler(C,epais(r,ep)),faces=C.map((_,i)=>{const m=coteDe(r,r.direct?i:n-1-i);return{p:In[i],q:In[(i+1)%n],nom:lettre(m),mur:m}});
+  const[mx,my]=cadreDe(r),sortie=[];
   // Distance d'un point à la première face rencontrée dans la direction `u`.
   const tirer=(p,u)=>{let t=1e9,f=null;for(const F of faces){const v=[F.q[0]-F.p[0],F.q[1]-F.p[1]],d=u[0]*v[1]-u[1]*v[0];if(Math.abs(d)<1e-9)continue;const w=[F.p[0]-p[0],F.p[1]-p[1]],a=(w[0]*v[1]-w[1]*v[0])/d,b=(w[0]*u[1]-w[1]*u[0])/d;if(a>-1e-6&&b>-1e-6&&b<1+1e-6&&a<t){t=a;f=F}}return{t,f}};
   liste.forEach((c,k)=>{
@@ -285,7 +290,7 @@ function poserCloisons(r,liste,ep=PROF){
 const dansPoly=(C,p)=>{let r=false;for(let i=0,n=C.length;i<n;i++){const a=C[i],b=C[(i+1)%n];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<a[0]+(p[1]-a[1])/(b[1]-a[1])*(b[0]-a[0]))r=!r}return r};
 // D'un trait tracé dans la maison (en pouces) aux murs intérieurs qu'il dessine. `pres` : portée d'accrochage aux murs, en pouces.
 function tracerCloisons(r,deja,trait,pres,ep=PROF){
-  const red=redresser(trait.map(p=>[p[0],-p[1]]),false),C=r.direct?r.pts:[...r.pts].reverse(),mx=Math.max(...C.map(p=>p[0]),1),my=Math.max(...C.map(p=>p[1]),1),T=(red.ferme?[...red.pts,red.pts[0]]:red.pts).map(p=>[p[0],-p[1]]),neufs=[];
+  const red=redresser(trait.map(p=>[p[0],-p[1]]),false),C=r.direct?r.pts:[...r.pts].reverse(),[mx,my]=cadreDe(r),T=(red.ferme?[...red.pts,red.pts[0]]:red.pts).map(p=>[p[0],-p[1]]),neufs=[];
   for(let i=0;i+1<T.length;i++){let p=T[i],q=T[i+1];if(Math.hypot(q[0]-p[0],q[1]-p[1])<18)continue;
     let g=mod(Math.round(Math.atan2(q[1]-p[1],q[0]-p[0])*1800/Math.PI)/10);if(ecartAxe(g)<8)g=mod(Math.round(g/90)*90);if(g>=180){g-=180;[p,q]=[q,p]}
     // Coupe le trait là où il traverse un mur intérieur déjà posé.
@@ -298,22 +303,52 @@ function tracerCloisons(r,deja,trait,pres,ep=PROF){
 }
 const liste0=d=>d.map(c=>c.src);
 
+// ── Niveaux de formes différentes ──
+// Le contour d'un autre niveau. Chaque côté du rez-de-chaussée recule de `dec[i]` pouces vers l'intérieur, ou avance si c'est négatif.
+// Un côté réduit à rien disparaît, et deux côtés qui tombent sur la même droite n'en font plus qu'un, au nom du plus long.
+// `part[i]` dit où se retrouve le côté `i` : le côté `m` qui le porte et sa distance `dec` au début de celui-ci, ou null.
+// Une forme qui ne tient pas est signalée, jamais corrigée.
+function etager(r,dec){
+  const n=r.pts.length,cadre=cadreDe(r);
+  if(!dec||!dec.some(v=>Math.abs(v||0)>.01))return{...r,erreurs:[],cadre,cote:r.pts.map((_,i)=>i),part:r.pts.map((_,i)=>({m:i,dec:0})),pareil:true};
+  const P=decaler(r.pts,dec.map(v=>r.direct?v||0:-(v||0))),erreurs=[];
+  let S=r.pts.map((a,i)=>{const b=r.pts[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=[(b[0]-a[0])/l,(b[1]-a[1])/l],p=P[i],q=P[(i+1)%n];return{i,p,u,l:(q[0]-p[0])*u[0]+(q[1]-p[1])*u[1],de:[[i,0]]}}).filter(o=>Math.abs(o.l)>=.06);
+  for(let k=0;k<S.length&&S.length>3;){const a=S[k],b=S[(k+1)%S.length];if(a.l*b.l<=0||a.u[0]*b.u[0]+a.u[1]*b.u[1]<.9999){k++;continue}
+    const l=a.l+b.l,o={i:Math.abs(a.l)>=Math.abs(b.l)?a.i:b.i,p:a.p,u:a.u,l,de:[...a.de,...b.de.map(([i,s])=>[i,s+Math.abs(a.l)])]};if(k+1<S.length)S.splice(k,2,o);else{S[k]=o;S.shift();k--}}
+  const pts=S.map(o=>[...o.p]),L=S.map(o=>Math.abs(o.l)),aire=pts.reduce((s,p,i)=>{const q=pts[(i+1)%pts.length];return s+p[0]*q[1]-q[0]*p[1]},0)/2,part=Array(n).fill(null);
+  for(const o of S)for(const[i,s]of o.de)part[i]={m:o.i,dec:s};
+  if(S.length<3||aire>0!==r.direct||Math.abs(aire)<14400)erreurs.push({type:'vide'});
+  else{const c=croisement(pts);if(c)erreurs.push({type:'croise',a:S[c[0]].i,b:S[c[1]].i});else S.forEach((o,j)=>{if(L[j]<12-.01)erreurs.push({type:'bout',cote:o.i,l:L[j],a:S[(j+S.length-1)%S.length].i,b:S[(j+1)%S.length].i})})}
+  return{pts,L,etat:S.map(o=>o.de.some(([i])=>r.etat[i]==='est')?'est':'ded'),erreurs,aire,direct:r.direct,cadre,cote:S.map(o=>o.i),part,pareil:false};
+}
+// Les morceaux du contour `A` qui ne suivent aucun côté du contour `B`.
+function horsDe(A,B,jeu=1){
+  const S=[];A.forEach((p,i)=>{const q=A[(i+1)%A.length],L=Math.hypot(q[0]-p[0],q[1]-p[1]);if(L<.01)return;const u=[(q[0]-p[0])/L,(q[1]-p[1])/L],s=v=>(v[0]-p[0])*u[0]+(v[1]-p[1])*u[1],d=v=>Math.abs((v[0]-p[0])*u[1]-(v[1]-p[1])*u[0]);
+    const pris=B.map((a,j)=>[a,B[(j+1)%B.length]]).filter(([a,b])=>d(a)<jeu&&d(b)<jeu).map(([a,b])=>[Math.min(s(a),s(b)),Math.max(s(a),s(b))]).sort((a,b)=>a[0]-b[0]);
+    let t=0;for(const[a,b]of[...pris,[L,L]]){if(a-t>jeu)S.push([[p[0]+u[0]*t,p[1]+u[1]*t],[p[0]+u[0]*Math.min(a,L),p[1]+u[1]*Math.min(a,L)]]);t=Math.max(t,b)}});
+  return S}
+// De combien reculer le côté `i` pour l'aligner sur chaque autre côté qui lui est parallèle : [{i, d}], du plus proche au plus loin.
+function alignements(r,i){
+  const n=r.pts.length,N=j=>{const a=r.pts[j],b=r.pts[(j+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,s=r.direct?1:-1;return{a,m:[-(b[1]-a[1])/l*s,(b[0]-a[0])/l*s]}},o=N(i),s=[];
+  for(let j=0;j<n;j++){if(j===i)continue;const q=N(j);if(q.m[0]*o.m[0]+q.m[1]*o.m[1]<.9999)continue;const d=(q.a[0]-o.a[0])*o.m[0]+(q.a[1]-o.a[1])*o.m[1];if(Math.abs(d)>.05)s.push({i:j,d})}
+  return s.sort((a,b)=>Math.abs(a.d)-Math.abs(b.d))}
+
 // ── Escalier ──
 const antihoraire=r=>r.direct?r.pts:[r.pts[0],...r.pts.slice(1).reverse()];
 // Les faces intérieures d'un niveau : celles du contour, puis les quatre faces de chaque mur intérieur.
 function facesDe(r,Z,ep){
-  const C=antihoraire(r),n=C.length,In=decaler(C,ep),F=C.map((_,i)=>({p:In[i],q:In[(i+1)%n],nom:lettre(r.direct?i:n-1-i)}));
+  const C=antihoraire(r),n=C.length,In=decaler(C,epais(r,ep)),F=C.map((_,i)=>({p:In[i],q:In[(i+1)%n],nom:lettre(coteDe(r,r.direct?i:n-1-i))}));
   for(const z of Z)if(z.ok)for(let i=0;i<4;i++)F.push({p:z.coins[i],q:z.coins[(i+1)%4],nom:z.nom});return F}
 function tirerVers(F,p,u){let t=1e9,f=null;for(const o of F){const v=[o.q[0]-o.p[0],o.q[1]-o.p[1]],d=u[0]*v[1]-u[1]*v[0];if(Math.abs(d)<1e-9)continue;const w=[o.p[0]-p[0],o.p[1]-p[1]],a=(w[0]*v[1]-w[1]*v[0])/d,b=(w[0]*u[1]-w[1]*u[0])/d;if(a>-1e-6&&b>-1e-6&&b<1+1e-6&&a<t){t=a;f=o}}return{t,f}}
 // Place un escalier d'emprise `w` × `h`. `e.p` : son centre, en fraction du plan ; `e.x` et `e.y` : une distance `d` imposée du
 // côté `s` (-1 vers la gauche ou le bas, 1 vers la droite ou le haut). Rend l'emprise et les distances libres des quatre côtés.
 function poserEscalier(r,F,w,h,e){
-  const mx=Math.max(...r.pts.map(p=>p[0]),1),my=Math.max(...r.pts.map(p=>p[1]),1),c=[e.p[0]*mx,e.p[1]*my],t=[w,h];
+  const[mx,my]=cadreDe(r),c=[e.p[0]*mx,e.p[1]*my],t=[w,h];
   const libre=(k,s)=>{let m={t:1e9,f:null};for(const o of[0,t[1-k]/2-.3,.3-t[1-k]/2]){const q=tirerVers(F,k?[c[0]+o,c[1]]:[c[0],c[1]+o],k?[0,s]:[s,0]);if(q.t<m.t)m=q}return m};
   for(let i=0;i<2;i++)for(const k of[0,1]){const a=e[k?'y':'x'];if(!a)continue;const m=libre(k,a.s);if(m.f)c[k]+=a.s*(m.t-t[k]/2-a.d)}
   return{x0:c[0]-w/2,y0:c[1]-h/2,x1:c[0]+w/2,y1:c[1]+h/2,c,dist:[[0,-1],[0,1],[1,-1],[1,1]].map(([k,s])=>{const m=libre(k,s);return{axe:k?'y':'x',s,v:m.t-t[k]/2,nom:m.f?.nom}})}}
 // Un rectangle tient-il dans les murs du contour ?
-function contenu(r,ep,B,jeu=.15){const In=decaler(antihoraire(r),ep),b=[B.x0+jeu,B.y0+jeu,B.x1-jeu,B.y1-jeu],n=In.length;return dansPoly(In,[(b[0]+b[2])/2,(b[1]+b[3])/2])&&!In.some((p,i)=>dansBoite(p,In[(i+1)%n],b)>.05)}
+function contenu(r,ep,B,jeu=.15){const In=decaler(antihoraire(r),epais(r,ep)),b=[B.x0+jeu,B.y0+jeu,B.x1-jeu,B.y1-jeu],n=In.length;return dansPoly(In,[(b[0]+b[2])/2,(b[1]+b[3])/2])&&!In.some((p,i)=>dansBoite(p,In[(i+1)%n],b)>.05)}
 // Un rectangle droit touche-t-il un mur intérieur, donné par ses quatre coins ?
 function touche(B,Q,jeu=.15){const b=[[B.x0+jeu,B.y0+jeu],[B.x1-jeu,B.y0+jeu],[B.x1-jeu,B.y1-jeu],[B.x0+jeu,B.y1-jeu]];for(const P of[b,Q])for(let i=0;i<4;i++){const p=P[i],q=P[(i+1)%4],n=[q[1]-p[1],p[0]-q[0]],s=l=>{let a=1e9,z=-1e9;for(const v of l){const d=n[0]*v[0]+n[1]*v[1];a=Math.min(a,d);z=Math.max(z,d)}return[a,z]},[a0,a1]=s(b),[c0,c1]=s(Q);if(a1<=c0+1e-6||c1<=a0+1e-6)return false}return true}
 
@@ -336,12 +371,13 @@ function dansBoite(p,q,B){
 function visible(p,q,c){let a=0,b=1;for(const k of[0,1]){const d=q[k]-p[k],lo=c[k]-p[k],hi=c[k+2]-p[k];if(Math.abs(d)<1e-9){if(lo>0||hi<0)return null;continue}const u=Math.min(lo/d,hi/d),v=Math.max(lo/d,hi/d);a=Math.max(a,u);b=Math.min(b,v)}
   return b>a?[[p[0]+(q[0]-p[0])*a,p[1]+(q[1]-p[1])*a],[p[0]+(q[0]-p[0])*b,p[1]+(q[1]-p[1])*b]]:null}
 // `loupe` grossit le dessin autour du centre du cadre : chaque lettre se place alors sur la partie visible de son mur.
-function mettre(r,textes,w,h,{mt=46,mb=46,marge=0,bas=0,obstacles=[],loupe=null}={}){
-  const pts=r.pts,n=pts.length,mx=Math.max(...pts.map(p=>p[0]),1),my=Math.max(...pts.map(p=>p[1]),1),large=t=>t.length*7.7+4,borne=(v,a,b)=>Math.min(b,Math.max(a,v));
+// `avec` : d'autres points à garder dans le cadre, comme le contour du rez-de-chaussée sous celui d'un étage.
+function mettre(r,textes,w,h,{mt=46,mb=46,marge=0,bas=0,obstacles=[],loupe=null,avec=[]}={}){
+  const pts=r.pts,n=pts.length,T_=[...pts,...avec],xg=Math.min(...T_.map(p=>p[0])),yb=Math.min(...T_.map(p=>p[1])),xd=Math.max(...T_.map(p=>p[0])),yh=Math.max(...T_.map(p=>p[1])),mx=Math.max(xd-xg,1),my=Math.max(yh-yb,1),large=t=>t.length*7.7+4,borne=(v,a,b)=>Math.min(b,Math.max(a,v));
   const seg=i=>[pts[i],pts[(i+1)%n]],sens=r.direct?1:-1,dehors=i=>{const[p,q]=seg(i),l=Math.hypot(q[0]-p[0],q[1]-p[1])||1;return[(q[1]-p[1])/l*sens,-(q[0]-p[0])/l*sens]};
   // Marges : la place des étiquettes de chaque bord.
   const bord=(v,s)=>borne(Math.max(30,...textes.map((t,i)=>{const[p,q]=seg(i);return dehors(i)[0]*s>.3&&Math.abs((p[0]+q[0])/2-v)<mx*.12?large(t):0}))+14,44,124);
-  const ml=bord(0,-1)+marge,mr=bord(mx,1)+marge,{k:gros=1,x:lx=0,y:ly=0}=loupe||{},z1=Math.min((w-ml-mr)/mx,(h-mt-mb)/my),z=z1*gros,ox=w/2+(ml+(w-ml-mr-mx*z1)/2-w/2)*gros+lx,oy=h/2+(mt+(h-mt-mb-my*z1)/2-h/2)*gros+ly,X=v=>ox+v*z,Y=v=>oy+(my-v)*z;
+  const ml=bord(xg,-1)+marge,mr=bord(xd,1)+marge,{k:gros=1,x:lx=0,y:ly=0}=loupe||{},z1=Math.min((w-ml-mr)/mx,(h-mt-mb)/my),z=z1*gros,ox=w/2+(ml+(w-ml-mr-mx*z1)/2-w/2)*gros+lx,oy=h/2+(mt+(h-mt-mb-my*z1)/2-h/2)*gros+ly,X=v=>ox+(v-xg)*z,Y=v=>oy+(yh-v)*z;
   const ep=Math.max(5.5*z,5),R=Math.min(mx,my)*z<125?11:15,E=pts.map(p=>[X(p[0]),Y(p[1])]),es=i=>[E[i],E[(i+1)%n]];
   const commun=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0])+3)*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1])+3);
   const loin=[{c:0,B:[-999,-999,-998,-998],col:2,cx:-999,cy:-999}];
@@ -353,9 +389,28 @@ function mettre(r,textes,w,h,{mt=46,mb=46,marge=0,bas=0,obstacles=[],loupe=null}
     return L});
   const nat=pts.map((_,i)=>i),ordres=[[...nat].sort((a,b)=>r.L[a]-r.L[b]),[...nat].sort((a,b)=>r.L[b]-r.L[a]),...nat.flatMap(i=>{const t=[...nat.slice(i),...nat.slice(0,i)];return[t,[...t].reverse()]})];let choix=null;
   for(const O of ordres){const P=[];let T=0;for(const i of O){let m=null,mc=1e12;for(const e of places[i]){let c=e.c;for(const j in P)c+=50*commun(e.B,P[j].B);if(c<mc){mc=c;m=e}}P[i]=m;T+=mc}if(!choix||T<choix.T)choix={T,P}}
-  return{X,Y,z,ep,R,E,dehors,places:choix.P.map((m,i)=>{const gx=m.col?m.cx:m.B[0]+R,gy=m.col===1?m.B[1]+R:m.cy;return{col:m.col,gx,gy,nom:lettre(i),texte:m.col<2?textes[i]:'',tx:m.col?m.cx:gx+R+5,ty:m.col?m.B[3]-3:gy+6}})};
+  return{X,Y,z,ep,R,E,dehors,places:choix.P.map((m,i)=>{const gx=m.col?m.cx:m.B[0]+R,gy=m.col===1?m.B[1]+R:m.cy;return{col:m.col,gx,gy,i:coteDe(r,i),nom:lettre(coteDe(r,i)),texte:m.col<2?textes[i]:'',tx:m.col?m.cx:gx+R+5,ty:m.col?m.B[3]-3:gy+6}})};
 }
 
-const api={reperes,couper,lisser,avale,facesDe,poserEscalier,contenu,touche,mettre,decaler,redresser,croisement,forme,resoudre,contour,angles,inclinaison,incliner,poserCloisons,tracerCloisons,dansPoly,lettre,FR,decouper,pieds,pouces,plan};
+// De combien un point s'avance sous un toit, mesuré depuis l'égout le plus proche : c'est ce qui donne la hauteur du versant au-dessus de lui.
+// `sortes[i]` vaut 0 quand le côté qui part du point `i` est un égout.
+function avancee(pts,sortes,p){let m=Infinity;pts.forEach((a,i)=>{if(sortes[i])return;const b=pts[(i+1)%pts.length],l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=[(b[0]-a[0])/l,(b[1]-a[1])/l],s=(p[0]-a[0])*u[0]+(p[1]-a[1])*u[1];m=Math.min(m,Math.max(Math.abs((p[1]-a[1])*u[0]-(p[0]-a[0])*u[1]),-s,s-l))});return m}
+
+// Le symbole d'une porte ou d'une ouverture intérieure sur un plan, dans le repère de son mur : `s` le long du mur depuis le début de l'ouverture,
+// de 0 à `l`, et `t` en travers depuis l'axe du mur, d'épaisseur `e`. `o` : 1, la porte s'ouvre du côté des `t` positifs ; 2, ses pentures, ou sa
+// poche, sont au bout de l'ouverture. Rend des lignes : `p` leurs points, `v` un vantail, `d` un trait interrompu.
+function vantaux(sorte,l,e,o=0){
+  const j=Math.min(1.25,l*.06),W=l-2*j,S=s=>o&2?l-s:s,T=t=>o&1?e/2+t:-e/2-t,r=[],ligne=(p,q={})=>r.push({p,...q});
+  const battant=(s,sens,w)=>{ligne([[S(s),T(0)],[S(s),T(w)]],{v:1});ligne(Array.from({length:13},(_,i)=>{const a=i*Math.PI/24;return[S(s+sens*w*Math.sin(a)),T(w*Math.cos(a))]}))};
+  const plis=(s,sens,w)=>{const c=w/2*Math.cos(.95);ligne([[S(s),T(0)],[S(s+sens*c),T(w/2*Math.sin(.95))],[S(s+sens*2*c),T(0)]],{v:1})};
+  if(sorte==='battante')battant(j,1,W);
+  else if(sorte==='double'){battant(j,1,W/2);battant(l-j,-1,W/2)}
+  else if(sorte==='pliante'){if(l<42)plis(j,1,W);else{plis(j,1,W/2);plis(l-j,-1,W/2)}}
+  else if(sorte==='coulissante'){ligne([[0,-e/4],[l/2+1.5,-e/4]],{v:1});ligne([[l/2-1.5,e/4],[l,e/4]],{v:1})}
+  // Une porte escamotable entre dans le mur : la poche occupe la moitié de l'ouverture brute.
+  else if(sorte==='escamotable'){for(const t of[-e/2,e/2])ligne([[S(0),t],[S(l/2),t]]);ligne([[S(l/2),-e/2],[S(l/2),e/2]]);ligne([[S(j),0],[S(l/2),0]],{d:1});ligne([[S(l/2),0],[S(l/2+W*.3),0]],{v:1})}
+  else for(const t of[-e/2,e/2])ligne([[0,t],[l,t]],sorte==='guichet'?{}:{d:1});
+  return r}
+const api={vantaux,avancee,epais,horsDe,reperes,couper,lisser,avale,etager,alignements,coteDe,cadreDe,antihoraire,facesDe,poserEscalier,contenu,touche,mettre,decaler,redresser,croisement,forme,resoudre,contour,angles,inclinaison,incliner,poserCloisons,tracerCloisons,dansPoly,lettre,FR,decouper,pieds,pouces,plan};
 if(typeof module!=='undefined')module.exports=api;else racine.Dessin=api;
 })(typeof window!=='undefined'?window:globalThis);

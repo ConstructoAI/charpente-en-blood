@@ -31,15 +31,19 @@ function dessus(p,e,X,Y){
 function plan(d,p,N,premier){
   let y=entete(d,p,N.nomPlan||'Plan coté'+(N.titre?', '+N.titre:''),N.sous);const h=390,g=N.mettre(W,h,{mb:46}),X=v=>M+g.X(v),Y=v=>y+g.Y(v),P=q=>[X(q[0]),Y(q[1])];
   p.poly([g.pts.map(P),g.dedans.map(P).reverse()],{f:N.beton?'#8d99a8':MARINE,c:null});
+  // Le bâtiment existant, en gris, au dehors du contour.
+  for(const q of g.existants||[])p.poly([q.map(P)],{f:'#b6c2cf',c:null});
   for(const e of g.escaliers)dessus(p,e,X,Y);
   for(const c of g.cloisons||[])p.poly([c.q.map(P)],{f:MARINE,c:null});
-  for(const o of g.ouvertures){p.poly([o.q.map(P)],{f:'#ffffff',c:null});if(o.vitre){const a=P(o.q[0]),b=P(o.q[1]),c=P(o.q[2]),e=P(o.q[3]);p.trait((a[0]+e[0])/2,(a[1]+e[1])/2,(b[0]+c[0])/2,(b[1]+c[1])/2,{c:BLEU,e:1.2})}}
+  for(const o of g.ouvertures){p.poly([o.q.map(P)],{f:'#ffffff',c:null});if(o.vitre){const a=P(o.q[0]),b=P(o.q[1]),c=P(o.q[2]),e=P(o.q[3]);p.trait((a[0]+e[0])/2,(a[1]+e[1])/2,(b[0]+c[0])/2,(b[1]+c[1])/2,{c:BLEU,e:1.2})}
+    for(const l of o.traits||[])l.p.slice(1).forEach((q,i)=>p.trait(...P(l.p[i]),...P(q),{c:MARINE,e:l.v?1.3:.5,...(l.d?{d:[2,2]}:{})}))}
   for(const[x0,y0,x1,y1,s]of g.lignes)p.trait(X(x0),Y(y0),X(x1),Y(y1),{c:'#5b9bd0',e:.7,d:s===2?[1.5,3]:[5,3]});
   for(const c of g.cloisons||[]){const[x,y]=P(c.c);carre(p,x,y,8,{f:BLEU,c:null}).texte(x,y+3.4,c.nom,{t:9.5,g:true,a:'c',c:'#ffffff'})}
   lettres(p,g,y);
   const monte=g.escaliers.some(e=>!e.vide),vide=g.escaliers.some(e=>e.vide);
   y+=h+20;p.texte(M,y,N.beton?'Cotes hors tout du béton, qui s’aligne sur la face extérieure des poteaux.':'Cotes hors tout de la charpente, à la face extérieure des poteaux.',{t:9,c:GRIS});
-  if(monte||vide){y+=12;p.texte(M,y,[vide?'Cases barrées : le vide au-dessus de l’escalier du dessous.':'',monte?'En orange : la trémie à laisser dans le plancher du dessus.':''].filter(Boolean).join(' '),{t:9,c:GRIS})}y+=20;if(!premier)return;
+  if(monte||vide){y+=12;p.texte(M,y,[vide?'Cases barrées : le vide au-dessus de l’escalier du dessous.':'',monte?'En orange : la trémie à laisser dans le plancher du dessus.':''].filter(Boolean).join(' '),{t:9,c:GRIS})}y+=20;
+  for(const t of N.ecarts||[]){p.texte(M,y,t,{t:10.5,g:/confirmer|calculer/.test(t),c:/confirmer|calculer/.test(t)?ROUGE:'#000000'});y+=14}if(N.ecarts?.length)y+=6;if(!premier)return;
   const n=d.cotes.length,cols=n>8?3:2,lig=Math.ceil(n/cols),lc=W/cols;
   d.cotes.forEach((c,i)=>{const x=M+Math.floor(i/lig)*lc,yy=y+(i%lig)*19;carre(p,x+8,yy-3.4,7.5,{f:ORANGE,c:null}).texte(x+8,yy-.4,c.nom,{t:9,g:true,a:'c'}).texte(x+22,yy,c.cote,{t:11,g:true}).texte(x+22+Pdf.largeur(c.cote,11,true)+7,yy,c.etat,{t:9,c:c.etat==='estimée'?ROUGE:GRIS})});
   y+=lig*19+10;for(const l of d.reglages){p.texte(M,y,l,{t:10});y+=14}

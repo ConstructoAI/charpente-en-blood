@@ -29,47 +29,188 @@ pub fn aire_de(p: Vec<(f32, f32)>) -> f32 {
     r * 0.5
 }
 
-/// Pieds carrés : murs hors sol (rives de plancher et pignons compris), ouvertures, pignons, plancher d'un niveau entre les murs,
-/// toit en pente (avant-toit compris), soffite. Pieds : pourtour extérieur, pourtour intérieur. Pouces : hauteur des murs du dernier
-/// niveau, puis hauteur de son plancher. Sous-sol, s'il y en a un : béton d'une face, ouvertures, plancher entre les murs, pourtour intérieur ;
-/// enfin le béton des murs, en pieds cubes.
-pub fn enveloppe(contour: [f32], pignons: [u32], baies: [Baie], r: Reglages) -> [f32; 15] {
-    let c = cotes(contour, pignons)
-    let p = r.plan
-    let h = r.plan_de(r.niveaux - 1).haut_murs()
-    // Du plancher du rez-de-chaussée à celui du dernier étage.
-    let monte = r.cote(r.niveaux - 1)
-    let tour: f32 = 0.0
-    let triangles: f32 = 0.0
-    let vides: f32 = 0.0
-    // Sous le débord d'un pignon, le soffite suit la pente.
-    let rampant: f32 = 0.0
-    let avant: Vec<f32> = []
+/// Nombres rendus par niveau, puis par toit.
+pub const PAR_ETAGE_MESURE: u64 = 10
+pub const PAR_TOIT: u64 = 12
+
+/// Les mesures de la maison. D'abord quatre niveaux de dix nombres, le sous-sol en dernier : pourtour extérieur et pourtour intérieur (pi) ;
+/// aire hors tout, aire entre les murs, ouvertures, béton d'une face (pi²) ; béton des murs (pi³) ; aire en porte-à-faux au-delà du niveau
+/// du dessous (pi²) ; pourtours extérieur et intérieur des seuls murs à bâtir (pi). Un niveau absent reste à zéro. Puis douze nombres par toit,
+/// les bas d'abord : niveau ; aire en pente avec ses avant-toits, soffite, triangles de pignon, plafond entre les murs (pi²) ; faîtes, arêtiers,
+/// noues, égouts, rives, solins (pi) ; zéro.
+pub fn enveloppe(niv: Vec<Niveau>, toits: Vec<Couvert>, baies: [Baie], r: Reglages) -> Vec<f32> {
+    let out: Vec<f32> = []
+    for k in 0..4u32 {
+        let present = k < r.niveaux || (k == SOUS_SOL && r.sous_sol)
+        let v: [f32; 10] = if present { mesurer_niveau(k, niv, baies, r) } else { [0.0; 10] }
+        for x in v { out.push(x) }
+    }
+    for o in toits {
+        let (egouts, rives) = debords(o)
+        let plan = aire_de(points_de(o.c))
+        let l = lignes_du_toit(o, mur_de_l_etage(o, niv, r))
+        // Sous le dernier niveau, tout l'intérieur est au plafond ; sous un toit bas, ce qui n'est pas sous l'étage.
+        let plafond = if o.niveau + 1 == r.niveaux { out[(o.niveau * 10 + 3).to_u64()] } else { aire_de(points_de(sous_le_toit(o))) / 144.0 }
+        out.push(o.niveau.to_f32())
+        out.push((plan + egouts + rives) * o.t.biais / 144.0)
+        // Sous le débord d'un pignon, le soffite suit la pente.
+        out.push((egouts + rives * o.t.biais) / 144.0)
+        out.push(triangles(o) / 144.0)
+        out.push(plafond)
+        for x in l { out.push(x / 12.0) }
+        out.push(0.0)
+    }
+    out
+}
+
+fn mesurer_niveau(k: u32, niv: Vec<Niveau>, baies: [Baie], r: Reglages) -> [f32; 10] {
+    let c = niv[k.to_u64()].c
+    let e = r.ep_mur(k)
+    let (tour, neuf, vides) = (0.0f32, 0.0f32, 0.0f32)
     for i in 0..c.len() {
         tour += c[i].long
-        if c[i].pignon {
-            triangles += c[i].long * c[i].long * 0.25 * p.pente
-            rampant += (c[i].long + 2.0 * p.egout) * p.saillie()
-        }
-        for k in 0..r.niveaux { for b in baies_du_mur(baies, Mur { no: k * PAR_NIVEAU + i.to_u32(), ..mur(c, i) }) { vides += (b.b - b.a) * (r.plan_de(k).tete(b, true) - b.bas) } }
-        avant.push(if c[i].pignon { p.saillie() } else { p.egout })
+        if c[i].butee == .Existant { continue }
+        neuf += c[i].long
+        for b in baies_du_mur(baies, Mur { no: k * PAR_NIVEAU + i.to_u32(), ..mur_bati(c, i, e) }) { vides += (b.b - b.a) * ((if k == SOUS_SOL { tete_beton(b, r.haut_beton()) } else { r.plan_de(k).tete(b, true) }) - b.bas) }
+    }
+    let creux = interieur_de(c, e)
+    let (dedans_, dedans_neuf) = (0.0f32, 0.0f32)
+    for q in creux {
+        dedans_ += q.long
+        let existant = false
+        for a in c { if a.butee == .Existant && meme_ligne(q, a) is .Some(_s) { existant = true } }
+        if !existant { dedans_neuf += q.long }
     }
     let sol = aire_de(points_de(c))
-    let (interieur, tour_interieur) = dedans_de(c, L6)
-    let couvert = aire_de(decaler(c, avant))
-    let sous: [f32; 5] = [0.0, 0.0, 0.0, 0.0, 0.0]
-    if r.sous_sol {
-        let (aire_ss, tour_ss) = dedans_de(c, r.ep_beton)
-        let trous: f32 = 0.0
-        for i in 0..c.len() { for b in baies_du_mur(baies, Mur { no: SOUS_SOL * PAR_NIVEAU + i.to_u32(), ..mur_epais(c, i, r.ep_beton) }) { trous += (b.b - b.a) * (tete_beton(b, r.haut_beton()) - b.bas) } }
-        sous = [tour * r.beton / 144.0, trous / 144.0, aire_ss / 144.0, tour_ss / 12.0, ((sol - aire_ss) * r.beton - trous * r.ep_beton) / 1728.0]
+    let interieur = aire_de(points_de(creux))
+    let saillant = if k > 0 && k != SOUS_SOL && niv[k.to_u64()].source != niv[(k - 1).to_u64()].source { aire_en_trop(c, niv[(k - 1).to_u64()].c) } else { 0.0 }
+    let (face, volume): (f32, f32) = if k == SOUS_SOL { (neuf * r.beton / 144.0, ((sol - interieur) * r.beton - vides * r.ep_beton) / 1728.0) } else { (0.0, 0.0) }
+    [tour / 12.0, dedans_ / 12.0, sol / 144.0, interieur / 144.0, vides / 144.0, face, volume, saillant / 144.0, neuf / 12.0, dedans_neuf / 12.0]
+}
+
+/// Le contour de l'étage contre lequel un toit bas bute ; vide pour le toit principal.
+pub fn mur_de_l_etage(o: Couvert, niv: Vec<Niveau>, r: Reglages) -> Vec<Cote> {
+    let rien: Vec<Cote> = []
+    if o.niveau + 1 < r.niveaux { niv[(o.niveau + 1).to_u64()].c.clone() } else { rien }
+}
+
+/// Le plafond sous un toit bas : il va de la face intérieure des murs jusqu'à la face du mur de l'étage.
+fn sous_le_toit(o: Couvert) -> Vec<Cote> {
+    let l: Vec<Cote> = []
+    let d: Vec<f32> = []
+    for i in 0..o.brut.len() {
+        let q = o.brut[i]
+        if q.butee == .Decroche { continue }
+        l.push(q)
+        d.push(match q.butee { .Etage | .Existant => q.mesurer(o.c[i].x, o.c[i].y).1 - JEU_MUR, .Fente => 0.0, _ => L6 })
     }
-    [
-        (tour * (h + monte) + triangles) / 144.0, vides / 144.0, triangles / 144.0, interieur / 144.0,
-        couvert * std.f32.sqrt(1.0 + p.pente * p.pente) / 144.0,
-        (couvert - sol + rampant * (std.f32.sqrt(1.0 + p.pente * p.pente) - 1.0)) / 144.0,
-        tour / 12.0, tour_interieur / 12.0, h, monte, sous[0], sous[1], sous[2], sous[3], sous[4],
-    ]
+    retrecir(l, d)
+}
+
+/// Aires en plan des avant-toits : aux égouts, puis aux pignons. Le coin entre les deux revient au pignon.
+fn debords(o: Couvert) -> (f32, f32) {
+    let (egouts, rives) = (0.0f32, 0.0f32)
+    let n = o.c.len()
+    for i in 0..n {
+        let q = o.c[i]
+        if q.pignon { rives += (q.long + 2.0 * o.t.egout) * o.t.rive }
+        if q.fixe() { continue }
+        let k0: f32 = if o.c[(i + n - 1) % n].pignon { 0.0 } else { q.biais0 }
+        let k1: f32 = if o.c[(i + 1) % n].pignon { 0.0 } else { q.biais1 }
+        egouts += o.t.egout * (q.long + (k0 + k1) * o.t.egout * 0.5)
+    }
+    (egouts, rives)
+}
+
+/// Vrai si, dans le plan d'un décroché, une autre ligne du toit passe au-dessus de celle-ci.
+fn sous_une_autre(o: Couvert, k: u64, i: u64) -> bool {
+    let q = o.c[k]
+    let r = o.h.traces[i]
+    let (a0, a1) = (q.mesurer(r.x0, r.y0).0, q.mesurer(r.x1, r.y1).0)
+    for j in 0..o.h.traces.len() {
+        let v = o.h.traces[j]
+        if j == i || (v.a.to_u64() != k && v.b.to_u64() != k) { continue }
+        let (b0, b1) = (q.mesurer(v.x0, v.y0).0, q.mesurer(v.x1, v.y1).0)
+        let g = std.f32.max(std.f32.min(a0, a1), std.f32.min(b0, b1))
+        let d = std.f32.min(std.f32.max(a0, a1), std.f32.max(b0, b1))
+        if d - g < 0.1 { continue }
+        let m = (g + d) * 0.5
+        if v.t0 + (v.t1 - v.t0) * (m - b0) / (b1 - b0) > r.t0 + (r.t1 - r.t0) * (m - a0) / (a1 - a0) { return true }
+    }
+    false
+}
+
+/// Aire des murs au-dessus des sablières, sous un toit : triangles de pignon, murs rampants, bouts de versant.
+fn triangles(o: Couvert) -> f32 {
+    let r: f32 = 0.0
+    for k in 0..o.c.len() {
+        let q = o.c[k]
+        if q.pignon { r += q.long * q.long * 0.25 * o.t.s }
+        if !(q.butee is .Rampant | .Decroche) { continue }
+        for i in 0..o.h.traces.len() {
+            let v = o.h.traces[i]
+            if v.a.to_u64() != k && v.b.to_u64() != k { continue }
+            let a = std.f32.abs(q.mesurer(v.x1, v.y1).0 - q.mesurer(v.x0, v.y0).0) * (v.t0 + v.t1) * 0.5 * o.t.s
+            r += if q.butee == .Decroche && sous_une_autre(o, k, i) { -a } else { a }
+        }
+    }
+    r
+}
+
+/// Longueurs réelles des lignes d'un toit, en pouces : faîtes, arêtiers, noues, égouts, rives, puis solins, là où il bute contre un mur.
+pub fn lignes_du_toit(o: Couvert, etage: Vec<Cote>) -> [f32; 6] {
+    let t: [f32; 6] = [0.0; 6]
+    let s = o.t.s
+    for a in aretes(o.c, o.h) {
+        // Au coin d'un mur, la ligne continue jusqu'au bout de l'avant-toit.
+        let k = a.allonge()
+        let plus: f32 = if a.coin == 1 { o.t.egout * std.f32.sqrt(k * k + s * s) } else { 0.0 }
+        match a.sorte {
+            .Faite => { t[0] += a.reelle(s) }
+            .Aretier => { t[1] += a.reelle(s) + plus }
+            .Noue => { t[2] += a.reelle(s) + plus }
+        }
+    }
+    let n = o.c.len()
+    for i in 0..n {
+        let q = o.c[i]
+        if q.pignon {
+            // Le faîte continue jusqu'à la rive.
+            t[0] += o.t.rive
+            t[4] += 2.0 * (q.long * 0.5 + o.t.egout) * o.t.biais
+            continue
+        }
+        if q.fixe() { continue }
+        // L'égout suit le bord de l'avant-toit : il s'allonge aux angles saillants et raccourcit aux rentrants.
+        let l = q.long
+        for bout in 0..2u32 {
+            let v = o.c[(i + (if bout == 0 { n - 1 } else { 1 })) % n]
+            let k = if bout == 0 { q.biais0 } else { q.biais1 }
+            l += if v.pignon { o.t.rive } else { o.t.egout * k }
+            if v.butee == .Rampant { t[4] += o.t.egout * std.f32.sqrt(1.0 + k * k + s * s) }
+            // Le mur de l'étage continue parfois au-delà de l'égout : l'avant-toit bute aussi contre lui.
+            if v.butee == .Etage && !dans_le_fil(q, v) {
+                let (x, y) = q.point(if bout == 0 { -k * o.t.egout * 0.5 } else { q.long + k * o.t.egout * 0.5 }, -o.t.egout * 0.5)
+                if distance(etage, x, y) < 1.0 { t[5] += o.t.egout * std.f32.sqrt(1.0 + k * k + s * s) }
+            }
+        }
+        t[3] += std.f32.max(l, 0.0)
+    }
+    for i in 0..o.h.traces.len() {
+        let r = o.h.traces[i]
+        let (a, b) = (o.c[r.a.to_u64()], o.c[r.b.to_u64()])
+        if a.pignon || b.pignon || (a.butee == .Aucune && b.butee == .Aucune) { continue }
+        let k = if a.butee != .Aucune { r.a.to_u64() } else { r.b.to_u64() }
+        let (dx, dy, dt) = (r.x1 - r.x0, r.y1 - r.y0, r.t1 - r.t0)
+        let l = std.f32.sqrt(dx * dx + dy * dy + s * s * dt * dt)
+        match o.c[k].butee {
+            .Etage | .Existant => { t[5] += l }
+            .Rampant => { t[4] += l }
+            .Decroche => { if sous_une_autre(o, k, i) { t[5] += l } else { t[4] += l } }
+            _ => {}
+        }
+    }
+    t
 }
 
 fn points_de(c: Vec<Cote>) -> Vec<(f32, f32)> {
@@ -78,36 +219,51 @@ fn points_de(c: Vec<Cote>) -> Vec<(f32, f32)> {
     l
 }
 
-/// Aire et pourtour de l'intérieur, pour des murs de `e` pouces.
-fn dedans_de(c: Vec<Cote>, e: f32) -> (f32, f32) {
-    let l = points_de(sans_rive(c, e))
-    let tour: f32 = 0.0
-    for i in 0..l.len() {
-        let (x, y) = l[i]
-        let (x2, y2) = l[(i + 1) % l.len()]
-        tour += std.f32.sqrt((x2 - x) * (x2 - x) + (y2 - y) * (y2 - y))
-    }
-    (aire_de(l), tour)
+/// Les mesures d'une maison d'essai.
+fn mesures_de(contour: [f32], pignons: [u32], baies: [Baie], r: Reglages) -> Vec<f32> {
+    let niv = lire_niveaux(contour, pignons, r)
+    enveloppe(niv, couverts(niv, r), baies, r)
 }
 
 test "l'enveloppe d'une maison de 32 x 24 pi, pente 6/12, deux pignons" {
     let contour: [f32; 8] = [0.0, 0.0, 384.0, 0.0, 384.0, 288.0, 0.0, 288.0]
     let baies = [Baie { mur: 0, a: 100.0, b: 148.0, bas: 36.875 }]
-    let e = enveloppe(contour, [0, 1, 0, 1], baies, Reglages { poteaux: [92.625; 3], plan: Plan { poteau: 92.625, entraxe: 16.0, pente: 0.5, rive: 0.0 }, f: SUR_DALLE })
-    assert std.f32.abs(e[0] - (112.0 * 97.125 / 12.0 + 144.0)) < 0.05
-    assert std.f32.abs(e[1] - 16.0) < 0.01
-    assert std.f32.abs(e[3] - 373.0 * 277.0 / 144.0) < 0.05
-    // Toit : 32 pi de long, 24 pi et deux avant-toits de 16 po, en pente.
-    assert std.f32.abs(e[4] - 32.0 * (24.0 + 32.0 / 12.0) * 1.118034) < 0.05
+    let r0 = Reglages { poteaux: [92.625; 3], plan: Plan { poteau: 92.625, entraxe: 16.0, pente: 0.5, rive: 0.0 }, f: SUR_DALLE }
+    let e = mesures_de(contour, [0, 1, 0, 1], baies, r0)
+    assert e.len() == 52
+    assert std.f32.abs(e[0] - 112.0) < 0.01 && std.f32.abs(e[1] - (373.0 + 277.0) / 6.0) < 0.01
+    assert std.f32.abs(e[2] - 768.0) < 0.01 && std.f32.abs(e[3] - 373.0 * 277.0 / 144.0) < 0.05
+    assert std.f32.abs(e[4] - 16.0) < 0.01 && e[10] == 0.0 && e[30] == 0.0
+    assert std.f32.abs(e[8] - e[0]) < 0.01 && std.f32.abs(e[9] - e[1]) < 0.01
+    // Toit : 32 pi de long, 24 pi et deux avant-toits de 16 po, en pente ; deux triangles de 72 pi².
+    assert e[40] == 0.0 && std.f32.abs(e[41] - 32.0 * (24.0 + 32.0 / 12.0) * 1.118034) < 0.05
+    assert std.f32.abs(e[43] - 144.0) < 0.05 && std.f32.abs(e[44] - e[3]) < 0.01
+    assert std.f32.abs(e[45] - 32.0) < 0.01 && std.f32.abs(e[48] - 64.0) < 0.01 && e[50] == 0.0
     // Avec un débord de 12 po aux pignons, le toit s'allonge de 2 pi et le soffite des pignons suit la pente.
-    let r = enveloppe(contour, [0, 1, 0, 1], baies, Reglages { poteaux: [92.625; 3], plan: Plan { poteau: 92.625, entraxe: 16.0, pente: 0.5, rive: 12.0 }, f: SUR_DALLE })
-    assert std.f32.abs(r[4] - 34.0 * (24.0 + 32.0 / 12.0) * 1.118034) < 0.05
-    assert std.f32.abs(r[5] - e[5] - 2.0 * (24.0 + 32.0 / 12.0) * 1.118034) < 0.05
-    assert std.f32.abs(e[7] - (373.0 + 277.0) / 6.0) < 0.01
-    // Un étage et un sous-sol de 8 pi : les murs gagnent un plancher de haut, et le béton fait le tour sur 8 po.
-    let g = enveloppe(contour, [0, 1, 0, 1], baies, Reglages { poteaux: [92.625; 3], plan: Plan { poteau: 92.625, entraxe: 16.0, pente: 0.5, rive: 0.0 }, f: SUR_DALLE, niveaux: 2, sous_sol: true })
-    assert std.f32.abs(g[0] - e[0] - 112.0 * (97.125 + 11.875 + 0.71875) / 12.0) < 0.05
-    assert std.f32.abs(g[10] - 896.0) < 0.05 && std.f32.abs(g[14] - (768.0 - 368.0 * 272.0 / 144.0) * 8.0) < 0.05
+    let v = mesures_de(contour, [0, 1, 0, 1], baies, Reglages { plan: Plan { rive: 12.0, ..r0.plan }, ..r0 })
+    assert std.f32.abs(v[41] - 34.0 * (24.0 + 32.0 / 12.0) * 1.118034) < 0.05
+    assert std.f32.abs(v[42] - e[42] - 2.0 * (24.0 + 32.0 / 12.0) * 1.118034) < 0.05
+    // Un étage et un sous-sol de 8 pi : les niveaux se répètent, et le béton fait le tour sur 8 po.
+    let g = mesures_de(contour, [0, 1, 0, 1], baies, Reglages { niveaux: 2, sous_sol: true, ..r0 })
+    assert g[10] == g[0] && g[13] == g[3] && g[17] == 0.0 && g[40] == 1.0 && g.len() == 52
+    assert std.f32.abs(g[35] - 896.0) < 0.05 && std.f32.abs(g[36] - (768.0 - 368.0 * 272.0 / 144.0) * 8.0) < 0.05
+}
+
+test "un garage accolé reçoit son toit bas, et l'étage garde le sien" {
+    // Maison de 32 x 24 pi à deux étages ; garage de 16 x 20 pi sur son côté est, aligné sur la façade.
+    let contour: [f32; 20] = [0.0, 0.0, 576.0, 0.0, 576.0, 240.0, 384.0, 240.0, 384.0, 288.0, 0.0, 288.0, 0.0, 0.0, 384.0, 0.0, 384.0, 288.0, 0.0, 288.0]
+    let r = Reglages { poteaux: [92.625; 3], plan: Plan { poteau: 92.625, entraxe: 16.0, pente: 0.5, rive: 0.0 }, f: SUR_DALLE, niveaux: 2, nombres: [6, 4, 0, 0] }
+    let baies: Vec<Baie> = []
+    // Pignon au bout du garage, versants à l'avant et à l'arrière.
+    let e = mesures_de(contour, [0, 1, 0, 0, 0, 0, 0, 1, 0, 1], baies, r)
+    assert e.len() == 64 && e[40] == 0.0 && e[52] == 1.0
+    assert std.f32.abs(e[2] - (768.0 + 320.0)) < 0.01 && std.f32.abs(e[12] - 768.0) < 0.01 && e[17] == 0.0
+    // Le toit bas : 16 pi moins le jeu de 1/2 po, sur 20 pi et ses deux avant-toits.
+    assert std.f32.abs(e[41] - 191.5 * 272.0 * 1.118034 / 144.0) < 0.05
+    assert std.f32.abs(e[43] - 50.0) < 0.05 && std.f32.abs(e[45] - 191.5 / 12.0) < 0.01
+    // Il bute contre l'étage sur 20 pi en plan, et son avant-toit arrière aussi.
+    assert std.f32.abs(e[50] - (240.0 + 16.0) * 1.118034 / 12.0) < 0.05
+    assert std.f32.abs(e[44] - (192.0 - 5.5) * (240.0 - 11.0) / 144.0) < 0.05
 }
 
 /// Un plancher sur dalle, pour les essais.

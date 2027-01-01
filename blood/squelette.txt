@@ -1,6 +1,6 @@
 /// Les lignes du toit au-dessus d'un contour à angles quelconques.
-/// Les murs porteurs avancent vers l'intérieur, tous à la même vitesse ; les pignons ne bougent pas. Les coins de ce contour
-/// qui rétrécit dessinent les arêtiers et les noues ; là où deux murs se rejoignent naît un faîte.
+/// Les égouts avancent vers l'intérieur, tous à la même vitesse ; les pignons et les murs contre lesquels le toit bute ne bougent pas.
+/// Les coins de ce contour qui rétrécit dessinent les arêtiers et les noues ; là où deux versants se rejoignent naît un faîte.
 namespace charpente
 
 /// Un coin en mouvement : le lieu et le moment où il est né, puis le côté qui le suit.
@@ -56,9 +56,11 @@ pub fn squelette(c: Vec<Cote>) -> Vec<Trace> {
         let dx = c[j].x.to_f64() - c[i].x.to_f64()
         let dy = c[j].y.to_f64() - c[i].y.to_f64()
         let l = std.f64.sqrt(dx * dx + dy * dy)
-        let nx = -dy / l
-        let ny = dx / l
-        f.push(Front { nx, ny, d: nx * c[i].x.to_f64() + ny * c[i].y.to_f64(), w: if c[i].pignon { 0.0 } else { 1.0 } })
+        // Un décroché n'a pas de longueur au départ : sa direction est donnée.
+        let donnee = c[i].butee == .Decroche
+        let nx = if donnee { -c[i].uy.to_f64() } else { -dy / l }
+        let ny = if donnee { c[i].ux.to_f64() } else { dx / l }
+        f.push(Front { nx, ny, d: nx * c[i].x.to_f64() + ny * c[i].y.to_f64(), w: if c[i].fixe() { 0.0 } else { 1.0 } })
         depart.push(Coin { x: c[i].x.to_f64(), y: c[i].y.to_f64(), t: 0.0, e: i })
     }
     let out: Vec<Trace> = []
@@ -244,18 +246,23 @@ fn scinder(f: Vec<Front>, q: Vec<Etape>, t: f64, mut out: Vec<Trace>, mut tas: V
     false
 }
 
-/// Un trait d'un versant : de (u0, t0) à (u1, t1), dans le repère de son mur, avec u0 < u1.
+/// Un trait d'un versant : de (u0, t0) à (u1, t1), dans le repère de son mur, avec u0 < u1. `contre` : le versant y bute contre un mur.
 @derive(Copy)
-pub struct Trait { pub u0: f32, pub t0: f32, pub u1: f32, pub t1: f32 }
+pub struct Trait { pub u0: f32, pub t0: f32, pub u1: f32, pub t1: f32, pub contre: bool = false }
+
+/// Un mur d'équerre que longe un versant : sa place le long de l'égout, l'avancée où il commence et celle où il finit,
+/// et de quel côté se trouve le toit (1 : vers l'arrivée de l'égout, -1 : vers son départ).
+@derive(Copy)
+pub struct Paroi { pub u: f32, pub t0: f32, pub t1: f32, pub sens: f32 }
 
 /// Pente en plan d'un trait : 0 pour un faîte.
 @inline pub fn Trait.pente(a: Trait) -> f32 { (a.t1 - a.t0) / (a.u1 - a.u0) }
 @inline pub fn Trait.en(a: Trait, u: f32) -> f32 { a.t0 + (a.t1 - a.t0) * (u - a.u0) / (a.u1 - a.u0) }
 
-/// Un versant : ce qui le borne vers le haut, ce qui le borne vers le bas au-delà des coins rentrants, et son étendue.
-pub struct Versant { pub haut: Vec<Trait>, pub bas: Vec<Trait>, pub u0: f32, pub u1: f32 }
+/// Un versant : ce qui le borne vers le haut, ce qui le borne vers le bas au-delà des coins rentrants, son étendue, et les murs qu'il longe.
+pub struct Versant { pub haut: Vec<Trait>, pub bas: Vec<Trait>, pub u0: f32, pub u1: f32, pub parois: Vec<Paroi> }
 
-/// Le toit entier : ses lignes, puis un versant par côté du contour. Celui d'un pignon est vide.
+/// Le toit entier : ses lignes, puis un versant par côté du contour. Celui d'un pignon ou d'un mur contre lequel le toit bute est vide.
 pub struct Toiture { pub traces: Vec<Trace>, pub versants: Vec<Versant> }
 
 pub fn toiture(c: Vec<Cote>) -> Toiture {
@@ -263,8 +270,8 @@ pub fn toiture(c: Vec<Cote>) -> Toiture {
     let versants: Vec<Versant> = []
     for i in 0..c.len() {
         let q = c[i]
-        let v = Versant { haut: [], bas: [], u0: 0.0, u1: q.long }
-        if !q.pignon {
+        let v = Versant { haut: [], bas: [], u0: 0.0, u1: q.long, parois: [] }
+        if !q.fixe() {
             let tous: Vec<Trait> = []
             for r in traces {
                 if r.a.to_u64() != i && r.b.to_u64() != i { continue }
@@ -272,8 +279,13 @@ pub fn toiture(c: Vec<Cote>) -> Toiture {
                 let ub = (r.x1 - q.x) * q.ux + (r.y1 - q.y) * q.uy
                 v.u0 = std.f32.min(v.u0, std.f32.min(ua, ub))
                 v.u1 = std.f32.max(v.u1, std.f32.max(ua, ub))
-                if std.f32.abs(ub - ua) < 0.02 { continue }
-                tous.push(if ua < ub { Trait { u0: ua, t0: r.t0, u1: ub, t1: r.t1 } } else { Trait { u0: ub, t0: r.t1, u1: ua, t1: r.t0 } })
+                let o = c[(if r.a.to_u64() == i { r.b } else { r.a }).to_u64()]
+                let contre = o.butee != .Aucune
+                if std.f32.abs(ub - ua) < 0.02 {
+                    if contre && r.t1 - r.t0 > 0.02 { v.parois.push(Paroi { u: (ua + ub) * 0.5, t0: r.t0, t1: r.t1, sens: if o.ux * q.uy - o.uy * q.ux > 0.0 { 1.0 } else { -1.0 } }) }
+                    continue
+                }
+                tous.push(if ua < ub { Trait { u0: ua, t0: r.t0, u1: ub, t1: r.t1, contre } } else { Trait { u0: ub, t0: r.t1, u1: ua, t1: r.t0, contre } })
             }
             tous.sort_by { p, r => if p.u0 < r.u0 { Ordering.Less } else if p.u0 > r.u0 { Ordering.Greater } else { Ordering.Equal } }
             for k in 0..tous.len() {

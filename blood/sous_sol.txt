@@ -14,7 +14,8 @@ pub fn couler(mut out: Vec<Piece>, c: Vec<Cote>, baies: [Baie], haut: f32, ep: f
     let no0 = SOUS_SOL * PAR_NIVEAU
     let etape = SOUS_SOL * PAR_ETAGE
     for i in 0..c.len() {
-        let m = Mur { no: no0 + i.to_u32(), ..mur_epais(c, i, ep) }
+        if c[i].butee == .Existant { continue }
+        let m = Mur { no: no0 + i.to_u32(), ..mur_bati(c, i, ep) }
         let (a, ka, b, kb) = m.bouts(false)
         let debut = a
         let k0 = ka
@@ -41,7 +42,8 @@ fn pan(mut out: Vec<Piece>, m: Mur, a: f32, ka: f32, b: f32, kb: f32, z0: f32, z
 pub fn proposer_fenetres_ss(c: Vec<Cote>, haut: f32, ep: f32) -> Vec<Baie> {
     let out: Vec<Baie> = []
     for i in 0..c.len() {
-        let m = Mur { no: SOUS_SOL * PAR_NIVEAU + i.to_u32(), ..mur_epais(c, i, ep) }
+        if c[i].butee == .Existant { continue }
+        let m = Mur { no: SOUS_SOL * PAR_NIVEAU + i.to_u32(), ..mur_bati(c, i, ep) }
         let (g, d) = m.utile()
         let l = c[i].long
         if l < 120.0 { continue }
