@@ -1110,9 +1110,11 @@ function reculer(k,l,v){
  else{const d=(typeof v==='object'?D.alignements(resolu,i,true).find(o=>o.i===v.s)?.d??r[i]:v+a[i])-r[i];for(const j of groupe(k,l))rec[j]=r[j]-a[j]+d;if(typeof v==='object')rec[i]=v}
  pignonsUsage();poser(k,{rec:rec.some(v=>v)?rec:null});let perdues=0;
  for(const j of suite){const L=etat.niveaux[j].baies,A=bati?.niv[j]?.r,B=D.etager(resolu,reculs(j));if(!L||!A||B.erreurs.length)continue;const N=reporter(L,A,B);perdues+=L.length-N.length;poser(j,{baies:N})}
- for(const j of suite){const L=etat.niveaux[j].terrasses,A=bati?.niv[j]?.r,B=D.etager(resolu,reculs(j));if(L&&A&&!B.erreurs.length)poser(j,{terrasses:reporter(L,A,B)})}
+ let tombes=0;
+ for(const j of suite){const L=etat.niveaux[j].terrasses,A=bati?.niv[j]?.r,B=D.etager(resolu,reculs(j));if(!L||!A||B.erreurs.length)continue;const N=reporter(L,A,B);tombes+=L.length-N.length;poser(j,{terrasses:N.length?N:undefined})}
  if(!resolu.erreurs.length){calculer();replacerEsc()}
- if(perdues)annoncer(`${perdues>1?`${perdues} ouvertures étaient`:'Une ouverture était'} sur un mur qui n’existe plus à ce niveau : ${perdues>1?'elles sont retirées':'elle est retirée'}. « Annuler » les ramène.`.replace('les ramène',perdues>1?'les ramène':'la ramène'))}
+ const n_=perdues+tombes,s=n_>1?'s':'',quoi=[perdues&&(perdues>1?`${perdues} ouvertures`:'Une ouverture'),tombes&&(tombes>1?`${tombes} balcons`:perdues?'un balcon':'Un balcon')].filter(Boolean).join(' et ');
+ if(n_)annoncer(`${quoi} ${s?'étaient':'était'} sur un mur qui n’existe plus à ce niveau : ${tombes?'il':'elle'}${s} ${s?'sont':'est'} retiré${tombes?'':'e'}${s}. « Annuler » ${s?'les':tombes?'le':'la'} ramène.`)}
 // Les boutons du clavier : en retrait ou qui dépasse, aligné, ou sur la ligne d'un autre mur du rez-de-chaussée.
 function choixRecul(l){const k_=etat.niv,i=deplace(k_,l),a=reculs(appuiDe(k_))[i],L=D.alignements(resolu,i).filter(o=>k_===SS?o.d>.05:Math.abs(o.d-a)>.05),vus=new Set(),C=L.filter(o=>{const c=Math.round(o.d*16);return!vus.has(c)&&vus.add(c)}).slice(0,3),s=etat.niveaux[k_].rec?.[i];
  $('k-recul').innerHTML=`<div class="choix" role="group" aria-label="De quel côté"><button data-s="0">Aligné</button><button data-s="1">En retrait</button>${k_===SS?'':'<button data-s="-1">Dépasse</button>'}</div>`+C.map(o=>`<button class="bouton" data-l="${o.i}" aria-pressed="${s?.s===o.i}">Sur ${D.lettre(o.i)}</button>`).join('')}

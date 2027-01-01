@@ -69,6 +69,9 @@ await T('#b-n [data-x="2"]');if(await p.isVisible("#avis .fermer"))await T("#avi
 // Une porte d'étage qui n'ouvre sur rien se signale ; le balcon posé devant la règle.
 await T('#ajouts [data-t="patio"]');verifier("porte d'étage sans balcon",(await code()).some(l=>/^Porte du 2e étage, mur C.*9\.8\.8\.1\. 3\)/.test(l.t)),(await code()).map(l=>l.t).join(" | "));await mur("C");await T('#ajouts [data-t="terrasse"]');verifier("avec un balcon, plus rien",!(await code()).some(l=>/^Porte/.test(l.t)),(await code()).map(l=>l.t).join(" | "));
 const B=(await ter(1))?.[0];verifier("balcon de 8 pi sur 5",B?.l===96&&B?.p===60&&/^Balcon T2/.test(await p.textContent("#m-titre")),await p.textContent("#m-titre"));
+// Un mur reculé de 25 pi emporte le balcon : la page le dit, et « Annuler » le ramène.
+await p.evaluate(()=>document.querySelectorAll("#cotes button")[1].click());await p.waitForTimeout(150);await saisir('#k-recul [data-s="1"]',"25");if(await p.isVisible("#clavier"))await T("#k-fermer");{const a=(await p.textContent("#avis span")).replace(/\u00a0/g," ");verifier("un balcon perdu se dit",!(await ter(1))&&/un balcon étai.* retirés?\. « Annuler »/i.test(a),a)}
+await haut();await T('#z-retour [data-r="-1"]');verifier("et Annuler le ramène",JSON.stringify((await ter(1))?.[0])===JSON.stringify(B),JSON.stringify(await ter(1)));
 await haut();await p.screenshot({path:`terrasse-${w}-etage.png`});await T('#n-plan [data-n="0"]');await p.screenshot({path:`terrasse-${w}-plan.png`});
 // Le lien, ouvert ailleurs.
 await haut();await T("#projet");await T("#pr-liste .plus");await T('[data-a="envoi"]');await p.waitForTimeout(300);const envoi=w<900?await p.evaluate(()=>__envois.pop()):{url:await p.evaluate(()=>navigator.clipboard.readText())},t0=await ter(0),t1=await ter(1);
