@@ -3,8 +3,10 @@ import {ouvrir} from "./commun.mjs";
 const verifier=(quoi,ok,d="")=>console.log(ok?"juste ":"ERREUR",quoi,ok?"":"| "+JSON.stringify(d));
 // La dernière image demandée aux ouvriers dit où l'œil se trouve.
 const espion=()=>{const f=Worker.prototype.postMessage;Worker.prototype.postMessage=function(m,...r){if(m?.t==="image")window.__vue={pas:[...m.pas],tour:m.tour,site:m.site,k:m.loupe.k,cad:m.cad};return f.call(this,m,...r)}};
+// Un ordinateur occupé rend la dernière image en retard : on attend que l'œil ne bouge plus.
+const posee=async p=>{let a="",n=0;for(let i=0;i<50&&n<5;i++){await p.waitForTimeout(160);const b=await p.evaluate(()=>JSON.stringify(window.__vue));n=b===a?n+1:0;a=b}return JSON.parse(a)};
 const pres=(a,b,e=.5)=>Math.abs(a-b)<=e,nul=v=>v.pas.every(t=>t===0);
-{const {p,c,fin}=await ouvrir({w:1280,h:800,dpr:1,port:8280,avant:espion});const vue=async()=>{await p.waitForTimeout(220);return p.evaluate(()=>window.__vue)},tout=()=>p.isVisible('#z-vue [data-z="0"]');
+{const {p,c,fin}=await ouvrir({w:1280,h:800,dpr:1,port:8280,avant:espion});const vue=()=>posee(p),tout=()=>p.isVisible('#z-vue [data-z="0"]');
  await p.click('[data-n="Rectangle"]');await p.keyboard.press("Escape");await p.click("#voir");await p.waitForFunction(()=>window.__vue,null,{timeout:60000});await p.waitForTimeout(1500);
  const s=await p.locator("#scene").boundingBox(),m=[s.x+s.width/2,s.y+s.height/2],glisser=async(b,dx,dy,maj)=>{if(maj)await p.keyboard.down("Shift");await p.mouse.move(...m);await p.mouse.down({button:b});for(let i=1;i<=6;i++)await p.mouse.move(m[0]+dx*i/6,m[1]+dy*i/6);await p.mouse.up({button:b});if(maj)await p.keyboard.up("Shift");return vue()};
  // La charpente se lève toute seule en tournant : on l'arrête avant de mesurer.
@@ -18,7 +20,7 @@ const pres=(a,b,e=.5)=>Math.abs(a-b)<=e,nul=v=>v.pas.every(t=>t===0);
  const loin=await glisser("right",900,500),l2=await glisser("right",900,500);verifier("on ne perd pas la maison",loin.pas.concat(l2.pas).every(v=>Math.abs(v)<700),l2);await p.click('#z-vue [data-z="0"]');
  await p.focus("#scene");const k0=await vue();await p.keyboard.press("ArrowRight");const k1=await vue();await p.keyboard.press("Shift+ArrowRight");const k2=await vue();verifier("flèches : tourner ; avec Maj : déplacer",k1.tour!==k0.tour&&nul(k1)&&!nul(k2)&&k2.tour===k1.tour,[k0,k1,k2]);
  await fin();}
-{const {p,c,fin}=await ouvrir({w:390,h:844,port:8281,avant:espion}),cdp=await c.newCDPSession(p);const vue=async()=>{await p.waitForTimeout(250);return p.evaluate(()=>window.__vue)};
+{const {p,c,fin}=await ouvrir({w:390,h:844,port:8281,avant:espion}),cdp=await c.newCDPSession(p);const vue=()=>posee(p);
  const T=(type,pts)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints:pts.map(([x,y],id)=>({x,y,id}))});
  await p.tap('[data-n="Rectangle"]');await p.tap("#k-fermer");await p.evaluate(()=>scrollTo(0,0));await p.tap('[data-o="maison"]');await p.waitForFunction(()=>window.__vue,null,{timeout:60000});await p.waitForTimeout(1500);
  const a=await vue();await T("touchStart",[[170,250]]);await T("touchStart",[[170,250],[230,250]]);for(let i=1;i<=8;i++)await T("touchMove",[[170+i*8,250+i*5],[230+i*8,250+i*5]]);await T("touchEnd",[]);const b=await vue();
