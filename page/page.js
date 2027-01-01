@@ -543,11 +543,11 @@ function jaugesEsc(E,X,Y,w,h){
  for(const{o,p,q,vu,t,l,c}of J){const g=el('g',{'data-ejauge':o.axe,'data-s':o.s,style:'cursor:pointer'});g.append(el('line',{class:'jauge',x1:p[0],y1:p[1],x2:q[0],y2:q[1]}),el('rect',{class:vu?'cote vise':'cote',x:c[0]-l/2,y:c[1]-13,width:l,height:26,rx:5}),el('text',{x:c[0],y:c[1]+6,'text-anchor':'middle'},t));svg.append(g)}}
 // Le numéro d'un mur intérieur se place au quart de sa longueur, pour laisser le milieu aux cotes ; il s'écarte des ouvertures. Dans un mur
 // court, il se range à côté, à l'opposé du vantail. Quand un numéro cache les chiffres d'un autre, le plus long des deux murs cherche une autre place au
-// sien. `r` : la moitié de sa largeur, en pouces.
+// sien : le long du mur, puis juste à côté. `r` : la moitié de sa largeur, en pouces.
 function placeNumero(z,N=bati.ici,r=11/G.z){
  const P=new Map(N.Z.filter(w=>w.ok||w===z).map(w=>{const O=N.portes.filter(b=>b.c===w.k),b=O[0],lieu=(s,t=0)=>[w.x0+w.u[0]*s+w.m[0]*t,w.y0+w.u[1]*s+w.m[1]*t],L=[.22,.78,.35,.65,.5,.12,.88].filter(f=>!O.length||w.L*Math.min(f,1-f)>=r&&O.every(b=>w.L*f+r<b.a||w.L*f-r>b.a+b.l)).map(f=>lieu(w.L*f));
   return[w,L.length?L:[lieu(borne(b.a+b.l/2,0,w.L),(b.o&1?-1:1)*(w.e/2+r*1.25))]]})),libre=(w,p)=>[...P].every(([v,[q]])=>v===w||Math.max(Math.abs(p[0]-q[0]),Math.abs(p[1]-q[1]))>=r*(Math.max(v.k,w.k)>8?1.55:1.32));
- for(const[w,L]of[...P].sort(([a],[b])=>b.L-a.L))if(!libre(w,L[0])){const p=L.find(p=>libre(w,p));if(p)P.set(w,[p])}
+ for(const[w,L]of[...P].sort(([a],[b])=>b.L-a.L))if(!libre(w,L[0])){const p=[...L,...[.22,.5,.78].flatMap(f=>[1,-1].map(c=>{const s=w.L*f,t=c*(w.e/2+r*1.25);return[w.x0+w.u[0]*s+w.m[0]*t,w.y0+w.u[1]*s+w.m[1]*t]}))].find(p=>libre(w,p));if(p)P.set(w,[p])}
  return P.get(z)[0]}
 // Appuis des poutrelles, réunis en lignes : place le long des poutrelles, premier et dernier rang.
 function lignesAppui(N=bati.ici){const r=[];for(const[p,a]of N.appuis){const l=r.find(l=>Math.abs(l[0]-a)<.5&&p-l[2]<bati.o[5]+.5);if(l)l[2]=p;else r.push([a,p,p])}return r}
@@ -1365,7 +1365,8 @@ function constats(K=partie().K){
  for(const k of K){const L=k&&k!==SS?lignesAppui(bati.niv[k]):[];if(L.length)dire(1,`Plancher du ${NIVEAU[k]} : ses poutrelles demandent un appui au ${NIVEAU[dessous(k)]}, sur ${D.pieds(Math.round(L.reduce((s,l)=>s+l[2]-l[1]+etat.sol.ep,0)/12)*12)}. Le plan des poutrelles le montre en orange : « + Mur porteur » ou « + Poutre » l’y pose.`,'9.23.9.8.')}
  for(const k of K){const E=bati.niv[k].esc,n=E?bati.semelles.filter(s=>s.k===k&&s.C.some(c=>c.origine===Charges.OFFICE)&&E.corps.some(b=>s.x>b.x0-2&&s.x<b.x1+2&&s.y>b.y0-2&&s.y<b.y1+2)).length:0;if(n)dire(1,`${n>1?`${n} colonnes`:'Une colonne'} de la poutre d’appui ${MOTS.appui(k)} ${n>1?'tombent':'tombe'} dans l’escalier du ${NIVEAU[k]}. Déplacez l’escalier, ou tracez la poutre ailleurs.`,'hors des tableaux')}
  for(const r of Charges.dire(bati.charges.filter(c=>K.includes(Charges.fin(c).k)&&Charges.gravite(c)&&!(c.origine===Charges.FERME&&c.etapes.length===1)),MOTS))dire(r.g===2&&Charges.fin(r.C[0]).recu===Charges.RIEN?2:1,`${r.de}${r.n>1?`, ${r.n} fois`:''} : ${r.vers.at(-1)}.`,'hors des tableaux');
- for(const k of K){const e=bati.niv[k].esc;if(e&&e.large<35.5)dire(e.large<Normes.po(.86)-.01?2:1,`Escalier de ${D.pouces(e.large)} : il en faut 33 7/8 une fois le gypse posé.`,'9.8.2.1.')}
+ // Plusieurs escaliers ont souvent la même largeur : on dit alors lequel.
+ for(const k of K){const e=bati.niv[k].esc;if(e&&e.large<35.5)dire(e.large<Normes.po(.86)-.01?2:1,`Escalier de ${D.pouces(e.large)}${K.filter(k=>bati.niv[k].esc).length>1?`, du ${NIVEAU[k]} au ${NIVEAU[dessus(k)]}`:''} : il en faut 33 7/8 une fois le gypse posé.`,'9.8.2.1.')}
  // Le garage attaché au logement, ce qui sépare une pièce non chauffée du reste, et les chambres sans fenêtre.
  {const T=toutesPieces(),G=T.filter(({k,p})=>p.garage&&K.includes(k)),F=T.filter(({k,p})=>p.froid&&!p.garage&&K.includes(k)),logis=usageDit()==='logement',chaud=!!etat.bat.chauffe,nom=p=>p.nom||'une pièce',ou=k=>plusieurs()?` du ${NIVEAU[k]}`:'';
   if(G.length&&logis){dire(1,'Garage attaché au logement : les gaz d’échappement ne doivent pas y entrer. Murs et plafond entre les deux étanches à l’air, joints scellés et appuyés ; chaque porte entre les deux, étanche et munie d’un ferme-porte.','9.10.9.18. et 9.10.13.15.');

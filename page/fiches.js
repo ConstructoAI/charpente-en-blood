@@ -52,8 +52,10 @@ function plan(d,p,N,premier){
   const n=d.cotes.length,cols=n>8?3:2,lig=Math.ceil(n/cols),lc=W/cols;
   d.cotes.forEach((c,i)=>{const x=M+Math.floor(i/lig)*lc,yy=y+(i%lig)*19;carre(p,x+8,yy-3.4,7.5,{f:ORANGE,c:null}).texte(x+8,yy-.4,c.nom,{t:9,g:true,a:'c'}).texte(x+22,yy,c.cote,{t:11,g:true}).texte(x+22+Pdf.largeur(c.cote,11,true)+7,yy,c.etat,{t:9,c:c.etat==='estimée'?ROUGE:GRIS})});
   y+=lig*19+10;for(const l of d.reglages){p.texte(M,y,l,{t:10});y+=14}
-  for(const t of d.alertes){p.texte(M,y+6,t,{t:10.5,g:true,c:ROUGE});y+=14}
+  alertes(d,p,y+6,()=>entete(d,p,(N.nomPlan||'Plan coté'+(N.titre?', '+N.titre:''))+' (suite)',N.sous)+8)
 }
+// Les alertes, coupées à la largeur de la feuille ; une feuille de plus quand il y en a trop. Rend la ligne qui suit.
+function alertes(d,p,y,suite){for(const t of d.alertes)for(const l of couper(t,W,10.5,true)){if(y>746)y=suite();p.texte(M,y,l,{t:10.5,g:true,c:ROUGE});y+=14}return y}
 // Une poutre vue de dessus : deux traits interrompus, et un carré plein à chaque colonne.
 function poutreVue(p,q,colonnes,P){const t=Math.max(2.2,Math.hypot(P(q[0])[0]-P(q[3])[0],P(q[0])[1]-P(q[3])[1])*.55);p.poly([q.map(P)],{f:'#fde3d0',c:null}).trait(...P(q[0]),...P(q[1]),{c:MARINE,e:.8,d:[5,3]}).trait(...P(q[3]),...P(q[2]),{c:MARINE,e:.8,d:[5,3]});for(const c of colonnes)carre(p,...P(c),t,{f:MARINE,c:null})}
 // Les lettres des murs du contour et leurs cotes.
@@ -283,7 +285,7 @@ function mur(d,p,m,note){
   else{const E=elevation(p,m,y,225);y=E.y;tracer(E.X,pieds);y+=50;hors_tout(p,m,E.X,y);y+=20}
   p.texte(M,y,m.vue+'. Traçage : bord gauche de chaque pièce ; en gras, les pièces d’ouverture.',{t:8.5,c:GRIS});y+=11;
   p.texte(M,y,`Mesures prises du bout gauche de la ${m.pignon?'sablière':'lisse'}`+(Math.abs(org)<.02?'.':org>0?`, à ${D.pouces(org)} du coin.`:`, ${D.pouces(-org)} avant le coin.`)+(B?' Au raccord, le poteau orange est le même sur les deux bandes.':''),{t:8.5,c:GRIS});
-  for(const l of mots){y+=14;p.texte(M,y,l,{t:10})}
+  for(const l of mots){y+=14;if(y>746){suite();y+=2}p.texte(M,y,l,{t:10})}
   // La liste de coupe passe sur deux colonnes quand elle serait trop serrée, puis sur une autre feuille.
   const n=Math.max(1,m.coupe.length),tient=c=>(690-y)/Math.ceil(n/c)>=13;let c=tient(1)?1:2;if(!tient(c)){suite();y-=10;c=tient(1)?1:2}
   y+=26;p.texte(M,y,'Liste de coupe',{t:14,g:true});y+=8;
@@ -424,7 +426,7 @@ function tenir(t,w,s,g=false){if(Pdf.largeur(t,s,g)<=w)return t;const m=t.split(
 // À droite, une case à cocher quand la livraison arrive.
 function commande(d,p){
   const TOTAL=L-M-34,NET=TOTAL-82,nom='Commande'+(d.parArticle?' par article':'')+(d.partie?', '+d.partie:'');let y=entete(d,p,nom,d.sousCommande);const suite=()=>{y=entete(d,p,nom+' (suite)',d.sousCommande)};
-  p.texte(M,y+2,d.perte,{t:10,c:GRIS});y+=18;for(const t of d.alertes){p.texte(M,y,t,{t:10.5,g:true,c:ROUGE});y+=14}
+  p.texte(M,y+2,d.perte,{t:10,c:GRIS});y=alertes(d,p,y+18,()=>entete(d,p,nom+' (suite)',d.sousCommande)+2);
   if(d.questions.length){p.texte(M,y,'Questions ouvertes',{t:11,g:true,c:ROUGE});y+=14;for(const q of d.questions){p.texte(M,y,q,{t:9.5});y+=12}y+=4}
   for(const g of d.commande){const tete=t=>{y+=14;p.texte(M,y,t,{t:13,g:true}).texte(NET,y,d.colonnes[0],{t:9,c:GRIS,a:'d'}).texte(TOTAL,y,d.colonnes[1],{t:9,c:GRIS,a:'d'}).texte(L-M,y,'Reçu',{t:9,c:GRIS,a:'d'});y+=6};if(y>670)suite();tete(g.titre);
     for(const l of g.lignes){
@@ -455,12 +457,12 @@ function couverture(d,p){
   const w=(W-12)/2;let bas=0;b.forEach((im,i)=>{const x=M+i*(w+12),k=w*im.h/im.w;p.image(im,x,y,w,k).rect(x,y,w,k,{e:.5,c:'#b4cbe2'}).texte(x,y+k+12,LEGENDES[i+1],{t:8.5,c:GRIS});bas=Math.max(bas,k)});return y+bas+32}
 // Le contenu se remplit quand toutes les pages sont faites : une ligne par partie, avec sa première page.
 function sommaire(d,p,y){
-  const L=[];for(const[t,n]of p.titres){const s=t.replace(/ \(suite\)$/,''),c=s.replace(/^(?:Section |Mur (?!de béton)(?:intérieur )?)\S+/,'Murs').replace(/^(Plan de montage des fermes|Fermes à fabriquer).*/,'Fermes de toit');if(!L.some(o=>o[0]===c))L.push([c,n])}
+  const L=[];for(const[t,n]of p.titres){const s=t.replace(/ \(suite\)$/,''),c=s.replace(/^(?:Section |Mur (?!de béton)(?:intérieur )?)\S+/,'Murs').replace(/^Pignon du mur \S+/,'Pignons').replace(/^(Plan de montage des fermes|Fermes à fabriquer).*/,'Fermes de toit');if(!L.some(o=>o[0]===c))L.push([c,n])}
   p.o=p.pages[0];const w=(W-24)/2,max=Math.floor((746-y-16)/13);p.texte(M,y,'Le projet',{t:12,g:true,c:MARINE}).texte(M+w+24,y,'Dans ces fiches',{t:12,g:true,c:MARINE});
   // Une phrase entre au complet ou pas du tout.
   let z=y+16,n_=0;for(const t of[...(d.infos?.adresse?[d.infos.adresse]:[]),...d.reglages]){const l=couper(t,w,9);if(n_+l.length>max)continue;n_+=l.length;for(const s of l){p.texte(M,z,s,{t:9,c:GRIS});z+=13}}
   // Trop long : les pages de détail sortent de la liste en premier, jamais la commande.
-  let R=L;for(const d of[/^Implantation/,/^Escalier/,/^Plancher/,/^Murs de béton/,/^Murs/])if(R.length>max)R=R.filter(o=>!d.test(o[0]));z=y+16;for(const[t,n]of R.slice(0,max)){p.texte(M+w+24,z,tenir(t,w-26,9),{t:9}).texte(L_,z,String(n),{t:9,g:true,a:'d'});z+=13}}
+  let R=L;for(const d of[/^À vérifier/,/^Implantation/,/^Escalier/,/^Pignons/,/^Plancher/,/^Murs de béton/,/^Murs/])if(R.length>max)R=R.filter(o=>!d.test(o[0]));if(R.length>max){const fin=R.filter(o=>/^Commande/.test(o[0]));R=[...R.filter(o=>!fin.includes(o)).slice(0,max-fin.length),...fin]}z=y+16;for(const[t,n]of R.slice(0,max)){p.texte(M+w+24,z,tenir(t,w-26,9),{t:9}).texte(L_,z,String(n),{t:9,g:true,a:'d'});z+=13}}
 
 // ── Descente des charges ── Un petit plan par niveau, où une case barrée marque ce qui descend, avec le numéro de sa ligne ; puis le chemin de chacune.
 function charges(d,p){
@@ -480,7 +482,7 @@ function charges(d,p){
   tete();for(const r of C.lignes){const a=couper(r.de+(r.n>1?`, ${r.n} fois`:''),198,9.5,true),b=couper(r.vers[0].toUpperCase()+r.vers.slice(1)+'.',L_-M-232,9.5),n=Math.max(a.length,b.length);if(y+n*12+6>742)suite();
     p.trait(M,y,L_,y,{e:.4,c:'#b4cbe2'}).texte(M,y+11.5,r.no,{t:10,g:true,c:r.g===2?ROUGE:MARINE});a.forEach((t,i)=>p.texte(M+22,y+11.5+i*12,t,{t:9.5,g:true}));b.forEach((t,i)=>p.texte(M+232,y+11.5+i*12,t,{t:9.5,c:r.g===2?ROUGE:'#000000'}));y+=n*12+5}
   p.trait(M,y,L_,y,{e:.4,c:'#b4cbe2'});y+=16;
-  for(const[t,o]of[...C.semelles.map(t=>[t,{t:9.5}]),['Poteaux serrés : ceux qui s’y trouvaient déjà sont compris. Blocs debout : des bouts de 2 × 4, 2 × 6 ou 2 × 8 de la hauteur des poutrelles, entre le mur ou la colonne du dessous et le sous-plancher.',{t:8.5,c:GRIS}],['Le plan suit le chemin des charges ; il ne les calcule pas. Poutres, colonnes, linteaux et semelles sont à confirmer avant de commander ou de couler.',{t:9.5,g:true}]])for(const l of couper(t,W,o.t,o.g)){if(y>742)suite();p.texte(M,y,l,o);y+=o.t*1.35}}
+  for(const[t,o]of[...C.semelles.map(t=>[t,{t:9.5}]),['Poteaux serrés : ceux qui s’y trouvaient déjà sont compris. Blocs debout : des bouts de 2 × 4, 2 × 6 ou 2 × 8 de la hauteur des poutrelles, entre le mur ou la colonne du dessous et le sous-plancher.',{t:8.5,c:GRIS}],['Le plan suit le chemin des charges ; il ne les calcule pas. Poutres, colonnes, linteaux et semelles sont à confirmer avant de commander ou de couler.',{t:9.5,g:true}]])for(const l of couper(t,W,o.t,o.g)){if(y>742)y=entete(d,p,'Descente des charges (suite)',d.nom===d.resume?'':d.resume)+10;p.texte(M,y,l,o);y+=o.t*1.35}}
 
 function finir(d,p){p.pages.forEach((o,i)=>{p.o=o;p.trait(M,758,L-M,758,{e:.4,c:'#b4cbe2'}).texte(M,769,'Aide au dessin et au compte. Ne remplace ni un plan pour construction ni un calcul de structure.',{t:8,c:GRIS}).texte(M,780,'Gracieuseté de Constructo AI, constructoai.ca',{t:8,g:true,c:MARINE}).texte(L-M,770,`${i+1} / ${p.pages.length}`,{t:9,a:'d',c:GRIS})});return p.octets()}
 
