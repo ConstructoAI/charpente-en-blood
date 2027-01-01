@@ -3,7 +3,7 @@ import {ouvrir} from "./commun.mjs"; import zlib from "node:zlib";
 const plat=t=>(t||"").replace(/[\u202f\u00a0]/g," ").replace(/\s+/g," ").trim(),verifier=(quoi,ok,d)=>console.log(ok?"juste ":"ERREUR",quoi,ok?"":"| "+JSON.stringify(d??null)),po=t=>{const m=plat(t).match(/^(?:(\d+) pi)?\s*(?:(\d+)?(?:\s*(\d+)\/(\d+))? po)?/);return(+m[1]||0)*12+(+m[2]||0)+(m[3]?m[3]/m[4]:0)};
 const {p,fin}=await ouvrir({port:8740,w:1280,h:900}),plan=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("charpente-2")));
 const modele=async i=>{if(!await p.isVisible("#pr-modeles button")){await p.evaluate(()=>scrollTo(0,0));if(await p.locator('[data-a="modeles"]').count())await p.click('[data-a="modeles"]');else{await p.click("#projet");await p.waitForTimeout(150);await p.click("#pr-modeles summary")}await p.waitForTimeout(200)}await p.click(`#pr-modeles [data-i="${i}"]`);await p.waitForTimeout(900);if(await p.isVisible("#avis .fermer"))await p.locator("#avis .fermer").click()};
-const regler=async q=>{const a=await plan(),b=q(a)||a;await p.evaluate(b=>localStorage.setItem("charpente-2",JSON.stringify(b)),b);await p.reload();await p.waitForTimeout(1300)};
+const regler=async(...L)=>{for(const s of L){await p.locator(s).first().scrollIntoViewIfNeeded();await p.click(s);await p.waitForTimeout(500)}};
 const fichier=async id=>{await p.evaluate(i=>{window.__fichiers.length=0;document.querySelector(i).click()},id);for(let k=0;k<300&&!await p.evaluate(()=>window.__fichiers.length);k++)await p.waitForTimeout(100);return Buffer.from(await p.evaluate(()=>window.__fichiers[0].b),"base64")};
 // Les pages d'un PDF : chaque texte avec sa place, sa taille et sa graisse.
 const pages=b=>[...b.toString("latin1").matchAll(/stream\n([\s\S]*?)endstream/g)].map(m=>m[1]).filter(s=>s.includes(" Tj")).map(s=>[...s.matchAll(/BT \/([GN]) ([\d.]+) Tf 1 0 0 1 (-?[\d.]+) (-?[\d.]+) Tm <([0-9a-f]*)> Tj/gi)].map(m=>({g:m[1]==="G",t:+m[2],x:+m[3],y:+m[4],s:Buffer.from(m[5],"hex").toString("latin1").replace(/\x92/g,"’").replace(/\x9c/g,"œ").replace(/\xa0/g," ")})));
@@ -13,7 +13,7 @@ const feuilles=x=>{const F={};for(let i=0;(i=x.indexOf("PK\x03\x04",i,"latin1"))
  return Object.fromEntries(N.map((n,i)=>[n,[...F[`xl/worksheets/sheet${i+1}.xml`].matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)].map(r=>[...r[1].matchAll(/<c ([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)].map(c=>{const v=(c[2]||"").match(/<v>([^<]*)<\/v>/)?.[1];return v==null?"":/t="s"/.test(c[1])?T[v]:+v}))]))};
 
 // ── Deux étages, en usine, murs de 2 × 4 ──
-await modele(1);await regler(q=>{q.bat.usine=1;q.bat.murs=3.5});
+await modele(1);await regler('#b-murs [data-x="3.5"]','#b-usine [data-x="1"]');
 const P=pages(await fichier("#f-pdf")),mesure=l=>p.evaluate(l=>l.map(o=>Pdf.largeur(o.s,o.t,o.g)),l);
 // Le titre à gauche, la cote à droite, sur la même ligne : ils ne se touchent sur aucune page.
 const H=P.map(q=>q.filter(o=>o.y===716).sort((a,b)=>a.x-b.x)),L=await mesure(H.map(h=>h[0])),serres=H.map((h,i)=>h[1]?h[1].x-(h[0].x+L[i]):99);
@@ -21,4 +21,10 @@ verifier("aucun titre ne touche sa cote, sur "+P.length+" pages",P.length>30&&se
 // Dans le classeur, une ouverture se mesure du coin du mur, comme sur le plan, pas du bout de sa section.
 const X=feuilles(await fichier("#c-excel")),J=(await plan()).niveaux,ouv=X.Ouvertures.flatMap(r=>{const m=String(r[1]).match(/^(?:Section|Mur) ([A-Z])/);return m&&/^rez/i.test(r[0])?[[m[1],po(r[6])]]:[]}),dites=J[0].baies?.map(b=>["ABCDEFGH"[b.m],b.a])||[];
 verifier("chaque ouverture du rez-de-chaussée à sa distance du coin",dites.length>3&&dites.every(([m,a])=>ouv.some(o=>o[0]===m&&Math.abs(o[1]-a)<.07)),[dites,ouv]);
+// Sections et rang du haut ensemble : les mêmes pieds de sablière et de lisse que les murs montés sur place.
+const pieds=(X,quoi)=>X["Liste de coupe"].filter(r=>String(r[3]).startsWith(quoi)).reduce((s,r)=>s+r[4]*r[6],0)/12,rangs=X["Liste de coupe"].filter(r=>/rang du haut/.test(r[3]));
+const plans=P.filter(q=>q.some(o=>/^Sections de murs/.test(o.s))).map(q=>q.map(o=>o.s).join(" "));verifier("la fiche dit la longueur à poser sur chaque mur",plans.length===2&&/Murs du contour en 2 × 4 : A, .* ; B, .* ; C, .* ; D, /.test(plans[0])&&/Murs intérieurs en 2 × 4 : \d, \d+ pi/.test(plans[0]),plans[0]?.slice(0,900));
+verifier("la longueur d’une section, sans son poids, dans la liste de coupe",X["Liste de coupe"].filter(r=>/^Section/.test(r[1])).every(r=>/^[\d/ ]+(pi|po)( [\d/ ]+po)?$/.test(r[2])),X["Liste de coupe"].find(r=>/^Section/.test(r[1])));
+await regler('#b-usine [data-x="0"]');const X0=feuilles(await fichier("#c-excel"));
+for(const quoi of["Sablière","Lisse"])verifier(`${quoi} : autant de bois en usine que sur place`,rangs.length>8&&Math.abs(pieds(X,quoi)-pieds(X0,quoi))<.3,[pieds(X,quoi),pieds(X0,quoi)]);
 await fin();

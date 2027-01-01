@@ -245,7 +245,9 @@ function sections(d,p,N){
   lettres(p,g,haut);y+=h+16;
   const ligne=(t,s,o)=>{for(const l of couper(t,W,s,o?.g)){p.texte(M,y,l,{t:s,...o});y+=s+3.5}};
   ligne(`Sections d’au plus ${S.camion}. Un trait orange marque chaque joint. Poids approximatif, panneaux compris, sans portes ni fenêtres.`,9,{c:GRIS});
-  if(S.haute.length){const G=new Map();for(const o of S.haute)G.set(o.nom,[...G.get(o.nom)||[],`${o.n} de ${o.long}`]);y+=3;ligne('À poser au chantier, par-dessus les joints, le rang du haut de la sablière. '+[...G].map(([t,l])=>`${t} : ${l.join(', ')}`).join('. ')+'.',9.5)}
+  // Mur par mur : l'équipe qui pose les sections sait quelle longueur va où.
+  if(S.haute.length){y+=3;ligne('À poser au chantier, par-dessus les joints, le rang du haut de la sablière, de gauche à droite de chaque mur.',9.5);
+    for(const int of[false,true])for(const b of new Set(S.haute.filter(o=>o.interieur===int).map(o=>o.bois)))ligne(`${int?'Murs intérieurs':'Murs du contour'} en ${b} : ${S.haute.filter(o=>o.interieur===int&&o.bois===b).map(o=>`${o.mur}, ${o.dit.map(t=>t.replace(/ /g,'\u00a0')).join(' + ')}`).join(' ; ')}.`,9.5)}
   y+=8;let i=0;const pas=16;
   while(i<n){if(i){y=entete(d,p,titre+' (suite)',sous)+4}
     const libre=Math.max(1,Math.floor((744-y-16)/pas)),c=Math.min(3,Math.ceil((n-i)/libre)),larg=(W-22*(c-1))/c,rangs=Math.min(libre,Math.ceil((n-i)/c)),T=c>2?9:10.5,G=c>2?36:46,R=c>2?7.5:8.5,haut=y+14;

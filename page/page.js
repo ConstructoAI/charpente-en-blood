@@ -1388,17 +1388,17 @@ $('m-usine').onclick=e=>{const b=e.target.closest('button');if(b)clavier({camion
 // Sur le plan, un trait en travers du mur à chaque joint.
 function tracerJoints(pt){const N=bati.ici;for(const M of N.tous){if(M.i==null||!N.joints?.[M.i])continue;const[ux,uy,x0,y0]=axe(M.i,N),e=Math.max(M.z?M.z.e:epDe(etat.niv),(M.z?3:G.ep)/G.z),d=3/G.z,p=(s,t)=>pt([x0+ux*s-uy*t,y0+uy*s+ux*t]);
  for(const s of N.joints[M.i])if(s<(N.long?.(M.i)??M.L)){const a=p(s,-d),b=p(s,e+d);svg.append(el('line',{class:'joint',x1:a[0],y1:a[1],x2:b[0],y2:b[1]}))}}}
-// Le plan des sections d'un niveau, pour les fiches : où va chacune, ce qu'elle mesure et ce qu'elle pèse, et le bois à poser par-dessus les joints.
+// Le plan des sections d'un niveau, pour les fiches : où va chacune, ce qu'elle mesure et ce qu'elle pèse, et le bois à poser par-dessus les joints, mur par mur, de gauche à droite.
 function planSections(k){
- const N=bati.niv[k],joints=[],marques=[],L=[],H=new Map();
+ const N=bati.niv[k],joints=[],marques=[],L=[],haute=[];
  for(const M of N.tous){const S=sectionsDe(M,k);if(!S?.sections.length)continue;const[ux,uy,x0,y0]=axe(M.i,N),e=M.z?M.z.e:epDe(k),p=(s,t)=>[x0+ux*s-uy*t,y0+uy*s+ux*t];
   for(const s of jointsDe(M,k))joints.push([p(s,-2),p(s,e+2)]);
   for(const s of S.sections){marques.push({nom:s.nom,c:p((s.de+s.a)/2,e/2),u:[ux,uy],n:[uy,-ux],l:s.long,e,interieur:!!M.z});L.push({nom:s.nom,long:rond16(s.long),haut:rond16(s.haut),lb:s.poids,poids:`${nf(s.poids)} lb`,n:s.ouvertures.length,trop:Sections.defauts(s,etat.bat)})}
-  for(const q of S.haute){const o=[...H.values()].find(o=>o.w===largeurDe(q,M)&&Math.abs(o.l-q[6])<.04)||{w:largeurDe(q,M),l:q[6],n:0};o.n++;H.set(`${o.w}|${o.l}`,o)}}
- return L.length?{joints,marques,liste:L,poids:nf(L.reduce((s,o)=>s+o.lb,0)),camion:`${D.pieds(etat.bat.long)} de long et ${D.pieds(etat.bat.haut)} de haut`,haute:[...H.values()].sort((a,b)=>b.w-a.w||b.l-a.l).map(o=>({nom:`2 × ${o.w}`,long:rond16(o.l),n:o.n}))}:null}
+  if(S.haute.length)haute.push({mur:M.nom,interieur:!!M.z,bois:`2 × ${largeurDe(S.haute[0],M)}`,l:[...S.haute].sort((a,b)=>a[1]-b[1]).map(q=>q[6])})}
+ return L.length?{joints,marques,liste:L,poids:nf(L.reduce((s,o)=>s+o.lb,0)),camion:`${D.pieds(etat.bat.long)} de long et ${D.pieds(etat.bat.haut)} de haut`,haute:haute.map(o=>({...o,dit:o.l.map(rond16)}))}:null}
 // Une section, comme un mur à part : ses pièces et ses ouvertures se mesurent de son bout gauche.
 function murDeSection(m,M,s,de){const[g,d]=s.deborde.map(v=>Math.round(v*16)/16),bouts=[g>.1&&`${D.pouces(g)} à gauche`,d>.1&&`${D.pouces(d)} à droite`].filter(Boolean);
- return{...m,titre:(s.n>1?`Section ${s.nom}`:(M.z?'Mur intérieur ':'Mur ')+s.nom)+de,cote:`${rond16(s.long)} × ${rond16(s.haut)}, environ ${nf(s.poids)} lb`,L:s.long,pieces:s.pieces,ouvertures:s.ouvertures,coupe:coupe(s.pieces,M),
+ return{...m,titre:(s.n>1?`Section ${s.nom}`:(M.z?'Mur intérieur ':'Mur ')+s.nom)+de,cote:`${rond16(s.long)} × ${rond16(s.haut)}, environ ${nf(s.poids)} lb`,long:rond16(s.long),L:s.long,pieces:s.pieces,ouvertures:s.ouvertures,coupe:coupe(s.pieces,M),
   reperes:[s.n>1?`Section ${s.i+1} de ${s.n} du mur ${M.nom}, ${s.i?`à ${rond16(s.de)} du`:'au'} ${M.z?'bout '+boutGauche(M.z):'coin gauche'}.`:'',m.reperes,bouts.length?`Les panneaux dépassent le bois de ${liste(bouts)}.`:'','La sablière n’a ici que son rang du bas : celui du haut se pose au chantier.'].filter(Boolean).join(' ')}}
 
 // ── Forme d'un mur ── Un décroché s'ajoute ou se retire sans redessiner : ouvertures, murs intérieurs et escaliers gardent leur place.
@@ -2068,8 +2068,10 @@ function classeur(){
   for(const g of groupes)for(const l of g.lignes)A.push(f?[g.titre,l.nom,T(l.note,6),T(rond(l.t),Number.isInteger(l.t)?8:9),l.u]:l.t==null?[g.titre,l.nom,T(l.note,7),'',T('à confirmer',7),'']:[g.titre,l.nom,T(l.note,l.doute?7:6),rond(l.n,l.d),T(rond(l.t,l.d),l.d?9:8),l.u||(/^Panneau|^Sous-plancher|^Plancher du palier/.test(l.nom)?'feuilles':'un.')]);return{fige,lignes:A,largeurs:f?[26,46,46,12,10]:[24,44,44,12,14,10]}};
  const parA=d.parArticle,F1=feuille('Commande',d.commande,d.perte),autre=f?null:feuille(parA?'Commande par partie':'Commande par article',parA?commande():parArticle(),d.perte.replace(/ Appliquée au total.*$/,'')+(parA?'':' Appliquée au total de chaque article.'));
  const fiC=C.push(tetes(['Niveau','Mur','Longueur du mur','Pièce','Quantité','Longueur','Longueur, po'])),fiO=O.push(tetes(['Niveau','Mur','Ouverture','Largeur, po','Hauteur, po','Appui, po','Du coin gauche']));
- for(const N of d.niveaux)for(const m of N.murs){const nom=m.titre.replace(/ du (rez|sous|\d).*$/,'');if(!m.beton)for(const c of m.coupe)C.push([N.titre||NIVEAU[0],nom,m.cote,c.nom,T(c.n,8),c.long,Math.round(c.l*16)/16]);
+ for(const N of d.niveaux){for(const m of N.murs){const nom=m.titre.replace(/ du (rez|sous|\d).*$/,'');if(!m.beton)for(const c of m.coupe)C.push([N.titre||NIVEAU[0],nom,m.long||m.cote,c.nom,T(c.n,8),c.long,Math.round(c.l*16)/16]);
   for(const o of m.ouvertures)O.push([N.titre||NIVEAU[0],nom,nomBaie(o),o.l,o.tete-o.bas,o.bas,D.pieds(o.coin??o.a)])}
+  // Le rang du haut de la sablière ne part pas avec les sections, mais il se coupe aussi.
+  for(const h of N.sections?.haute||[])h.l.forEach((l,i)=>C.push([N.titre||NIVEAU[0],(h.interieur?'Mur intérieur ':'Mur ')+h.mur,'au chantier',`Sablière ${h.bois}, rang du haut`,T(1,8),h.dit[i],Math.round(l*16)/16]))}
  return Xlsx.classeur([{nom:parA?'Par article':'Commande',...F1},...(autre?[{nom:parA?'Par partie':'Par article',...autre}]:[]),...(C.length>fiC?[{nom:'Liste de coupe',largeurs:[18,18,18,30,11,16,14],fige:fiC,lignes:C}]:[]),...(O.length>fiO?[{nom:'Ouvertures',largeurs:[18,18,24,13,13,12,18],fige:fiO,lignes:O}]:[]),...(d.niveaux.some(N=>N.sections)?[feuilleSections(d,haut,T)]:[]),...(d.pieces.length?[feuillePieces(d,haut,T)]:[])],'Gracieuseté de Constructo AI, constructoai.ca')}
 // La feuille « Par pièce » : une ligne par pièce, un total par niveau, et comment c'est mesuré.
 function feuilleSections(d,haut,T){const A=[...haut('Sections de murs'),[T('Poids approximatif, panneaux compris, sans portes ni fenêtres. Le rang du haut de la sablière se pose au chantier.',10)],[]],fige=A.push([['Niveau',2],['Section',2],['Longueur',2],['Hauteur',2],['Poids, lb',11],['Ouvertures',11],['Remarque',2]].map(c=>T(...c)));
