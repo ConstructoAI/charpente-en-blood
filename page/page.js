@@ -1285,8 +1285,10 @@ function porteeSeule(T){const N=bati.niv[T.niveau],ep=epDe(T.niveau);let libre=0
  return{libre,appuis}}
 // Ce que le Code en dit : la charge de neige, la portée permise à un 2 × 10 aux 24 po, et si le toit leur en demande trop.
 function jugerSeule(T){const q=porteeSeule(T),S=Normes.neige(etat.ville),m=Normes.chevron({S,entraxe:24});return{...q,S,m,trop:!m||q.libre>m+.01}}
+// La municipalité dont les charges de neige servent, comme on l'écrit ; rien tant qu'il en manque une.
+const nomVille=()=>{const v=Normes.VILLES.get(etat.ville);return v?v.nom||'la municipalité saisie':''};
 function constats(K=partie().K){
- const r=[],dire=(g,t,a)=>r.push({g,t,a}),E=etat.E,ville=etat.ville;if(!bati||!etat.forme)return r;
+ const r=[],dire=(g,t,a)=>r.push({g,t,a}),E=etat.E,ville=nomVille();if(!bati||!etat.forme)return r;
  const sous=n=>['un plafond','un plancher','deux planchers','trois planchers'][n],numeros=l=>`Mur${l.length>1?'s':''} porteur${l.length>1?'s':''} ${liste(l.map(z=>String(z.k+1)))}`;
  for(const k of K){const N=bati.niv[k],du=plusieurs()?` du ${NIVEAU[k]}`:'',P=polyDe(k),Z=N.Z.filter(z=>z.ok&&z.porteur);
   if(k!==SS){const n=Math.max(0,...P.map((p,i)=>{if(N.existants[N.c.noms[i]])return 0;const q=P[(i+1)%P.length],l=Math.hypot(q[0]-p[0],q[1]-p[1])||1,u=[(q[0]-p[0])/l,(q[1]-p[1])/l];return etagesSur(k,[(p[0]+q[0])/2-u[1]*12,(p[1]+q[1])/2+u[0]*12])})),g=gros(),m=Normes.poteaux({e:g,etages:n}),h=Normes.hautPoteaux({e:g,etages:n});
@@ -1352,8 +1354,8 @@ function constats(K=partie().K){
   if(chaud&&froids.length&&T.some(({p})=>!p.froid))dire(1,`Entre le logement et ${dit} : murs isolés comme ceux du dehors, RSI 4,31 au moins (5,11 à partir de 6000 degrés-jours), et planchers à RSI 5,20.${froids.some(({k,p})=>p.faces.some(f=>f.z>=0&&bati.niv[k].Z[f.z].e===3.5&&bati.niv[k].P.pieces.some(o=>!o.froid&&o.faces.some(v=>v.z===f.z))))?' Un mur de 2 × 4 rempli d’isolant n’y suffit pas à lui seul.':''}`,'tableau 9.36.2.6.-A');
   if(chaud&&tiede.length&&loge.length)dire(1,'Garage chauffé : RSI 3,5 au moins aux murs qui le séparent du logement, et 5,2 aux plafonds et aux planchers. Un garage sans chauffage se règle dans Construction.','9.36.2.6. 6)');
   const sans=T.filter(({k,p})=>chambre_(p)&&K.includes(k)&&!Pieces.dehors(p,bati.niv[k]).length);if(sans.length)dire(1,`${liste(sans.map(({k,p})=>p.nom+ou(k)))} : aucune fenêtre dessinée. Le Code veut du jour dans toutes les chambres, et une fenêtre ou une porte par où sortir, sauf si l’étage a sa propre issue.`,'9.7.2.3. et 9.9.10.1.')}
- if(Normes.seisme(ville))dire(1,`${ville} est en zone sismique forte : les panneaux de contreventement des murs sont à faire vérifier.`,'9.23.13.');
- if(ville===Normes.AUTRE)dire(1,`${etat.neige?.nom||'Cette municipalité'} n’est pas dans le tableau du Code : sa zone sismique est à demander avec ses charges de neige. En zone forte, le contreventement des murs est à faire vérifier.`,'9.23.13.');
+ if(Normes.seisme(etat.ville))dire(1,`${ville} est en zone sismique forte : les panneaux de contreventement des murs sont à faire vérifier.`,'9.23.13.');
+ if(etat.ville===Normes.AUTRE)dire(1,`${etat.neige?.nom||'Cette municipalité'} n’est pas dans le tableau du Code : sa zone sismique est à demander avec ses charges de neige. En zone forte, le contreventement des murs est à faire vérifier.`,'9.23.13.');
  return r.sort((p,q)=>q.g-p.g)}
 const bilan=L=>{const n=L.filter(c=>c.g===2).length,m=L.length-n,points=n=>`${n} point${n>1?'s':''}`;return L.length?[n?`${points(n)} à corriger`:'',m?`${n?m:points(m)} à confirmer`:''].filter(Boolean).join(', '):'rien à signaler'};
 // Les charges de neige d'une municipalité, celles du tableau ou celles qu'on a saisies. Une valeur hors des bornes reste à l'écran, mais ne sert pas.
