@@ -1395,7 +1395,7 @@ function constats(K=partie().K){
   if(hors.length)dire(1,`${noms(hors)} : ${n?'autoportantes, basses et sans toit, elles peuvent':'autoportante, basse et sans toit, elle peut'} se poser sans aller sous le gel, tant qu’${n?'elles ne touchent':'elle ne touche'} pas à la maison. Le sol peut alors ${n?'les':'la'} faire bouger.`,'9.12.2.2.')}
  for(const k of K)if(k&&k!==SS){const N=bati.niv[k],L=N.baies.filter(b=>!b.hors&&!b.bas&&b.t!=='garage'&&!bati.ter.some(T=>T.batie&&T.k===k&&T.i===b.i&&T.a<b.a+b.l&&T.b>b.a&&T.dessus>bati.infos[6+6*k]-600/25.4));
   if(L.length)dire(1,`${L.length>1?'Portes':'Porte'} du ${NIVEAU[k]}, ${L.length>1?'murs':'mur'} ${liste([...new Set(L.map(b=>D.lettre(N.c.noms[b.i])))])} : aucun balcon devant. Si ${L.length>1?'elles donnent':'elle donne'} à plus de 600 mm au-dessus d’une surface, il faut un garde-corps, ou un mécanisme qui limite l’ouverture à 100 mm.`,'9.8.8.1. 3)')}
- if(Normes.seisme(etat.ville))dire(1,`${ville} est en zone sismique forte : les panneaux de contreventement des murs sont à faire vérifier.`,'9.23.13.');
+ if(Normes.seisme(etat.ville))dire(1,`${ville} est en zone sismique forte : les panneaux de contreventement des murs sont à faire vérifier.${etat.E>16?` Aux ${etat.E} po, ils demandent 12,5 mm (1/2 po) ou la marque W24 : les 7/16 po du plan n’y suffisent pas.`:''}`,etat.E>16?'9.23.13. et tableau 9.23.13.6.':'9.23.13.');
  return r.sort((p,q)=>q.g-p.g)}
 // ── Conformité ── Les règles sont dans conformite.js ; ici, ce que la page sait de la maison, en mesures simples, pour la partie `P` du bâtiment.
 const TOUTE=()=>({K:ordre(),toit:true,tout:true});
