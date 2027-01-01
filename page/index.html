@@ -201,7 +201,9 @@ html.plein{overflow:hidden}html.plein .scene{position:fixed;inset:0;height:100vh
   <div class="bloc retrait" id="d-beton" hidden>
    <div class="ligne"><span>Hauteur des murs de béton</span><div class="choix" id="b-beton" role="group" aria-label="Hauteur des murs de béton"><button data-x="90">7 1/2 pi</button><button data-x="96">8 pi</button><button data-x="108">9 pi</button></div></div>
    <div class="ligne"><span>Épaisseur</span><div class="choix" id="b-ep" role="group" aria-label="Épaisseur des murs de béton"><button data-x="8">8 po</button><button data-x="10">10 po</button></div></div>
-   <div id="r-hors"></div><p class="note">Hauteur coulée sur la semelle ; la dalle de 4 po en cache le pied. Semelle, armature et drainage restent à confirmer.</p>
+   <div id="r-hors"></div>
+   <div class="distances" id="m-semelle"><button id="b-sl"><small>semelle, largeur</small><span></span></button><button id="b-se"><small>semelle, épaisseur</small><span></span></button></div>
+   <p class="note" id="n-semelle"></p>
   </div>
   <div class="ligne"><span>Bâtiment chauffé</span><div class="choix" id="b-chauffe" role="group" aria-label="Bâtiment chauffé"><button data-x="1">Oui</button><button data-x="0">Non</button></div></div>
   <div class="ligne" id="l-garage" hidden><span>Garage chauffé</span><div class="choix" id="b-garage" role="group" aria-label="Garage chauffé"><button data-x="1">Oui</button><button data-x="0">Non</button></div></div><p class="note" id="n-garage" hidden></p>
@@ -353,6 +355,14 @@ summary::after{content:"+";font:600 26px/1 var(--titre)}details[open]>summary::a
 </style>
 <section class="cadre moteur"><h2><i class="no">07</i>Bon à savoir</h2>
  <div class="faits"><div><b>Gratuit</b><span>sans compte ni installation, sur téléphone, tablette ou ordinateur</span></div><div><b>Privé</b><span>tout se calcule dans votre appareil ; vos plans restent chez vous, sauf ceux que vous envoyez</span></div><div><b>Sans réseau</b><span>après une première visite, la page s’ouvre aussi au chantier, hors du réseau</span></div><div><b>Libre</b><span>licence Apache 2.0 : chacun peut s’en servir, l’adapter et le redistribuer</span></div></div>
+ <details class="code" id="nouveau"><summary>Quoi de neuf, janvier 2027</summary><ul>
+  <li><b>Étirer du doigt</b> un mur, un coin, une fenêtre ou un mur intérieur ; un ruban mesure entre deux points.</li>
+  <li><b>Galeries et terrasses</b> de bois traité, avec leurs appuis, leur escalier et leur garde-corps.</li>
+  <li><b>Murs montés en usine</b>, en sections de 20 pi au plus, avec leurs joints, leur poids et leurs étiquettes ; murs extérieurs en 2 × 4.</li>
+  <li><b>Conformité au Code</b>, point par point : respecté, à corriger ou à confirmer.</li>
+  <li><b>Pièces nommées</b>, garage non chauffé, ouverture des poutrelles pour les conduits, semelles en mètres cubes, neige à saisir hors des municipalités du Code.</li>
+  <li><b>Plus de cinquante modèles</b>, rangés par genre.</li>
+ </ul></details>
  <p class="note">Cet outil aide à dessiner et à compter. Il ne remplace ni un plan pour construction ni un calcul de structure.</p>
 </section>
 <footer class="pied"><div class="cadre"><svg class="marque" viewBox="0 0 134 134" aria-hidden="true"><path d="M4 70V38L67 5l63 33v91H86M4 77v56M22 133l26-55 27 55M31 116h34" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><path d="M57 29h8v8h-8zM68 29h8v8h-8zM57 40h8v8h-8zM68 40h8v8h-8z" fill="currentColor"/></svg><p><b>Gracieuseté de Constructo&nbsp;AI</b><a href="https://constructoai.ca/" target="_blank" rel="noopener">constructoai.ca</a></p><p class="libre">Logiciel libre, sous licence Apache 2.0 : chacun peut l’utiliser, le modifier et le redistribuer. <a href="https://github.com/ConstructoAI/charpente-en-blood" target="_blank" rel="noopener">Code source</a></p></div></footer>
