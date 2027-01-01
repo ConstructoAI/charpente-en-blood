@@ -345,7 +345,8 @@ function statut(){
  $('posees').textContent='';const s=$('stat');s.className='';
  if(!x){if(etat.forme&&!scene.dataset.panne)s.textContent='Le calcul se charge…';return}
  const m=mode();
- if(charge_&&bati&&etat.forme&&!fautes.length)s.textContent=ditCharge(charge_);
+ if(ruban&&bati&&etat.forme&&!fautes.length)s.textContent=ditRuban();
+ else if(charge_&&bati&&etat.forme&&!fautes.length)s.textContent=ditCharge(charge_);
  else if(vise_)s.textContent=`Sur la photo, touchez le coin ${Calque.lieu(forme_().pts,vise_.i[vise_.de.length])} de la maison.`;
  else if(!etat.forme)s.textContent=ouvert?'Continuez le contour, ou fermez la forme.':photo_()?'Tracez le contour de la maison par-dessus la photo.':'Exemple en 3D : une maison de 32 × 24 pi.';
  else if(fautes.length){s.className='faux';const e=fautes[0];s.textContent=e.type==='fermeture'?`Le contour ne ferme pas : écart de ${D.pieds(Math.abs(e.sp-e.sm))}.`:phrase(e)}
@@ -393,7 +394,7 @@ const chemin=(P,ferme)=>P.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixe
 function dessiner(){
  replier();const petit=reduit();
  const w=svg.clientWidth||360,h=svg.clientHeight||340,m=mode(),photo=photo_();svg.setAttribute('viewBox',`0 0 ${w} ${h}`);svg.replaceChildren();
- svg.dataset.geste=vise_||petit||etat.forme&&m!=='cloisons'?'lire':'tracer';svg.dataset.mode=m;svg.toggleAttribute('data-loupe',!petit&&loupes.plan.k>1);$('z-plan').hidden=!etat.forme&&!photo;$('z-plan').lastElementChild.hidden=loupes.plan.k===1;
+ svg.dataset.geste=ruban?'mesurer':vise_||petit||etat.forme&&m!=='cloisons'?'lire':'tracer';svg.dataset.mode=m;svg.toggleAttribute('data-loupe',!petit&&loupes.plan.k>1);$('z-plan').hidden=!etat.forme&&!photo;$('z-plan').lastElementChild.hidden=loupes.plan.k===1;{const b=$('z-plan').firstElementChild;b.hidden=!etat.forme||!!vise_||w<360&&ordre().length>3;b.setAttribute('aria-pressed',!!ruban)}
  $('invite').hidden=!!etat.forme||traits.length>0||!!photo;
  const out=$('outils');
  if(etat.forme&&!resolu)return;
@@ -411,7 +412,7 @@ function dessiner(){
  // Le niveau affiché ; ses murs gardent les lettres du rez-de-chaussée. Quand il n'a pas la même forme, le contour de l'autre paraît dessous.
  const niv_=etat.niv,r=forme_(),n=r.pts.length,vise=i=>cible?.cote===i||cible?.recul===i,textes=r.L.map((v,i)=>petit||m==='escalier'?'':cible?.cote===r.cote[i]&&k.touche?D.plan(saisie()):(r.etat[i]==='est'?'≈ ':'')+D.plan(v)),
   autre=niv_?formes[appuiDe(niv_)]:[formes[1],formes[SS]].sort(()=>m==='poutrelles'?-1:0).find(f=>f&&!f.pareil),fond=autre&&autre!==r&&!(autre.pareil&&r.pareil)?autre.pts:null;
- const bas=petit||document.body.dataset.clavier!=null?0:out.offsetHeight+16,vide=petit?35:46;G=D.mettre(r,textes,w,h,{petit,fixe:etire?.G,mg:petit&&plusieurs()?$('n-plan').offsetWidth-16:0,mb:bas?bas+(m==='escalier'?44:32):vide,bas,mt:bas&&(plusieurs()||r.nus?.some(Boolean))?58:vide,obstacles:petit?[[w-58,0,w,54],...(plusieurs()?[[0,0,$('n-plan').offsetWidth+12,h]]:[])]:bas?[[w-140,0,w,50],...(photo?[[w-54,50,w,104]]:[]),...(plusieurs()?[[0,0,$('n-plan').offsetWidth+12,50]]:[])]:[],loupe:petit?null:loupes.plan,avec:fond||[],mur:niv_===SS?5.5:epDe(niv_)});const{X,Y,E,ep}=G,d=chemin(E,true),seg=i=>[E[i],E[(i+1)%n]],pt=p=>[X(p[0]),Y(p[1])],
+ const bas=petit||document.body.dataset.clavier!=null?0:out.offsetHeight+16,vide=petit?35:46;G=D.mettre(r,textes,w,h,{petit,fixe:etire?.G,mg:petit&&plusieurs()?$('n-plan').offsetWidth-16:0,mb:bas?bas+(m==='escalier'?44:32):vide,bas,mt:bas&&(plusieurs()||r.nus?.some(Boolean))?58:vide,obstacles:petit?[[w-58,0,w,54],...(plusieurs()?[[0,0,$('n-plan').offsetWidth+12,h]]:[])]:bas?[[w-(loupes.plan.k>1?182:140),0,w,50],...(photo?[[w-54,50,w,104]]:[]),...(plusieurs()?[[0,0,$('n-plan').offsetWidth+12,50]]:[])]:[],loupe:petit?null:loupes.plan,avec:fond||[],mur:niv_===SS?5.5:epDe(niv_)});const{X,Y,E,ep}=G,d=chemin(E,true),seg=i=>[E[i],E[(i+1)%n]],pt=p=>[X(p[0]),Y(p[1])],
   // Le cadre à l'écran de quelques points du plan, donnés en pouces : x, y, x, y…
   boite_=(...v)=>{const x=v.filter((_,i)=>i%2===0).map(X),y=v.filter((_,i)=>i%2).map(Y);return[Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)]};
  if(photo?.vu&&['contour','cloisons','escalier'].includes(m)){if(!etire?.garde&&!resolu.erreurs.length&&!r.erreurs.length&&photo.n===n){const de=photo.tires?.get(cleForme(r));if(de&&de!==photo.de){photo.de=de;garderPhoto(niv_)}photo.M=Calque.caler(photo.de,photo.i.map(i=>r.pts[i]))||photo.M}const M=photo.M,z=G.z;placerPhoto(M&&[M[0]*z,-M[1]*z,M[2]*z,-M[3]*z,X(M[4]),Y(M[5])])}else placerPhoto(null);
@@ -471,6 +472,7 @@ function dessiner(){
   if(!petit)poignees(m,pt)}
  if(pret&&(m==='contour'||m==='cloisons'))tracerNoms(m,pt);
  if(traits.length&&!pose)doigt(4,1);
+ tracerRuban();
 }
 // Les charges concentrées : une case barrée là où des poteaux, des blocs ou une colonne en descendent une ; en pointillé, sa semelle.
 function tracerCharges(m,pt){
@@ -550,6 +552,31 @@ const etudeDe=k=>{const N=bati.niv[k],j=dessous(k),B=bati.niv[j],C=polyDe(k===0&
 // Direction et départ du i-ième mur du module, puis l'emprise d'une ouverture : quatre coins.
 const axe=(i,N=bati.ici)=>{if(i>=N.n){const z=N.Z.find(z=>z.i===i),q=z.coins;return[...z.u,...q[0]]}const c=N.contour,m=N.n,j=(i+1)%m,l=Math.hypot(c[j*2]-c[i*2],c[j*2+1]-c[i*2+1]);return[(c[j*2]-c[i*2])/l,(c[j*2+1]-c[i*2+1])/l,c[i*2],c[i*2+1]]};
 const trouee=(b,e,N=bati.ici)=>{const[ux,uy,x0,y0]=axe(b.i,N),t=b.c!=null?N.Z[b.c].e:e,p=(s,d)=>[x0+ux*s-uy*d,y0+uy*s+ux*d];return[p(b.a,-.2),p(b.a+b.l,-.2),p(b.a+b.l,t+.2),p(b.a,t+.2)]};
+// ── Ruban ── Deux points du plan et la distance de l'un à l'autre : on les touche, ou l'on glisse du premier au second. Ils s'accrochent aux coins, aux bords des
+// ouvertures, aux colonnes et aux faces des murs, à leur vraie épaisseur. Tant qu'il sert, rien d'autre ne se touche sur le plan.
+let ruban=null;
+function sortirRuban(oui){fermerClavier();ruban=oui?{}:null;dessiner();statut()}
+function reperesRuban(){
+ const N=bati.ici,e=epDe(etat.niv),points=[],lignes=[],bord=q=>q.forEach((a,i)=>{points.push(a);lignes.push([a,q[(i+1)%q.length]])}),boite=b=>bord([[b.x0,b.y0],[b.x1,b.y0],[b.x1,b.y1],[b.x0,b.y1]]),C=polyDe(etat.niv);
+ bord(C);bord(D.decaler(C,e));for(const z of bati.Z)if(z.ok){bord(z.coins);for(const c of z.colonnes||[])points.push([z.x0+z.u[0]*c.s,z.y0+z.u[1]*c.s])}
+ for(const b of[...bati.baies,...bati.portes]){if(b.hors)continue;const[ux,uy,x0,y0]=axe(b.i),t=b.c!=null?bati.Z[b.c].e:e;for(const s of[b.a,b.a+b.l])for(const v of[0,t])points.push([x0+ux*s-uy*v,y0+uy*s+ux*v])}
+ if(N.esc)boite(N.esc.emprise);for(const b of N.venu?.trous||[])boite(b);return{points,lignes}}
+const auRuban=(e,depuis)=>Ruban.accrocher(enPouces(point(e)),{...(ruban.R||=reperesRuban()),r:(e.pointerType==='mouse'?10:18)/G.z,depuis}).p;
+function ditRuban(){const{a,b}=ruban||{};if(!b)return a?'Touchez le second point.':'Touchez deux points : un coin, un mur, une ouverture.';const r=v=>D.pieds(Math.round(Math.abs(v)*16)/16),x=b[0]-a[0],y=b[1]-a[1];
+ return insecable(r(Math.hypot(x,y))+(Math.min(Math.abs(x),Math.abs(y))>.5?` en biais : ${r(x)} sur ${r(y)}.`:' entre les deux points.'))}
+function tracerRuban(){
+ svg.querySelector('g.metre')?.remove();if(!ruban||!etat.forme||!bati||fautes.length)return;if(ruban.niv!==etat.niv||ruban.bati!==bati)ruban={niv:etat.niv,bati};
+ const{a,b}=ruban;if(!a)return;const g=el('g',{class:'metre'}),P=p=>[G.X(p[0]),G.Y(p[1])],p=P(a),trait=(u,v)=>g.append(el('line',{x1:u[0],y1:u[1],x2:v[0],y2:v[1]})),point_=q=>g.append(el('circle',{cx:q[0],cy:q[1],r:4.5}));
+ if(b){const q=P(b),l=Math.hypot(q[0]-p[0],q[1]-p[1])||1,n=[-(q[1]-p[1])/l,(q[0]-p[0])/l],t=D.plan(Math.round(Ruban.long(a,b)*16)/16),L=t.length*8.2+14,w=svg.clientWidth,h=svg.clientHeight,plat=Math.abs(n[1])*L+Math.abs(n[0])*26,d=l>plat+26?0:(Math.abs(n[0])*L+Math.abs(n[1])*26)/2+9,c=n[1]>0||Math.abs(n[1])<.01&&n[0]<0?-1:1;
+  trait(p,q);for(const u of[p,q])trait([u[0]-n[0]*9,u[1]-n[1]*9],[u[0]+n[0]*9,u[1]+n[1]*9]);
+  const x=borne((p[0]+q[0])/2+n[0]*d*c,L/2+4,w-L/2-4),y=borne((p[1]+q[1])/2+n[1]*d*c,17,h-17);g.append(el('rect',{x:x-L/2,y:y-13,width:L,height:26,rx:5}),el('text',{x,y:y+6,'text-anchor':'middle'},t))}
+ point_(p);if(b)point_(P(b));svg.append(g)}
+{const pret=()=>ruban&&etat.forme&&bati&&!fautes.length,voir_=()=>{tracerRuban();statut()};
+ svg.addEventListener('pointerdown',e=>{if(!pret())return;e.preventDefault();e.stopImmediatePropagation();if(e.button||ruban.id!=null)return;tracerRuban();svg.setPointerCapture(e.pointerId);ruban.id=e.pointerId;ruban.p=point(e);
+  ruban.suite=!!ruban.a&&!ruban.b;if(ruban.suite)ruban.b=auRuban(e,ruban.a);else{ruban.a=auRuban(e);ruban.b=null}voir_()},true);
+ svg.addEventListener('pointermove',e=>{if(!pret())return;e.stopImmediatePropagation();if(ruban.id!==e.pointerId)return;const p=point(e);if(!ruban.b&&Math.hypot(p[0]-ruban.p[0],p[1]-ruban.p[1])<8)return;ruban.b=auRuban(e,ruban.a);voir_()},true);
+ for(const n of['pointerup','pointercancel'])svg.addEventListener(n,e=>{if(!pret())return;e.stopImmediatePropagation();if(ruban.id===e.pointerId){ruban.id=null;if(ruban.b&&Ruban.long(ruban.a,ruban.b)<.5)ruban.b=null;voir_()}},true);
+ svg.addEventListener('click',e=>{if(pret()){e.preventDefault();e.stopImmediatePropagation()}},true)}
 // ── Ce qui se tire ── Des points aux coins du contour, et une poignée à deux pointes sur ce qu'on a choisi, tournée dans le sens où elle se tire.
 const tendu=(x,y)=>Math.abs(x)>4*Math.abs(y)?'ns-resize':Math.abs(y)>4*Math.abs(x)?'ew-resize':'move';
 function coins(r){const n=r.pts.length,E=G.E,l=E.map((p,i)=>Math.hypot(E[(i+1)%n][0]-p[0],E[(i+1)%n][1]-p[1]));
@@ -812,7 +839,7 @@ for(const n of['plan','vue']){
  v.addEventListener('touchstart',e=>{if(e.touches.length>1&&e.cancelable)e.preventDefault()},{passive:false});
  v.addEventListener('wheel',e=>{if(n==='vue'&&etat.cad===1&&(grandEcran.matches||plein())){e.preventDefault();elan=borne(elan-e.deltaY*.28,-140,140);but=null;return}if(!e.ctrlKey&&!e.metaKey&&!(n==='vue'&&grandEcran.matches)||n==='plan'&&!etat.forme&&!photo_())return;e.preventDefault();zoomer(n,Math.exp(-borne(e.deltaY,-60,60)*.011),lieu(e))},{passive:false});
  v.addEventListener('dblclick',e=>{if(n==='vue'&&etat.cad===1||e.target.closest('button,[data-mur],[data-cl],[data-esc],[data-ejauge],[data-porte],[data-baie]')||n==='plan'&&(!etat.forme||trace()||vise_))return;loupes[n].k>1?cadrer(n):zoomer(n,2.5,lieu(e))});
- $('z-'+n).onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.z==='p'){agrandir(!plein());return}if(b.dataset.z==='m'){main_=!main_;b.setAttribute('aria-pressed',main_);scene.classList.toggle('deplacer',main_);if(x)dire3D();return}b.dataset.z==='0'?cadrer(n):zoomer(n,b.dataset.z==='+'?1.5:1/1.5)};
+ $('z-'+n).onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.z==='r'){sortirRuban(!ruban);return}if(b.dataset.z==='p'){agrandir(!plein());return}if(b.dataset.z==='m'){main_=!main_;b.setAttribute('aria-pressed',main_);scene.classList.toggle('deplacer',main_);if(x)dire3D();return}b.dataset.z==='0'?cadrer(n):zoomer(n,b.dataset.z==='+'?1.5:1/1.5)};
 }
 // Ce qu'on touche sur le plan : une lettre ou un mur ouvre sa cote, une porte ou une fenêtre sa carte, un numéro choisit le mur intérieur, une
 // distance s'édite.
@@ -945,7 +972,7 @@ function viser(c){
 // Sur un écran large, le dessin et le clavier ont chacun leur colonne : rien à cacher, rien à faire défiler.
 const large=matchMedia('(min-width:960px)');
 const boutGauche=z=>z.u[0]>.5?'gauche':'du bas';
-function clavier(c,suite){
+function clavier(c,suite){ruban=null;
  if(cible){const avant=JSON.stringify(cible);valider();cible=null;if(avant!==JSON.stringify(c)){calculer();memoriser();geste++}}
  if(!suite)passes.clear();
  cible=c;$('carte').hidden=true;pose=null;choisie=!c.carte?null:c.baie!=null?{baie:c.baie}:{c:c.cl,j:c.porte};const mur=c.cote!=null,recul=c.recul!=null,o=viser(c),t=D.decouper(o.v);if(mur||recul||c.champ==='d'||c.esc)loupes.plan={k:1,x:0,y:0};
@@ -1024,7 +1051,7 @@ const rouvrir=c=>c.baie!=null?carteBaie(c.baie):carte(c.cl,c.porte);
 const quitter=()=>{const c=cible;fermerClavier();if(c?.carte)rouvrir(c)};
 $('k-fermer').onclick=quitter;
 $('k-angles').onclick=e=>{const b=e.target.closest('button');if(!b||cible?.cote==null)return;const i=cible.cote,a=D.angles(etat.forme).slice(),t=b.dataset.a?+b.dataset.a:borne(Math.round(angleDe(i))+ +b.dataset.g,1,89);a[i]=D.incliner(a[i],t);if(k.touche&&saisie()>0)etat.forme.v[i]=saisie();etat.forme={...etat.forme,a};const c=cible;cible=null;calculer();memoriser();clavier(c,true)};
-addEventListener('keydown',e=>{if(e.key==='Escape'&&etire?.bouge){muet=performance.now();laisserEtirer();return}if(e.key==='Escape'&&(!$('carte').hidden||pose)){fermerClavier();statut();return}if($('clavier').hidden||e.ctrlKey||e.metaKey)return;
+addEventListener('keydown',e=>{if(e.key==='Escape'&&ruban){sortirRuban(false);return}if(e.key==='Escape'&&etire?.bouge){muet=performance.now();laisserEtirer();return}if(e.key==='Escape'&&(!$('carte').hidden||pose)){fermerClavier();statut();return}if($('clavier').hidden||e.ctrlKey||e.metaKey)return;
  // Échap ferme sans rien garder de ce qui vient d'être tapé. Dans un champ de texte, les chiffres vont au champ.
  if(e.key==='Escape'){k.touche=false;quitter();return}if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='range')return;
  if(ecrire_(e.key)){e.preventDefault();affiche();return}const t=/^\d$/.test(e.key)?e.key:{Backspace:'efface',Enter:'suite',Tab:'pipo',Delete:'vider'}[e.key];if(t){e.preventDefault();touche(t)}});
