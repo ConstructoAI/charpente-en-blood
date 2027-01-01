@@ -244,7 +244,7 @@ function chantier(d){const E=[],etape=(titre,L)=>{L=L.filter(Boolean);if(L.lengt
   t.fermes&&li(`${nf(t.fermes)} fermes posées selon les dessins scellés du fabricant : contreventement permanent et attaches en place, aucune coupée.`,'9.23.14.11.','FT-9.23.14. -01'),
   t.chevrons.length&&li(`Chevrons 2 × 10 aux 24 po, entaillés à plat sur leurs appuis, ${mini(38)} au moins.`,'9.23.14.3. et 9.23.14.5.'),
   li('Panneaux de 5/8 po, cloués aux 6 po sur les rives et aux 12 po ailleurs.','tableaux 9.23.3.5.-A et 9.23.16.7.-A'),
-  d.chauffe&&p<8&&li('Avant-toit : membrane sur 35 1/2 po de pente au moins, et jusqu’à 12 po passé la face intérieure du mur.','9.26.5.1.','FT-9.26.7. -01'),
+  (d.chauffe?p<8&&t.avant!==0:t.avant>0)&&li('Avant-toit : membrane sur 35 1/2 po de pente au moins, et jusqu’à 12 po passé la face intérieure du mur.','9.26.5.1.','FT-9.26.7. -01'),
   d.chauffe&&t.plafond&&li(`Aération : ${pi2(t.plafond/r)} d’ouvertures libres, un quart au moins en haut et un quart en bas, et 2 1/2 po libres sur l’isolant.`,'9.19.1.2. et 9.19.1.3.'),
   d.chauffe&&t.fermes&&li('Trappe du comble : 0,32 m² (3,4 pi²), 19 11/16 po de côté au moins, isolée à RSI 1,3.','9.19.2.1. et 9.36.2.7. 8) (Québec)')])}
  etape('Terrasses et balcons',(d.terrasses||[]).flatMap(t=>[li(`${Maj(t.nom)} : appuis ${t.seule?'selon la charge et le sol':'sous la limite du gel'}, charge et profondeur confirmées par l’installateur.`,'9.12.2.2.'),t.garde&&li(`${Maj(t.nom)} : garde-corps de ${nf(t.garde)} po, sans jour de plus de 3 15/16 po.`,'9.8.8.3. et 9.8.8.5.')]));

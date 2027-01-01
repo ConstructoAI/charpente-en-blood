@@ -25,7 +25,7 @@ On dessine le contour d'une maison au doigt ou à la souris, ou l'on choisit par
 - linteaux, poteaux, poutres, chevrons, semelles et murs de béton vérifiés selon le Code en vigueur au Québec, pour la neige de votre municipalité, ou pour les charges que vous saisissez ;
 - poteaux aux 16 et aux 24 pouces comparés d'un toucher : leur nombre, le bois des murs, et ce que le Code permet à cette maison ;
 - conformité : chaque point du Code que le dessin permet de vérifier, avec son article et le numéro de la fiche technique de GCR qui en traite : respecté, à corriger ou à confirmer ; puis la liste de ce qui se vérifie au chantier ;
-- quantités et liste à commander, par partie ou par article, pour toute la maison ou niveau par niveau, avec ce que le plan ne compte pas ;
+- quantités et liste à commander, par partie ou par article, pour toute la maison ou niveau par niveau, avec ce que le plan ne compte pas ; en paquets, en rouleaux et en feuilles dès que vous dites ce qu'ils couvrent chez votre fournisseur ;
 - la photo d'un plan sous le dessin : elle se redresse toute seule, et on trace par-dessus ;
 - fiches de chantier en PDF, au nom de votre entreprise, avec une couverture en images, l'implantation de chaque niveau à l'échelle, une coupe du bâtiment cotée des semelles au faîte, et commande en Excel ;
 - plans et coupe en DXF, un calque par niveau et par sujet, à ouvrir dans un logiciel de dessin ou à remettre au fabricant de fermes ;

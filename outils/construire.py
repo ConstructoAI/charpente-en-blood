@@ -13,7 +13,7 @@ RACINE = pathlib.Path(__file__).resolve().parent.parent
 MOTEUR = RACINE / (sys.argv[1] if len(sys.argv) > 1 else "moteur")
 PAGE, SORTIE = RACINE / "page", RACINE / "dist"
 
-FICHIERS = ["index.html", "page.js", "dessin.js", "etirer.js", "ruban.js", "implantation.js", "fermes.js", "visite.js", "normes.js", "conformite.js", "comparer.js", "poutres.js", "charges.js", "hauteurs.js", "sections.js", "calque.js", "modeles.js", "pieces.js", "garage.js", "terrasses.js", "panneaux.js", "coupe.js", "debit.js", "planchers.js", "fiches.js", "pdf.js", "xlsx.js", "dxf.js", "projets.js", "partage.js", "barre.js", "formules.js", "formules.json", "affiche.jpg", "apercu.jpg", "manifest.webmanifest"]
+FICHIERS = ["index.html", "page.js", "dessin.js", "etirer.js", "ruban.js", "implantation.js", "fermes.js", "visite.js", "normes.js", "conformite.js", "comparer.js", "poutres.js", "charges.js", "hauteurs.js", "sections.js", "calque.js", "modeles.js", "pieces.js", "garage.js", "terrasses.js", "panneaux.js", "coupe.js", "debit.js", "planchers.js", "fiches.js", "pdf.js", "xlsx.js", "dxf.js", "projets.js", "partage.js", "barre.js", "formules.js", "unites.js", "formules.json", "affiche.jpg", "apercu.jpg", "manifest.webmanifest"]
 DOSSIERS = ["polices", "icones"]
 
 shutil.rmtree(SORTIE, ignore_errors=True)
