@@ -64,7 +64,13 @@ function plan(graine) {
   });
   // La charpente en retrait du béton, deux maisons sur trois, avec des cotes parfois lues à la face du béton ; tirée en dernier, elle aussi.
   if (t.oui(.67)) Object.assign(q.bat, { recul: t.un([1.125, 1.125, 1.125, .5, 2, 4]), cotes: t.oui(.35) ? 1 : 0 });
-  // Un plafond en pente, deux maisons sur cinq, que le toit le permette ou non ; tiré après tout le reste. Un rectangle y gagne souvent ses deux pignons :
+  // Une maison sur quatre a un garage attaché, sa dalle plus basse : un mur d'un bord à l'autre, et la pièce nommée. Tiré après tout ce qui précède.
+  if (t.oui(.25)) {
+    const N = q.niveaux[0], x = t.un([.3, .36, .64, .7]), y = t.oui(.25);
+    N.cloisons = [...(N.cloisons || []), { f: y ? [0, x, 1, x] : [x, 0, x, 1], g: y ? 0 : 90, c: [1, 1], e: 5.5, p: t.n(0, 1), portes: t.oui(.7) ? [{ t: "battante", n: 34, l: 36.5, a: t.n(6, 60), o: t.n(0, 3) }] : [] }];
+    const m = x < .5 ? x / 2 : (1 + x) / 2; N.pieces = [...(N.pieces || []), { p: y ? [.5, m] : [m, .5], nom: "Garage", froid: t.n(0, 1) }]; q.bat.dg = t.un([18, 20, 24, 7.5, 36]);
+  }
+  // Un plafond en pente, deux maisons sur cinq, que le toit le permette ou non ; tiré en dernier. Un rectangle y gagne souvent ses deux pignons :
   // sans eux, presque aucune maison n'en prendrait.
   if (t.oui(.4)) {
     const a = pi(t.n(0, 20)); q.plafond = { f: t.n(1, 3), ...(t.oui(.4) ? { p: t.n(1, 20) / 2 } : {}), ...(t.oui(.5) ? { de: a, a: a + pi(t.n(2, 30)) } : {}), ...(t.oui(.3) ? { cote: t.n(12, 96) } : {}), ...(t.oui(.3) ? { montee: t.n(3, 30) } : {}) };
@@ -82,7 +88,7 @@ const attendre = async (id, motif) => {
 };
 const textes = b => [...b.toString("latin1").matchAll(/<([0-9a-f]+)> Tj/g)].map(m => Buffer.from(m[1], "hex").toString("latin1")).join("\n");
 let faux = 0;
-const bilan = { fautes: 0, pages: 0, decoupe: 0, coupes: 0, points: 0, terrasses: 0, plafonds: 0, plats: 0 };
+const bilan = { fautes: 0, pages: 0, decoupe: 0, coupes: 0, points: 0, terrasses: 0, garages: 0, plafonds: 0, plats: 0 };
 for (let g = de; g < de + combien; g++) {
   const q = plan(g), dits = [];
   erreurs.length = 0;
@@ -99,6 +105,7 @@ const faute = await p.evaluate(() => document.querySelector('#s-quantites').hidd
     if (q.plafond) { const o = await p.evaluate(() => ({ t: document.querySelector("#n-plafond").textContent, faux: document.querySelector("#n-plafond").classList.contains("faux"), q: document.querySelector("#q-corps").textContent })), vu = /Fermes? (en ciseaux|cathédrale|à plateau)/.test(o.q); bilan[o.faux ? "plats" : "plafonds"]++; if (o.faux ? vu || !/impossible ici, il reste plat\. ./.test(o.t) : !vu || !/^\d+ fermes? /.test(o.t)) dits.push("plafond : " + o.t.slice(0, 160)) }
     // Chaque point de conformité dit son article, ou que les tableaux du Code s'arrêtent avant lui.
     const P = await p.$$eval("#code li", L => L.map(l => [l.querySelector("small")?.textContent || "", l.textContent])); bilan.points += P.length; for (const [a, t] of P) if (!/\d\.\d|tableau/.test(a)) dits.push("point sans article : " + t.slice(0, 120)); if (!P.length) dits.push("aucun point de conformité");
+    if (q.bat.dg && await p.evaluate(() => /descendent jusqu/.test(document.querySelector("#n-dg")?.textContent))) bilan.garages++;
     const pdf = await attendre("#f-pdf", "pdf");
     if (!pdf?.t) dits.push("pas de PDF"); else {
       const brut = pdf.t.toString("latin1"), t = textes(pdf.t); bilan.pages += brut.split("/Type /Page /Parent").length - 1; if (t.includes(Buffer.from("Coupe du b\u00e2timent", "latin1").toString("latin1"))) bilan.coupes++; bilan.terrasses += (t.match(/^(Terrasse|Balcon) T\d$/gm) || []).length;
@@ -122,6 +129,6 @@ const faute = await p.evaluate(() => document.querySelector('#s-quantites').hidd
   for (const e of new Set(erreurs)) dits.push("erreur : " + e);
   if (dits.length) { faux++; console.log(`ERREUR graine ${g} : ` + dits.join("\n    ")) }
 }
-console.log(`${combien} maisons, ${faux} à voir, ${bilan.fautes} qui ne ferment pas et le disent ; ${bilan.points} points de conformité, ${bilan.pages} pages de fiches et ${bilan.decoupe} de plans de coupe, ${bilan.coupes} coupes, ${bilan.terrasses} terrasses et balcons ; ${bilan.plafonds} plafonds en pente, ${bilan.plats} refusés`);
+console.log(`${combien} maisons, ${faux} à voir, ${bilan.fautes} qui ne ferment pas et le disent ; ${bilan.points} points de conformité, ${bilan.pages} pages de fiches et ${bilan.decoupe} de plans de coupe, ${bilan.coupes} coupes, ${bilan.terrasses} terrasses et balcons, ${bilan.garages} garages plus bas ; ${bilan.plafonds} plafonds en pente, ${bilan.plats} refusés`);
 await fin();
 process.exit(faux ? 1 : 0);

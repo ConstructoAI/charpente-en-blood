@@ -9,6 +9,8 @@ const EP_PARQUET: f32 = 0.75
 const CADRAGE: f32 = 2.75
 const PLINTHE: f32 = 4.5
 const SAILLIE: f32 = 0.6
+/// Au plus, l'épaisseur du mur mitoyen d'un garage, gypse compris.
+const MITOYEN: f32 = 8.0
 
 /// Une face de mur, vue de la pièce. `p` : le repère du mur, à la cote du plancher ; `d` : la profondeur du nu du mur ; `vers` : 1 si la pièce
 /// est plus loin dans la profondeur, -1 sinon. À la profondeur `x`, la face va de `a + ka * x` à `b - kb * x`.
@@ -23,10 +25,12 @@ struct Cime { a: f32, b: f32, za: f32, zb: f32 }
 
 /// Un niveau à finir : la cote de son sous-plancher, le dessous de son plafond et le dessus de son plancher mesurés de là ; ses murs, dont les
 /// `n` premiers sont ceux du contour ; l'intérieur de celui-ci ; les trous de son plancher, et ceux de son plafond ; la place de son escalier.
-/// `penche` : son plafond suit les chevrons, dans le plan `voute`. `arche` : il suit l'entrait de fermes en ciseaux, cathédrales ou à plateau.
+/// `penche` : son plafond suit les chevrons, dans le plan `voute`. `arche` : il suit l'entrait de fermes en ciseaux, cathédrales ou à plateau. Un garage
+/// plus bas que la maison est un logis à lui seul : `bouts` dit où chacun de ses murs du contour commence et finit ; `pose`, ce que couvre son sol, de
+/// béton s'il est `brut` ; `creux`, de combien il est plus bas.
 struct Logis {
     k: u32, sol: f32, haut: f32, pas: f32, n: u64, murs: Vec<Mur>, dans: Vec<Cote>, trous: Vec<Carre>, percees: Vec<Carre>, marches: Vec<Carre>,
-    voute: Pente, penche: bool, arche: Voute,
+    voute: Pente, penche: bool, arche: Voute, bouts: Vec<(f32, f32)>, pose: Vec<Cote>, brut: bool, creux: f32,
 }
 
 /// Le dessous du plafond à l'aplomb d'un point, mesuré du plancher.
@@ -78,10 +82,67 @@ fn loger(r: Reglages, c: Vec<Cote>, interieurs: [Cloison], escaliers: [Escalier]
         voute = o.plafond()
         penche = true
     }
+    let bouts: Vec<(f32, f32)> = []
+    for q in c { bouts.push((0.0, q.long)) }
     Logis {
         k, sol, haut, voute, penche, arche: if k + 1 == r.niveaux { arche } else { Voute {} }, pas: if k == SOUS_SOL { 0.08 } else { EP_PARQUET }, n: c.len(), murs, dans: interieur_de(c, r.ep_mur(k)),
-        trous: tremies(r, escaliers, k), percees: tremies(r, escaliers, au_dessus(k)), marches,
+        trous: tremies(r, escaliers, k), percees: tremies(r, escaliers, au_dessus(k)), marches, bouts, pose: interieur_de(c, r.ep_mur(k) - 1.2), brut: k == SOUS_SOL, creux: 0.0,
     }
+}
+
+/// Les logis d'un niveau : un seul, sauf au rez-de-chaussée d'une maison dont le garage est plus bas ; viennent alors la maison, puis ses garages,
+/// chacun avec son sol et ses parties de murs.
+fn logis_de(niv: Vec<Niveau>, r: Reglages, interieurs: [Cloison], escaliers: [Escalier], seuls: Vec<SeulVersant>, arche: Voute, k: u32) -> Vec<Logis> {
+    let entier = loger(r, niv[k.to_u64()].c, interieurs, escaliers, seuls, arche, k)
+    let out: Vec<Logis> = []
+    let g = garages(niv, r)
+    if k != 0 || g.len() == 0 {
+        out.push(move entier)
+        return out
+    }
+    for tour in 0..(g.len() + 1) {
+        let garage = tour > 0
+        let c = if garage { g[tour - 1].clone() } else { niv[LA_MAISON].c.clone() }
+        let d: f32 = if garage { r.abaisse } else { 0.0 }
+        let (murs, bouts): (Vec<Mur>, Vec<(f32, f32)>) = ([], [])
+        let n: u64 = 0
+        for i in 0..entier.murs.len() {
+            let m = entier.murs[i]
+            let l = m.parties(g, r.plan_de(0), r.abaisse)
+            if l.len() == 0 && !garage {
+                murs.push(m)
+                if i < entier.n { bouts.push((0.0, m.c.long)) }
+            }
+            for t in l {
+                let (x, y) = m.c.point((t.a + t.b) * 0.5, m.prof * 0.5)
+                if (t.bas > 0.0) != garage || garage && !dedans(c, x, y) { continue }
+                murs.push(t.m)
+                if i < entier.n { bouts.push((t.a, t.b)) }
+            }
+            if i + 1 == entier.n { n = murs.len() }
+        }
+        // Du côté du garage, le mur mitoyen prend sa place dans la maison ; du garage, on en voit la face, qui suit la limite.
+        let (dans, pose): (Vec<f32>, Vec<f32>) = ([], [])
+        for q in c {
+            let e = if q.butee == .Existant || garage && q.butee != .Aucune { 0.0 } else { r.plan.ep }
+            if !garage && distance(niv[0].c, q.point(q.long * 0.5, 0.0).0, q.point(q.long * 0.5, 0.0).1) > 0.05 {
+                for i in entier.n..entier.murs.len() {
+                    let m = entier.murs[i]
+                    let (s, t) = q.mesurer(m.c.point(m.c.long * 0.5, m.prof * 0.5).0, m.c.point(m.c.long * 0.5, m.prof * 0.5).1)
+                    if s > 0.0 && s < q.long && std.f32.abs(t - m.prof * 0.5) < 0.5 && std.f32.abs(m.c.ux * q.ux + m.c.uy * q.uy) > 0.999 { e = m.prof }
+                }
+            }
+            dans.push(e)
+            pose.push(std.f32.max(e - 1.2, 0.0))
+        }
+        let rien: Vec<Carre> = []
+        out.push(Logis {
+            k, sol: entier.sol - d, haut: entier.haut + d, voute: entier.voute, penche: entier.penche, arche: entier.arche, pas: if garage { 0.08 } else { entier.pas }, n, murs,
+            dans: retrecir(c, dans), trous: if garage { rien } else { entier.trous.clone() }, percees: entier.percees.clone(), marches: entier.marches.clone(),
+            bouts, pose: retrecir(c, pose), brut: garage, creux: d,
+        })
+    }
+    out
 }
 
 /// Vrai si ce point est dans un mur du niveau, ou dehors. `sauf` : le rang d'un mur à ignorer.
@@ -113,9 +174,12 @@ fn Logis.dressee(l: Logis, hauts: Vec<Vec<Cime>>, x: f32, y: f32, sauf: u64) -> 
 pub fn finir_dedans(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, baies: [Baie], sortes: [u32], r: Reglages, interieurs: [Cloison], escaliers: [Escalier], seuls: Vec<SeulVersant>, arche: Voute) {
     for k in r.ordre() {
         let c = niv[k.to_u64()].c
-        let l = loger(r, c, interieurs, escaliers, seuls, arche, k)
-        poser_sols(mut f, l, c, r)
-        let retombees = gainer(mut f, pieces, l)
+        let tous = logis_de(niv, r, interieurs, escaliers, seuls, arche, k)
+        let retombees: Vec<Piece> = []
+        for rang in 0..tous.len() {
+        let l = tous[rang]
+        poser_sols(mut f, l)
+        if rang == 0 { retombees = gainer(mut f, pieces, l) }
         eclairer_pieces(mut f, l, baies, sortes, retombees)
         let hauts: Vec<Vec<Cime>> = []
         for i in 0..l.murs.len() {
@@ -129,13 +193,15 @@ pub fn finir_dedans(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, baies: [B
             let p = repere_fini(m.c, l.sol)
             if i < l.n && m.c.butee == .Existant {
                 // La face d'un bâtiment voisin, et le bout des murs neufs qui s'y appuient.
-                let (a, b): (f32, f32) = (if c[i].rentrant0 { -r.ep_mur(k) - EP_GYPSE } else { 0.0 }, if c[i].rentrant1 { c[i].long + r.ep_mur(k) + EP_GYPSE } else { c[i].long })
+                let q = c[(m.no % PAR_NIVEAU).to_u64()]
+                let (a, b): (f32, f32) = (if q.rentrant0 { -r.ep_mur(k) - EP_GYPSE } else { 0.0 }, if q.rentrant1 { q.long + r.ep_mur(k) + EP_GYPSE } else { q.long })
                 finir_paroi(mut f, l, Face { p, d: 0.0, vers: 1.0, a, ka: 0.0, b, kb: 0.0 }, [], [])
                 continue
             }
             let trous = trous_batis(pieces, baies, sortes, r, l, i)
             if i < l.n {
-                finir_paroi(mut f, l, Face { p, d: m.prof, vers: 1.0, a: 0.0, ka: m.c.biais0, b: m.c.long, kb: m.c.biais1 }, hauts[i], trous)
+                let (a, b) = l.bouts[i]
+                finir_paroi(mut f, l, Face { p, d: m.prof, vers: 1.0, a, ka: if a > 0.0 { 0.0 } else { m.c.biais0 }, b, kb: if b < m.c.long { 0.0 } else { m.c.biais1 } }, hauts[i], trous)
                 for t in trous {
                     // De la fenêtre ou de la porte jusqu'au gypse.
                     let s = sorte_de(demande(baies, sortes, t), t)
@@ -171,11 +237,12 @@ pub fn finir_dedans(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, baies: [B
             }
         }
         for e in escaliers {
-            if e.niveau != k || !r.monte(e) { continue }
+            if e.niveau != k || !r.monte(e) || rang > 0 { continue }
             let m = tracer_escalier(e, r.montee(k), r.f.prof)
             finir_escalier(mut f, l, m)
             let j = au_dessus(k)
             garder_tremie(mut f, loger(r, niv[j.to_u64()].c, interieurs, escaliers, seuls, arche, j), m, EP_PLANCHER + r.f.prof + EP_PLAFOND)
+        }
         }
     }
 }
@@ -284,7 +351,7 @@ fn trous_batis(pieces: [Piece], baies: [Baie], sortes: [u32], r: Reglages, l: Lo
             continue
         }
         if tete_batie(pieces, t) is .Some(z) {
-            let q = Baie { haut: z, ..t }
+            let q = Baie { haut: z + l.creux, ..t }
             let s = demande(baies, sortes, t)
             if i >= l.n && s & 15 == ESCAMOTABLE { if s >= 16 && (s / 16 - 1) & 2 == 2 { q.b = (t.a + t.b) * 0.5 } else { q.a = (t.a + t.b) * 0.5 } }
             out.push(q)
@@ -388,7 +455,7 @@ fn fermer_bouts(mut f: Atelier, l: Logis, i: u64, hauts: Vec<Vec<Cime>>) -> [boo
 // ── Les planchers et les plafonds ───────────────────────────────────────────────────────────
 
 /// Le plancher d'un niveau et son plafond, autour des trémies ; au sous-sol et au garage, du béton peint.
-fn poser_sols(mut f: Atelier, l: Logis, c: Vec<Cote>, r: Reglages) {
+fn poser_sols(mut f: Atelier, l: Logis) {
     f.lot(AU_GYPSE)
     if l.arche.forme > 0 { poser_les_pans(mut f, l) }
     for t in trapezes(l.dans) {
@@ -403,44 +470,82 @@ fn poser_sols(mut f: Atelier, l: Logis, c: Vec<Cote>, r: Reglages) {
     let (x1, y1) = etendue(l.dans)
     let fil = if x1 - x0 > y1 - y0 { v3(1.0, 0.0, 0.0) } else { v3(0.0, 1.0, 0.0) }
     f.lot(AUX_BOISERIES)
-    for t in trapezes(interieur_de(c, r.ep_mur(l.k) - 1.2)) {
+    for t in trapezes(l.pose) {
         for q in retrancher([t[0], t[1], t[2], t[3]], l.trous) {
             let coins = sommets(q)
-            if coins.len() > 2 && coins.len() < 7 { f.mettre(AUX_BOISERIES, entre_deux(coins, de_niveau(l.sol + l.pas), de_niveau(l.sol - 0.1), .Parquet, fil).grossie(0.1), if l.k == SOUS_SOL { 256 } else { f.choix.plancher }) }
+            if coins.len() > 2 && coins.len() < 7 { f.mettre(AUX_BOISERIES, entre_deux(coins, de_niveau(l.sol + l.pas), de_niveau(l.sol - 0.1), .Parquet, fil).grossie(0.1), if l.brut { 256 } else { f.choix.plancher }) }
         }
     }
 }
 
 /// Un plafond en pente, pan par pan : ce qu'il reste de plat au-delà de son étendue, puis les bandes de celle-ci, d'un mur d'égout à l'autre ; et
-/// la cloison d'aplomb qui le ferme là où il redevient plat.
+/// la cloison d'aplomb qui le ferme là où il redevient plat. Une maison à qui un garage plus bas prend un coin n'est plus un rectangle : ses pans suivent
+/// alors son contour.
 fn poser_les_pans(mut f: Atelier, l: Logis) {
     let v = l.arche
     let (u0, u1, b0, b1) = (1.0e9f32, -1.0e9f32, 1.0e9f32, -1.0e9f32)
+    let droit = l.dans.len() == 4
     for q in l.dans {
+        if std.f32.min(std.f32.abs(q.ux * v.ux + q.uy * v.uy), std.f32.abs(q.uy * v.ux - q.ux * v.uy)) > 0.001 { droit = false }
         let (u, b) = v.mesurer(q.x, q.y)
         u0 = std.f32.min(u0, u)
         u1 = std.f32.max(u1, u)
         b0 = std.f32.min(b0, b)
         b1 = std.f32.max(b1, b)
     }
-    let (g, d) = (std.f32.max(v.u0, u0), std.f32.min(v.u1, u1))
+    // Ce que son étendue a dans ce logis : tout, une partie, ou rien.
+    let g = std.f32.min(std.f32.max(v.u0, u0), u1)
+    let d = std.f32.max(std.f32.min(v.u1, u1), g)
     let z = l.sol + l.haut
-    for (ua, ub, ba, bb) in [(u0, g, b0, b1), (d, u1, b0, b1), (g, d, b0, v.f0), (g, d, v.f0, v.f1), (g, d, v.f1, v.w - v.f1), (g, d, v.w - v.f1, v.w - v.f0), (g, d, v.w - v.f0, b1)] {
+    for (ua, ub, b2, b3) in [(u0, g, b0, b1), (d, u1, b0, b1), (g, d, b0, v.f0), (g, d, v.f0, v.f1), (g, d, v.f1, v.w - v.f1), (g, d, v.w - v.f1, v.w - v.f0), (g, d, v.w - v.f0, b1)] {
+        let (ba, bb) = (std.f32.max(b2, b0), std.f32.min(b3, b1))
         if ub - ua < 0.1 || bb - ba < 0.1 { continue }
         let (x, y) = v.point((ua + ub) * 0.5, (ba + bb) * 0.5)
         let pan = v.plan(x, y).releve(z)
-        f.mettre(AU_GYPSE, entre_deux([v.point(ua, ba), v.point(ub, ba), v.point(ub, bb), v.point(ua, bb)], pan.releve(1.0), pan, .Gypse, v3(1.0, 0.0, 0.0)).grossie(0.1), 1)
+        let morceaux: Vec<Vec<(f32, f32)>> = []
+        if droit { morceaux.push([v.point(ua, ba), v.point(ub, ba), v.point(ub, bb), v.point(ua, bb)]) } else {
+            let (du, db) = (v.x * v.ux + v.y * v.uy, v.y * v.ux - v.x * v.uy)
+            for t in trapezes(l.dans) {
+                let q = rogner(rogner([t[0], t[1], t[2], t[3]], v.ux, v.uy, ub + du), -v.ux, -v.uy, -ua - du)
+                morceaux.push(sommets(rogner(rogner(q, -v.uy, v.ux, bb + db), v.uy, -v.ux, -ba - db)))
+            }
+        }
+        for q in morceaux { if q.len() > 2 && q.len() < 7 { f.mettre(AU_GYPSE, entre_deux(q, pan.releve(1.0), pan, .Gypse, v3(1.0, 0.0, 0.0)).grossie(0.1), 1) } }
     }
     // Le bas de la cloison ferme aussi la tranche du plafond plat.
     let (haut, e) = (v.montee() + 0.4, 0.4 / v.p)
-    for (u, sens, arrivee) in [(g, 1.0f32, false), (d, -1.0f32, true)] {
-        if v.au_bout(arrivee) { continue }
+    for (u, limite, sens, arrivee) in [(g, v.u0, 1.0f32, false), (d, v.u1, -1.0f32, true)] {
+        // Entre la maison et son garage, elle est à celui des deux où elle tombe ; dans le mur mitoyen, à celui qui a la partie haute.
+        if v.au_bout(arrivee) || d - g < 0.1 || (u - limite) * sens > MITOYEN { continue }
         let (x, y) = v.point(u, 0.0)
         let p = Plan2 { o: v3(x, y, z), u: v3(-v.uy, v.ux, 0.0), e: v3(v.ux * sens, v.uy * sens, 0.0) }
-        let q = rogner(rogner([(v.f0 - e, 0.0), (v.w - v.f0 + e, 0.0), (v.w - v.f1, haut), (v.f1, haut)], -1.0, 0.0, 0.3 - b0), 1.0, 0.0, b1 + 0.3)
-        let coins = sommets(q)
-        if coins.len() > 2 && coins.len() < 7 { f.mettre(AU_GYPSE, profil(p, coins, 0.0, EP_GYPSE, .Gypse, p.u, 0, 0, 0), 0) }
+        let bandes: Vec<(f32, f32)> = []
+        if droit { bandes.push((b0, b1)) } else { bandes = l.en_travers(u + sens * 0.5) }
+        for (ba, bb) in bandes {
+            let q = rogner(rogner([(v.f0 - e, 0.0), (v.w - v.f0 + e, 0.0), (v.w - v.f1, haut), (v.f1, haut)], -1.0, 0.0, 0.3 - ba), 1.0, 0.0, bb + 0.3)
+            let coins = sommets(q)
+            if coins.len() > 2 && coins.len() < 7 { f.mettre(AU_GYPSE, profil(p, coins, 0.0, EP_GYPSE, .Gypse, p.u, 0, 0, 0), 0) }
+        }
     }
+}
+
+/// Ce que le logis a, d'un mur d'égout à l'autre, à `u` le long du faîte : un morceau, ou plusieurs.
+fn Logis.en_travers(l: Logis, u: f32) -> Vec<(f32, f32)> {
+    let (v, n) = (l.arche, l.dans.len())
+    let t: Vec<f32> = []
+    for i in 0..n {
+        let (p, q) = (l.dans[i], l.dans[(i + 1) % n])
+        let ((u0, b0), (u1, b1)) = (v.mesurer(p.x, p.y), v.mesurer(q.x, q.y))
+        if (u0 > u) != (u1 > u) { t.push(b0 + (b1 - b0) * (u - u0) / (u1 - u0)) }
+    }
+    t.sort_by { a, b => if a < b { Ordering.Less } else if a > b { Ordering.Greater } else { Ordering.Equal } }
+    let out: Vec<(f32, f32)> = []
+    let j: u64 = 1
+    while j < t.len() {
+        out.push((t[j - 1], t[j]))
+        j += 2
+    }
+    out
 }
 
 // ── Les plafonniers ─────────────────────────────────────────────────────────────────────────

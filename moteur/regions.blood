@@ -21,9 +21,12 @@ pub struct Niveau { pub c: Vec<Cote>, pub drapeaux: Vec<u32>, pub source: u32 }
 pub const LE_TOIT: u64 = 4
 
 /// Les contours bout à bout dans l'ordre des niveaux 0, 1, 2, 3, puis celui du toit principal. Un niveau sans contour propre reprend celui
-/// du rez-de-chaussée, avec ses drapeaux ; un toit sans contour propre, celui du dernier niveau.
+/// du rez-de-chaussée, avec ses drapeaux ; un toit sans contour propre, celui du dernier niveau. Avec un garage plus bas que la maison, un sixième
+/// contour finit la liste : celui de la maison sans lui.
 pub fn lire_niveaux(contour: [f32], pignons: [u32], r: Reglages) -> Vec<Niveau> {
-    let total = contour.len() / 2
+    // Le contour de la maison sans son garage vient après tous les autres.
+    let (tout, garage) = (contour.len() / 2, r.nombre_maison.to_u64())
+    let total = if garage >= 3 && garage + 3 <= tout { tout - garage } else { tout }
     let nombres: [u64; 5] = [0, 0, 0, 0, 0]
     let autres: u64 = 0
     for k in 1..5u64 {
@@ -50,6 +53,10 @@ pub fn lire_niveaux(contour: [f32], pignons: [u32], r: Reglages) -> Vec<Niveau> 
             let copie = Niveau { c: out[modele].c.clone(), drapeaux: out[modele].drapeaux.clone(), source: out[modele].source }
             out.push(move copie)
         }
+    }
+    if total < tout {
+        let seule = maison_seule(contour[(total * 2)..(tout * 2)], out[0])
+        out.push(move seule)
     }
     out
 }

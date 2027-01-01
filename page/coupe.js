@@ -47,7 +47,7 @@ function semelles(coupe,{beton,pied,filantes=[],poteaux=[]}){
 // `debords` [{b, f, z, sens}] : à chaque bout, de la face du béton à celle des poteaux, à la hauteur de la lisse, et `recul`, cette distance en toutes lettres.
 const TEINTES={0:'#c3cbd5',22:'#aeb8c4',9:'#b98d54',10:'#b98d54',18:'#b98d54',17:'#dcb27c',21:'#c98f4e',28:'#c98f4e',29:'#7f8c9b',23:'#e9d6b4',24:'#e9d6b4',25:'#e9d6b4',26:'#b98d54',56:'#9aa6b4',57:'#c3cbd5',58:'#b98d54',65:'#c3cbd5',66:'#9aa6b4'};
 function dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,BLEU,ECHELLES,Pdf,D}){
-  const C=d.coupe;let y=entete(d,p,'Coupe du bâtiment',d.nom===d.resume?'':d.resume);
+  const C=d.coupe;let y=entete(d,p,C.titre||'Coupe du bâtiment',d.nom===d.resume?'':d.resume);
   // La place de la coupe : ce que laissent ses cotes, sa note et sa composition, dont les lignes sont comptées d'avance.
   const textes=C.compose.map(([q,t])=>[q,couper(t,W-70,8.5)]),place=747-y-(C.debords?.length?66:52)-textes.reduce((s,[,L])=>s+L.length*10+2.4,0);
   const tout=[...C.coupe,...C.semelles||[]].flatMap(q=>q.pts),s0=Math.min(...tout.map(q=>q[0])),s1=Math.max(...tout.map(q=>q[0])),z0=Math.min(...tout.map(q=>q[1])),z1=Math.max(...tout.map(q=>q[1]));

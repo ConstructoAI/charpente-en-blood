@@ -9,7 +9,7 @@ On dessine le contour d'une maison au doigt ou à la souris, ou l'on choisit par
 - murs, planchers de poutrelles, escaliers et toit, d'un à trois étages, avec ou sans sous-sol, à angle droit ou en biais ;
 - murs extérieurs en 2 × 6 ou en 2 × 4, de 8 ou 9 pieds ou à la hauteur voulue, niveau par niveau ou mur par mur, droits, en angle ou en pointe ;
 - murs montés sur place ou en usine : en usine, chaque mur part en sections d'au plus 20 pieds de long et 16 pieds de haut, avec des joints hors des ouvertures qu'on déplace au besoin, le poids de chaque section, sa liste de coupe, une étiquette à coller dessus et un plan qui dit où elle va ;
-- des étages de formes différentes : garage d'un seul niveau avec son toit bas, sous-sol sous la maison seulement et garage sur dalle, étage en retrait ou en porte-à-faux, agrandissement contre un bâtiment existant ;
+- des étages de formes différentes : garage d'un seul niveau avec son toit bas, sous-sol sous la maison seulement et garage sur dalle, plus bas que le plancher s'il le faut, étage en retrait ou en porte-à-faux, agrandissement contre un bâtiment existant ;
 - charpente en retrait de la face du béton, de 1 1/8 po ou de la mesure voulue, pour que l'isolant y arrive à fleur : les cotes, les surfaces et les mètres cubes de la fondation en tiennent compte, et vos cotes se lisent à la face de la charpente ou à celle du béton ;
 - fenêtres, portes et portes de garage, à la largeur et à la hauteur voulues ;
 - portes et ouvertures des murs intérieurs, posées du doigt sur le plan : battante, double, pliante, escamotable, coulissante, passage libre ou passe-plat, avec le côté, les pentures et les distances ;

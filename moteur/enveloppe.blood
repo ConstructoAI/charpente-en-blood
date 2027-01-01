@@ -37,7 +37,8 @@ pub const PAR_TOIT: u64 = 12
 /// aire hors tout, aire entre les murs, ouvertures, béton d'une face (pi²) ; béton des murs (pi³) ; aire en porte-à-faux au-delà du niveau
 /// du dessous (pi²) ; pourtours extérieur et intérieur des seuls murs à bâtir (pi). Un niveau absent reste à zéro. Puis douze nombres par toit,
 /// les bas d'abord : niveau ; aire en pente avec ses avant-toits, soffite, triangles de pignon, plafond entre les murs (pi²) ; faîtes, arêtiers,
-/// noues, égouts, rives, solins (pi) ; aire en pente dont la charpente est en chevrons (pi²).
+/// noues, égouts, rives, solins (pi) ; aire en pente dont la charpente est en chevrons (pi²). Enfin, s'il y a un garage plus bas que la maison, six nombres
+/// de plus : voir `mesures_des_garages`.
 pub fn enveloppe(niv: Vec<Niveau>, toits: Vec<Couvert>, baies: [Baie], r: Reglages) -> Vec<f32> {
     let rien: Vec<Saisie> = []
     enveloppe_de(niv, toits, baies, r, rien)
@@ -69,6 +70,8 @@ pub fn enveloppe_de(niv: Vec<Niveau>, toits: Vec<Couvert>, baies: [Baie], r: Reg
         for x in l { out.push(x / 12.0) }
         out.push((if o.seul { o.aire_du_versant() } else { o.en_chevrons() }) / 144.0)
     }
+    let g = garages(niv, r)
+    if g.len() > 0 { for x in mesures_des_garages(g, r.plan.ep, beton_des_garages(niv, g, r)) { out.push(x) } }
     out
 }
 
@@ -82,6 +85,11 @@ fn mesurer_niveau(k: u32, niv: Vec<Niveau>, baies: [Baie], r: Reglages, hauteurs
         neuf += c[i].long
         let nu = Mur { no: k * PAR_NIVEAU + i.to_u32(), ..mur_bati(c, i, e) }
         let m = if k == SOUS_SOL { nu } else { nu.a_hauteur(hauteurs, r.plan_de(k).haut_murs()) }
+        // Les ouvertures d'un garage plus bas se mesurent de sa dalle.
+        let parts: Vec<Partie> = []
+        if k == 0 { parts = m.parties(garages(niv, r), r.plan_de(0), r.abaisse) }
+        for t in parts { for b in baies_du_mur(baies, t.m) { vides += (b.b - b.a) * (t.m.tete(t.p, b) - b.bas) } }
+        if parts.len() > 0 { continue }
         for b in baies_du_mur(baies, m) { vides += (b.b - b.a) * ((if k == SOUS_SOL { tete_beton(b, r.haut_beton()) } else { m.tete(r.plan_de(k), b) }) - b.bas) }
     }
     let creux = interieur_de(c, e)

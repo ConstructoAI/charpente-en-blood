@@ -140,6 +140,7 @@ const REGLES=[
    if(!S.length&&N.length&&N.length===g.portes.length)pt(GARAGE,'garage-porte','ok',`Porte${s_(N.length)} du garage vers la maison`,`vers ${liste([...new Set(N.map(p=>`« ${p.nom} »`))])}`,'jamais sur une pièce où l’on dort','9.10.13.15. 2)');
    else if(!S.length&&g.portes.length)pt(GARAGE,'garage-porte','voir','Porte du garage vers la maison','vers une pièce sans nom','jamais sur une pièce où l’on dort : nommez cette pièce pour le vérifier','9.10.13.15. 2)');
    pt(GARAGE,'garage-sol','voir','Sol du garage',pi2(g.aire)+' de dalle','un puisard ou une fosse de retenue au point bas, qui sert d’avaloir','9.35.2.2. et 3.7.2.6. 3) (Québec)')}
+  const q=g.bas?.poteaux;if(q&&q.h<=q.hMax+.01)pt(GARAGE,'garage-poteaux','ok','Poteaux des murs du garage',`2 × ${q.g}, de ${D.pieds(arr(q.h))}, jusqu’à la dalle`,`${D.pieds(Math.floor(q.hMax))} de haut au plus sans appui`,'tableau 9.23.10.1.');
   if(g.haut)pt(GARAGE,'garage-haut',g.haut-1>=mm(2000)?'ok':'faux','Hauteur libre du garage',D.pieds(arr(g.haut-1)),`${minip(2000)} au moins`,'9.5.3.3.')},
  // ── Avertisseurs ──
  function avertisseurs(d,pt){const N=d.niveaux.filter(n=>n.ss||n.pieces.some(p=>!p.garage));if(!d.logement||!N.length)return;const c=N.reduce((s,n)=>s+n.pieces.filter(p=>p.chambre).length,0),n=c+N.length;
@@ -219,7 +220,9 @@ function chantier(d){const E=[],etape=(titre,L)=>{L=L.filter(Boolean);if(L.lengt
   b&&li('Remblai sans débris ni grosses pierres, une fois les murs appuyés en haut par le plancher.','9.12.3. et 9.15.4.3.'),
   b&&li(`Drain de 4 po sur ${nf(b.tour)} pi, au pied des murs, sous 6 po de pierre, vu avant le remblai.`,'9.14.2.1. et 9.14.3.3.','FT-9.14. -01'),
   !b&&!secondaire(d)&&li('Fondations sous la limite du gel de la municipalité.','9.12.2.2.'),
-  d.garage&&d.dalle&&!secondaire(d)&&li('Fondation du garage continue sous la grande porte.','9.35.3.1.'),
+  d.garage&&d.dalle&&!secondaire(d)&&li(`Fondation du garage continue sous la grande porte${d.garage.bas?`, sa dalle à ${D.pouces(arr(d.garage.bas.d))} sous le plancher de la maison`:''}.`,'9.35.3.1.'),
+  d.garage?.bas?.joint&&li('Joint de construction entre la dalle de la maison et celle du garage.','9.35.3.2. 2)'),
+  d.garage?.bas?.froid&&li('Garage non chauffé : sa fondation descend au-dessous du niveau du gel.','9.35.3.2. 3)'),
   d.garage?.attenant&&li('Puisard ou fosse de retenue dans le plancher du garage.','9.35.2.2. et 3.7.2.6. 3) (Québec)'),
   d.logement&&li(`Radon : 4 po de pierre sous la dalle, membrane scellée partout, colonne de 4 po jusqu’au toit, étiquetée aux ${maxip(1800)}.`,'9.13.4.2. à 9.13.4.4. (Québec)','FT-9.13.4. -02'),
   d.boulons&&li(`${nf(d.boulons)} boulons d’ancrage de 1/2 po, aux ${D.pieds(Math.floor(Normes.ancrage(d.etages)))} au plus : 4 po dans le béton${serre(d)?`, à moins de ${maxip(500)} des bouts`:''}, rondelle et écrou.`,'9.23.6.1.')]:[]);

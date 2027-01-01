@@ -596,9 +596,19 @@ fn finir_murs(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, r: Reglages, se
         f.mettre(AUX_MURS, w, matiere)
     }
     // Sans sous-sol, le crépi couvre le chant de la dalle ou le muret, sous chaque mur.
+    let g = garages(niv, r)
     if !r.sous_sol {
         for i in 0..niv[0].c.len() {
             let c = niv[0].c[i]
+            let parts = Mur { no: i.to_u32(), ..mur_bati(niv[0].c, i, r.plan.ep) }.parties(g, r.plan_de(0), r.abaisse)
+            if c.butee == .Aucune && parts.len() > 0 {
+                // Sous la partie d'un garage plus bas, il s'arrête à sa dalle ; celle-ci peut même être plus basse que le terrain.
+                for t in parts {
+                    let haut = if t.bas > 0.0 { -t.bas - 0.3 } else if r.f.sorte == 0 { -0.3 } else { -EP_PLANCHER - r.f.prof - EP }
+                    if haut > r.sol() { l.push(Carreau { mur: i.to_u32(), a: t.a, b: t.b, z0: r.sol() - 1.0, z1: haut, beton: true }) }
+                }
+                continue
+            }
             if c.butee == .Aucune { l.push(Carreau { mur: i.to_u32(), a: 0.0, b: c.long, z0: r.sol() - 1.0, z1: if r.f.sorte == 0 { -0.3 } else { -EP_PLANCHER - r.f.prof - EP }, beton: true }) }
         }
     }
@@ -678,21 +688,28 @@ fn sorte_de(s: u32, t: Baie) -> u32 {
 }
 
 fn finir_ouvertures(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, baies: [Baie], sortes: [u32], r: Reglages) {
+    let g = garages(niv, r)
     for k in r.ordre() {
         let c = niv[k.to_u64()].c
         for i in 0..c.len() {
             if c[i].butee == .Existant { continue }
             let m = Mur { no: k * PAR_NIVEAU + i.to_u32(), ..mur_bati(c, i, r.ep_mur(k)) }
-            let p = repere_fini(c[i], r.cote(k))
-            for t in baies_du_mur(baies, m) {
+            // Celles d'un garage plus bas que la maison se mesurent de sa dalle.
+            let parts: Vec<(Mur, f32)> = []
+            if k == 0 { for t in m.parties(g, r.plan_de(0), r.abaisse) { parts.push((t.m, t.bas)) } }
+            if parts.len() == 0 { parts.push((m, 0.0)) }
+            for (w, bas) in parts {
+            let p = repere_fini(c[i], r.cote(k) - bas)
+            for t in baies_du_mur(baies, w) {
                 let sorte = sorte_de(demande(baies, sortes, t), t)
                 // Le dessous du linteau ; une ouverture qui n'en a pas n'a pas été faite.
-                let haut: f32 = if k == SOUS_SOL { tete_beton(t, r.haut_beton()) } else if tete_batie(pieces, t) is .Some(z) { z } else { 0.0 }
+                let haut: f32 = if k == SOUS_SOL { tete_beton(t, r.haut_beton()) } else if tete_batie(pieces, t) is .Some(z) { z + bas } else { 0.0 }
                 if sorte == OUVERTE || haut - t.bas < 10.0 { continue }
                 f.lot(AUX_BAIES)
                 f.lot(AUX_MOULURES)
                 if sorte == FENETRE { poser_fenetre(mut f, p, t, haut, k == SOUS_SOL) } else { poser_porte(mut f, p, t, haut, sorte, k == SOUS_SOL, fond_du_cadre(m.prof)) }
-                if sorte != FENETRE && k == 0 { poser_perron(mut f, p, t, sorte, r.sol()) }
+                if sorte != FENETRE && k == 0 && (bas == 0.0 || sorte == GARAGE || r.sol() + bas < -2.0) { poser_perron(mut f, p, t, sorte, r.sol() + bas) }
+            }
             }
         }
     }

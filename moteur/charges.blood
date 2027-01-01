@@ -235,7 +235,7 @@ struct Chantier { r: Reglages, niv: Vec<Niveau>, etages: Vec<Etage>, baies: Vec<
 
 /// Vrai si le plancher du niveau `k` est une dalle sur le sol, à cet endroit.
 fn Chantier.sur_le_sol(z: Chantier, k: u32, x: f32, y: f32) -> bool {
-    k == SOUS_SOL || k == 0 && (z.r.plancher(0).sorte == 0 || sous_sol_partiel(z.niv, z.r) && !dedans(plancher_du_sous_sol(z.niv), x, y))
+    k == SOUS_SOL || k == 0 && (z.r.plancher(0).sorte == 0 || sous_sol_partiel(z.niv, z.r) && !dedans(plancher_du_sous_sol(z.niv), x, y) || au_garage(garages(z.niv, z.r), x, y))
 }
 
 /// Suit une charge qui se pose sur le plancher du niveau `k0`, jusqu'au sol ou jusqu'à ce qui l'arrête, et note chaque niveau qui la reçoit.

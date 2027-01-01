@@ -35,6 +35,10 @@ pub struct Reglages {
     pub pente_basse: f32 = 0.0
     /// Recul des fermes maîtresses de croupe ; 0 : au calcul ; négatif : croupes et noues en chevrons.
     pub recul: f32 = 0.0
+    /// De combien la dalle du garage est plus basse que le plancher de la maison, et le nombre de côtés du contour de la maison sans lui (voir
+    /// `garage`) ; 0 : pas de garage plus bas.
+    pub abaisse: f32 = 0.0
+    pub nombre_maison: u32 = 0
     /// Le plafond du dernier étage, s'il n'est pas plat.
     pub plafond: Plafond = Plafond {}
 }
@@ -376,6 +380,8 @@ pub fn batir_en_sections(
     let joints: Vec<Joint> = []
     let out = Vec.with_capacity<Piece>(2048)
     let niv = lire_niveaux(contour, pignons, r)
+    let bas = garages(niv, r)
+    let logis = sans_garage(niv, bas)
     let toits = couverts_de(niv, r, saisies)
     let hauteurs = avec_le_versant(niv, toits, saisies)
     let nombre: [u32; 30] = [0; 30]
@@ -398,6 +404,7 @@ pub fn batir_en_sections(
         for i in 0..c.len() { murs.push(Mur { no: k * PAR_NIVEAU + i.to_u32(), ..mur_bati(c, i, r.ep_mur(k)) }) }
         let aucun: Vec<Cote> = []
         if k != SOUS_SOL { regler_hauteurs(mut murs, hauteurs, p.haut_murs(), if k + 1 < r.niveaux { niv[(k + 1).to_u64()].c } else { aucun }) }
+        if k == 0 { regler_les_coins(mut murs, bas) }
         let l: Vec<Cloison> = []
         for q in interieurs {
             if q.niveau != k { continue }
@@ -424,9 +431,9 @@ pub fn batir_en_sections(
         if k != SOUS_SOL {
             let f = r.plancher(k)
             if f.sorte == 0 {
-                couler_dalle(mut out, if k == 0 { beton_sous(c, r.debord_beton) } else { c.clone() }, EP_DALLE, k)
+                couler_dalle(mut out, if k == 0 { dalle_du_logis(logis, bas, r.debord_beton) } else { c.clone() }, EP_DALLE, k)
             } else {
-                if k == 0 && !r.sous_sol { fonder(mut out, beton_sous(c, r.debord_beton), r.sol(), -EP_PLANCHER - f.prof - EP) }
+                if k == 0 && !r.sous_sol { fonder(mut out, beton_du_logis(logis.c, bas, r.debord_beton), r.sol(), -EP_PLANCHER - f.prof - EP) }
                 let dessous = Portage { assise: k == 0, mur: if k == 0 && r.sous_sol { r.ep_beton } else { r.plan.ep }, dalle: if k == 0 && r.sous_sol { r.cote(SOUS_SOL) } else { 0.0 }, creux: [], lisse: r.plan.ep }
                 let porteurs = porteurs_sous(r, appuis, k)
                 if k > 0 && niv[k.to_u64()].source != niv[(k - 1).to_u64()].source {
@@ -436,13 +443,13 @@ pub fn batir_en_sections(
                 }
                 // Un sous-sol plus petit que le rez-de-chaussée ne porte que son plancher ; le reste est sur dalle.
                 let partiel = k == 0 && sous_sol_partiel(niv, r)
-                let bord: Vec<Cote> = if partiel { plancher_du_sous_sol(niv) } else { c.clone() }
+                let bord: Vec<Cote> = if partiel { plancher_du_sous_sol(niv) } else if k == 0 { logis.c.clone() } else { c.clone() }
                 if partiel { dessous.faces = dedans_du_beton(niv, bord, r.ep_beton) }
                 let trous = tremies(r, escaliers, k)
                 let (a, b) = poser_plancher(mut out, bord, f, k, dessous, trous, porteurs)
                 nombre[e0.to_u64()] = a
                 nombre[(e0 + 1).to_u64()] = b
-                if partiel { for g in a_decouvert(niv[0], niv[SOUS_SOL.to_u64()].c) { daller(mut out, beton_sous(g, r.debord_beton), r.sol(), -EP_PLANCHER - f.prof - EP) } }
+                if partiel { for g in a_decouvert(logis, niv[SOUS_SOL.to_u64()].c) { daller(mut out, beton_du_logis(g, bas, r.debord_beton), r.sol(), -EP_PLANCHER - f.prof - EP) } }
                 // Les poutres dessinées au niveau du dessous remplacent celles d'office ; puis les blocs, sous les charges.
                 if rang > 0 { ceder_la_place(mut out, debut, etages[rang - 1].pose.poutres) }
                 let avant = out.len()
@@ -462,34 +469,56 @@ pub fn batir_en_sections(
             if k > 0 { for q in niv[(k - 1).to_u64()].c { if q.butee != .Existant && meme_ligne(c[i], q) is .Some(_s) { pied = 0.0 } } }
             adosser(mut out, c, i, pied, cime_existante(niv, toits, k, i, r))
         }
+        if k == 0 { for g in beton_des_garages(niv, bas, r) { daller_plus_bas(mut out, g, r.sol(), z_bas, r.abaisse, if r.sous_sol { .None } else { .Some(if r.plancher(0).sorte == 0 { -EP_DALLE } else { r.sol() - 1.0 }) }) } }
         // Les murs : le contour, puis l'intérieur.
         let j = jonctions(etage.murs, sans_poutres(etage.l))
         let aux_murs = out.len()
         let coupes_: Vec<Mur> = []
         for m in etage.murs { coupes_.push(m.en_sections(coupes, baies_du_mur(baies, m), ce_qui_gene(m, j, charges, etage.pose.entailles, p), p.entraxe)) }
+        // Un mur qui touche à un garage plus bas se bâtit par parties, chacune coupée en sections de son côté.
+        let parts: Vec<Vec<Partie>> = []
+        let coule: Vec<Cote> = []
+        if r.sous_sol && r.debord_beton > 0.0 { coule = niv[SOUS_SOL.to_u64()].c.clone() }
+        for m in etage.murs {
+            let l: Vec<Partie> = []
+            if k == 0 { l = m.parties(bas, p, r.abaisse) }
+            for t in mut l { t.m = t.m.en_sections(coupes, baies_du_mur(baies, t.m), ce_qui_gene(m, j, charges, etage.pose.entailles, p), p.entraxe) }
+            parts.push(move l)
+        }
         for i in 0..etage.murs.len() {
             let m = coupes_[i]
+            if parts[i].len() > 0 {
+                if m.c.butee == .Existant || i >= n && etage.l[i - n].poutre is .Some(_) { continue }
+                for t in parts[i] {
+                    if t.a > 0.0 && t.m.joints.usine { joints.push(Joint { mur: m.no, s: t.a }) }
+                    for h in 0..t.m.joints.n.to_u64() { joints.push(Joint { mur: m.no, s: t.m.joints.s[h] }) }
+                }
+                lever_par_parties(mut out, p, etage.murs[i], parts[i], coule, baies, j, if i < n { [e0 + 2, e0 + 3, e0 + 4] } else { [e0 + 5; 3] }, etage.pose.entailles, mut charges)
+                continue
+            }
             if (i >= n || k != SOUS_SOL && m.c.butee != .Existant) && (i < n || etage.l[i - n].poutre is .None) { for h in 0..m.joints.n.to_u64() { joints.push(Joint { mur: m.no, s: m.joints.s[h] }) } }
             if i < n {
                 if k == SOUS_SOL || m.c.butee == .Existant { continue }
                 lever_sous_charges(mut out, p, m, baies_du_mur(baies, m), j, [e0 + 2, e0 + 3, e0 + 4], etage.pose.entailles, mut charges)
             } else if etage.l[i - n].poutre is .None { lever_sous_charges(mut out, p, m, baies_du_mur(baies, m), j, [e0 + 5; 3], etage.pose.entailles, mut charges) }
         }
+        let aux_poutres = out.len()
         for o in etage.pose.poutres { poser_poutre(mut out, o, e0 + 5) }
+        if k == 0 { allonger_les_colonnes(mut out, aux_poutres, bas, r.abaisse) }
         for i in aux_murs..out.len() {
             let e = out[i].etape.to_u64()
             out[i].rang = nombre[e]
             nombre[e] += 1
         }
         for e in escaliers { if e.niveau == k && (k == SOUS_SOL || k < dernier) { nombre[(e0 + 6).to_u64()] += poser_escalier(mut out, tracer_escalier(e, r.montee(k), r.f.prof), k) } }
-        let (x, y, d) = coeur_de(r, c, interieurs, escaliers, k)
+        let (x, y, d) = coeur_de(r, if k == 0 { logis.c } else { c }, interieurs, escaliers, k)
         let (lx, ly) = lampe(x, y, d)
         out.push(Piece { mur: LAMPES + k, ..bloc(lx - 0.6, lx + 0.6, ly - 0.6, ly + 0.6, 0.0, HAUT_LAMPE - 3.2, .Pied, v3(0.0, 0.0, 1.0), e0) })
         if k != SOUS_SOL {
             for i in 0..n {
                 let m = coupes_[i]
                 if m.c.butee == .Existant { continue }
-                for z in m.portions(pans_de(m, k, niv, toits, r), k, toits) { panneaux = revetir_pan(mut out, p, m.dans_la_portion(z), baies_du_mur(baies, m), z, panneaux) }
+                if parts[i].len() > 0 { panneaux = revetir_par_parties(mut out, parts[i], m.portions(pans_de(m, k, niv, toits, r), k, toits), baies, panneaux) } else { for z in m.portions(pans_de(m, k, niv, toits, r), k, toits) { panneaux = revetir_pan(mut out, p, m.dans_la_portion(z), baies_du_mur(baies, m), z, panneaux) } }
                 for o in toits { if o.niveau == k { panneaux = coiffer(mut out, o, c, i, m, panneaux) } }
             }
         }

@@ -1,7 +1,8 @@
 // Les plafonds en pente du dernier étage : fermes en ciseaux, cathédrales et à plateau.  node ciseaux.mjs [nombre] [première]
 // Des cas réglés d'avance, mesurés et recomptés à la main ; ce que le toit ne permet pas ; puis des maisons au hasard, avec étages, sous-sol,
-// murs intérieurs menés sous le plafond et pignons d'un trait. Aucune pièce n'en traverse une autre, et le dessous de chaque entrait est mesuré.
-import {M,OPT,MUR,maison,finition,sommets} from "./etages.mjs"; import {rect,toitsDe,enveloppeDe,fermesDe,dispositionDe,batir,ADMIS} from "./niveaux.mjs"; import {recouvrements,genresDe,sousToitDe} from "./hauteurs.mjs"; import {pathToFileURL} from "node:url";
+// murs intérieurs menés sous le plafond et pignons d'un trait. Aucune pièce n'en traverse une autre, et le dessous de chaque entrait est mesuré. Puis
+// avec un garage plus bas que la maison, sous le même toit ou sous le sien.
+import {M,OPT,MUR,maison,finition,sommets} from "./etages.mjs"; import {rect,toitsDe,enveloppeDe,fermesDe,dispositionDe,batir,ADMIS} from "./niveaux.mjs"; import {recouvrements,genresDe,sousToitDe} from "./hauteurs.mjs"; import {avecGarage} from "./avec-garage.mjs"; import {pathToFileURL} from "node:url";
 const{x,mettre,F,al}=M,tp=al(4*28);
 export const PLAFOND=393216,CISEAUX=1,CATHEDRALE=2,PLATEAU=3;
 // Les deux enregistrements qui règlent le plafond, à la suite des options.
@@ -99,6 +100,36 @@ for(const S of[4,5,6,8,10,12])for(const pi of[16,20,24,28,32,40]){const c=rect(0
  // Menés là, ils n'entament ni les fermes ni rien d'autre ; le pignon d'un trait tient lieu de ferme de pignon.
  for(const suivis of[[4],[5],[6],[1,3],[1,3,4,5,6]]){const oo=[...o,...suivis.flatMap(i=>S[i])],m=maison({contour:c,pignons:pg,cloisons:C.slice(0,3).flat(),options:oo}),f=recouvrements(m.P,.04).filter(t=>!ADMIS.has(genresDe(t))||genresDe(t)==="Ferme Ferme");if(f.length)dire("murs menés sous le plafond",suivis.join(),f.length,f.slice(0,2).map(t=>genresDe(t)+" de "+t.p.toFixed(2)).join(" ; "));
    const V=plafondDe(c,pg,oo);pres("charnières restantes, murs "+suivis,V.charnieres,suivis.includes(1)?0:2,0);if(suivis.includes(1)&&fermesDe(c,pg,oo).some(f=>f[1]===1))dire("ferme de pignon gardée")}}
+
+// ── Avec un garage plus bas ── Sous le même toit, le dedans de la maison devient un rectangle plus court, un L ou un U. Au-dessus de chaque point, il y a
+// un plafond, un seul, à sa hauteur ; là où il redevient plat, une cloison d'aplomb, une seule, et aucune au-dessus d'un mur mitoyen que la pente franchit.
+{const E=MUR,W=336,L=600,D=20,rez=rect(0,0,L,W),pg=[0,1,0,1],CAS=[
+  ["au bout",[0,0,384,0,384,W,0,W],[[384-E/2,E,384-E/2,W-E]]],
+  ["dans un coin",[0,0,384,0,384,200,L,200,L,W,0,W],[[384-E/2,E,384-E/2,200],[384-E,200+E/2,L-E,200+E/2]]],
+  ["au milieu",[0,0,192,0,192,200,408,200,408,0,L,0,L,W,0,W],[[192-E/2,E,192-E/2,200],[192-E,200+E/2,408+E,200+E/2],[408+E/2,E,408+E/2,200]]]];
+ for(const[ou,seule,murs]of CAS)for(const q of[{forme:1,p:.25},{forme:1,p:.25,de:0,a:240},{forme:1,p:.25,de:0,a:384},{forme:1,p:.25,de:96,a:500},{forme:1,p:.3333,de:390,a:580},{forme:2,p:.25,cote:36,de:0,a:384},{forme:2,p:.25,cote:48},{forme:3,p:.5,cote:30,montee:12,de:120,a:480}]){
+  const nom=`garage ${ou}, ${["","ciseaux","cathédrale","plateau"][q.forme]}${q.a?` de ${q.de} à ${q.a}`:""}`,n=seule.length/2,cloisons=murs.flatMap(m=>[...m,E,0,0]),nu=OPT({pente:.5,sorte:0,cotes:[4,0,0,0]}),o=plafond([...nu,327680,D,0,n,0],q),contour=[...rez,...seule],pignons=[...pg,...Array(n).fill(0)];
+  const m=maison({contour,pignons,cloisons,options:o}),V=plafondDe(contour,pignons,o),G=finition({contour,pignons,cloisons,options:o},m.n),sans=maison({contour:rez,pignons:pg,cloisons,options:plafond(nu,q)}),de=(P,g)=>JSON.stringify(P.filter(t=>t.genre===g).map(cle));
+  if(!V.fait){dire(nom,"refusé, raison",V.raison);continue}if(!m.P.some(t=>t.genre==="Lisse"&&Math.abs(t.bas[2]+D)<.01))dire(nom,"le garage n'est pas descendu");
+  // Les fermes, leur panneau et l'aire du plafond ne savent rien du garage.
+  for(const g of["Ferme","PanneauToit"])if(de(m.P,g)!==de(sans.P,g))dire(nom,g,"change avec le garage");pres(nom+" : aire du plafond",enveloppeDe(contour,pignons,[],o).toits.at(-1)[4],enveloppeDe(rez,pg,[],plafond(nu,q)).toits.at(-1)[4],.01);
+  const{depart,hauts,u0,u1}=rangees(V,fermesDe(contour,pignons,o)),F_=m.P.filter(t=>t.genre==="Ferme"),Y=G.filter(t=>t.genre==="Gypse"),base=F_.reduce((z,t)=>{const h=aplomb(t,V.x+V.ux*(hauts[0]-depart),V.y+V.uy*(hauts[0]-depart)+MUR/2);return h?Math.min(z,h[0]):z},1e9);
+  const place=(s,t)=>[V.x+V.ux*(s-depart)-V.uy*t,V.y+V.uy*(s-depart)+V.ux*t],dansUnMur=(X,Y)=>murs.some(([x0,y0,x1,y1])=>X>Math.min(x0,x1)-E/2-1.6&&X<Math.max(x0,x1)+E/2+1.6&&Y>Math.min(y0,y1)-E/2-1.6&&Y<Math.max(y0,y1)+E/2+1.6);
+  for(let i=1;i<24;i++)for(let j=1;j<13;j++){const s=E+2+(L-2*E-4)*i/24+.13,t=E+2+(W-2*E-4)*j/13+.17,[X,Z]=place(s,t);if(Math.abs(s-u0)<1.5||Math.abs(s-u1)<1.5||dansUnMur(X,Z))continue;const h=Y.map(q=>aplomb(q,X,Z)).filter(h=>h&&h[0]>base-30),voulu=base-1.25+(s>u0&&s<u1?monteeEn(V,t):0);
+   if(h.length!==1||Math.abs(h[0][0]-voulu)>.06)dire(nom,`à ${X.toFixed(0)}, ${Z.toFixed(0)} : ${h.length} plafonds, ${h.map(h=>h[0].toFixed(2))} au lieu de ${voulu.toFixed(2)}`)}
+  // Les cloisons d'aplomb : du côté haut de chaque limite, à 8 po d'elle au plus, à mi-hauteur de ce qu'elles ferment.
+  const contient=(q,p)=>q.d.every((d,i)=>d>9e5||q.n[i][0]*p[0]+q.n[i][1]*p[1]+q.n[i][2]*p[2]<=d-.002),vus=(s0,s1,t)=>{const z=base+monteeEn(V,t)*.5,l=new Set;for(let s=s0;s<=s1;s+=.1){const p=[...place(s,t),z];Y.forEach((q,i)=>{if(contient(q,p))l.add(i)})}return l.size};
+  for(const t of[90.3,150.3,188.3,250.3])for(const[u,sens]of[[u0,1],[u1,-1]])if(u>1&&u<L-1){const k=vus(Math.min(u,u+sens*8),Math.max(u,u+sens*8),t);if(k!==1)dire(nom,`cloison à ${u.toFixed(1)}, à ${t} du mur : ${k}`)}
+  for(const[x0,y0,x1,y1]of murs)if(x0===x1&&x0-E/2-9>Math.min(...[u0].map(u=>place(u,0)[0]))&&x0+E/2+9<place(u1,0)[0]&&place(0,0)[0]<place(1,0)[0]){const k=vus(x0-E/2-2,x0+E/2+2,100.3);if(k)dire(nom,`au-dessus du mur mitoyen : ${k} panneaux`)}
+  // Le pignon du garage d'un trait : il part de sa dalle et monte sous le plafond, sans rien traverser.
+  const S=sousToitDe(contour,pignons,cloisons,o,0),oo=[...o,...S[1]],d=maison({contour,pignons,cloisons,options:oo}),f=recouvrements(d.P,.05).filter(t=>!ADMIS.has(genresDe(t))||genresDe(t)==="Ferme Ferme");if(f.length)dire(nom,"pignon d'un trait",f.length,f.slice(0,2).map(t=>genresDe(t)+" de "+t.p.toFixed(2)).join(" ; "))}
+ // Le garage a son propre toit, plus bas, contre une maison de deux étages : le plafond en pente est à l'étage, et le garage garde des fermes plates.
+ for(const[y0,y1]of[[0,264],[24,288]]){const A=avecGarage({a:384,b:336,e:216,y0,y1,d:D,o:{niveaux:2,pente:.5},etage:rect(0,0,384,336)}),nu=maison(A),n0=A.rez.length/2,pignons=nu.pignons.map((v,i)=>i>=n0&&i<n0+4?[0,1,0,1][i-n0]:v),o=plafond(A.options,{forme:2,p:.25,cote:36}),m=maison({...A,pignons,options:o}),V=plafondDe(A.contour,pignons,o),l=fermesDe(A.contour,pignons,o),t=toitsDe(A.contour,pignons,o).length,nom=`garage sous son toit, à ${y0} po`;
+  if(!V.fait||t<2){dire(nom,"refusé, raison",V.raison,"toits :",t);continue}if(l.some(f=>f[1]===2&&f[2]!==t-1)||l.filter(f=>f[1]===2).length!==V.nombre||!l.some(f=>f[2]<t-1))dire(nom,"fermes en pente au mauvais toit");
+  const plate=maison({...A,pignons}),a=new Map;for(const q of plate.P)a.set(cle(q),(a.get(cle(q))||0)+1);const neuves=m.P.filter(q=>{const k=a.get(cle(q))||0;if(k)a.set(cle(q),k-1);return!k});if(neuves.some(q=>q.genre!=="Ferme"||q.bas[0]>385))dire(nom,"autre pièce changée");
+  const Y=finition({...A,pignons,options:o},m.n).filter(q=>q.genre==="Gypse"),zt=Math.min(...neuves.map(q=>q.bas[2])),sous=(X,Z,z0,z1)=>Y.map(q=>aplomb(q,X,Z)).filter(h=>h&&h[0]>z0&&h[0]<z1);
+  for(let i=1;i<8;i++)for(let j=1;j<8;j++){const X=E+4+(384-2*E-8)*i/8+.13,Z=E+4+(336-2*E-8)*j/8+.17,h=sous(X,Z,zt-30,1e4),v=zt-1.25+monteeEn(V,Z);if(h.length!==1||Math.abs(h[0][0]-v)>.06)dire(nom,`à l'étage, ${X.toFixed(0)}, ${Z.toFixed(0)} : ${h.map(h=>h[0].toFixed(2))} au lieu de ${v.toFixed(2)}`);
+   const g=sous(386+(214-E-4)*i/8+.13,y0+E+4+(y1-y0-2*E-8)*j/8+.17,60,1e4);if(g.length!==1||Math.abs(g[0][0]-(97.125-1.25))>.06)dire(nom,`au garage : ${g.map(h=>h[0].toFixed(2))}`)}}}
 
 // ── Au hasard ──
 let refus=0,faits=0;const raisons={};

@@ -163,8 +163,10 @@ const racineDe=nom=>nom.replace(/ \d+$/,''),libre=(nom,pris)=>{const s=new Set(p
 // de ses côtés et ceux qui existent déjà. `h` : la hauteur de ses murs.
 const nu=(N,i)=>!!N.existants[N.c.noms[i]],contourDe=N=>D.antihoraire(N.r);
 // L'aire d'un mur entre deux points de sa longueur, sous son profil quand il a sa propre hauteur.
-function aireMur(N,h,z,i,de,a){const p=N.profils[z<0?i:N.Z[z].i],L=z<0?N.long(i):N.Z[z].L;if(a-de<FIN)return 0;if(!p)return(a-de)*h;
-  const v=s=>H.en(p,L,Math.max(0,Math.min(L,s))),B=[de,...[0,p.s,L].filter(s=>s>de&&s<a).sort((a,b)=>a-b),a];let t=0;for(let k=0;k+1<B.length;k++)t+=(v(B[k])+v(B[k+1]))/2*(B[k+1]-B[k]);return t}
+function aireMur(N,h,z,i,de,a){const m=z<0?i:N.Z[z].i,p=N.profils[m],L=z<0?N.long(i):N.Z[z].L;if(a-de<FIN)return 0;
+  // Dans un garage plus bas, le mur descend jusqu'à sa dalle.
+  const bas=(N.bas?.[m]||[]).reduce((s,q)=>s+Math.max(0,Math.min(a,q.b)-Math.max(de,q.a))*q.d,0);if(!p)return(a-de)*h+bas;
+  const v=s=>H.en(p,L,Math.max(0,Math.min(L,s))),B=[de,...[0,p.s,L].filter(s=>s>de&&s<a).sort((a,b)=>a-b),a];let t=0;for(let k=0;k+1<B.length;k++)t+=(v(B[k])+v(B[k+1]))/2*(B[k+1]-B[k]);return t+bas}
 // Les ouvertures d'un mur, entre deux points : leur aire, et la largeur de celles qui partent du plancher.
 function percees(N,z,i,de,a){let s=0,l=0;for(const b of z<0?N.baies:N.portes){if(b.hors||(z<0?b.i!==i:b.c!==z))continue;const w=Math.min(a,b.a+b.l)-Math.max(de,b.a);if(w>0){s+=w*(b.tete-b.bas);if(!b.bas)l+=w}}return{s,l}}
 // Les portes et les fenêtres du contour qui donnent dans une pièce ; une pièce où l'on entre par une porte de garage ; les pièces de part et d'autre d'une porte intérieure.
@@ -176,7 +178,7 @@ function mesurer(p,N,h,trous=[],vides=[]){
   const ote=L=>L.reduce((s,b)=>s+commun(p.t,boite(b)),0),r={plancher:(p.aire-ote(trous))/144,plafond:(p.aire-ote(vides))/144,murs:0,plinthes:0};
   for(const f of p.faces){if(f.cache||f.z<0&&nu(N,f.i))continue;const l=f.a-f.de;
     // Un bout de mur a la hauteur que son mur a là.
-    if(f.z>=0&&f.i%2){const z=N.Z[f.z],q=N.profils[z.i];r.murs+=l*(q?H.en(q,z.L,f.i===1?z.L:0):h);r.plinthes+=l;continue}
+    if(f.z>=0&&f.i%2){const z=N.Z[f.z],q=N.profils[z.i];r.murs+=l*((q?H.en(q,z.L,f.i===1?z.L:0):h)+(N.bas?.[z.i]?.[0].d||0));r.plinthes+=l;continue}
     const o=percees(N,f.z,f.i,f.de,f.a);r.murs+=aireMur(N,h,f.z,f.i,f.de,f.a)-o.s;r.plinthes+=l-o.l}
   r.murs/=144;r.plinthes/=12;return r}
 

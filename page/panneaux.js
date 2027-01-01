@@ -47,19 +47,20 @@ function silhouette(G,z0){const X=[...new Set(G.flatMap(q=>[q.a,q.b]))].sort((a,
  for(let i=1;i<X.length;i++){const a=X[i-1],b=X[i],m=(a+b)/2,z=(q,g,d,s)=>q[g]+(q[d]-q[g])*(s-q.a)/(q.b-q.a),C=G.filter(q=>q.a<m&&q.b>m);if(!C.length)continue;
   const p=C.reduce((p,q)=>z(q,'pg','pd',m)<z(p,'pg','pd',m)?q:p),t=C.reduce((p,q)=>z(q,'tg','td',m)>z(p,'tg','td',m)?q:p);if(abs(p.pg-p.pd)>.1)B.push([a,z(p,'pg','pd',a)],[b,z(p,'pg','pd',b)]);else B.push([a,z0],[b,z0]);H.push([a,z(t,'tg','td',a)],[b,z(t,'tg','td',b)]);if(abs(t.tg-t.td)>.1)pente=true}
  return pente?[...B,...H.reverse()]:null}
+// `A.bas` : ce qu'il a dans un garage plus bas que le plancher, de `a` à `b`, et de combien, `d` ; ses feuilles y partent de la dalle.
 // Un mur : ses morceaux de gauche à droite, du bas vers le haut. Chacun a sa place sur le mur (`a`, `b`, `bas`, `haut`), et sa forme couchée dans la
 // feuille : x le long des 8 pi, y dans la largeur. `w` est sa vraie largeur ; `compte`, celle que la commande lui donne, un peu plus sur un mur oblique.
 function mur(Q,A){const C=new Map();for(const q of Q){const v={...q,...surMur(q,A)};if(C.has(q.r))C.get(q.r).push(v);else C.set(q.r,[v])}
  const M=[];
  for(const l of C.values()){const G=[];
   for(const q of l.sort((p,q)=>p.B[2]-q.B[2])){const g=G.at(-1);if(g&&q.B[2]-max(...g.map(p=>p.B[5]))<72)g.push(q);else G.push([q])}
-  for(const g of G){const a=min(...g.map(q=>q.a)),b=max(...g.map(q=>q.b)),w=min(LARGE,b-a),z0=min(...g.map(q=>min(q.pg,q.pd))),K=enFeuilles(g),reste=K.at(-1),V=vides(g,z0),seul=g.length===1?g[0]:null,S=seul?null:silhouette(g,z0);
+  for(const g of G){const a=min(...g.map(q=>q.a)),b=max(...g.map(q=>q.b)),w=min(LARGE,b-a),z0=min(...g.map(q=>min(q.pg,q.pd))),dalle=(A.bas||[]).find(q=>q.a<(a+b)/2&&q.b>(a+b)/2)?.d||0,K=enFeuilles(g),reste=K.at(-1),V=vides(g,z0),seul=g.length===1?g[0]:null,S=seul?null:silhouette(g,z0);
    // La bande qui ferme la hauteur va en haut ; quand le mur descend couvrir la rive du plancher, elle va en bas.
-   if(K.length>1&&!reste.p&&!S&&reste.h<LONG-.01&&z0<-.5){K.pop();K.unshift(reste)}
+   if(K.length>1&&!reste.p&&!S&&reste.h<LONG-.01&&z0+dalle<-.5){K.pop();K.unshift(reste)}
    let z=z0;for(const[i,c]of K.entries()){const pied=z;z+=c.h;
     const gauche=seul?max(0,min(c.h,seul.tg-pied)):c.h,droite=seul?max(0,min(c.h,seul.td-pied)):c.h,coupe=S&&lisser(rogner(rogner(S,0,-1,-pied),0,1,pied+c.h).map(([s,z])=>[z-pied,(s-a)*w/(b-a)])),penche=!!coupe&&aire(coupe)<w*c.h-w*.1,biais=c.p>0||penche||gauche<c.h-.06||droite<c.h-.06,
      forme=penche?coupe:biais?net(rogner(rogner([[seul.pg-pied,0],[seul.tg-pied,0],[seul.td-pied,w],[seul.pd-pied,w]],-1,0,0),1,0,c.h)):[[0,0],[c.h,0],[c.h,w],[0,w]];
-    M.push({w,compte:c.w,h:c.h,p:c.p,a,b,bas:pied,haut:pied+c.h,poly:[forme],biais,gd:biais?[gauche,droite]:null,pignon:g.every(q=>q.haut),bande:c.h<LONG-.01&&K.length>1,joint:i<K.length-1?z:null,coin:a<-.2||b>A.L+.2,
+    M.push({w,compte:c.w,h:c.h,p:c.p,a,b,dalle,bas:pied,haut:pied+c.h,poly:[forme],biais,gd:biais?[gauche,droite]:null,pignon:g.every(q=>q.haut),bande:c.h<LONG-.01&&K.length>1,joint:i<K.length-1?z:null,coin:a<-.2||b>A.L+.2,
      // Au bas d'une porte, un pouce de trop s'arase une fois la bande posée : ce n'est pas une découpe.
      perce:V,vides:V.map(([s,t,i,j])=>({x:max(i,pied)-pied,dx:min(j,pied+c.h)-max(i,pied),y:max(0,s-a),dy:min(w,t-a)-max(0,s-a)})).filter(v=>v.dx>1.6&&v.dy>.3)})}}}
  return M.sort((p,q)=>p.pignon-q.pignon||p.a-q.a||p.bas-q.bas)}
@@ -303,10 +304,10 @@ function dessiner(d,p,{entete,couper,M,W,GRIS,MARINE,ROUGE,ECHELLES,Pdf,D}){
    [pieds,echelle]=echelleDe(max(...tous.map(w=>w.L+2)),z=>max(...G.niveaux.map(N=>hauteur(N.murs.map(w=>dessinMur(w,z)),20,8))),sous_(dire('3/32'))-(seul?0:17)),z=pieds/12;
   ecrire(dire(echelle));y+=6;
   for(const[i,N]of G.niveaux.entries()){const L=N.murs.map(w=>dessinMur(w,z));if(!seul){const h=hauteur(L,20,8)+18;if(i&&y+h>BAS&&h<BAS-110)place(1e3);else place(L[0][1]+18);p.texte(M,y+10,N.nom,{t:12,g:true,c:MARINE});y+=17}
-   etaler(L,20,8,true);const muets=N.murs.flatMap(w=>w.muets||[]);sansPlace(muets,m=>m.pignon?'au pignon':m.bande?m.bas<-.5?'dans la bande du bas':'dans la bande du haut':'ailleurs');
+   etaler(L,20,8,true);const muets=N.murs.flatMap(w=>w.muets||[]);sansPlace(muets,m=>m.pignon?'au pignon':m.bande?m.bas+m.dalle<-.5?'dans la bande du bas':'dans la bande du haut':'ailleurs');
    // Un joint couché ailleurs que sur une lisse ou une sablière ne tient à rien entre les poteaux. Les murs qui ont les mêmes se disent ensemble.
-   const Z=new Map();for(const w of N.murs){const l=[...new Set((w.couches||[]).map(a16))].sort((a,b)=>a-b),c=l.join();if(l.length)Z.set(c,{l,n:[...(Z.get(c)?.n||[]),w.nom]})}
-   for(const{l,n}of Z.values()){const q=l.length>1;ecrire(`Mur${s_(n.length)} ${mots(n)} : ${q?'les joints couchés entre les feuilles tombent':'le joint couché entre les feuilles et leur bande tombe'} à ${mots(l.map(z=>z<24?po(z):lier(pi(z))))} du plancher, entre les poteaux. Prévoir des entremises pour ${q?'les':'le'} clouer, ou des feuilles plus longues.`,{c:'#000000'})}if(muets.length||Z.size)y+=6}
+   const Z=new Map();for(const w of N.murs)for(const[sol,z]of[['du plancher',w.couches],['de la dalle du garage',w.auGarage]]){const l=[...new Set((z||[]).map(a16))].sort((a,b)=>a-b),c=sol+l.join();if(l.length)Z.set(c,{l,sol,n:[...(Z.get(c)?.n||[]),w.nom]})}
+   for(const{l,sol,n}of Z.values()){const q=l.length>1;ecrire(`Mur${s_(n.length)} ${mots(n)} : ${q?'les joints couchés entre les feuilles tombent':'le joint couché entre les feuilles et leur bande tombe'} à ${mots(l.map(z=>z<24?po(z):lier(pi(z))))} ${sol}, entre les poteaux. Prévoir des entremises pour ${q?'les':'le'} clouer, ou des feuilles plus longues.`,{c:'#000000'})}if(muets.length||Z.size)y+=6}
   coupe(G,0)}
 
  // ── Les planchers, vus de dessus ──
