@@ -46,7 +46,7 @@ function bordereau(D,m){
     for(const v of jeux)r.l.forEach((l,k)=>{const q=evaluer(l[2],{...r.d,...v});if(q>0&&Number.isFinite(q))L[k].q=/\) \* \(\d+\)$/.test(l[2])?Math.max(L[k].q,q):L[k].q+q});
     // Une question encore ouverte ne compte pas pour un oui : ce qui en dépend reste à confirmer, avec ce qu'un oui demanderait.
     const ouvertes=Object.keys(r.d).filter(k=>r.d[k]===-1&&jeux.length&&!jeux.some(v=>v[k]!=null));
-    for(const k of ouvertes)r.l.forEach((l,i)=>{const[non,oui]=[0,1].map(x=>evaluer(l[2],{...r.d,...jeux[0],[k]:x}));if(non!==oui){L[i].q=Math.max(non,oui);L[i].doute=true}});
+    for(const k of ouvertes)r.l.forEach((l,i)=>{const[non,oui]=[0,1].map(x=>evaluer(l[2],{...r.d,...jeux[0],[k]:x}));if(non!==oui){L[i].q=Math.max(non,oui);L[i].ouverte=true}});
     const pleines=L.filter(l=>l.q>0),q=l=>/^À (RÉPONDRE|VALIDER)/.test(l.nom);
     for(const l of pleines.filter(q))questions.push({code,texte:l.nom.replace(/^À (RÉPONDRE|VALIDER) : /,''),regle:l.regle});
     const lignes=pleines.filter(l=>!q(l)).map(m.murs===4&&EN_2X6.has(code)?en2x4:l=>l);if(lignes.length)groupes.push({code,titre:`${code} ${suite||nom}`,lignes});
