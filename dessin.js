@@ -315,7 +315,9 @@ function etager(r,dec){
   let S=r.pts.map((a,i)=>{const b=r.pts[(i+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=[(b[0]-a[0])/l,(b[1]-a[1])/l],p=P[i],q=P[(i+1)%n];return{i,p,u,l:(q[0]-p[0])*u[0]+(q[1]-p[1])*u[1],de:[[i,0]]}}).filter(o=>Math.abs(o.l)>=.06);
   // Deux côtés de suite sur une même ligne n'en font qu'un. S'ils reviennent l'un sur l'autre, comme à l'avant d'un garage que
   // l'étage ne couvre pas, la pointe entre les deux ne borde rien : il reste ce que le plus long a de plus.
-  for(let k=0;k<S.length&&S.length>3;){const a=S[k],b=S[(k+1)%S.length],c=a.u[0]*b.u[0]+a.u[1]*b.u[1];if(a.l*b.l<=0||Math.abs(c)<.9999||c<0&&a.l<0){k++;continue}
+  for(let k=0;k<S.length&&S.length>3;){const a=S[k],b=S[(k+1)%S.length],c=a.u[0]*b.u[0]+a.u[1]*b.u[1];
+    if(c>.9999&&a.l*b.l<0){const l=a.l+b.l,o=Math.abs(l)<.06?[]:l*a.l>0?[{...a,l}]:[{...b,p:a.p,l,de:b.de.map(([i,s])=>[i,s-Math.abs(a.l)])}];if(k+1<S.length)S.splice(k,2,...o);else{S.splice(k,1,...o);S.shift()}k=0;continue}
+    if(a.l*b.l<=0||Math.abs(c)<.9999||c<0&&a.l<0){k++;continue}
     if(c<0){const l=a.l-b.l,o=Math.abs(l)<.06?[]:l>0?[{...a,l}]:[{...b,p:[b.p[0]+b.u[0]*a.l,b.p[1]+b.u[1]*a.l],l:-l,de:b.de.map(([i,s])=>[i,s-a.l])}];if(k+1<S.length)S.splice(k,2,...o);else{S.splice(k,1,...o);S.shift()}k=0;continue}
     const l=a.l+b.l,o={i:Math.abs(a.l)>=Math.abs(b.l)?a.i:b.i,p:a.p,u:a.u,l,de:[...a.de,...b.de.map(([i,s])=>[i,s+Math.abs(a.l)])]};if(k+1<S.length)S.splice(k,2,o);else{S[k]=o;S.shift();k--}}
   const pts=S.map(o=>[...o.p]),L=S.map(o=>Math.abs(o.l)),aire=pts.reduce((s,p,i)=>{const q=pts[(i+1)%pts.length];return s+p[0]*q[1]-q[0]*p[1]},0)/2,part=Array(n).fill(null);
@@ -324,6 +326,8 @@ function etager(r,dec){
   else{const c=croisement(pts);if(c)erreurs.push({type:'croise',a:S[c[0]].i,b:S[c[1]].i});else S.forEach((o,j)=>{if(L[j]<12-.01)erreurs.push({type:'bout',cote:o.i,l:L[j],a:S[(j+S.length-1)%S.length].i,b:S[(j+1)%S.length].i})})}
   return{pts,L,etat:S.map(o=>o.de.some(([i])=>r.etat[i]==='est')?'est':'ded'),erreurs,aire,direct:r.direct,cadre,cote:S.map(o=>o.i),part,pareil:false};
 }
+// Le contour `A` sort-il de `B` ? Un pouce de jeu, aux coins comme au milieu des côtés.
+const sortDe=(A,B)=>A.some((p,i)=>{const q=A[(i+1)%A.length];return[p,[(p[0]+q[0])/2,(p[1]+q[1])/2]].some(m=>!dansPoly(B,m)&&B.every((a,j)=>{const b=B[(j+1)%B.length],v=[b[0]-a[0],b[1]-a[1]],s=Math.max(0,Math.min(1,((m[0]-a[0])*v[0]+(m[1]-a[1])*v[1])/(v[0]*v[0]+v[1]*v[1]||1)));return Math.hypot(m[0]-a[0]-v[0]*s,m[1]-a[1]-v[1]*s)>1}))});
 // Les morceaux du contour `A` qui ne suivent aucun côté du contour `B`.
 function horsDe(A,B,jeu=1){
   const S=[];A.forEach((p,i)=>{const q=A[(i+1)%A.length],L=Math.hypot(q[0]-p[0],q[1]-p[1]);if(L<.01)return;const u=[(q[0]-p[0])/L,(q[1]-p[1])/L],s=v=>(v[0]-p[0])*u[0]+(v[1]-p[1])*u[1],d=v=>Math.abs((v[0]-p[0])*u[1]-(v[1]-p[1])*u[0]);
@@ -337,9 +341,10 @@ function coeurHors(A,B){
     const d=Math.min(...bords.map(([a,b])=>{const v=[b[0]-a[0],b[1]-a[1]],t=Math.max(0,Math.min(1,((p[0]-a[0])*v[0]+(p[1]-a[1])*v[1])/(v[0]*v[0]+v[1]*v[1]||1)));return Math.hypot(p[0]-a[0]-v[0]*t,p[1]-a[1]-v[1]*t)}));if(!m||d>m.d+.01)m={p,d}}
   return m}
 // De combien reculer le côté `i` pour l'aligner sur chaque autre côté qui lui est parallèle : [{i, d}], du plus proche au plus loin.
-function alignements(r,i){
+// `deux` : aussi ceux qui regardent de l'autre côté.
+function alignements(r,i,deux){
   const n=r.pts.length,N=j=>{const a=r.pts[j],b=r.pts[(j+1)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,s=r.direct?1:-1;return{a,m:[-(b[1]-a[1])/l*s,(b[0]-a[0])/l*s]}},o=N(i),s=[];
-  for(let j=0;j<n;j++){if(j===i)continue;const q=N(j);if(q.m[0]*o.m[0]+q.m[1]*o.m[1]<.9999)continue;const d=(q.a[0]-o.a[0])*o.m[0]+(q.a[1]-o.a[1])*o.m[1];if(Math.abs(d)>.05)s.push({i:j,d})}
+  for(let j=0;j<n;j++){if(j===i)continue;const q=N(j),c=q.m[0]*o.m[0]+q.m[1]*o.m[1];if((deux?Math.abs(c):c)<.9999)continue;const d=(q.a[0]-o.a[0])*o.m[0]+(q.a[1]-o.a[1])*o.m[1];if(Math.abs(d)>.05)s.push({i:j,d})}
   return s.sort((a,b)=>Math.abs(a.d)-Math.abs(b.d))}
 
 // ── Escalier ──
@@ -420,6 +425,6 @@ function vantaux(sorte,l,e,o=0){
   else if(sorte==='escamotable'){for(const t of[-e/2,e/2])ligne([[S(0),t],[S(l/2),t]]);ligne([[S(l/2),-e/2],[S(l/2),e/2]]);ligne([[S(j),0],[S(l/2),0]],{d:1});ligne([[S(l/2),0],[S(l/2+W*.3),0]],{v:1})}
   else for(const t of[-e/2,e/2])ligne([[0,t],[l,t]],sorte==='guichet'?{}:{d:1});
   return r}
-const api={vantaux,avancee,epais,horsDe,coeurHors,reperes,couper,lisser,avale,etager,alignements,coteDe,cadreDe,antihoraire,facesDe,poserEscalier,contenu,touche,mettre,decaler,redresser,croisement,forme,resoudre,contour,angles,inclinaison,incliner,poserCloisons,tracerCloisons,dansPoly,lettre,FR,decouper,pieds,pouces,plan};
+const api={vantaux,avancee,epais,sortDe,horsDe,coeurHors,reperes,couper,lisser,avale,etager,alignements,coteDe,cadreDe,antihoraire,facesDe,poserEscalier,contenu,touche,mettre,decaler,redresser,croisement,forme,resoudre,contour,angles,inclinaison,incliner,poserCloisons,tracerCloisons,dansPoly,lettre,FR,decouper,pieds,pouces,plan};
 if(typeof module!=='undefined')module.exports=api;else racine.Dessin=api;
 })(typeof window!=='undefined'?window:globalThis);
