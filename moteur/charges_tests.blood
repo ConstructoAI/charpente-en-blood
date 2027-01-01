@@ -1,0 +1,99 @@
+/// Vérifications sur la descente des charges, dans des maisons tirées au hasard : une poutre dessinée, de grandes ouvertures, un toit à
+/// pignons ou à croupes.
+namespace charpente
+
+/// Une ouverture de plus de 1,8 m sur un mur du contour, une fois sur deux, à chaque niveau hors sol.
+fn grandes_baies(mut t: std.Tape, m: Ouverte) -> Vec<Baie> {
+    let l: Vec<Baie> = []
+    for k in m.r.ordre() {
+        for i in 0..4u32 {
+            if k == SOUS_SOL || t.bool() { continue }
+            let large = 74.0 + 4.0 * t.pick(20).to_f32()
+            let a = 24.0 + t.pick(60).to_f32()
+            l.push(Baie { mur: k * PAR_NIVEAU + i, a, b: a + large, bas: if t.bool() { 0.0 } else { 24.0 } })
+        }
+    }
+    l
+}
+
+test "CNB 9.17. et 9.23.8. : chaque charge concentrée se retrouve à chaque niveau, sur du bois plein, jusqu'au sol, ou se dit sans appui" (seed: u64, mut t: std.Tape) {
+    let m = ouverte_au_hasard(mut t)
+    let baies = grandes_baies(mut t, m)
+    let marches: Vec<Escalier> = []
+    let pignons: Vec<u32> = if t.bool() { pignons_de(m.contour) } else { [0, 0, 0, 0] }
+    let maison = construire(m.contour, pignons, baies, m.l, marches, m.r)
+    t.show("niveaux", m.r.niveaux)
+    t.show("sous-sol", m.r.sous_sol)
+    t.show("poutre", m.no)
+    assert maison.charges.len() > 0
+    // Une charge par colonne de la poutre, et deux par ouverture bâtie.
+    let (colonnes, jambages): (u32, u32) = (0, 0)
+    for q in maison.charges {
+        if q.origine == .Colonne && q.de == m.no && (q.niveau == m.k || q.niveau + 1 == m.k || m.k == 0) { colonnes += 1 }
+        if q.origine == .Jambage && q.de == q.par { jambages += 1 }
+    }
+    let debout: u32 = 0
+    for q in maison.pieces { if q.mur == m.no && q.genre == .Colonne { debout += 1 } }
+    t.show("colonnes", debout)
+    assert colonnes >= debout && jambages % 2 == 0
+    for i in 0..maison.charges.len() {
+        let q = maison.charges[i]
+        let (x, y) = (q.pied.x, q.pied.y)
+        t.show("charge", "n° ${q.no}, ${q.origine} ${q.de}, niveau ${q.niveau}, en ${x}, ${y} : ${q.recu} ${q.par}, ${q.poteaux} poteaux")
+        // D'un niveau au suivant, sans en sauter un seul ; ce qui l'arrête est le dernier de ses enregistrements.
+        let continue_ = i + 1 < maison.charges.len() && maison.charges[i + 1].no == q.no
+        if q.origine != .Office { assert continue_ == (q.recu is .Mur | .Colonne) }
+        if continue_ {
+            let v = maison.charges[i + 1]
+            assert v.niveau == q.niveau || v.niveau == (if q.niveau == 0 { SOUS_SOL } else { q.niveau - 1 })
+            assert v.planchers == q.planchers + (if v.traverse == SANS_MUR { 0 } else { 1 })
+        }
+        // Dessous, dans le niveau qui la reçoit, il y a ce qu'elle annonce.
+        let suivant = if q.niveau == SOUS_SOL { 0 } else { q.niveau + 1 }
+        let z = m.r.cote(q.niveau)
+        let haut = z + m.r.plan_de(q.niveau).haut_murs()
+        let bas = z + 20.0
+        let poteaux: u32 = 0
+        let (bois, poutre, beton) = (false, false, false)
+        for p in maison.pieces {
+            if p.genre is .Poteau | .Huisserie && p.mur == q.par && p.bas.z < z + 2.0 && p.bas.x < x + q.pied.vers(1.0, 0.0) + 0.01 && p.haut.x > x - q.pied.vers(1.0, 0.0) - 0.01 && p.bas.y < y + q.pied.vers(0.0, 1.0) + 0.01 && p.haut.y > y - q.pied.vers(0.0, 1.0) - 0.01 { poteaux += 1 }
+            if p.genre is .Colonne | .Poteau && p.contient(v3(x, y, bas), 0.0) { bois = true }
+            if p.genre == .Poutre && p.haut.z > haut - 4.0 && p.bas.z < haut && x > p.bas.x - 1.6 && x < p.haut.x + 1.6 && y > p.bas.y - 1.6 && y < p.haut.y + 1.6 { poutre = true }
+            // Sans sous-sol ni poutrelles, le bord de la dalle tient lieu de fondation.
+            if (p.genre == .Fondation || p.genre == .Dalle && !m.r.sous_sol) && x > p.bas.x - 1.6 && x < p.haut.x + 1.6 && y > p.bas.y - 1.6 && y < p.haut.y + 1.6 { beton = true }
+        }
+        t.show("poteaux trouvés", poteaux)
+        match q.recu {
+            .Mur => if q.origine != .Office { assert q.poteaux > 0 && poteaux >= q.poteaux }
+            .Colonne => assert bois
+            .Poutre => assert poutre
+            .Beton => assert beton
+            // Une poutre d'office n'est pas son propre appui ; un vide sanitaire n'en offre aucun.
+            .Rien => assert q.origine == .Office || q.niveau == 0 && !m.r.sous_sol || !poutre && !(bois && suivant < m.r.niveaux)
+            _ => {}
+        }
+        // Le plancher qu'elle vient de traverser est plein sous elle.
+        if q.traverse == SANS_MUR || q.recu == .Rien { continue }
+        let plein = false
+        for p in maison.pieces {
+            if p.mur == PLANCHERS + q.traverse && p.genre is .Bloc | .Poutrelle | .Chevetre | .Rive && x > p.bas.x - 0.8 && x < p.haut.x + 0.8 && y > p.bas.y - 0.8 && y < p.haut.y + 0.8 { plein = true }
+        }
+        assert plein
+    }
+    // Aucun bloc ne mord dans les pièces de son plancher, et chacun en prend toute la hauteur.
+    for p in maison.pieces {
+        if p.genre != .Bloc { continue }
+        assert std.f32.abs(p.longueur - m.r.f.prof) < 0.01 && std.f32.abs(p.haut.z - p.bas.z - m.r.f.prof) < 0.01
+        for q in maison.pieces {
+            if q.genre is .Poutrelle | .Rive | .Chevetre | .SousPlancher | .Poutre | .Sabliere | .Assise && se_mordent(p, q) {
+                t.show("bloc", "${p.bas.x}..${p.haut.x}, ${p.bas.y}..${p.haut.y}, z ${p.bas.z}..${p.haut.z}")
+                t.show("pièce", "${q.genre} mur ${q.mur} ${q.bas.x}..${q.haut.x}, ${q.bas.y}..${q.haut.y}, z ${q.bas.z}..${q.haut.z}")
+                assert false
+            }
+        }
+    }
+    // Les mêmes murs, sans rien qui concentre de charge, n'ont pas un bloc.
+    let aucune: Vec<Baie> = []
+    let rien: Vec<Cloison> = []
+    for p in construire(m.contour, pignons_de(m.contour), aucune, rien, marches, m.r).pieces { assert p.genre != .Bloc }
+}

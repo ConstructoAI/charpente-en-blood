@@ -62,10 +62,25 @@ pub enum Genre {
     Ferrure
     /// Le terrain refait autour de la maison.
     Gazon
+    /// Dans un plancher, sous une charge concentrée : un bout de 2 × N debout, du mur ou de la colonne du dessous au sous-plancher. Celui-là se
+    /// compte.
+    Bloc
+    /// Murs et plafonds des pièces.
+    Gypse
+    /// Plancher de bois, ou béton peint.
+    Parquet
+    /// Plinthes, cadrages, tablettes et ébrasements.
+    Boiserie
+    /// Mains courantes, garde-corps, poteaux et barreaux.
+    Rampe
+    /// Luminaires des pièces.
+    Plafonnier
 }
 
-/// Les genres que les quantités comptent.
+/// Les premiers genres sont ceux de la charpente, que les quantités comptent ; viennent ensuite la maison finie, puis les blocs de transfert,
+/// qui se comptent aussi.
 pub const GENRES: u64 = 32
+pub const TOUS_GENRES: u64 = 45
 
 pub fn Genre.numero(g: Genre) -> u64 {
     match g {
@@ -113,6 +128,12 @@ pub fn Genre.numero(g: Genre) -> u64 {
         .Perron => 41
         .Ferrure => 42
         .Gazon => 43
+        .Bloc => 44
+        .Gypse => 45
+        .Parquet => 46
+        .Boiserie => 47
+        .Rampe => 48
+        .Plafonnier => 49
     }
 }
 
@@ -325,6 +346,15 @@ pub fn Piece.araser(mut q: Piece, z: f32) {
     if q.bas.z >= z - 0.001 { return }
     q.trancher(v3(0.0, 0.0, -1.0), -z)
     q.bas.z = z
+}
+
+/// Coupe la pièce d'aplomb : rien n'en reste au-delà du point `p`, dans la direction `n`. `perte` : ce qu'elle y perd, le long de `n`.
+pub fn Piece.couper(mut q: Piece, n: V3, p: V3, perte: f32) {
+    let d = n.scalaire(p)
+    q.trancher(n, d)
+    q.longueur -= perte / std.f32.max(std.f32.abs(q.fil.scalaire(n)), 0.5)
+    if n.x > 0.999 { q.haut.x = std.f32.min(q.haut.x, d) } else if n.x < -0.999 { q.bas.x = std.f32.max(q.bas.x, -d) }
+    if n.y > 0.999 { q.haut.y = std.f32.min(q.haut.y, d) } else if n.y < -0.999 { q.bas.y = std.f32.max(q.bas.y, -d) }
 }
 
 /// Ajoute une face à la première place libre.

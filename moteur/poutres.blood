@@ -85,6 +85,12 @@ fn Fut.demi_travers(f: Fut, large: f32) -> f32 {
     }
 }
 
+/// L'empreinte d'une colonne au plancher, dans le repère de sa poutre ; `s` : son axe.
+fn Fut.pied(f: Fut, s: f32, large: f32) -> Vec<(f32, f32)> {
+    let (l, t, axe) = (f.demi(), f.demi_travers(large), large * 0.5)
+    [(s - l, axe - t), (s + l, axe - t), (s + l, axe + t), (s - l, axe + t)]
+}
+
 /// Les colonnes à placer entre deux appuis, à écarts égaux, aucun plus grand que l'écart permis.
 fn colonnes_entre(u: f32, v: f32, ecart: f32) -> Vec<f32> {
     let n = if ecart <= 0.0 { 1.0f32 } else { std.f32.max(std.f32.ceil((v - u) / ecart - 0.001), 1.0) }
@@ -192,6 +198,21 @@ fn Mur.prendre(w: Mur, q: Mur, arrivee: bool, trous: Vec<Baie>, z0: f32, z1: f32
     .Some(Prise { l: l + sens * (if par_la_droite { s - a } else { b - s }), k: 0.0, e: Entaille { mur: w.no, a, b, z0, z1, p: r.0, plis: r.1 } })
 }
 
+/// Devant un mur, ou une autre poutre, qui ne la porte pas, la poutre s'arrête à sa face et se coupe comme elle : sa longueur, puis sa coupe.
+fn Mur.arreter(w: Mur, q: Mur, arrivee: bool, s0: f32, s1: f32) -> Option<(f32, f32)> {
+    let v = w.viser(q)
+    let (s, t) = v.point(if arrivee { q.c.long } else { 0.0 }, q.prof * 0.5)
+    if std.f32.abs(v.uy) < 0.5 || t < -TOUCHE || t > w.prof + TOUCHE || s < s0 || s > s1 { return .None }
+    let face: f32 = if (v.uy > 0.0) == arrivee { 0.0 } else { w.prof }
+    .Some(((face - v.t) / v.uy, v.coupe()))
+}
+
+/// Vrai si le pied d'une colonne, posé à `s` sous la poutre `q`, entrerait dans ce mur.
+fn Mur.gene(w: Mur, q: Mur, fut: Fut, s: f32) -> bool {
+    let .Some(e) = w.viser(q).recouvre(fut.pied(s, q.prof), w.prof, 0.005) else { return false }
+    e.1 > w.s0 + 0.02 && e.0 < w.s1 - 0.02
+}
+
 /// Où l'axe de la poutre passe au-dessus d'un mur intérieur, d'une face à l'autre, à un pied au moins de ses deux bouts.
 fn Mur.traverse_en(w: Mur, q: Mur) -> Option<f32> {
     let v = w.viser(q)
@@ -209,7 +230,8 @@ fn Mur.traverse_en(w: Mur, q: Mur) -> Option<f32> {
 pub struct Repos { pub mur: u32, pub s: f32, pub l: f32, pub plis: u32 }
 
 /// Une poutre en place, vue comme un mur aussi épais qu'elle est large : son dessous et son dessus, ses deux bouts, appuis compris, et leur
-/// coupe (comme dans `Mur.barre`), ses colonnes, par leur axe, et les murs où elle repose.
+/// coupe (comme dans `Mur.barre`), ses colonnes, par leur axe, et les murs où elle repose. `dans` : le mur du contour où elle est dessinée,
+/// s'il y a lieu ; elle est alors à déplacer.
 pub struct Poutrage {
     pub m: Mur
     pub fut: Fut
@@ -221,6 +243,7 @@ pub struct Poutrage {
     pub kb: f32
     pub colonnes: Vec<f32>
     pub repos: Vec<Repos>
+    pub dans: u32 = SANS_MUR
 }
 
 /// Le contour d'une poutre vue de dessus, dans son propre repère.
@@ -249,12 +272,12 @@ fn survolee(q: Cloison, c: Vec<Cote>) -> bool {
     false
 }
 
-/// Ce qu'un polygone de la poutre, vu du mur, prend le long de celui-ci. Rien s'il ne fait que l'effleurer.
-fn Visee.recouvre(v: Visee, coins: Vec<(f32, f32)>, prof: f32) -> Option<(f32, f32)> {
+/// Ce qu'un polygone de la poutre, vu du mur, prend le long de celui-ci. Rien s'il y entre de moins que `moindre` pouces carrés.
+fn Visee.recouvre(v: Visee, coins: Vec<(f32, f32)>, prof: f32, moindre: f32) -> Option<(f32, f32)> {
     let p: Vec<(f32, f32)> = []
     for c in coins { p.push(v.point(c.0, c.1)) }
     p = rogner(rogner(p, 0.0, 1.0, prof - 0.02), 0.0, -1.0, -0.02)
-    if p.len() < 3 || aire(p) < 0.1 { return .None }
+    if p.len() < 3 || aire(p) < moindre { return .None }
     let (a, b) = (1.0e9f32, -1.0e9f32)
     for c in p {
         a = std.f32.min(a, c.0)
@@ -263,9 +286,26 @@ fn Visee.recouvre(v: Visee, coins: Vec<(f32, f32)>, prof: f32) -> Option<(f32, f
     .Some((a, b))
 }
 
+/// Vrai si une poutre, le long du mur, y mord de plus d'un demi-pouce sur plus d'un pied.
+fn Mur.loge(w: Mur, q: Mur) -> bool {
+    let v = w.viser(q)
+    if std.f32.abs(v.uy) > 0.5 { return false }
+    let marge = q.prof * 0.5 - 0.5
+    let n: f32 = 0.0
+    for k in 0..64u32 {
+        let (s, t) = v.point(q.c.long * (k.to_f32() + 0.5) / 64.0, q.prof * 0.5)
+        if s > 0.0 && s < w.c.long && t > -marge && t < w.prof + marge { n += 1.0 }
+    }
+    q.c.long * n / 64.0 > 12.0
+}
+
+/// Vrai si le mur `j` d'un niveau est une poutre ; ses `n` premiers murs sont ceux du contour.
+fn est_poutre(l: Vec<Cloison>, n: u64, j: u64) -> bool { j >= n && l[j - n].poutre is .Some(_) }
+
 /// Dispose les poutres d'un niveau. `murs` : tous ses murs, le contour puis l'intérieur `l`, où une poutre tient la place d'un mur ; `haut` : le
 /// contour du niveau suivant, vide s'il n'y en a pas. Sous terre, `out` contient déjà le béton : un bout qui s'y appuie y creuse sa niche.
-/// Un bout va dans un mur du contour, un mur porteur ou le béton, s'il en touche un et que la place est libre ; autrement, il a sa colonne.
+/// Un bout va dans un mur du contour, un mur porteur ou le béton, s'il en touche un et que la place est libre ; autrement, il a sa colonne. Un
+/// mur plus bas que son niveau ne porte rien.
 pub fn disposer_poutres(mut out: Vec<Piece>, p: Plan, murs: Vec<Mur>, l: Vec<Cloison>, baies: [Baie], haut: Vec<Cote>, sous_terre: bool) -> Poutraison {
     let r = Poutraison { poutres: [], entailles: [] }
     let n = murs.len() - l.len()
@@ -278,14 +318,14 @@ pub fn disposer_poutres(mut out: Vec<Piece>, p: Plan, murs: Vec<Mur>, l: Vec<Clo
         let z1 = if sous_terre || survolee(l[i], haut) { p.haut_murs() } else { p.haut_poteaux() }
         let z0 = z1 - g.haut
         let o = Poutrage { m: q, fut: g.fut, z0, z1, a: 0.0, ka: 0.0, b: long, kb: 0.0, colonnes: [], repos: [] }
+        for j in 0..n { if murs[j].c.butee != .Existant && murs[j].loge(q) { o.dans = murs[j].no } }
         let premiere = r.entailles.len()
         let porte: [bool; 2] = [false, false]
         for bout in 0..2u64 {
             let arrivee = bout == 1
             for j in 0..murs.len() {
                 let w = murs[j]
-                if porte[bout] || !w.porteur || w.c.butee == .Existant { continue }
-                if j >= n { if l[j - n].poutre is .Some(_) { continue } }
+                if porte[bout] || !w.porteur || !w.atteint(p.haut_murs()) || w.c.butee == .Existant || est_poutre(l, n, j) { continue }
                 let .Some(e) = w.prendre(q, arrivee, baies_du_mur(baies, w), z0, z1) else { continue }
                 if r.occupe(e.e) { continue }
                 porte[bout] = true
@@ -314,19 +354,20 @@ pub fn disposer_poutres(mut out: Vec<Piece>, p: Plan, murs: Vec<Mur>, l: Vec<Clo
                     }
                 }
             }
-            // Contre une poutre déjà placée, celle-ci s'arrête à la face de l'autre.
             if !porte[bout] {
-                for autre in r.poutres {
-                    let v = autre.m.viser(q)
-                    let (s, t) = v.point(if arrivee { long } else { 0.0 }, large * 0.5)
-                    if std.f32.abs(v.uy) < 0.5 || t < -TOUCHE || t > autre.m.prof + TOUCHE || s < autre.a || s > autre.b { continue }
-                    let face: f32 = if (v.uy > 0.0) == arrivee { 0.0 } else { autre.m.prof }
+                let devant: Option<(f32, f32)> = .None
+                for j in 0..murs.len() {
+                    if murs[j].c.butee == .Existant || est_poutre(l, n, j) { continue }
+                    if murs[j].arreter(q, arrivee, murs[j].s0, murs[j].s1) is .Some(f) { devant = .Some(f) }
+                }
+                for autre in r.poutres { if autre.m.arreter(q, arrivee, autre.a, autre.b) is .Some(f) { devant = .Some(f) } }
+                if devant is .Some(f) {
                     if arrivee {
-                        o.b = (face - v.t) / v.uy
-                        o.kb = -v.coupe()
+                        o.b = f.0
+                        o.kb = -f.1
                     } else {
-                        o.a = (face - v.t) / v.uy
-                        o.ka = v.coupe()
+                        o.a = f.0
+                        o.ka = f.1
                     }
                 }
             }
@@ -335,8 +376,7 @@ pub fn disposer_poutres(mut out: Vec<Piece>, p: Plan, murs: Vec<Mur>, l: Vec<Clo
         let appuis: Vec<f32> = []
         for j in n..murs.len() {
             let w = murs[j]
-            if !w.porteur { continue }
-            if l[j - n].poutre is .Some(_) { continue }
+            if !w.porteur || !w.atteint(p.haut_murs()) || est_poutre(l, n, j) { continue }
             let .Some(x) = w.traverse_en(q) else { continue }
             let (a, b) = w.viser(q).etendue(large, w.prof)
             let .Some(e) = w.poteaux_sous(baies_du_mur(baies, w), a, b) else { continue }
@@ -351,25 +391,34 @@ pub fn disposer_poutres(mut out: Vec<Piece>, p: Plan, murs: Vec<Mur>, l: Vec<Clo
         let demi = g.fut.demi()
         let debut = if porte[0] { 0.0f32 } else { o.a + o.ka * large * 0.5 + demi }
         let fin = if porte[1] { long } else { o.b - o.kb * large * 0.5 - demi }
-        // Chaque colonne : sa place, et de quel côté la pousser si une autre s'y trouve déjà.
-        let voulues: Vec<(f32, f32)> = []
-        if !porte[0] && !porte[1] && fin - debut < 2.0 * demi { voulues.push(((debut + fin) * 0.5, 1.0f32)) } else {
-            if !porte[0] { voulues.push((debut, 1.0f32)) }
+        // Chaque colonne : sa place ; de quel côté la pousser, si elle n'y tient pas ; vrai pour celle d'un bout, qui reste hors des murs.
+        let voulues: Vec<(f32, f32, bool)> = []
+        if !porte[0] && !porte[1] && fin - debut < 2.0 * demi { voulues.push(((debut + fin) * 0.5, 1.0f32, false)) } else {
+            if !porte[0] { voulues.push((debut, 1.0f32, true)) }
             let avant = debut
             appuis.push(fin)
             for x in appuis {
-                for s in colonnes_entre(avant, x, g.ecart) { voulues.push((s, 1.0f32)) }
+                for s in colonnes_entre(avant, x, g.ecart) { voulues.push((s, 1.0f32, false)) }
                 avant = x
             }
-            if !porte[1] { voulues.push((fin, -1.0f32)) }
+            if !porte[1] { voulues.push((fin, -1.0f32, true)) }
         }
-        let rayon = if g.fut == .Acier { 1.65f32 } else { g.fut.demi_travers(large) + 0.05 }
+        // D'un coin à l'autre pour un poteau carré.
+        let rayon = if g.fut == .Acier { 1.65f32 } else { std.f32.sqrt(demi * demi + g.fut.demi_travers(large) * g.fut.demi_travers(large)) }
         for c in voulues {
-            for essai in 0..13u32 {
-                let s = c.0 + c.1 * essai.to_f32()
+            // Un pouce à la fois ; puis, faute de place hors des murs, ce sont eux qui cèdent la leur.
+            for essai in 0..26u32 {
+                let s = c.0 + c.1 * (essai % 13).to_f32()
                 let (x, y) = q.c.point(s, large * 0.5)
                 let libre = true
                 for v in prises { if (v.0 - x) * (v.0 - x) + (v.1 - y) * (v.1 - y) < (v.2 + rayon) * (v.2 + rayon) { libre = false } }
+                // Contre un mur oblique, le coin de la colonne y entrerait.
+                if c.2 && essai < 13 {
+                    for j in 0..murs.len() {
+                        if murs[j].c.butee == .Existant || j >= n && !murs[j].porteur || est_poutre(l, n, j) { continue }
+                        if murs[j].gene(q, g.fut, s) { libre = false }
+                    }
+                }
                 if !libre { continue }
                 o.colonnes.push(s)
                 prises.push((x, y, rayon))
@@ -377,21 +426,19 @@ pub fn disposer_poutres(mut out: Vec<Piece>, p: Plan, murs: Vec<Mur>, l: Vec<Clo
             }
         }
         // Les murs qu'elle croise ou qu'elle longe sans s'y appuyer lui laissent la place, à elle et à ses colonnes.
-        let (travers, coins) = (g.fut.demi_travers(large), o.coins())
+        let coins = o.coins()
         for j in (if sous_terre { n } else { 0 })..murs.len() {
             let w = murs[j]
-            if w.c.butee == .Existant { continue }
-            if j >= n { if l[j - n].poutre is .Some(_) { continue } }
+            if w.c.butee == .Existant || est_poutre(l, n, j) { continue }
             let v = w.viser(q)
-            if v.recouvre(coins, w.prof) is .Some(e) {
+            if v.recouvre(coins, w.prof, 0.1) is .Some(e) {
                 let deja = false
                 for k in premiere..r.entailles.len() { if r.entailles[k].mur == w.no && r.entailles[k].a < e.1 && r.entailles[k].b > e.0 { deja = true } }
                 let coiffe = std.f32.abs(v.uy) < 0.5
                 if !deja { r.entailles.push(Entaille { mur: w.no, a: e.0, b: e.1, z0: if coiffe { z0 - EP } else { z0 }, z1, coiffe }) }
             }
             for s in o.colonnes {
-                let pied: Vec<(f32, f32)> = [(s - demi, large * 0.5 - travers), (s + demi, large * 0.5 - travers), (s + demi, large * 0.5 + travers), (s - demi, large * 0.5 + travers)]
-                if v.recouvre(pied, w.prof) is .Some(e) { r.entailles.push(Entaille { mur: w.no, a: e.0 - 0.06, b: e.1 + 0.06, z0: 0.0, z1: z0 }) }
+                if v.recouvre(g.fut.pied(s, large), w.prof, 0.005) is .Some(e) { r.entailles.push(Entaille { mur: w.no, a: e.0 - 0.06, b: e.1 + 0.06, z0: 0.0, z1: z0 }) }
             }
         }
         r.poutres.push(o)
@@ -451,15 +498,27 @@ pub fn Piece.en_deca(q: Piece, n: V3, d: f32) -> Option<Piece> {
 fn Mur.en_deca(m: Mur, q: Piece, n: V3, d: f32) -> Option<Piece> {
     let .Some(v) = q.en_deca(n, d) else { return .None }
     let r = v
+    let l: Vec<(f32, f32)> = []
+    for p in r.pointes() { l.push((m.c.mesurer(p.x, p.y).0, p.z)) }
     r.s0 = 1.0e9
     r.s1 = -1.0e9
-    for p in r.pointes() {
-        let s = m.c.mesurer(p.x, p.y).0
-        r.s0 = std.f32.min(r.s0, s)
-        r.s1 = std.f32.max(r.s1, s)
+    for p in l {
+        r.s0 = std.f32.min(r.s0, p.0)
+        r.s1 = std.f32.max(r.s1, p.0)
     }
-    r.z0 = r.bas.z
-    r.z1 = r.haut.z
+    // Le pied et la tête à chacun des deux bouts.
+    let (pieds, tetes): ([f32; 2], [f32; 2]) = ([1.0e9, 1.0e9], [-1.0e9, -1.0e9])
+    for p in l {
+        for k in 0..2u64 {
+            if std.f32.abs(p.0 - (if k == 0 { r.s0 } else { r.s1 })) > 0.01 { continue }
+            pieds[k] = std.f32.min(pieds[k], p.1)
+            tetes[k] = std.f32.max(tetes[k], p.1)
+        }
+    }
+    r.z0 = pieds[0]
+    r.z1 = tetes[0]
+    r.monte0 = if std.f32.abs(pieds[1] - pieds[0]) < 0.001 { 0.0 } else { pieds[1] - pieds[0] }
+    r.monte1 = if std.f32.abs(tetes[1] - tetes[0]) < 0.001 { 0.0 } else { tetes[1] - tetes[0] }
     .Some(r)
 }
 
@@ -478,8 +537,9 @@ fn Mur.evider(m: Mur, l: Vec<Piece>, a: f32, b: f32, z0: f32, z1: f32) -> Vec<Pi
         // Un bout de bois plus court ne se pose pas.
         let moindre: f32 = if q.genre == .Blocage { 3.0 } else { EP - 0.01 }
         if std.f32.abs(q.fil.z) > 0.5 {
-            if z0 - q.z0 > moindre { if m.en_deca(q, haut, z0) is .Some(r) { out.push(r) } }
-            if q.z1 - z1 > moindre { if m.en_deca(q, haut.fois(-1.0), -z1) is .Some(r) { out.push(r) } }
+            let a_part: u32 = if q.genre == .Poteau { 1 } else { q.a_part }
+            if z0 - q.z0 > moindre { if m.en_deca(q, haut, z0) is .Some(r) { out.push(Piece { a_part, ..r }) } }
+            if q.z1 - z1 > moindre { if m.en_deca(q, haut.fois(-1.0), -z1) is .Some(r) { out.push(Piece { a_part, ..r }) } }
         } else {
             if a - q.s0 > moindre { if m.en_deca(q, u, o + a) is .Some(r) { out.push(r) } }
             if q.s1 - b > moindre { if m.en_deca(q, u.fois(-1.0), -(o + b)) is .Some(r) { out.push(r) } }
@@ -488,19 +548,28 @@ fn Mur.evider(m: Mur, l: Vec<Piece>, a: f32, b: f32, z0: f32, z1: f32) -> Vec<Pi
     out
 }
 
+/// Un poteau plus court ou plus long que ceux de son niveau ne s'achète pas précoupé : on le marque.
+fn Piece.a_mesure(q: Piece, p: Plan) -> Piece { Piece { a_part: if std.f32.abs(q.longueur - p.poteau) > 0.01 { 1 } else { 0 }, ..q } }
+
 /// Taille dans un mur levé ce qu'une poutre lui demande. Sous une poutre qu'il porte, des poteaux composés vont de la lisse à elle, entre deux
 /// poteaux de pleine hauteur ; les poteaux courants qui s'y trouvaient leur cèdent la place.
 fn Mur.entailler(m: Mur, levees: Vec<Piece>, p: Plan, t: Entaille, etapes: [u32; 3]) -> Vec<Piece> {
     let l: Vec<Piece> = []
     let (g, d) = (t.p, t.p + t.plis.to_f32() * EP)
-    for q in levees { if !(t.plis > 0 && q.genre == .Poteau && q.s1 > g + 0.01 && q.s0 < d - 0.01) { l.push(q) } }
+    for q in levees {
+        if !(t.plis > 0 && q.genre == .Poteau && q.s1 > g + 0.01 && q.s0 < d - 0.01) { l.push(q) } else if q.z1 > t.z1 + EP {
+            // Dans un mur plus haut que son niveau, il en reste un bout au-dessus de la poutre.
+            if m.en_deca(q, v3(0.0, 0.0, -1.0), -t.z1) is .Some(r) { l.push(r.a_mesure(p)) }
+        }
+    }
     if t.plis > 0 {
         let (debut, fin) = (g, d)
         for a in [g - EP, d] {
             let libre = a > m.s0 - 0.01 && a + EP < m.s1 + 0.01
             for q in l { if q.genre is .Poteau | .Huisserie && q.s1 > a + 0.01 && q.s0 < a + EP - 0.01 { libre = false } }
             if !libre { continue }
-            l.push(m.piece(a, a + EP, 0.0, m.prof, EP, p.haut_poteaux(), .Poteau, etapes[1]))
+            let r = if m.haut.actif { m.monter(a, a + EP, 0.0, EP, .Poteau, etapes[1]) } else { Option.Some(m.piece(a, a + EP, 0.0, m.prof, EP, p.haut_poteaux(), .Poteau, etapes[1])) }
+            if r is .Some(q) { l.push(q.a_mesure(p)) }
             if a < g { debut = a } else { fin = a + EP }
         }
         // Les blocages qui donnaient prise à une cloison vont d'un poteau à l'autre.
@@ -511,25 +580,9 @@ fn Mur.entailler(m: Mur, levees: Vec<Piece>, p: Plan, t: Entaille, etapes: [u32;
         l = autres
     }
     l = m.evider(l, t.a, t.b, t.z0, t.z1)
-    for i in 0..t.plis { l.push(m.piece(g + i.to_f32() * EP, g + (i + 1).to_f32() * EP, 0.0, m.prof, EP, std.f32.min(t.z0, p.haut_poteaux()), .Poteau, etapes[1])) }
+    for i in 0..t.plis { l.push(m.piece(g + i.to_f32() * EP, g + (i + 1).to_f32() * EP, 0.0, m.prof, EP, std.f32.min(t.z0, p.haut_poteaux()), .Poteau, etapes[1]).a_mesure(p)) }
     if t.coiffe { poser_longue(mut l, m, std.f32.max(t.a, m.s0), 0.0, std.f32.min(t.b, m.s1), 0.0, t.z0, .Sabliere, etapes[2], p.entraxe, LONGUEUR_MAX) }
     l
-}
-
-/// Lève un mur, puis y fait la place des poutres qui le rencontrent. Un mur qu'aucune ne touche est levé comme avant.
-pub fn lever_sous_poutres(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, jonctions: Vec<Jonction>, etapes: [u32; 3], entailles: Vec<Entaille>) {
-    let touche = false
-    for t in entailles { if t.mur == m.no { touche = true } }
-    if !touche { return lever_mur(mut out, p, m, trous, jonctions, etapes) }
-    let l: Vec<Piece> = []
-    lever_mur(mut l, p, m, trous, jonctions, etapes)
-    for t in entailles { if t.mur == m.no { l = m.entailler(l, p, t, etapes) } }
-    // Dans l'ordre où on les pose : la lisse, les poteaux d'un bout à l'autre, la sablière.
-    l.sort_by { a, b => if a.s0 + a.s1 < b.s0 + b.s1 { Ordering.Less } else if a.s0 + a.s1 > b.s0 + b.s1 { Ordering.Greater } else { Ordering.Equal } }
-    for q in l { if q.genre == .Lisse { out.push(q) } }
-    for q in l { if !(q.genre is .Lisse | .Sabliere) { out.push(q) } }
-    for q in l { if q.genre == .Sabliere && q.z0 < p.haut_poteaux() + 0.1 { out.push(q) } }
-    for q in l { if q.genre == .Sabliere && q.z0 >= p.haut_poteaux() + 0.1 { out.push(q) } }
 }
 
 /// Dresse les colonnes d'une poutre, puis la pose. Toutes ces pièces portent son numéro de mur ; la poutre est d'un seul tenant, quel que soit
@@ -558,6 +611,7 @@ pub fn poser_poutre(mut out: Vec<Piece>, o: Poutrage, etape: u32) {
                     let d = large * 0.5 - t + k.to_f32() * EP
                     let q = m.piece(a, b, d, d + EP, 0.0, o.z0, .Poteau, etape)
                     q.nominal = 6
+                    q.a_part = 1
                     out.push(q)
                 }
             }

@@ -107,6 +107,8 @@ fn places(c: Vec<Cote>, i: u64, parois: Vec<Paroi>, a: f32, b: f32) -> Vec<f32> 
     let out: Vec<f32> = []
     for u in positions(q, a, b) {
         if avant && u < EP * 1.5 + 0.1 || apres && u > q.long - EP * 1.5 - 0.1 { continue }
+        // Un mur de pignon qui monte jusqu'au toit y prend toute son épaisseur.
+        if avant && c[(i + n - 1) % n].garni && u < L6 + EP * 0.5 + 0.1 || apres && c[(i + 1) % n].garni && u > q.long - L6 - EP * 0.5 - 0.1 { continue }
         let libre = true
         for w in parois { if a_ecarter((u - w.u) * w.sens) { libre = false } }
         if libre { out.push(u) }
@@ -145,6 +147,7 @@ pub fn trouver_fermes(c: Vec<Cote>, h: Toiture) -> Vec<Ferme> {
     let out: Vec<Ferme> = []
     for i in 0..c.len() {
         let q = c[i]
+        if q.garni { continue }
         if q.pignon {
             out.push(Ferme { i, u: 0.0, j: i, v: q.long, portee: q.long, pignon: true })
             continue
@@ -401,6 +404,8 @@ fn poser_lambourdes(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, ferm
                 marges[e] = std.f32.max(marges[e], if sinus < 0.05 { 0.03 } else { (EP + 0.06 + EP * 0.5 * cosinus) / sinus })
             }
             bouts.push((x, y, o.ux, o.uy))
+            // Un mur rampant qui monte jusqu'à la charpente la reçoit sur sa face intérieure.
+            for v in c { if v.garni && v.butee == .Rampant && std.f32.abs(v.mesurer(x, y).1) < 0.05 && a_angle_droit(v, o) { marges[e] = std.f32.max(marges[e], L6 + 0.06) } }
             // Le versant voisin empiète parfois sur son épaisseur : elle se coupe avant la ligne qui les sépare.
             let sens: f32 = if e == 0 { 1.0 / long } else { -1.0 / long }
             for v in h.traces {
@@ -450,7 +455,7 @@ pub fn poser_toit(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, rang0:
         rang += 1
     }
     if t.rive > 0.0 {
-        for i in 0..n { if c[i].pignon { rang = poser_rive(mut out, t, c, i, [voisine(c, h, c[(i + n - 1) % n], false), voisine(c, h, c[(i + 1) % n], true)], 1.0e9, false, rang) } }
+        for i in 0..n { if c[i].pignon { rang = poser_rive(mut out, t, c, i, [voisine(c, h, c[(i + n - 1) % n], false, c[i].garni), voisine(c, h, c[(i + 1) % n], true, c[i].garni)], 1.0e9, false, rang) } }
     }
     if !t.mixte { return rang }
     rang = poser_lambourdes(mut out, t, c, h, fermes, rang)
@@ -465,6 +470,7 @@ pub fn poser_toit(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, rang0:
                 // La faîtière ne sert qu'entre les fermes : on repère celles qui portent ce faîte.
                 let marques: Vec<f32> = [0.0, l]
                 for f in fermes { if f.sur(c, r) is .Some(s) { marques.push(s) } }
+                for q in c { if r.au_mur(q, l) is .Some(s) { marques.push(s) } }
                 marques.sort_by { a, b => if a < b { Ordering.Less } else if a > b { Ordering.Greater } else { Ordering.Equal } }
                 for k in 1..marques.len() {
                     let a = marques[k - 1] + (if k == 1 { 0.0 } else { EP * 0.5 })
@@ -532,8 +538,9 @@ pub fn poser_toit(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, rang0:
     rang
 }
 
-/// Distance du nu du pignon à la première pièce de charpente parallèle, sur le versant du côté `q`.
-fn voisine(c: Vec<Cote>, h: Toiture, q: Cote, au_depart: bool) -> f32 {
+/// Distance du nu du pignon à la première pièce de charpente parallèle, sur le versant du côté `q`. `garni` : le mur de ce pignon monte
+/// jusqu'au toit, et cette pièce se tient au-delà de son épaisseur.
+fn voisine(c: Vec<Cote>, h: Toiture, q: Cote, au_depart: bool, garni: bool) -> f32 {
     let r: f32 = ENTRAXE_FERMES
     let l = positions(q, 0.0, q.long)
     // Une pièce de plus longe chaque mur plus haut, de ce versant ou de celui d'en face.
@@ -543,6 +550,7 @@ fn voisine(c: Vec<Cote>, h: Toiture, q: Cote, au_depart: bool) -> f32 {
     } } }
     for u in l {
         let d = if au_depart { u } else { q.long - u }
+        if garni && d < L6 + EP * 0.5 + 0.1 { continue }
         if d >= EP * 1.5 + 0.1 && (d < r || r == ENTRAXE_FERMES) { r = std.f32.min(r, d) }
     }
     r - EP * 0.5
@@ -607,7 +615,7 @@ fn poser_rive(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, i: u64, reculs: [f32; 
 fn pres_pignon(c: Vec<Cote>, r: Arete, debut: bool) -> bool {
     let (x, y) = if debut { (r.x0, r.y0) } else { (r.x1, r.y1) }
     for q in c {
-        if !q.pignon { continue }
+        if !(q.pignon || q.garni) { continue }
         let t = -(x - q.x) * q.uy + (y - q.y) * q.ux
         let s = (x - q.x) * q.ux + (y - q.y) * q.uy
         if std.f32.abs(t) < 3.0 && s > 0.0 && s < q.long { return true }

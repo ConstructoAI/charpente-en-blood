@@ -482,6 +482,21 @@ pub fn solivage(c: Vec<Cote>, f: Plancher, trous: Vec<Carre>, porteurs: Vec<Cloi
     Solivage { poutrelles: out, appuis, chevetres: chevetres(c, f, trous) }
 }
 
+/// Les appuis que le plancher demande vraiment. Une poutrelle couchée au-dessus d'un mur y porte d'un bout à l'autre : elle n'en demande un
+/// que si sa voisine, sur la même ligne, en a besoin aussi. `interieur` : le dedans des murs du dessous.
+pub fn Solivage.a_prevoir(s: Solivage, f: Plancher, interieur: Vec<Cote>) -> Vec<Portee> {
+    let out: Vec<Portee> = []
+    for q in s.appuis {
+        let utile = false
+        for v in s.appuis {
+            if utile || std.f32.abs(v.a - q.a) > 0.5 || std.f32.abs(v.p - q.p) > f.entraxe + 0.5 { continue }
+            for l in traverser(interieur, 1 - f.sens, v.a) { if v.p >= l.0 && v.p <= l.1 { utile = true } }
+        }
+        if utile { out.push(q) }
+    }
+    out
+}
+
 /// Un chevêtre ferme chaque bout de trémie d'où repartent des poutrelles.
 fn chevetres(c: Vec<Cote>, f: Plancher, trous: Vec<Carre>) -> Vec<Carre> {
     let out: Vec<Carre> = []
@@ -604,8 +619,11 @@ pub fn poser_plancher(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, no: u32, d
         // La poutre s'arrête à la face intérieure du mur qui la reçoit.
         let travers = traverser(interieur, 1 - f.sens, x)
         if dessous.creux.len() > 0 { travers = communs(travers, traverser(dessous.creux, 1 - f.sens, x)) }
+        // Une poutrelle couchée au-dessus d'un mur y porte d'un bout à l'autre : elle ne demande aucune poutre.
+        let dans_le_vide = false
         for q in travers {
             if q.1 < s.appuis[i].p || q.0 > dernier { continue }
+            dans_le_vide = true
             if q.0 > g || s.appuis[i].p - q.0 < f.entraxe * 1.5 {
                 g = q.0
                 au_mur0 = true
@@ -615,6 +633,7 @@ pub fn poser_plancher(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, no: u32, d
                 au_mur1 = true
             }
         }
+        if !dans_le_vide { continue }
         // Devant une trémie, elle s'arrête au bord, loin du mur.
         for t in trous {
             let (s0, s1, p0, p1) = t.tourne(f.sens)

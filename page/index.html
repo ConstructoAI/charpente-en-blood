@@ -72,14 +72,14 @@ body[data-clavier] .panneau{height:clamp(150px,calc(100vh - var(--k,371px) - 66p
 #plan .lettre.vise rect{stroke:#fff;stroke-width:3px}
 #plan .est{fill:#c3d6ea;font-weight:500}#plan .ded{fill:var(--cyan)}
 #plan .sol{fill:#ffffff12}#plan .mur{fill:none;stroke:#fff}#plan .mur.faux{stroke:#ff8a7d}#plan .choisi{stroke:var(--orange)}
-#plan .fond{fill:#ffffff08;stroke:#bcd6f0;stroke-width:1.3;stroke-dasharray:6 4}#plan .existant{stroke:#7d93ab}#plan .hachure{stroke:#0b2f5c}#plan .trou{stroke:#043060}#plan .vitre,#plan .toit{stroke:var(--cyan)}#plan .toit{opacity:.8;stroke-width:1.4}#plan .corniche{fill:none;stroke:#8ec6f5;stroke-width:1;stroke-dasharray:3 3;opacity:.75}
+#plan .fond{fill:#ffffff08;stroke:#bcd6f0;stroke-width:1.3;stroke-dasharray:6 4}#plan .existant{stroke:#7d93ab}#plan .hachure{stroke:#0b2f5c}#plan .trou{stroke:#043060}#plan .vitre,#plan .toit{stroke:var(--cyan)}#plan .toit{opacity:.8;stroke-width:1.4}#plan .pente{fill:none;stroke:var(--cyan);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#plan .dit-pente{fill:var(--cyan);font:600 12px var(--titre,inherit);text-anchor:middle}#plan .corniche{fill:none;stroke:#8ec6f5;stroke-width:1;stroke-dasharray:3 3;opacity:.75}
 #plan .doigt{fill:none;stroke:var(--orange);stroke-linecap:round;stroke-linejoin:round}#plan .prise{stroke:#0000;stroke-width:38;cursor:pointer}
 #plan .cloison{stroke:#a9c6e6}#plan .cloison.porteur{stroke:#fff}#plan .poutre{fill:#f9731633;stroke:#fff;stroke-width:1.3;stroke-dasharray:6 4}#plan .poutre.choisie{fill:#f9731680;stroke:var(--orange);stroke-width:2}#plan .colonne{fill:#fff;stroke:#00204f;stroke-width:1}#plan .prise.pose{stroke:#ff8a3c59;stroke-width:24}#plan .porte{cursor:grab;fill:none;stroke:#dcebfb;stroke-width:1.5}#plan .porte .balaye{stroke-width:1;opacity:.75}#plan .porte .vantail{stroke-width:2.2}#plan .porte .prise{stroke:#0000;stroke-width:44;cursor:inherit}#plan .porte.elue{stroke:var(--orange)}#plan .porte .refus{stroke:#ff8a7d;stroke-width:7;stroke-dasharray:5 3}#plan .poutrelle{stroke:var(--cyan);stroke-width:1.1;opacity:.85}#plan .poutrelle.jumelee{stroke:var(--orange);stroke-width:1.5;opacity:1}#plan .appui{stroke:var(--orange);stroke-width:3;stroke-dasharray:7 5}
 #plan .numero rect{fill:var(--bleu)}#plan .numero text{font-weight:700;font-size:14px;fill:#fff;stroke:none}
 #plan .escalier rect{stroke:#8ec6f5;stroke-width:1.1;fill:#0b3f78}#plan .escalier line{stroke:#8ec6f5;stroke-width:1}#plan .escalier .sens{fill:none;stroke:#fff;stroke-width:1.8}#plan .escalier .pointe{fill:#fff}
 #plan .escalier .tremie{fill:none;stroke:var(--orange);stroke-width:1.6;stroke-dasharray:6 4}#plan .escalier.vide .tremie{fill:#021c3f;stroke:#8ec6f5;stroke-dasharray:none}#plan .escalier .croix{fill:none;stroke:#8ec6f5;stroke-width:.9;opacity:.7}
 #plan .fermes line{stroke:#cfe3f8;stroke-width:1.2}#plan .fermes .empannon{stroke:var(--cyan)}#plan .fermes .noue{stroke:var(--cyan);stroke-dasharray:6 3}#plan .fermes .maitresse{stroke:var(--orange);stroke-width:4}#plan .fermes line.vise{stroke:#fff;stroke-width:3.4}#plan .fermes line.maitresse.vise{stroke-width:6}#plan .repere rect{fill:#03285a;stroke:#8ec6f5;stroke-width:1}#plan .repere text{font-size:14px;stroke:none}#plan .repere.maitresse rect{fill:var(--orange);stroke:none}#plan .repere.maitresse text{fill:var(--nuit);font-weight:700}#plan .repere.vise rect{stroke:#fff;stroke-width:2.4}
-#plan .escalier.actif{cursor:grab;touch-action:none}#plan .escalier.actif .corps{fill:#0a5aa6;stroke:#fff}#plan .escalier.actif line{stroke:#cfe6fb}#plan .escalier.monte{cursor:pointer}#plan .chevetre{fill:var(--orange)}
+#plan .escalier.actif{cursor:grab;touch-action:none}#plan .escalier.actif .corps{fill:#0a5aa6;stroke:#fff}#plan .escalier.actif line{stroke:#cfe6fb}#plan .escalier.monte{cursor:pointer}#plan .chevetre{fill:var(--orange)}#plan .charge{cursor:pointer}#plan .charge .case{fill:#f97316;stroke:#fff;stroke-width:1.2}#plan .charge .croix{stroke:#fff;stroke-width:1.4;fill:none}#plan .charge .pied{fill:none;stroke:#cfe3f8;stroke-width:1.2;stroke-dasharray:3 2}#plan .charge.grave .case{fill:#d0261c}#plan .charge.vise .case{stroke:#ffe08a;stroke-width:3}#plan .charge .prise_{fill:transparent}
 #plan .jauge{stroke:var(--orange);stroke-width:1.4}#plan .cote{fill:#03285a;stroke:var(--cyan);stroke-width:1.2}#plan .cote.vise{stroke:var(--orange);stroke-width:2.2}
 .invite{position:absolute;inset:0 0 104px;display:grid;place-content:center;justify-items:center;gap:8px;text-align:center;padding:16px 20px;pointer-events:none}
 .invite b{font:700 32px/1.05 var(--titre);max-width:14ch}
@@ -120,7 +120,7 @@ html.plein{overflow:hidden}html.plein .scene{position:fixed;inset:0;height:100vh
   <div class="outils" id="outils"></div>
  </div>
  <div class="panneau scene" id="scene" hidden tabindex="0" role="group" aria-label="Vue 3D. Les flèches tournent autour de la maison ; avec la touche Maj, elles la déplacent. En visite, elles font marcher et tourner la tête.">
-  <canvas id="apercu"></canvas><canvas id="fin" role="img" aria-label="Charpente de bois calculée en direct"></canvas>
+  <canvas id="apercu"></canvas><canvas id="fin" role="img" aria-label="La maison en 3D, calculée en direct"></canvas>
   <div class="choix niveaux" id="n-vue" role="group" aria-label="Où se rendre" hidden></div>
   <svg id="v-carte" viewBox="0 0 124 96" role="img" aria-label="Où vous êtes dans la maison. Touchez un endroit pour vous y rendre." hidden></svg><i id="v-but" aria-hidden="true"></i>
   <button type="button" class="manche" id="manche" aria-label="Manette : poussez pour marcher" hidden><i></i></button>
@@ -142,9 +142,9 @@ html.plein{overflow:hidden}html.plein .scene{position:fixed;inset:0;height:100vh
 .etat{padding:10px 14px;background:var(--creux);border-left:4px solid var(--bleu);font-weight:500}.etat.faux{background:var(--C,#fde9e7) var(--S,#3a1613);border-color:var(--rouge);color:var(--C,#8e130b) var(--S,#ffb4ac)}
 .retrait{border-left:3px solid var(--orange);padding-left:14px}
 .ligne{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 14px}.ligne>span,.ligne>label{font-weight:600;line-height:1.25}select{min-height:48px;max-width:min(240px,54vw);padding:0 10px;border:1px solid var(--bleu);border-radius:0;background:var(--carte);color:var(--encre);font:inherit;font-size:16px}
-.code ul{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:12px}.code li{padding-left:12px;border-left:3px solid var(--orange);line-height:1.4}.code li.faux{border-color:var(--rouge)}.code li small{color:var(--doux);font-size:14px}.code.grave summary{color:var(--rouge)}.code[open]{padding-bottom:14px}.ligne>.bouton{justify-self:end}
+.code ul{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:12px}.code li{padding-left:12px;border-left:3px solid var(--orange);line-height:1.4}.code li.faux{border-color:var(--rouge)}.code li.suit{border-color:var(--bleu)}.code li small{color:var(--doux);font-size:14px}.code.grave summary{color:var(--rouge)}.code[open]{padding-bottom:14px}.ligne>.bouton{justify-self:end}
 /* Sur un téléphone, les choix forment une colonne de même largeur, rangée après rangée. */
-@media(max-width:560px){.ligne:has(>.choix),.ligne:has(>.pas){grid-template-columns:minmax(0,1fr) minmax(0,61%)}.ligne>.pas{grid-template-columns:46px minmax(0,1fr) 46px}.ligne>.choix{display:flex;width:100%}.ligne>.choix button{flex:1 1 auto;padding-inline:3px}.ligne.compter{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.ligne:has(>.choix),.ligne:has(>.pas){grid-template-columns:minmax(0,1fr) minmax(0,61%)}.ligne>.pas{grid-template-columns:46px minmax(0,1fr) 46px}.ligne>.choix{display:flex;width:100%}.ligne>.choix button{flex:1 1 auto;padding-inline:3px}.ligne.compter,.ligne:has(>.teintes){grid-template-columns:minmax(0,1fr)}.ligne>.teintes{max-width:none}}
 @media(max-width:350px){.ligne>.choix button{font-size:12.5px}}@media(max-width:375px){.ligne>#dessus button{font-size:12px;letter-spacing:-.03em;padding-inline:2px}}
 .ruban{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:2px 12px}
 .ruban label{font-weight:600}.ruban output{font:600 22px/1.1 var(--titre);font-variant-numeric:tabular-nums}
@@ -192,7 +192,7 @@ html.plein{overflow:hidden}html.plein .scene{position:fixed;inset:0;height:100vh
   <div class="ligne"><span>Entraxe des poteaux</span><div class="choix" id="E" role="group" aria-label="Entraxe des poteaux"><button data-x="12">12 po</button><button data-x="16">16 po</button><button data-x="24">24 po</button></div></div>
   <div class="ligne" id="l-H"><span id="t-H">Hauteur des murs</span><div class="choix" id="H" role="group" aria-label="Hauteur des murs"><button data-x="8">8 pi</button><button data-x="9">9 pi</button><button data-x="10">10 pi</button><button data-x="0">Autre</button></div></div>
   <div class="distances" id="m-H" hidden><button id="b-H"><small>du plancher au dessus de la sablière</small><span id="v-H"></span></button></div>
-  <div class="ligne" id="l-toit" hidden><span>Versants du toit</span><div class="choix" id="b-toit" role="group" aria-label="Nombre de versants du toit"><button data-x="2">2</button><button data-x="3">3</button><button data-x="4">4</button></div></div><p class="note" id="n-toit" hidden></p>
+  <div class="ligne" id="l-toit" hidden><span>Versants du toit</span><div class="choix" id="b-toit" role="group" aria-label="Nombre de versants du toit"><button data-x="1">1</button><button data-x="2">2</button><button data-x="3">3</button><button data-x="4">4</button></div></div><p class="note" id="n-toit" hidden></p>
   <div id="r-S"></div><div id="r-Sb" hidden></div>
   <div class="bloc" id="d-croupe" hidden><div class="ligne"><span id="t-croupe">Croupes et noues en</span><div class="choix" id="r-croupe" role="group" aria-label="Croupes et noues"><button data-x="0">Fermes</button><button data-x="-1">Chevrons</button></div></div>
    <div class="ligne" id="l-recul"><span>Ferme maîtresse à</span><div class="choix" id="r-recul" role="group" aria-label="Distance de la ferme maîtresse au mur d'about"><button data-x="0">Auto</button><button data-x="48">4 pi</button><button data-x="72">6 pi</button><button data-x="96">8 pi</button></div></div><p class="note">Disposition proposée, à la manière d’un fabricant de fermes. Son ingénieur la confirme, avec les plis et les connecteurs.</p></div>
@@ -207,6 +207,7 @@ html.plein{overflow:hidden}html.plein .scene{position:fixed;inset:0;height:100vh
   </div>
   <div class="ligne"><label for="ville">Municipalité</label><select id="ville"><option value="">À choisir</option></select></div>
   <details class="code" id="code"><summary id="code-titre">Selon le Code</summary><ul id="code-liste"></ul><p class="note" id="code-neige"></p><p class="note">Code national du bâtiment 2020, tel que le Québec l’a adopté. La page vérifie les linteaux, l’entraxe des poteaux, les murs de béton et les appuis ; le reste, les charges et les règlements de la municipalité sont à vérifier.</p></details>
+  <details class="code" id="charges" hidden><summary id="charges-titre"></summary><ul id="charges-liste"></ul><p class="note">Le chemin des charges qui arrivent en un point : colonnes et bouts de poutre, fermes maîtresses, côtés des ouvertures de plus de 6 pi. Sur le plan, une case barrée marque chacune : touchez-la. La page suit les charges, elle ne les calcule pas. Les semelles sont celles du Code pour un sol ordinaire.</p></details>
   <button class="bouton plein" id="voir">Voir la maison en 3D</button>
  </section>
 </div>
@@ -216,7 +217,8 @@ html.plein{overflow:hidden}html.plein .scene{position:fixed;inset:0;height:100vh
   <div class="ligne"><span>Pose</span><div class="choix" data-fini="1" role="group" aria-label="Pose du revêtement"><button data-x="0">Horizontale</button><button data-x="1">Verticale</button></div></div>
   <div class="ligne"><span>Bas des murs</span><div class="choix" data-fini="4" role="group" aria-label="Bas des murs"><button data-x="0">Pareil</button><button data-x="1">Pierre</button><button data-x="2">Brique</button></div></div>
   <div class="ligne"><span>Bardeaux</span><div class="choix" data-fini="2" role="group" aria-label="Couleur des bardeaux"><button data-x="0">Noirs</button><button data-x="1">Gris</button><button data-x="2">Bruns</button></div></div>
-  <div class="ligne"><span>Cadres et corniches</span><div class="choix" data-fini="3" role="group" aria-label="Couleur des cadres et des corniches"><button data-x="0">Blancs</button><button data-x="1">Noirs</button></div></div><p class="note">Un aperçu pour montrer le projet : rien ne s’ajoute aux quantités.</p></div>
+  <div class="ligne"><span>Cadres et corniches</span><div class="choix" data-fini="3" role="group" aria-label="Couleur des cadres et des corniches"><button data-x="0">Blancs</button><button data-x="1">Noirs</button></div></div>
+  <div class="ligne"><span>Plancher</span><div class="teintes" data-fini="5" role="group" aria-label="Plancher de bois"><button data-x="0" style="--c:#c39b70">Chêne clair</button><button data-x="1" style="--c:#6d4a35">Noyer</button><button data-x="2" style="--c:#9c8c79">Chêne gris</button></div></div><p class="note">Un aperçu pour montrer le projet : rien ne s’ajoute aux quantités.</p></div>
   <div class="moments"><button class="bouton" id="i-image">Enregistrer l’image</button></div></section>
  <section class="bloc"><div id="r-h"></div><div class="moments" id="moments" role="group" aria-label="Moments de la journée"><button data-m="matin">Matin</button><button data-m="midi">Midi</button><button data-m="soir">Fin du jour</button><button data-m="nuit">Nuit, sous la lampe</button></div><div id="r-j"></div><p class="note" id="soleil"></p></section>
 </div>
@@ -247,7 +249,7 @@ th{font-weight:500}tr>:first-child{text-align:left;padding-left:0}thead th{borde
  <div class="distances" id="m-recul" hidden><button id="b-recul"><small id="t-recul">par rapport au rez-de-chaussée</small><span id="v-recul">Aligné</span></button></div>
  <p class="etat faux" id="m-appui" role="status"></p><div class="moments" id="m-appuyer" hidden><button class="bouton" id="b-appui">Ajouter le mur porteur</button><button class="bouton" id="b-poutre">Ajouter une poutre</button></div>
  <div class="ligne" id="m-existe"><span>Ce mur</span><div class="choix" id="existant" role="group" aria-label="Mur à bâtir ou existant"><button data-x="0">À bâtir</button><button data-x="1">Existant</button></div></div>
- <div class="ligne" id="m-toit"><span>Au-dessus de ce mur</span><div class="choix" id="pignon" role="group" aria-label="Forme du toit au-dessus du mur"><button data-x="0">Versant</button><button data-x="1">Pignon</button></div></div>
+ <div class="ligne" id="m-toit"><span>Au-dessus de ce mur</span><div class="choix" id="pignon" role="group" aria-label="Forme du toit au-dessus du mur"><button data-x="0">Versant</button><button data-x="1">Pignon</button><button data-x="3">Haut</button></div></div><p class="note" id="n-pignon" hidden></p>
  <div class="bloc" id="m-haut" hidden><div class="ligne"><span>Dessus du mur</span><div class="choix" id="dessus" role="group" aria-label="Dessus du mur"><button data-x="0">Droit</button><button data-x="1">En angle</button><button data-x="2">En pointe</button></div></div><div class="distances" id="h-cotes"></div><p class="note" id="h-note"></p><p class="etat faux" id="h-alerte" role="status"></p><div class="moments"><button class="bouton" id="h-toit">Suivre le toit</button><button class="bouton" id="h-niveau">Reprendre la hauteur du niveau</button></div></div>
  <div id="m-ouvertures"><h3 style="margin-bottom:8px">Ouvertures</h3><div class="baies" id="baies"></div><div class="moments" id="ajouts" style="margin-top:12px"><button data-t="porte">+ Porte</button><button data-t="patio">+ Porte-patio</button><button data-t="garage">+ Porte de garage</button><button data-t="fenetre">+ Fenêtre</button><button data-t="battante" hidden>+ Porte</button><button data-t="libre" hidden>+ Ouverture</button></div></div>
  <div class="bloc" id="m-cloison" hidden>
@@ -393,7 +395,8 @@ function ouvrier(port){
   const grandir=n=>{if(CP){x.blood_free(pp,T[0]*CP);x.blood_free(pr,T[1]*CP);x.blood_free(pn,T[2]*CN)}CP=n;CN=Math.ceil(CP*.6);pp=al(T[0]*CP);pr=al(T[1]*CP);pn=al(T[2]*CN)};
   const batir=m=>{np=Math.min(CP,x.c_batir(...poserTableaux([m.contour,m.pignons,m.baies,m.cloisons,m.escaliers,m.options]).flat(),pp,CP,pi0,90))};
   // La maison finie, pour l'image seulement : une seconde liste de pièces, à la suite de la charpente. Rend leur nombre, même sans la place.
-  const finir=m=>x.c_finir(pp,np,...poserTableaux([m.contour,m.pignons,m.baies,Uint32Array.from(m.sortes),m.options,Uint32Array.from(m.finition)]).flat(),pp+np*T[0],CP-np);
+  // Le module reçoit les murs intérieurs et les escaliers tout à la fin, après la place de ses pièces.
+  const finir=m=>{const E=poserTableaux([m.contour,m.pignons,m.baies,Uint32Array.from(m.sortes),m.options,Uint32Array.from(m.finition),m.cloisons,m.escaliers]);return x.c_finir(pp,np,...E.slice(0,6).flat(),pp+np*T[0],CP-np,...E.slice(6).flat())};
   function regler(m){
     if(m.cle!==cle){if(m.pieces>CP)grandir(Math.ceil(m.pieces*1.3)+500);batir(m);cle=m.cle;cleA=cleF='';nf=0}
     if(m.av>1&&cleF!==m.finition.join()){nf=finir(m);if(nf>CP-np){grandir(Math.ceil((np+nf)*1.1)+100);batir(m);nf=finir(m)}nf=Math.min(nf,CP-np);cleF=m.finition.join();cleA=''}
@@ -462,7 +465,7 @@ function ouvrier(port){
 }
 </script>
 <script src="dessin.js"></script>
-<script src="pdf.js"></script><script src="implantation.js"></script><script src="fermes.js"></script><script src="visite.js"></script><script src="normes.js"></script><script src="poutres.js"></script><script src="hauteurs.js"></script><script src="calque.js"></script>
+<script src="pdf.js"></script><script src="implantation.js"></script><script src="fermes.js"></script><script src="visite.js"></script><script src="normes.js"></script><script src="poutres.js"></script><script src="charges.js"></script><script src="hauteurs.js"></script><script src="calque.js"></script>
 <script src="fiches.js"></script><script src="formules.js"></script>
 <script src="projets.js"></script><script src="partage.js"></script><script src="xlsx.js"></script>
 <script src="page.js"></script>

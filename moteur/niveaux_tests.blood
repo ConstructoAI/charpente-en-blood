@@ -222,7 +222,13 @@ test "au-delà d'un sous-sol partiel, le rez-de-chaussée est sur une dalle ; au
     let (dalle, plancher) = (0.0f32, 0.0f32)
     for q in construire(contour, pignons, baies, rien, marches, r).pieces {
         if q.mur != PLANCHERS { continue }
-        if q.genre == .Dalle { dalle += q.surface }
+        if q.genre == .Dalle {
+            dalle += q.surface
+            // Un morceau en pointe a son volume comme les autres.
+            let plein = false
+            for j in 0..40u32 { if q.contient(v3((q.bas.x + q.haut.x) * 0.5, q.bas.y + (q.haut.y - q.bas.y) * (j.to_f32() + 0.5) / 40.0, (q.bas.z + q.haut.z) * 0.5), 0.0) { plein = true } }
+            assert plein
+        }
         if q.genre == .SousPlancher { plancher += q.surface }
     }
     // À moins de 6 po d'un mur, le plancher va jusqu'à lui : il prend cette bande à la dalle.

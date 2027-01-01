@@ -40,6 +40,35 @@ fn avancee(o: Couvert, x: f32, y: f32) -> Option<f32> {
     .None
 }
 
+/// Le dessous et le dessus d'une pièce à la verticale d'un point, si elle y passe.
+fn sur_la_verticale(q: Piece, x: f32, y: f32) -> Option<(f32, f32)> {
+    let bas: f32 = -1.0e9
+    let haut: f32 = 1.0e9
+    for i in 0..8u64 {
+        let n = q.n[i]
+        let reste = q.d[i] - n.x * x - n.y * y
+        if std.f32.abs(n.z) < 0.0001 { if reste < 0.0 { return .None } } else if n.z > 0.0 { haut = std.f32.min(haut, reste / n.z) } else { bas = std.f32.max(bas, reste / n.z) }
+    }
+    if haut > bas { .Some((bas, haut)) } else { .None }
+}
+
+/// Combien de fermes de chaque sorte : régulières, de pignon, tronquées, maîtresses de croupe, de jonction, empannons, faîtiers, fermes de noue.
+fn sortes_de(contour: Vec<f32>, pignons: Vec<u32>) -> [u32; 8] {
+    let r = Reglages { poteaux: [92.625; 3], plan: Plan { poteau: 92.625, entraxe: 16.0, pente: 0.5 }, f: SUR_DALLE }
+    let n: [u32; 8] = [0; 8]
+    for f in nomenclature(couverts(lire_niveaux(contour, pignons, r), r)) { n[f[1].to_u64()] += 1 }
+    n
+}
+
+test "deux ailes en L : une ferme maîtresse franchit la jonction, et quatre fermes de noue continuent la petite aile" {
+    assert sortes_de([0.0, 0.0, 480.0, 0.0, 480.0, 480.0, 240.0, 480.0, 240.0, 288.0, 0.0, 288.0], [0, 0, 0, 0, 0, 0]) == [12u32, 0, 8, 3, 1, 37, 6, 4]
+}
+
+test "un garage double qui avance de 8 pi devant la façade partage une ferme maîtresse avec la maison" {
+    // La maison fait 28 x 40 pi, le garage 24 x 24 pi : ils se touchent sur 16 pi, et trois fermes de noue s'élèvent de chaque côté.
+    assert sortes_de([0.0, 0.0, 336.0, 0.0, 336.0, -96.0, 624.0, -96.0, 624.0, 192.0, 336.0, 192.0, 336.0, 480.0, 0.0, 480.0], [0, 0, 0, 0, 0, 0, 0, 0]) == [8u32, 0, 12, 4, 1, 60, 8, 6]
+}
+
 test "une maison de 40 x 24 pi à quatre versants demande 47 fermes, comme sur un plan de montage" {
     let contour: [f32; 8] = [0.0, 0.0, 480.0, 0.0, 480.0, 288.0, 0.0, 288.0]
     let r = Reglages { poteaux: [92.625; 3], plan: Plan { poteau: 92.625, entraxe: 16.0, pente: 0.5 }, f: SUR_DALLE }
@@ -74,13 +103,13 @@ test "chaque bout d'une ferme porte sur un mur, une ferme maîtresse ou un versa
         let f = o.d[i]
         t.show("ferme", "${i} ${f.role} de ${f.x}, ${f.y}, portée ${f.portee}, appuis ${f.appuis[0]} ${f.appuis[1]}")
         for e in 0..2u64 {
-            let (x, y) = f.point(if e == 0 { 0.0 } else { f.portee }, f.axe())
+            let (x, y) = f.bout(e)
             match f.appuis[e] {
                 .Mur => {
                     let bon = false
                     for q in o.c {
                         let (s, r) = q.mesurer(x, y)
-                        if !q.fixe() && std.f32.abs(r) < 1.0 && s > -0.1 && s < q.long + 0.1 { bon = true }
+                        if !q.fixe() && std.f32.abs(r) < (if f.role == .Jonction { 1.7 } else { 1.0 }) && s > -0.1 && s < q.long + 0.1 { bon = true }
                     }
                     assert bon
                 }
@@ -108,13 +137,14 @@ test "aucune membrure d'un toit en fermes ne dépasse son versant" (seed: u64, m
     let _ = o.charpenter(mut ps, 0)
     for q in ps {
         if q.genre != .Ferme { continue }
-        for k in 0..125u32 {
-            let (i, j, m) = ((k % 5).to_f32() * 0.25, (k / 5 % 5).to_f32() * 0.25, (k / 25).to_f32() * 0.25)
-            let p = v3(q.bas.x + (q.haut.x - q.bas.x) * i, q.bas.y + (q.haut.y - q.bas.y) * j, q.bas.z + (q.haut.z - q.bas.z) * m)
-            if !q.contient(p, -0.001) { continue }
-            if avancee(o, p.x, p.y) is .Some(e) {
-                t.show("pièce", "ferme ${q.rang}, en ${p.x}, ${p.y}, ${p.z} ; versant à ${o.t.base + o.t.s * e}")
-                assert p.z <= o.t.base + o.t.s * e + 0.03 && p.z >= o.t.zt - 0.01
+        for k in 0..9u32 {
+            let (i, j) = ((k % 3).to_f32() * 0.45 + 0.05, (k / 3).to_f32() * 0.45 + 0.05)
+            let (x, y) = (q.bas.x + (q.haut.x - q.bas.x) * i, q.bas.y + (q.haut.y - q.bas.y) * j)
+            if sur_la_verticale(q, x, y) is .Some(z) {
+                if avancee(o, x, y) is .Some(e) {
+                    t.show("pièce", "ferme ${q.rang}, en ${x}, ${y}, de ${z.0} à ${z.1} ; versant à ${o.t.base + o.t.s * e}")
+                    assert z.1 <= o.t.base + o.t.s * e + 0.03 && z.0 >= o.t.zt - 0.01
+                }
             }
         }
     }

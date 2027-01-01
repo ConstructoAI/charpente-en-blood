@@ -2,7 +2,7 @@
 
 Le moteur bâtit de un à trois niveaux hors sol, un sous-sol de béton et un escalier par niveau. Chaque niveau peut avoir son contour : là où l'étage ne couvre pas le niveau du dessous, un toit bas s'appuie contre lui ; là où il n'y a pas de sous-sol, le rez-de-chaussée est sur dalle. Un côté peut être un mur existant.
 
-Le moteur a 35 essais en Blood, dont 21 sur des maisons tirées au hasard, et neuf séries dans Node (`node essais/moteur/tout.mjs`) ; `normes.mjs` vérifie une règle du Code par essai. Sur 1 500 maisons d'un seul niveau, croupes et noues en chevrons, il donne exactement les quantités de la version d'avant les étages (`essais/moteur/pareil.mjs`).
+Le moteur a 45 essais en Blood, dont 29 sur des maisons tirées au hasard, et douze séries dans Node (`node essais/moteur/tout.mjs`) ; `normes.mjs` vérifie une règle du Code par essai. Sur 1 500 maisons d'un seul niveau, croupes et noues en chevrons, il donne exactement les quantités de la version d'avant les étages (`essais/moteur/pareil.mjs`).
 
 ## Compiler
 
@@ -35,7 +35,7 @@ cd moteur && blood test          # les essais de géométrie
 
 ## Contours, toits et murs existants
 
-- **Drapeaux.** Un par côté : 0 versant, 1 pignon, 2 mur existant. Ceux du dernier niveau valent pour le toit principal. Ceux d'un niveau couvert en partie valent pour le toit bas qui couvre chaque côté.
+- **Drapeaux.** Un par côté : 0 versant, 1 pignon, 2 mur existant, 3 haut d'un toit d'un seul versant. Ceux du dernier niveau valent pour le toit principal. Ceux d'un niveau couvert en partie valent pour le toit bas qui couvre chaque côté.
 - **Toit bas.** Il couvre ce que le contour d'un niveau a de plus que celui du niveau au-dessus. Deux murs à moins de 6 po l'un de l'autre sont réputés au même endroit : une bande plus étroite ne reçoit pas de toit. Un étage en retrait sur tout son tour laisse un anneau, qu'une fente invisible ouvre.
 - **Contre l'étage.** Le toit s'arrête à 1/2 po de la face du mur, pour laisser passer son panneau. Une ferme ou un chevron s'y colle ; un versant qui y monte reçoit une lambourde (genre `Faitiere`, 2 × 10). Au bout du mur, un côté demandé en pignon devient un mur qui monte jusqu'au toit, garni de poteaux courts, sans débord.
 - **Choix impossibles.** Certains pignons ne laissent pas au toit une forme qui se ferme. Le moteur retient alors la plus proche qui se ferme, et `c_toits` dit laquelle.
@@ -51,14 +51,81 @@ Un toit se fait tout en fermes préfabriquées, croupes comprises, chaque fois q
 - **Croupe.** Une ferme maîtresse tronquée, à deux plis, se pose à un sixième de la portée du mur d'about, arrondi aux 24 po supérieurs, de 48 à 96 po ; l'axe de son premier pli est sur la trame. Derrière elle, des fermes tronquées aux 24 po, puis les fermes régulières. Le plat de chacune est à la hauteur du versant de croupe, à sa face avant.
 - **Coin.** Un empannon faîtier en 2 × 8 va du coin à la ferme maîtresse. De chaque mur partent des empannons aux 24 po, mesurés du coin, par paires qui s'y rejoignent ; entre les deux coins, des empannons tous pareils vont du mur d'about à la ferme maîtresse. L'entrait d'un empannon de côté s'arrête au premier empannon du mur d'about.
 - **Jonction d'ailes** (L, T, U, croix, avancée). Le toit est le plus haut des toits de ses ailes, qui sont les plus grands rectangles inscrits dans le contour. L'aile de plus grande portée règne et garde ses fermes sur toute sa longueur. Là où le mur lui manque, une ferme maîtresse à deux plis, au profil de la petite aile, franchit l'ouverture d'un coin rentrant à l'autre, juste hors de la grande : les fermes de la grande s'y accrochent. À portées égales, la plus longue règne.
+- **Ailes décalées** (garage double qui avance devant la façade, maison en Z). Deux ailes qui ne se touchent que sur une partie de leur largeur gardent chacune ses fermes, et partagent une seule ferme maîtresse, posée au droit de l'ouverture, dans la plus petite des deux : celles de l'autre aile s'accrochent à sa face avant, celles de la sienne à sa face du fond, raccourcies d'autant. D'un bout, elle porte sur un mur d'équerre ; de l'autre, son entrait se prolonge d'au moins 5 1/2 po sur le mur qui est dans son fil. Elle a le profil de la bande qui joint les deux ailes, et des fermes de noue continuent celle-ci sur leurs deux versants.
 - **Noues.** Les fermes de la petite aile s'arrêtent à la jonction ; au-delà, des fermes de noue continuent sa trame, de niveau sur le versant de la grande, de plus en plus petites, jusqu'à 16 po de base. Elles ont des montants aux 48 po au plus, et un plat si la croupe de leur aile les tronque. Le moteur vérifie que chacune croise une ferme tous les 24 po. Sur la croupe de la grande aile, elle longe plutôt le plat d'une ferme tronquée, à 1 1/2 po près. Le 2 × 4 continu au pied de chacune, cloué à chaque ferme du dessous, n'est pas dessiné.
 - **Avancée courte.** Quand il ne resterait pas un entraxe entre la ferme maîtresse d'une croupe et celle de la jonction, celle-ci fait les deux : elle porte aussi les empannons. Les fermes de la grande aile ne se prolongent pas jusqu'au mur de l'avancée : avec un talon de 3 1/2 po, leur membrure du haut passerait sous la sablière.
 - **Trame.** Aux 24 po, mesurée des deux bouts de l'aile. L'entraxe réduit tombe sous le faîte, entre deux fermes régulières. Une aile qui finit dans une plus grande se mesure de son bout libre. À côté d'une ferme maîtresse, l'axe d'une ferme peut être à 25 1/2 po du pli le plus proche ; la portée libre des panneaux reste de 24 po.
 - **Appuis.** Toute ferme est posée à même la sablière (talon de 3 1/2 po, mesuré d'équerre à la pente) ou accrochée à une ferme maîtresse, avec un jeu de 1/16 po.
 - **Panneaux.** Leurs joints d'about tombent sur une membrure ; deux côtés alignés d'un même toit n'ont qu'un versant, couvert d'un seul trait. Au-dessus d'une ferme maîtresse de croupe, les plats des fermes tronquées les portent en travers : leurs longs bords demandent un blocage, à confirmer.
-- **Ce qui garde des chevrons.** Un contour qui n'est pas d'équerre ; un versant qui bute contre un mur (appentis) ; une aile de moins de 53 po de portée ; une avancée trop basse pour sa ferme maîtresse (1 pi de profondeur, pente de 4/12 ou moins) ; deux ailes qui ne se recouvrent qu'à moitié, comme dans un Z. `c_enveloppe` dit quelle aire reste en chevrons. Un toit est tout l'un ou tout l'autre : aucune croupe en fermes ne côtoie de chevrons.
+- **Ce qui garde des chevrons.** Un contour qui n'est pas d'équerre ; un versant qui bute contre un mur (appentis) ; une aile de moins de 53 po de portée ; une avancée trop basse pour sa ferme maîtresse (1 pi de profondeur, pente de 4/12 ou moins) ; deux ailes parallèles qui se chevauchent en partie ; une ferme maîtresse qui tomberait sur un mur de pignon. `c_enveloppe` dit quelle aire reste en chevrons. Un toit est tout l'un ou tout l'autre : aucune croupe en fermes ne côtoie de chevrons.
 
 Un toit à deux pignons, déjà tout en fermes, ne change pas.
+
+## Poutres dessinées
+
+Une poutre sur colonnes est un mur intérieur d'une autre sorte (`porteur` = 2) : même numérotation, même calcul par mur. Toutes ses pièces portent son numéro : la poutre, d'un seul tenant (genre `Poutre`), ses colonnes (genre `Colonne`, ou `Poteau` pour chaque 2 × 6 d'un poteau composé). L'outil dispose ; poutre, colonnes et semelles restent à calculer (CNB 2020, 9.17.1.1.). Le code est dans `poutres.blood`.
+
+- **Sans réglages.** 9 1/4 po de haut, colonnes d'acier aux 8 pi.
+- **Hauteur.** Le dessus de la poutre touche les poutrelles du niveau au-dessus. Au dernier niveau, ou là où rien ne passe au-dessus, il est au dessous de la sablière, 3 po plus bas.
+- **Bouts.** Un bout qui touche un mur du contour ou un mur porteur y entre jusqu'à l'autre face, sur autant de 2 × 6 qu'il en faut pour sa largeur, entre deux poteaux de pleine hauteur (9.23.8.1.) ; la sablière s'y interrompt. Dans le fil d'un mur porteur, il y entre de 4 1/2 po, sur trois poteaux. Dans le béton, il a sa niche, comme une poutre d'office. Un bout libre a sa colonne, et aussi un bout dont le mur n'a pas la place : ouverture, coin, autre poutre, mur plus bas que son niveau, bâtiment existant. Il s'arrête alors à la face du mur, et se coupe comme elle.
+- **Entre les bouts.** Un mur porteur qu'elle croise la porte aussi. Entre deux appuis, les colonnes sont à écarts égaux, aucun plus grand que l'écart permis.
+- **Colonnes.** Un poteau de bois n'est jamais plus étroit que la poutre (9.17.4.1.) ; un poteau composé compte au moins quatre 2 × 6.
+- **Cloisons.** Une cloison qui passe dessous s'y interrompt ; celle qui la suit est coiffée d'une sablière sous la poutre.
+- **Plancher du dessus.** La poutre est un appui, comme un mur porteur : les poutres d'office lui cèdent la place.
+- **Mesures.** `c_utiles` rend 0, 0 et la longueur de la poutre : aucune ouverture n'y va.
+
+## Descente des charges
+
+Une charge concentrée descend jusqu'au sol sans trou en chemin, ou l'outil dit où elle s'arrête. Il en suit cinq sortes : la colonne d'une poutre dessinée, le bout d'une telle poutre dans un mur, le bout d'une ferme maîtresse, chaque jambage d'une ouverture de plus de 1,8 m dans un mur porteur, et les poutres que les planchers posent d'office. Le seuil de 1,8 m est le nôtre : le Code n'en donne pas. Aucune charge n'est calculée. Le code est dans `charges.blood`.
+
+`c_charges(contour, pignons, baies, cloisons, escaliers, options, sortie)` reçoit les tableaux de `c_batir`. La taille de `sortie` se donne en nombres, dix par enregistrement. Elle rend le nombre d'enregistrements, même s'il dépasse la place : un par charge et par niveau qui la reçoit, du haut vers le bas, ceux d'une même charge à la suite.
+
+| Rang | Contenu |
+|---|---|
+| 0 | numéro de la charge, le même à tous ses niveaux |
+| 1 | niveau qui la reçoit. Un plancher de poutrelles traversé fait passer au niveau du dessous (3, le sous-sol, sous le rez-de-chaussée) ; sur une dalle, elle est reçue au niveau même |
+| 2, 3 | x, y |
+| 4 | origine : 0 colonne, 1 bout de poutre dans un mur, 2 bout de ferme maîtresse, 3 jambage, 4 poutre d'office |
+| 5 | la poutre (origines 0 et 1) ou le mur (3) d'où elle vient ; -1 pour une ferme ou une poutre d'office (2 et 4) |
+| 6 | ce qui la reçoit : 0 rien ; 1 des poteaux dans un mur ; 2 une colonne à l'aplomb ; 3 une poutre, ailleurs qu'à une colonne ; 4 la fondation du contour : mur, muret ou bord de la dalle ; 5 une semelle sous la dalle ; 6 une ouverture, ou le mur du contour où la poutre est dessinée |
+| 7 | le mur ou la poutre qui la reçoit ; -1 pour une semelle, une poutre ou une colonne d'office, un muret ou le bord d'une dalle |
+| 8 | poteaux debout sous elle dans ce mur, ceux qui s'y trouvaient compris ; 0 sous une poutre d'office : ils restent à prévoir |
+| 9 | planchers qu'elle supporte, sans compter le toit |
+
+- **Premier enregistrement.** Pour une colonne, ce qui la reçoit sous son pied. Pour un bout de poutre, une ferme ou un jambage, le mur où la charge entre, à son propre niveau.
+- **Suite.** 1 et 2 continuent vers le bas ; 0, 3, 4, 5 et 6 terminent. Au dernier niveau, un mur de bois ou une colonne a donc deux enregistrements : lui, puis la semelle ou le béton dessous. Une charge reçue par une poutre dessinée (3) s'arrête là : les colonnes et les bouts de cette poutre ont leurs propres numéros.
+- **Semelles.** Plusieurs charges peuvent finir sur la même : deux charges reçues par une même colonne ont au sol le même x, y. Il faut donc regrouper les « 5 » par x, y, et garder le plus grand nombre de planchers.
+- **Poutre mal placée.** Une poutre qui, le long d'un mur du contour, y mord de plus d'un demi-pouce sur plus d'un pied n'a qu'une charge : origine 0, en son milieu, arrêtée en 6 par ce mur. Une colonne qui tombe dans une ouverture, ou sur ses jambages, s'arrête aussi en 6, à son propre niveau. L'image les montre où elles sont dessinées, sans rien ajouter dessous ; c'est à l'entrepreneur de les déplacer. `c_utiles` ne reçoit pas le contour et n'en dit rien.
+- **Poutres d'office.** Au sous-sol, une poutre d'office a ses colonnes et ses niches. Aux étages, elle marque seulement la ligne où les poutrelles demandent un appui : sans colonne entre ses bouts, et reçue par 0 quand un bout finit au milieu d'une pièce (jonction d'ailes, bord d'une trémie). Un mur porteur ou une poutre sur colonnes y prend sa place.
+- **Planchers.** Un mur ou une poutre porte le plancher qui passe dessus, et ceux que porte un mur porteur ou une poutre à 24 po au plus de son aplomb (CNB 2020, 9.23.9.8. 5)). Chaque plancher traversé en ajoute un. Une ferme n'en porte aucun à son départ.
+- **Blocs** (genre `Bloc`, 44, au numéro du plancher, dans l'étape de ses poutrelles). Sous chaque charge qui traverse un plancher, des 2 × 4, 2 × 6 ou 2 × 8 debout, serrés, de la hauteur des poutrelles. Ils couvrent ce qui arrive d'en haut, sans dépasser ce qui le reçoit ; une poutrelle qui passe sous la charge en a au moins un de chaque côté, et celle qui finit sous elle, devant une rive oblique, est prolongée par des 2 × 4. Rien là où rien ne reçoit la charge. `c_metre` les compte aux rangs 176 à 179 si on lui donne 180 nombres au lieu de 128 ; `c_achat`, partie 5, les range dans les longueurs du commerce.
+- **Poteaux.** Dans le mur qui la reçoit, des 2 × 6 (ou 2 × 4) s'ajoutent à l'aplomb, serrés contre ceux qui s'y trouvent, pour couvrir la largeur de ce qui arrive ; jamais dans une ouverture. Ils se comptent avec les poteaux du mur.
+
+Une maison sans poutre dessinée, sans ferme maîtresse, sans ouverture de plus de 1,8 m et sans colonne sous un étage en retrait n'a ni bloc ni poteau de plus.
+## Hauteur propre d'un mur
+
+Sans saisie, tous les murs d'un niveau ont la même hauteur : le poteau et trois épaisseurs de 2 × (4 1/2 po). Un mur de bois peut avoir la sienne : droite, en angle ou en pointe (`options`, à partir du rang 28). Une valeur saisie l'emporte toujours : le mur est bâti tel quel, même s'il ne va pas avec le toit ou l'étage ; c'est à la page de prévenir. Sans saisie, ou avec la hauteur du niveau elle-même, la maison est la même, pièce pour pièce.
+
+- **Mesure.** Du plancher du niveau au dessus de la sablière double, à la face de référence du mur (retrait 0 de `c_elevation`) : la face extérieure, pour un mur du contour.
+- **Saisie écartée.** Mur inexistant, nombre absurde, hauteur de moins de 12 po ou de plus de 600 po, pointe hors du mur, pente qui ne laisserait pas 3 po de poteau. Le mur garde alors la hauteur du niveau. Un enregistrement dont le premier nombre est de 1024 ou plus n'est pas lu : ceux des poutres commencent à 65536.
+- **Charpente.** La lisse ne change pas. Les poteaux montent jusqu'à la sablière et sont coupés selon sa pente ; leur longueur va à la pointe la plus haute. La sablière double suit le dessus, ses bouts coupés d'aplomb, ses joints décalés sur les poteaux. À une pointe, deux poteaux dos à dos reçoivent les deux pentes ; près d'un coin ou d'une ouverture, celui qui s'y trouve déjà en tient lieu.
+- **Coins.** Là où deux murs n'ont pas la même hauteur, ou si l'un est en pente, leurs sablières ne se croisent pas : chacune s'arrête à son mur. Le plus haut passe devant l'autre ; à un angle rentrant, c'est le plus bas qui ferme le coin.
+- **Ouvertures.** Le linteau reste à la hauteur demandée, mais sous le point le plus bas de la sablière qui le coiffe. Une ouverture à qui il resterait moins d'un pied de haut n'est pas faite.
+- **Mur plus bas que le niveau.** Un demi-mur, un muret : ses pièces s'arrêtent à son dessus et il ne porte plus rien. `c_poutrelles` et le plancher du dessus ne s'appuient pas sur lui.
+- **Poteaux à part.** Ceux dont la longueur n'est pas celle du niveau ne s'achètent pas précoupés : `c_poteaux` les regroupe par longueur, et la partie 4 de `c_achat` les coupe dans les longueurs du commerce.
+- **Pignon en pointe.** Quand le mur d'un pignon suit la ligne du toit à un demi-pouce près (`c_sous_toit`), ses poteaux montent d'un trait jusqu'au toit et la ferme de pignon disparaît, des pièces comme de `c_fermes`, de `c_disposition` et du métré. Les traverses de rive passent sur la sablière en pente ; aux deux coins, un bout de 2 × 4 (genre `Bordure`) porte l'avant-toit. Le triangle fait partie du mur : `c_enveloppe` ne le compte plus. Aucune autre ferme ne se pose dans l'épaisseur de ce mur.
+- **Mur de pignon ou rampant qui ne suit pas le toit.** La ferme de pignon reste, et traverse le mur s'il dépasse la hauteur du niveau. Des panneaux ferment ce qui reste du dessus du mur, ou de la hauteur du niveau, jusqu'au toit ; `c_enveloppe` en donne l'aire parmi les triangles.
+
+## Toit d'un seul versant
+
+Un drapeau 3 demande un toit d'un seul plan, qui monte vers ce côté. Les côtés qui lui font face en sont l'égout, les autres des rives, quel que soit leur propre drapeau ; `c_toits` rend alors 0 à l'égout, 1 aux rives et 3 en haut.
+
+- **Formes.** Les côtés sont tous parallèles ou d'équerre au côté marqué, et les côtés bas tous sur une même ligne. Le haut peut changer de place : un L, un T, un U. Ailleurs, ou si le toit touche à un étage ou à un bâtiment existant, le drapeau compte pour un versant ordinaire : la sorte 3 ne paraît nulle part dans `c_toits`, et c'est à la page de le dire.
+- **Murs.** Sans saisie, ils suivent le versant : la hauteur du niveau à l'égout, plus haut de la pente fois la profondeur en face, en angle entre les deux. Une saisie ne change que son mur ; des panneaux ferment ce qui reste jusqu'au toit. Un mur intérieur garde la hauteur du niveau : `c_sous_toit` donne celle qui le mènerait sous les chevrons.
+- **Charpente.** Des chevrons 2 × 10 aux 24 po, mesurés du coin de gauche vu de l'égout, entaillés de 3 1/2 po sur la sablière du bas et sur toute la largeur de celle du haut. Au-delà de 4/12, cette dernière entaille descend plus bas que la sablière double : un mur du haut abaissé de 5 1/2 po fois la pente reçoit le chevron sur 3 1/2 po, comme celui du bas. Sur chaque mur de rive, un chevron refendu suit la sablière en pente. Un débord de rive de 4 po ou plus tient sur des 2 × 4 à plat (`Traverse`), aux 24 po, qui partent du chevron voisin ; une planche de rive (`Bordure`) les ferme. En haut, les chevrons débordent d'eux-mêmes.
+- **Panneaux.** Des feuilles couchées en travers des chevrons ; leurs joints tombent sur un chevron et se décalent de 4 pi d'un rang à l'autre.
+- **Mesures.** Dans `c_enveloppe`, tout le versant est en chevrons ; le plafond suit la pente ; le bord du haut compte avec les rives ; il n'y a ni triangle, ni faîte. `c_disposition` et `c_fermes` ne rendent rien pour ce toit.
+- **À confirmer.** La section des chevrons, leur portée, leurs attaches : au-delà de ce que porte un 2 × 10, il faut un appui entre les deux murs, que le moteur n'ajoute pas.
 
 ## Tableaux passés au module
 
@@ -68,13 +135,15 @@ Un toit à deux pignons, déjà tout en fermes, ne change pas.
 | `pignons`, 1 par côté | le drapeau de chaque côté, dans la même disposition |
 | `options`, 20 ou 28 nombres | poteau du rez-de-chaussée ; entraxe ; pente ; plancher du rez-de-chaussée (0 dalle, 1 ajourées, 2 en I) ; profondeur, entraxe et portée des poutrelles ; corniche aux égouts, aux pignons ; plancher des étages (1, 2) ; nombre de niveaux ; sens des poutrelles des niveaux 0, 1, 2 ; sous-sol (0, 1) ; hauteur, épaisseur du béton ; partie hors du sol ; poteaux du 2e, du 3e niveau |
 | `options`, 20 à 27 | `[20..23]` nombre de côtés du contour des niveaux 0 à 3 (0 : celui du rez-de-chaussée ; `[20]` = 0 : tout ce que les autres ne prennent pas) ; `[24]` pente des toits bas (0 : celle du toit principal) ; `[25]` nombre de côtés du contour du toit principal (0 : celui du dernier niveau) ; `[26]` recul des fermes maîtresses de croupe, en pouces (0 : au calcul ; négatif : croupes et noues en chevrons) ; `[27]` réservé, à 0 |
+| `options`, à partir de 28 | cinq nombres par mur à hauteur propre : numéro complet du mur, hauteur au départ, à l'arrivée, place de la pointe (0 : il n'y en a pas), hauteur de la pointe. Le départ est celui du côté dans le contour, ou celui du mur intérieur. La dernière saisie valable d'un mur l'emporte |
 | `baies`, 5 par ouverture | mur (numéro complet), début, fin, hauteur de l'appui (0 pour une porte), dessous du linteau (0 : à la hauteur d'usage) |
-| `cloisons`, 7 par mur intérieur | x0, y0, x1, y1, profondeur des poteaux, 1 si porteur, niveau |
+| `options`, à partir de 28 | des enregistrements de cinq nombres, dans n'importe quel ordre, selon leur premier : un numéro de mur, pour sa hauteur propre (`hauteurs.blood`) ; 65536 + numéro de mur, pour une poutre dessinée : hauteur de la poutre ; écart permis entre deux colonnes, d'axe en axe (0 : des colonnes aux bouts seulement) ; colonne (0 tube d'acier de 3 po, 1 bois de 5 1/2 po, 2 des 2 × 6 assemblés) ; 0 |
+| `cloisons`, 7 par mur intérieur | x0, y0, x1, y1, dans l'axe ; profondeur des poteaux, ou largeur de la poutre ; 0 cloison, 1 mur porteur, 2 poutre sur colonnes ; niveau |
 | `escaliers`, 11 par escalier | niveau de départ, x, y, sens (0 est, 1 nord, 2 ouest, 3 sud), forme (0 droit, 1 quart tournant, 2 demi-tour), 1 si la largeur va à gauche, largeur, giron, contremarches et contremarches avant le palier (0 : au calcul), espace entre les volées |
 
 Deux sortes de fonctions reçoivent un contour :
 
-- celles de toute la maison, qui veulent tous les contours bout à bout : `c_proposer_pignons`, `c_pignons_possibles`, `c_batir`, `c_toits`, `c_toiture`, `c_disposition`, `c_fermes`, `c_enveloppe` ;
+- celles de toute la maison, qui veulent tous les contours bout à bout : `c_proposer_pignons`, `c_pignons_possibles`, `c_batir`, `c_charges`, `c_toits`, `c_toiture`, `c_disposition`, `c_fermes`, `c_enveloppe` ;
 - celles d'un seul niveau, qui veulent le sien, et ignorent `[20..27]` : `c_proposer_baies`, `c_murs`, `c_poutrelles`.
 
 Au-dessus d'un sous-sol partiel, `c_poutrelles` veut pour le rez-de-chaussée le contour du sous-sol. Pour n'avoir aucune fenêtre dans un mur de sous-sol enterré sous la dalle voisine, passer le drapeau 2 à ce côté, dans l'appel de `c_proposer_baies` seulement.
@@ -98,6 +167,10 @@ Deux coins qui se suivent ne doivent pas être confondus : un côté de longueur
 | `c_enveloppe(contour, pignons, baies, options, sortie)` | rend le nombre de toits. 10 nombres pour chacun des 4 niveaux, puis 12 par toit, à partir de 40 |
 | … par niveau | pourtours extérieur et intérieur (pi) ; aire hors tout, aire entre les murs, ouvertures, béton d'une face (pi²) ; béton des murs (pi³) ; aire en porte-à-faux au-delà du niveau du dessous (pi²) ; pourtours extérieur et intérieur des murs à bâtir (pi) |
 | … par toit | niveau ; aire en pente avec ses avant-toits, soffite, triangles de pignon et murs rampants, plafond entre les murs (pi²) ; faîtes, arêtiers, noues, égouts, rives, solins (pi) ; aire en pente dont la charpente est en chevrons (pi²), 0 quand tout est en fermes |
+| `c_sous_toit(contour, pignons, cloisons, options, niveau, sortie)` | cinq nombres par mur du niveau, le contour puis l'intérieur, disposés comme les hauteurs des `options` : le profil qui monte juste sous la charpente du toit. Mur de pignon : le dessus de la ferme de pignon, abaissée sous les traverses de rive. Bout d'appentis : le dessous du chevron. Toit d'un seul versant : le profil que le mur prend de lui-même ; pour un mur intérieur, comme sous un appentis, celui qui touche le dessous des chevrons. Ailleurs, la hauteur du niveau. Rend le nombre de murs |
+| `c_elevation(pieces, mur, sortie)` | les pièces d'un mur vu de l'extérieur, neuf nombres chacune : genre, place au bout gauche et au bout droit, pied et tête au bout gauche, retrait, longueur de coupe, pied et tête au bout droit |
+| `c_poteaux(pieces, de, a, sortie)` | les poteaux à part des murs de `de` à `a` exclu, trois nombres par groupe : largeur nominale, longueur, nombre ; du plus long au plus court |
+| `c_achat(pieces, nominal, partie, de, a, sortie)` | les 2 × `nominal` à acheter en 8, 10, 12, 14 et 16 pi, puis le nombre de pièces trop longues. Parties : 0 murs, 1 toit, 2 lisse d'assise, 3 escalier, 4 poteaux à part |
 | `c_escalier(escalier, options, sortie)` | 46 nombres, décrits dans `exports.blood` |
 
 Une ferme de `c_disposition`, en pouces :
@@ -107,10 +180,10 @@ Une ferme de `c_disposition`, en pouces :
 | 0 | numéro du toit dans `c_toits` |
 | 1 | sorte : 0 régulière, 1 de pignon, 2 tronquée, 3 maîtresse de croupe, 4 maîtresse de jonction, 5 empannon, 6 empannon faîtier, 7 ferme de noue |
 | 2 | plis : 2 pour une ferme maîtresse, 1 ailleurs |
-| 3 | portée le long de la ferme, entre les faces extérieures des appuis ; pour un empannon, longueur de l'entrait |
+| 3 | portée le long de la ferme, entre les faces extérieures des appuis ; pour un empannon, longueur de l'entrait ; pour une maîtresse entre deux ailes décalées, entrait prolongé compris |
 | 4 | hauteur hors tout, du dessous de l'entrait au plus haut point |
 | 5 | longueur du plat, 0 s'il n'y en a pas |
-| 6, 7 | hauteur au talon, au départ et à l'arrivée ; pour un empannon, l'arrivée est sa pleine hauteur |
+| 6, 7 | hauteur au talon, au départ et à l'arrivée ; pour un empannon, l'arrivée est sa pleine hauteur. Un bout accroché à la face du fond d'une maîtresse a un talon plus haut ; un entrait prolongé, 3 1/2 po |
 | 8 | pente le long de la ferme, en pouces par pouce (divisée par √2 pour l'empannon faîtier) |
 | 9, 10 | débord au départ et à l'arrivée, le long de la ferme |
 | 11 à 14 | x0, y0, x1, y1, dans l'axe de la ferme, tous plis compris |
@@ -123,7 +196,7 @@ Le porteur d'un empannon de coin est l'empannon faîtier (sorte 6), auquel se cl
 
 Au métré, chaque ferme compte pour une unité, empannons compris, et une ferme à deux plis pour une seule. Les fermes de `c_batir` portent le genre `Ferme` ; les membrures d'une même ferme ont le même `rang`.
 
-Dans `c_toits`, le numéro d'un côté est son rang dans le contour de son niveau, ou dans celui du toit principal s'il a le sien ; `1000 + n` désigne le mur `n` de l'étage. La sorte est 0 pour un versant, 1 pour un pignon ou un mur rampant réellement retenu, 2 contre un mur. Un côté qui devrait buter contre un mur (numéro de 1000 et plus, ou drapeau 2) et dont la sorte est 0 signale un toit que le moteur n'a pas su adosser : il l'a fait en croupes, qui traversent l'étage, et la page doit le dire.
+Dans `c_toits`, le numéro d'un côté est son rang dans le contour de son niveau, ou dans celui du toit principal s'il a le sien ; `1000 + n` désigne le mur `n` de l'étage. La sorte est 0 pour un versant, 1 pour un pignon ou un mur rampant réellement retenu, 2 contre un mur, 3 pour le haut d'un toit d'un seul versant. Un côté qui devrait buter contre un mur (numéro de 1000 et plus, ou drapeau 2) et dont la sorte est 0 signale un toit que le moteur n'a pas su adosser : il l'a fait en croupes, qui traversent l'étage, et la page doit le dire.
 
 Les pièces d'une dalle de rez-de-chaussée et celles d'un plancher portent le même numéro : `c_metre` les distingue par genre. `essais/moteur/etages.mjs` contient des appels tout faits, `essais/moteur/niveaux.mjs` la lecture de `c_toits`, `c_fermes` et `c_enveloppe`, et `essais/moteur/fermes.mjs` celle de `c_disposition`.
 
@@ -154,36 +227,42 @@ Chaque point est suivi de l'œil vers la lumière. Les lignes sont réparties pa
 
 ## La maison finie
 
-`c_finir(pieces, contour, pignons, baies, sortes, options, choix, sortie)` écrit une seconde liste de pièces, pour l'image seulement : bardeaux, corniches, revêtement, fenêtres, portes, perrons. Elle part des pièces que `c_batir` vient d'écrire et reçoit les mêmes tableaux. Elle rend le nombre de pièces, même s'il dépasse la place réservée ; `sortie` est à zéro au départ, ou ne contient que des pièces.
+`c_finir(pieces, contour, pignons, baies, sortes, options, choix, sortie, cloisons, escaliers)` écrit une seconde liste de pièces, pour l'image seulement : bardeaux, corniches, revêtement, fenêtres, portes et perrons ; et au-dedans, gypse, plafonds, planchers, boiseries, portes, garde-corps et plafonniers. Elle part des pièces que `c_batir` vient d'écrire et reçoit les mêmes tableaux ; `cloisons` et `escaliers` viennent en dernier, après `sortie`. Elle rend le nombre de pièces, même s'il dépasse la place réservée ; `sortie` est à zéro au départ, ou ne contient que des pièces.
 
 - **Où la mettre.** À la suite des pièces de charpente, dans le tampon des ouvriers seulement : `c_finir(pp, n, …, pp + n × taille, place − n)`, puis `c_assembler(pp, n + finies, …)`. `c_total`, `c_posees`, `c_metre` et `c_achat` ne reçoivent que les `n` premières.
-- **Moments.** Ils suivent ceux du chantier : toit de 1,00 à 1,06, ouvertures jusqu'à 1,11, revêtement jusqu'à 1,17, moulures jusqu'à 1,20, corniches jusqu'à 1,23, abords jusqu'à 1,25. À 1,00 et avant, rien ne paraît : l'image est la même, au bit près, avec ou sans cette liste.
-- **Genres.** De 32 à 43, à la suite des autres : `Revetement`, `Bardeau`, `Faitage`, `Corniche`, `Moulure`, `Cadre`, `Vitre`, `Vantail`, `Store`, `Perron`, `Ferrure`, `Gazon`. `nominal` porte la couleur (8 bits), le motif (8 bits) et le numéro du lot.
+- **Moments.** Ils suivent ceux du chantier : toit de 1,00 à 1,06, ouvertures jusqu'à 1,11, revêtement jusqu'à 1,17, moulures jusqu'à 1,20, corniches jusqu'à 1,23, abords jusqu'à 1,25 ; au-dedans, gypse de 1,06 à 1,15, boiseries, planchers et portes jusqu'à 1,22. À 1,00 et avant, rien ne paraît : l'image est la même, au bit près, avec ou sans cette liste.
+- **Genres.** De 32 à 43, puis de 45 à 49 (44 est le bloc de transfert de la charpente) : `Revetement`, `Bardeau`, `Faitage`, `Corniche`, `Moulure`, `Cadre`, `Vitre`, `Vantail`, `Store`, `Perron`, `Ferrure`, `Gazon`, `Gypse`, `Parquet`, `Boiserie`, `Rampe`, `Plafonnier`. `nominal` porte la couleur (8 bits), le motif (8 bits) et le numéro du lot.
 - **Vitres.** Elles laissent passer le soleil et la lampe. Un rayon de l'œil y perd sa part de reflet, puis continue derrière, où la charpente paraît peinte. `Vue.allumee` vaut alors 2 ou 3 : la pièce est éclairée le soir, ou reste sombre.
 - **Terrain.** Un gazon couvre la terre du chantier. Le rendu le traite comme le terrain : mêmes herbes, même neige, sans la terre.
+- **Maison achevée.** Dès que le gazon est posé, le pied de la lampe de chantier disparaît et chaque pièce a ses plafonniers, allumés le soir et au sous-sol ; ceux d'une pièce sans fenêtre le sont aussi le jour. La nuit, la lune éclaire les murs du dehors.
+- **Pose dans les pièces.** Les murs ferment le jour : dedans, la page met `Vue.gain` à 12, à tous les niveaux et à toute heure ; dehors, à 1. Dès que la finition commence, le moteur lit ce nombre comme celui d'une pièce fermée : il l'augmente en plein jour, moins sous la neige, le réduit à mesure que les lampes s'allument, et assombrit le dehors vu par les fenêtres ; dans une maison achevée, il règle aussi la pose du sous-sol. Avant, le gain sert tel quel.
+- **Au-dedans.** Le dessus d'un mur vient de ses sablières : un mur plus bas que le plafond, ou en pente, reçoit son gypse jusque-là, puis une tablette. La tête d'une ouverture vient de son linteau ; sans linteau, l'ouverture n'a pas été faite, et rien n'y est posé. Une porte battante est ouverte d'équerre, du côté où elle ne touche ni mur, ni escalier, ni trémie. Un garage rectangulaire a un plancher de béton. Le dessous d'un palier est fermé. Une poutre sur colonnes n'est pas un mur : elle reçoit une retombée de gypse qui monte jusqu'au plafond, ses colonnes une gaine blanche, et aucun plafonnier n'est posé dessous. Son numéro compte dans celui des murs.
 - **D'où viennent les formes.** Chaque panneau de toit donne son bardeau ; ses bords libres, là où il n'y a ni autre panneau ni mur, donnent les fascias et les soffites. Chaque panneau mural donne son revêtement. Rien ne dépend donc de la façon dont le toit est charpenté.
 
 | Tableau | Contenu |
 |---|---|
-| `sortes`, 1 par ouverture, ou vide | 0 selon les proportions ; 1 fenêtre ; 2 porte ; 3 porte-patio ; 4 porte de garage ; 5 ouverte, rien n'y est posé (baie vers un ajout ou un bâtiment voisin). Selon les proportions : un appui de plus de 1/2 po fait une fenêtre ; sinon, une porte jusqu'à 60 po de large, une porte-patio jusqu'à 96 po, une porte de garage au-delà |
+| `sortes`, 1 par ouverture du contour, ou vide | 0 selon les proportions ; 1 fenêtre ; 2 porte ; 3 porte-patio ; 4 porte de garage ; 5 ouverte, rien n'y est posé (baie vers un ajout ou un bâtiment voisin). Selon les proportions : un appui de plus de 1/2 po fait une fenêtre ; sinon, une porte jusqu'à 60 po de large, une porte-patio jusqu'à 96 po, une porte de garage au-delà |
+| `sortes`, 1 par ouverture d'un mur intérieur | 0 : porte battante jusqu'à 39 po de large, passage au-delà ; 2 battante ; 5 passage ou guichet, sans porte ; 6 double ; 7 coulissante ; 8 pliante ; 9 escamotable (la poche est la moitié de l'ouverture). S'y ajoute 16 × (1 + `o`) quand le sens est connu : `o` vaut 1 si la porte s'ouvre à gauche du mur, vu de son départ, plus 2 si ses pentures, ou sa poche, sont vers son arrivée. Sans lui, les pentures vont au bout de mur le plus proche, et le vantail du côté le plus dégagé |
 | `choix[0]`, revêtement | 0 blanc, 1 gris pâle, 2 gris charbon, 3 beige, 4 bleu-gris, 5 bois |
 | `choix[1]`, pose | 0 clin horizontal, 1 planches verticales à couvre-joints |
 | `choix[2]`, bardeaux | 0 noir, 1 gris, 2 brun |
 | `choix[3]`, cadres, moulures et corniches | 0 blanc, 1 noir |
 | `choix[4]`, bas des murs, jusqu'à 33 po du plancher du rez-de-chaussée | 0 comme le reste, 1 pierre, 2 brique |
+| `choix[5]`, planchers | 0 chêne clair, 1 noyer, 2 chêne gris |
 
-`choix` peut être vide ou incomplet : ce qui manque, ou ce qui dépasse, prend la valeur d'usage, soit clin blanc, bardeaux noirs et cadres noirs.
+`choix` peut être vide ou incomplet : ce qui manque, ou ce qui dépasse, prend la valeur d'usage, soit clin blanc, bardeaux noirs, cadres noirs et chêne clair.
 
 ## Limites
 
 - Un toit bas assez raide pour dépasser le haut du mur de l'étage rencontre le toit du dessus : ni refus, ni message.
 - Un étage très découpé peut laisser un toit bas impossible à adosser : environ 1 sur 1 000 dans des plans tirés au hasard.
 - Dans un décroché plus court que l'épaisseur du mur, les pièces des deux coins se chevauchent.
-- Un mur intérieur non porteur qui passe sous une poutre n'est pas entaillé.
-- Dans un mur de béton de 8 po, le bout de la poutre mord de 1 po dans la lisse d'assise, qui s'entaille au chantier : la lisse reste d'un seul morceau.
+- Un mur intérieur non porteur qui passe sous une poutre d'office n'est pas entaillé.
+- Une poutre dessinée dans un mur du contour s'y superpose à l'image ; `c_charges` la dit mal placée. Deux poutres dessinées qui se croisent se traversent. Une porte trop haute sous une poutre profonde n'est pas signalée par le moteur, ni une poutre posée au-dessus d'une ouverture.
+- Dans un mur de béton de 8 po, le bout d'une poutre, dessinée ou d'office, mord de 1 po dans la lisse d'assise, qui s'entaille au chantier : la lisse reste d'un seul morceau.
 - Une ligne d'appui à moins d'un pied d'une trémie ne sert pas aux poutrelles que celle-ci coupe : si leur portée l'exige, elles en demandent une autre (environ 1 plancher à escalier sur 100).
 - Un chevron posé juste au-dessus du mur de retour d'un renfoncement entame le coin du panneau de ce mur ; un chevron à forte pente est entaillé plus bas que la sablière double.
-- La maison finie n'a ni gouttières, ni garde-corps, ni cheminée. Un rebord de moins de 6 po entre deux étages y montre le dessus du mur du bas.
+- La maison finie n'a ni gouttières, ni cheminée, ni garde-corps à ses terrasses, et ses pièces n'ont ni meubles ni armoires. Un rebord de moins de 6 po entre deux étages y montre le dessus du mur du bas. Un mur du contour plus bas que son niveau y laisse un vide au-dessus de lui, comme dans la charpente. La visite à pied traverse les portes extérieures, fermées, et les vantaux ouverts.
 - Les parties en chevrons, les poutres et les colonnes sont schématiques : leurs sections sont à faire calculer.
 
 ## Escalier

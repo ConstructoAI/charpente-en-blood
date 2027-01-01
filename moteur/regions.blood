@@ -419,6 +419,8 @@ pub struct Couvert {
     pub t: Toit
     /// Ses fermes, quand croupes et noues en sont faites aussi. Vide pour un toit dont la partie irrégulière est en chevrons.
     pub d: Vec<Assemblage>
+    /// Vrai pour un toit d'un seul versant, qui monte jusqu'aux murs d'en face : `versant.blood` en fait la charpente et les panneaux.
+    pub seul: bool = false
 }
 
 /// Le contour à couvrir, avant d'en faire un toit. `reculs` : de combien s'écarter de chaque mur contre lequel le toit bute.
@@ -499,6 +501,7 @@ fn complet(o: Couvert) -> bool {
 /// dépassé par le versant voisin. On fait alors monter ce bout de mur jusqu'au toit ; sinon, on cherche quel pignon ajouter ou retirer.
 /// En dernier recours, le toit est tout en versants, comme si l'étage n'y était pas : `c_toits` ne dit plus alors qu'il bute contre un mur.
 pub fn couvrir_ebauche(e: Ebauche, drapeaux: Vec<u32>) -> Couvert {
+    if versant_unique(e, drapeaux) is .Some(o) { return o }
     let n = e.nu.len()
     let adosse = false
     let demande: Vec<bool> = []

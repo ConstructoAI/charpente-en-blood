@@ -41,9 +41,16 @@ struct Ambiance {
     ciel_moyen: V3
     nuit: f32
     pose: f32
-    /// Maison finie (voir `finition`) : le clair de lune, et si elle est achevée.
+    /// Maison finie (voir `finition`) : le clair de lune, si elle est achevée, et ses plafonniers allumés.
     lune: V3
     finie: bool
+    lampes: [V3; 48]
+    forces: [f32; 48]
+    nombre: u32
+    /// De combien ces lampes brillent pour que la pose leur laisse toujours la même clarté.
+    feu: f32
+    /// Ce qu'on retire au dehors, vu d'une pièce par la fenêtre.
+    voile: f32
 }
 
 @derive(Copy)
@@ -77,7 +84,7 @@ fn ambiance(v: Vue) -> Ambiance {
         + 0.33 * (ciel_moyen.x + ciel_moyen.y + ciel_moyen.z) + 0.40 * feu
     // Au sous-sol, l'œil s'habitue à la lampe, pas au ciel.
     if v.allumee != 0 { clarte = 0.95 }
-    Ambiance { soleil, zenith, horizon, braise, lampe, ciel_moyen, nuit: 1.0 - jour, pose: v.gain * (0.90 - 0.15 * v.neige * jour) / (clarte + 0.02), lune: v3(0.0, 0.0, 0.0), finie: false }
+    Ambiance { soleil, zenith, horizon, braise, lampe, ciel_moyen, nuit: 1.0 - jour, pose: v.gain * (0.90 - 0.15 * v.neige * jour) / (clarte + 0.02), lune: v3(0.0, 0.0, 0.0), finie: false, lampes: [v3(0.0, 0.0, 0.0); 48], forces: [0.0; 48], nombre: 0, feu: 0.0, voile: 1.0 }
 }
 
 /// Couleur du ciel dans une direction.
@@ -512,7 +519,7 @@ fn directe(
             if !masque(noeuds, prismes, q, s, GRAND) { l = a.soleil.fois(k) }
         }
     }
-    if a.lampe.x > 1.0 {
+    if a.lampe.x > 1.0 && !a.finie {
         let vers = v.lampe.plus(dome(v3(0.0, 0.0, 1.0), u2, u3).fois(RAYON_LAMPE)).moins(q)
         let d2 = vers.scalaire(vers)
         let dist = std.f32.sqrt(d2)
@@ -523,15 +530,8 @@ fn directe(
             if !masque(noeuds, prismes, q, s, dist) { l = l.plus(a.lampe.fois(k / (d2 + 400.0))) }
         }
     }
-    // Maison finie : le soir, la lune, et un peu de ciel partout.
-    if a.lune.z > 0.0 {
-        l = l.plus(a.lune.fois(0.24 + 0.10 * n.z))
-        let k = n.scalaire(LUNE)
-        if k > 0.0 {
-            c.rayons += 1
-            if !masque(noeuds, prismes, q, LUNE, GRAND) { l = l.plus(a.lune.fois(k)) }
-        }
-    }
+    // Maison finie : les plafonniers des pièces.
+    if a.nombre > 0 { l = l.plus(luire(a, noeuds, prismes, q, n, u2, u3, mut c)) }
     l
 }
 
@@ -548,12 +548,12 @@ fn diffuse(a: Ambiance, v: Vue, n: V3) -> V3 {
 @inline(always)
 fn Vue.au_sol(v: Vue, o: V3, d: V3) -> f32 { if d.z < -1.0e-5 && o.z > v.sol { (v.sol - o.z) / d.z } else { GRAND } }
 
-/// Vrai si ce point du terrain est au-dessus du sous-sol : sa dalle se trouve alors juste dessous.
+/// Vrai si ce point du terrain est au-dessus du sous-sol : sa dalle se trouve alors juste dessous, sous un plancher peint dans une maison finie.
 @inline
-fn Vue.creuse(v: Vue, noeuds: [Noeud], prismes: [Prisme], q: V3) -> bool {
+fn Vue.creuse(v: Vue, noeuds: [Noeud], prismes: [Prisme], q: V3, finie: bool) -> bool {
     if v.fosse >= 0.0 || q.x < 0.0 || q.y < 0.0 || q.x > v.longueur || q.y > v.profondeur { return false }
     let r = plus_proche(noeuds, prismes, v3(q.x, q.y, v.fosse + 0.5), v3(0.0, 0.0, -1.0), 1.0)
-    r.i != 0xffff_ffff && prismes[r.i.to_u64()].genre is .Dalle
+    r.i != 0xffff_ffff && (prismes[r.i.to_u64()].genre is .Dalle || finie && prismes[r.i.to_u64()].genre != .Fondation)
 }
 
 /// Ce qu'un rayon parti de l'œil rapporte : sa couleur, et de quoi en retirer le grain.
@@ -594,8 +594,15 @@ fn douce(v: Vue, a: Ambiance, noeuds: [Noeud], prismes: [Prisme], p0: V3, n0: V3
         let ts = v.au_sol(p, s)
         c.rayons += 1
         let i = plus_proche(noeuds, prismes, p, s, ts)
+        // Maison finie : au-dessus du sous-sol, il n'y a pas de terrain ; son plafond y voit son plancher, pas la pelouse.
+        if a.finie && i.i == 0xffff_ffff && ts < GRAND && v.creuse(noeuds, prismes, p.plus(s.fois(ts)), true) {
+            ts = GRAND
+            c.rayons += 1
+            i = plus_proche(noeuds, prismes, p, s, ts)
+        }
         if i.i == 0xffff_ffff && ts == GRAND { return l.plus(ciel(a, v, s, false).filtre(poids)) }
-        // Maison finie : du dedans, le jour entre par les vitres.
+        // Maison finie : le gazon renvoie la lumière comme le terrain ; et du dedans, le jour entre par les vitres.
+        if i.i != 0xffff_ffff && prismes[i.i.to_u64()].genre == .Gazon { i.i = 0xffff_ffff }
         if i.i != 0xffff_ffff && prismes[i.i.to_u64()].genre == .Vitre { return l.plus(eclairer_par(prismes[i.i.to_u64()], a, v, s).filtre(poids)) }
         let q = p.plus(s.fois(i.t))
         let m = v3(0.0, 0.0, 1.0)
@@ -603,7 +610,7 @@ fn douce(v: Vue, a: Ambiance, noeuds: [Noeud], prismes: [Prisme], p0: V3, n0: V3
             let (w, _b) = normale(prismes[i.i.to_u64()], q)
             m = w
             // Maison finie : la couleur de ses matières.
-            let fini = prismes[i.i.to_u64()].genre.fini() || v.allumee >= PAR_LA_VITRE
+            let fini = a.finie || prismes[i.i.to_u64()].genre.fini() || v.allumee >= PAR_LA_VITRE
             poids = poids.filtre(if fini { renvoyer(prismes[i.i.to_u64()], m) } else { renvoi(prismes[i.i.to_u64()].genre) })
         } else {
             poids = poids.filtre(v3(0.24, 0.20, 0.12).vers(v3(0.16, 0.18, 0.08), v.vert).vers(v3(0.84, 0.87, 0.91), v.neige))
@@ -612,7 +619,9 @@ fn douce(v: Vue, a: Ambiance, noeuds: [Noeud], prismes: [Prisme], p0: V3, n0: V3
         n = m
         let e = directe(v, a, noeuds, prismes, p, n, b[8], b[9], b[10], b[11], mut c)
         // Au dernier rebond, le reste de la lumière est estimé.
-        if k == 1 { e = e.plus(diffuse(a, v, n).fois(if i.i != 0xffff_ffff { 0.35 } else { 0.80 })) }
+        if k == 1 { e = e.plus(diffuse(a, v, n).fois(if i.i == 0xffff_ffff { 0.80 } else if a.finie && v.allumee == 1 { 0.08 } else { 0.35 })) }
+        // Maison finie : et celui des lampes, dans une pièce éclairée.
+        if k == 1 && i.i != 0xffff_ffff { e = e.plus(a.veiller(prismes[i.i.to_u64()])) }
         let f = e.filtre(poids)
         let fort = std.f32.max(f.x, std.f32.max(f.y, f.z)) * a.pose
         l = l.plus(f.fois(if fort > plafond { plafond / fort } else { 1.0 }))
@@ -624,14 +633,14 @@ fn douce(v: Vue, a: Ambiance, noeuds: [Noeud], prismes: [Prisme], p0: V3, n0: V3
 fn suivre(v: Vue, a: Ambiance, noeuds: [Noeud], prismes: [Prisme], d: V3, b: [f32; 14], n: f32, mut c: Compteur) -> Vu {
     let o = v.oeil
     let tsol = v.au_sol(o, d)
-    if tsol < GRAND && v.creuse(noeuds, prismes, o.plus(d.fois(tsol))) { tsol = GRAND }
+    if tsol < GRAND && v.creuse(noeuds, prismes, o.plus(d.fois(tsol)), a.finie) { tsol = GRAND }
     c.rayons += 1
     let r = plus_proche(noeuds, prismes, o, d, tsol)
     // Maison finie : le gazon se rend comme le terrain, sans la terre du chantier.
     let gazon = r.i != 0xffff_ffff && prismes[r.i.to_u64()].genre == .Gazon
     if gazon { r.i = 0xffff_ffff }
     // L'ampoule elle-même.
-    if a.lampe.x > 1.0 {
+    if a.lampe.x > 1.0 && !a.finie {
         let w = v.lampe.moins(o)
         let k = w.scalaire(d)
         let e = w.scalaire(w) - k * k
@@ -666,8 +675,10 @@ fn suivre(v: Vue, a: Ambiance, noeuds: [Noeud], prismes: [Prisme], d: V3, b: [f3
         plat = m
         nm = m
         teinte = couleur(prismes[r.i.to_u64()], q, m, bord, pas)
-        // Maison finie : ses matières, et la charpente peinte quand on la voit par une fenêtre.
-        if prismes[r.i.to_u64()].genre.fini() || v.allumee >= PAR_LA_VITRE {
+        // Un plafonnier allumé éblouit.
+        if a.nombre > 0 && prismes[r.i.to_u64()].genre == .Plafonnier { return sans_grain(AMPOULE.fois(2.6 * a.feu * a.allumage(prismes[r.i.to_u64()]) + 0.6 / a.pose), r.t) }
+        // Maison finie : ses matières ; et la charpente peinte, si on la voit par une fenêtre ou si tout est achevé.
+        if a.finie || prismes[r.i.to_u64()].genre.fini() || v.allumee >= PAR_LA_VITRE {
             let (relief, fini) = habiller(prismes[r.i.to_u64()], q, m, bord, pas, d, v.soleil)
             nm = relief
             teinte = fini
@@ -689,11 +700,15 @@ fn suivre(v: Vue, a: Ambiance, noeuds: [Noeud], prismes: [Prisme], d: V3, b: [f3
     let voile = if brume > 0.0005 { ciel(a, v, v3(d.x, d.y, std.f32.max(d.z, 0.012)), false) } else { v3(0.0, 0.0, 0.0) }
     let p = q.plus(nm.fois(0.012 + r.t * 2.0e-6))
     let nette = directe(v, a, noeuds, prismes, p, nm, b[2], b[3], b[6], b[7], mut c)
-    // Maison finie : le soir, les pièces qu'on voit par les fenêtres sont éclairées ; et sous un soleil roux, un noir reste noir.
-    if v.allumee >= PAR_LA_VITRE { nette = nette.plus(veiller(v, a, nm)) }
+    // Maison finie : le soir, la lune éclaire le dehors, et les pièces qu'on voit par les fenêtres sont éclairées ; sous un soleil roux, un
+    // noir reste noir.
+    if a.lune.z > 0.0 && !(touche && prismes[r.i.to_u64()].dedans()) { nette = nette.plus(luner(a, noeuds, prismes, p, nm, mut c)) }
+    if v.allumee >= PAR_LA_VITRE && !a.finie { nette = nette.plus(veiller(v, a, nm)) }
     if touche && prismes[r.i.to_u64()].genre.fini() { nette = assagir(nette, teinte) }
     // Aperçu : ombres franches et ambiance estimée, sans aucun grain.
     let floue = if n > 0.0 { douce(v, a, noeuds, prismes, p, nm, b, std.f32.sqrt(n) + 0.6, mut c) } else { diffuse(a, v, nm).fois(if touche { 0.62 } else { 0.86 }) }
+    // Maison finie : l'aperçu d'une pièce fermée.
+    if touche && n == 0.0 && a.finie && prismes[r.i.to_u64()].dedans() { floue = a.penombre(v, prismes[r.i.to_u64()], nm) }
     let m = teinte.fois(1.0 - brume)
     let f = floue.filtre(m)
     Vu { couleur: nette.filtre(m).plus(f).plus(voile.fois(brume)), douce: f, matiere: m, normale: plat, t: r.t }
@@ -707,7 +722,7 @@ pub fn rendre(
     v: Vue, tuile: [f32], noeuds: [Noeud], prismes: [Prisme], echantillon: u32, de: u32, jusqu_a: u32, mut somme: [f32], mut empreintes: [Empreinte],
 ) -> u64 {
     let a = ambiance(v)
-    a.accueillir(prismes)
+    a.accueillir(v, prismes)
     let c = Compteur { rayons: 0 }
     let fin = echantillon > 0
     let n = echantillon.to_f32()

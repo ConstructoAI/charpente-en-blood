@@ -1,0 +1,196 @@
+/// Vérifications sur les poutres que l'entrepreneur dessine, dans des maisons tirées au hasard : ce qu'elles portent, ce qui les porte, et la
+/// place qu'on leur fait.
+namespace charpente
+
+/// Un rectangle d'un ou de deux niveaux, parfois sur sous-sol, où une poutre court d'équerre aux poutrelles qu'elle porte.
+struct Ouverte {
+    contour: Vec<f32>
+    l: Vec<Cloison>
+    r: Reglages
+    /// Le niveau de la poutre, son numéro de mur, et le plancher qui passe au-dessus d'elle.
+    k: u32
+    no: u32
+    dessus: u32
+    /// Le sens de ces poutrelles, d'équerre à la poutre.
+    sens: u32
+    /// Les deux bouts dessinés de la poutre, le long d'elle, et l'écart permis entre ses appuis.
+    de: f32
+    a: f32
+    ecart: f32
+}
+
+/// Un mur intérieur dans le fil de la poutre.
+fn dans_l_axe(m: Ouverte, x: f32, s0: f32, s1: f32, prof: f32, porteur: bool, poutre: Option<Portique>) -> Cloison {
+    let (x0, y0) = tourner(m.sens, x, s0)
+    let (x1, y1) = tourner(m.sens, x, s1)
+    Cloison { x0, y0, x1, y1, prof, porteur, niveau: m.k, poutre }
+}
+
+/// Un mur intérieur d'équerre à la poutre, d'un côté de la maison à l'autre.
+fn en_travers(m: Ouverte, s: f32, p0: f32, p1: f32, prof: f32, porteur: bool) -> Cloison {
+    let (x0, y0) = tourner(m.sens, p0, s)
+    let (x1, y1) = tourner(m.sens, p1, s)
+    Cloison { x0, y0, x1, y1, prof, porteur, niveau: m.k, poutre: .None }
+}
+
+fn ouverte_au_hasard(mut t: std.Tape) -> Ouverte {
+    let r = Reglages { niveaux: 1 + t.pick(2).to_u32(), ..reglages_au_hasard(mut t) }
+    let (est, nord) = (24.0 * (12 + t.pick(5)).to_f32(), 24.0 * (11 + t.pick(4)).to_f32())
+    let ordre = r.ordre()
+    let k = ordre[t.pick(ordre.len())]
+    let dessus = if k == SOUS_SOL { 0 } else { k + 1 }
+    let sens = if dessus < r.niveaux { r.sens[dessus.to_u64()] } else { t.pick(2).to_u32() }
+    let (long, travers) = if sens == 0 { (nord, est) } else { (est, nord) }
+    let e = r.ep_mur(k)
+    let (g, d) = (e, long - e)
+    let axe = travers * 0.35 + 6.0 * t.pick(12).to_f32()
+    let largeurs: [f32; 6] = [3.5, 4.5, 5.25, 6.0, 7.0, 7.5]
+    let hauts: [f32; 5] = [9.25, 9.5, 11.25, 11.875, 14.0]
+    let ecarts: [f32; 4] = [96.0, 72.0, 120.0, 0.0]
+    let futs: [Fut; 3] = [.Acier, .Bois, .Compose]
+    let profs: [f32; 2] = [3.5, 5.5]
+    let large = largeurs[t.pick(6)]
+    let g0 = Portique { haut: hauts[t.pick(5)], ecart: ecarts[t.pick(4)], fut: futs[t.pick(3)] }
+    let prof = profs[t.pick(2)]
+    let part = 0.25 + 0.05 * t.pick(4).to_f32()
+    let m = Ouverte { contour: [0.0, 0.0, est, 0.0, est, nord, 0.0, nord], l: [], r, k, no: 0, dessus, sens, de: g, a: d, ecart: g0.ecart }
+    let sorte = t.pick(6)
+    match sorte {
+        // De mur à mur ; puis un bout libre, puis les deux.
+        0 => {}
+        1 => { m.a = d - (d - g) * part }
+        2 => {
+            m.de = g + 30.0 + t.pick(20).to_f32()
+            m.a = d - 30.0 - t.pick(20).to_f32()
+        }
+        // Dans le fil d'un mur porteur qu'on ouvre.
+        3 => {
+            m.de = g + (d - g) * part
+            m.a = d - (d - g) * part
+            m.l.push(dans_l_axe(m, axe, g, m.de, prof, true, .None))
+            m.l.push(dans_l_axe(m, axe, m.a, d, prof, true, .None))
+        }
+        // Contre un mur porteur d'équerre ; puis par-dessus lui.
+        4 => {
+            m.a = d - (d - g) * part
+            m.l.push(en_travers(m, m.a + prof * 0.5, e, travers - e, prof, true))
+        }
+        _ => { m.l.push(en_travers(m, g + (d - g) * (part + 0.1), e, travers - e, prof, true)) }
+    }
+    // Une cloison passe sous la poutre, ou la suit.
+    if sorte < 3 {
+        let milieu = (m.de + m.a) * 0.5
+        match t.pick(4) {
+            0 => { m.l.push(en_travers(m, milieu + t.pick(30).to_f32(), e, travers - e, prof, false)) }
+            1 => { m.l.push(dans_l_axe(m, axe, milieu - 40.0, milieu + 50.0, 3.5, false, .None)) }
+            _ => {}
+        }
+    }
+    m.no = k * PAR_NIVEAU + 4 + m.l.len().to_u32()
+    m.l.push(dans_l_axe(m, axe, m.de, m.a, large, true, .Some(g0)))
+    m
+}
+
+/// La boîte d'une pièce : le long de la poutre, puis en travers.
+fn bornes_de(q: Piece, sens: u32) -> (f32, f32, f32, f32) { if sens == 0 { (q.bas.y, q.haut.y, q.bas.x, q.haut.x) } else { (q.bas.x, q.haut.x, q.bas.y, q.haut.y) } }
+
+/// Ce que deux boîtes ont en commun dans chaque direction est assez grand pour qu'on le voie.
+fn se_mordent(p: Piece, q: Piece) -> bool {
+    std.f32.min(p.haut.x, q.haut.x) - std.f32.max(p.bas.x, q.bas.x) > 0.02 && std.f32.min(p.haut.y, q.haut.y) - std.f32.max(p.bas.y, q.bas.y) > 0.02
+        && std.f32.min(p.haut.z, q.haut.z) - std.f32.max(p.bas.z, q.bas.z) > 0.02
+}
+
+/// Une poutre d'office traverse depuis toujours le haut des murs intérieurs ; dans un mur de béton de 8 po, la lisse d'assise se creuse d'un
+/// pouce autour de la poutre logée dessous.
+fn croisement_admis(p: Piece, q: Piece, no: u32) -> bool {
+    let (a, b) = if p.genre == .Poutre { (p, q) } else { (q, p) }
+    a.genre == .Poutre && (b.genre == .Assise || a.mur != no && b.mur != no && b.mur < PLANCHERS)
+}
+
+test "CNB 9.23.8.1. : une poutre dessinée touche ses poutrelles et ses colonnes, chaque bout a son appui, et rien ne la traverse" (seed: u64, mut t: std.Tape) {
+    let m = ouverte_au_hasard(mut t)
+    let (baies, marches): (Vec<Baie>, Vec<Escalier>) = ([], [])
+    let maison = construire(m.contour, pignons_de(m.contour), baies, m.l, marches, m.r).pieces
+    let trouvees: Vec<Piece> = []
+    for q in maison { if q.mur == m.no && q.genre == .Poutre { trouvees.push(q) } }
+    t.show("contour", m.contour)
+    t.show("niveau", m.k)
+    t.show("poutre de", m.de)
+    t.show("à", m.a)
+    assert trouvees.len() == 1
+    let b = trouvees[0]
+    let (b0, b1, x0, x1) = bornes_de(b, m.sens)
+    let axe = (x0 + x1) * 0.5
+    // Son dessus touche toutes les poutrelles qui passent au-dessus d'elle.
+    let portees: u32 = 0
+    for q in maison {
+        if q.genre != .Poutrelle || q.nominal != 1 || q.mur != PLANCHERS + m.dessus { continue }
+        let (s0, s1, p0, p1) = bornes_de(q, m.sens)
+        if s1 < b0 + 0.05 || s0 > b1 - 0.05 || p1 < x0 + 0.05 || p0 > x1 - 0.05 { continue }
+        portees += 1
+        t.show("dessous de la poutrelle", q.bas.z)
+        t.show("dessus de la poutre", b.haut.z)
+        assert std.f32.abs(q.bas.z - b.haut.z) < 0.01
+    }
+    assert (portees > 0) == (m.dessus < m.r.niveaux)
+    // Ses colonnes vont du plancher à elle, et se tiennent dessous.
+    let z = m.r.cote(m.k)
+    let appuis: Vec<f32> = []
+    for q in maison {
+        if q.mur != m.no || q.genre == .Poutre { continue }
+        let (s0, s1, p0, p1) = bornes_de(q, m.sens)
+        t.show("colonne", "${s0}..${s1}, z ${q.bas.z}..${q.haut.z}")
+        assert std.f32.abs(q.bas.z - z) < 0.01 && std.f32.abs(q.haut.z - b.bas.z) < 0.01
+        assert s0 > b0 - 0.01 && s1 < b1 + 0.01 && p0 > axe - 4.0 && p1 < axe + 4.0
+        let deja = false
+        for a in appuis { if std.f32.abs(a - (s0 + s1) * 0.5) < 0.1 { deja = true } }
+        if !deja { appuis.push((s0 + s1) * 0.5) }
+    }
+    // Chaque bout : une colonne tout près, ou 89 mm de bois ou de béton.
+    for bout in 0..2u32 {
+        let (g, d) = if bout == 0 { (b0, b0 + 3.4) } else { (b1 - 3.4, b1) }
+        let porte = false
+        for a in appuis { if a > g - 18.0 && a < d + 18.0 { porte = true } }
+        let bois: f32 = 0.0
+        let beton = false
+        let (x, y) = tourner(m.sens, axe, (g + d) * 0.5)
+        for q in maison {
+            if q.genre == .Fondation && q.contient(v3(x, y, b.bas.z - 0.3), 0.0) { beton = true }
+            if q.genre != .Poteau || q.mur == m.no || std.f32.abs(q.haut.z - b.bas.z) > 0.01 { continue }
+            let (s0, s1, p0, p1) = bornes_de(q, m.sens)
+            bois += std.f32.max(std.f32.min(s1, d) - std.f32.max(s0, g), 0.0) * std.f32.max(std.f32.min(p1, x1) - std.f32.max(p0, x0), 0.0)
+        }
+        t.show("bout", if bout == 0 { b0 } else { b1 })
+        t.show("bois sous le bout", bois)
+        let mur = beton || bois > 3.4 * 3.4
+        assert porte || mur
+        if mur && !porte { appuis.push(if bout == 0 { m.de } else { m.a }) }
+    }
+    // Un mur porteur qu'elle traverse la porte aussi.
+    for q in maison {
+        if q.genre != .Poteau || q.mur == m.no || std.f32.abs(q.haut.z - b.bas.z) > 0.01 { continue }
+        let (s0, s1, p0, p1) = bornes_de(q, m.sens)
+        if p1 > x0 + 0.5 && p0 < x1 - 0.5 && s0 > m.de && s1 < m.a { appuis.push((s0 + s1) * 0.5) }
+    }
+    appuis.sort_by { p, q => if p < q { Ordering.Less } else if p > q { Ordering.Greater } else { Ordering.Equal } }
+    for i in 1..appuis.len() {
+        t.show("écart", appuis[i] - appuis[i - 1])
+        assert m.ecart == 0.0 || appuis[i] - appuis[i - 1] <= m.ecart + 0.1
+    }
+    // Autour d'elle, aucune pièce n'en traverse une autre.
+    let proches: Vec<Piece> = []
+    for q in maison {
+        if q.genre is .Pied | .Dalle || q.haut.z < z + 0.02 || q.bas.z > b.haut.z + 1.0 { continue }
+        let (s0, s1, p0, p1) = bornes_de(q, m.sens)
+        if s1 > b0 - 8.0 && s0 < b1 + 8.0 && p1 > x0 - 8.0 && p0 < x1 + 8.0 { proches.push(q) }
+    }
+    for i in 0..proches.len() {
+        for j in (i + 1)..proches.len() {
+            let (p, q) = (proches[i], proches[j])
+            if !se_mordent(p, q) || croisement_admis(p, q, m.no) { continue }
+            t.show("pièce 1", "${p.genre} mur ${p.mur} ${p.bas.x}..${p.haut.x}, ${p.bas.y}..${p.haut.y}, z ${p.bas.z}..${p.haut.z}")
+            t.show("pièce 2", "${q.genre} mur ${q.mur} ${q.bas.x}..${q.haut.x}, ${q.bas.y}..${q.haut.y}, z ${q.bas.z}..${q.haut.z}")
+            assert false
+        }
+    }
+}

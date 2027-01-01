@@ -146,8 +146,8 @@ pub fn Mur.jambage(m: Mur, t: Baie) -> f32 { m.appui(t) + EP }
 
 /// Étendue où une ouverture et ses poteaux jumelés ne gênent aucun coin. Une ouverture à trois poteaux par côté y perd 1 1/2 po à chaque bout.
 pub fn Mur.utile(m: Mur) -> (f32, f32) {
-    let a: f32 = if m.fin0 == .Passe { if m.c.rentrant0 { EP } else { EP + m.prof } } else { m.s0 + EP }
-    let b: f32 = if m.fin1 == .Passe { m.c.long - (if m.c.rentrant1 { EP } else { EP + m.prof }) } else { m.s1 - EP }
+    let a: f32 = if m.fin0 == .Passe { if m.c.rentrant0 { EP } else { EP + m.prof } } else if m.fin0 == .Bute && m.c.rentrant0 { EP } else { m.s0 + EP }
+    let b: f32 = if m.fin1 == .Passe { m.c.long - (if m.c.rentrant1 { EP } else { EP + m.prof }) } else if m.fin1 == .Bute && m.c.rentrant1 { m.c.long - EP } else { m.s1 - EP }
     (a + 2.0 * EP, b - 2.0 * EP)
 }
 
@@ -270,8 +270,14 @@ pub fn lever_mur(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, jonctio
 
     let e = etapes[1]
     let debout: Vec<Piece> = []
-    debout.push(m.piece(m.s0, m.s0 + EP, 0.0, m.prof, EP, zp, .Poteau, e))
-    debout.push(m.piece(m.s1 - EP, m.s1, 0.0, m.prof, EP, zp, .Poteau, e))
+    // Là où le bout du mur s'écarte d'un panneau, une ouverture posée tout contre le coin tient lieu du premier poteau.
+    let (pris0, pris1) = (false, false)
+    for t in trous {
+        if t.a - m.jambage(t) < m.s0 + EP - 0.1 { pris0 = true }
+        if t.b + m.jambage(t) > m.s1 - EP + 0.1 { pris1 = true }
+    }
+    if !pris0 { debout.push(m.piece(m.s0, m.s0 + EP, 0.0, m.prof, EP, zp, .Poteau, e)) }
+    if !pris1 { debout.push(m.piece(m.s1 - EP, m.s1, 0.0, m.prof, EP, zp, .Poteau, e)) }
     // Fond de clouage : poteau couché dans un angle saillant, poteau d'équerre au bord d'un angle rentrant.
     let g = m.s0 + EP
     let d = m.s1 - EP
@@ -425,9 +431,10 @@ fn petits_poteaux(mut out: Vec<Piece>, m: Mur, p: Plan, a: f32, b: f32, z0: f32,
     }
 }
 
-/// Une portion de mur, et l'étendue de ses panneaux, comptée du plancher de son niveau.
+/// Une portion de mur, et l'étendue de ses panneaux, comptée du plancher de son niveau. `arret` : pour un mur à hauteur propre, où ils
+/// s'arrêtent sous la charpente du toit.
 @derive(Copy)
-pub struct Pan { pub a: f32, pub b: f32, pub pied: f32, pub haut: f32 }
+pub struct Pan { pub a: f32, pub b: f32, pub pied: f32, pub haut: f32, pub arret: f32 = AU_DESSUS }
 
 /// Revêt un mur de feuilles verticales de 4 pi, de `pied` à `haut`, découpées autour des ouvertures. Rend le rang suivant.
 pub fn revetir(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, pied: f32, haut: f32, rang0: u32) -> u32 { revetir_pan(mut out, p, m, trous, Pan { a: 0.0, b: m.c.long, pied, haut }, rang0) }

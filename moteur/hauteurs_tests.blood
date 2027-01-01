@@ -107,8 +107,14 @@ test "un mur à hauteur propre : rien ne se traverse, chaque poteau touche la sa
         assert b.haut - b.bas >= JOUR_MIN - 0.01 && b.haut + (if m.porteur { L10 } else { 2.0 * EP }) < m.haut.plus_bas(b.a - m.appui(b), b.b + m.appui(b)) + 0.01
         vides += (b.b - b.a) * (b.haut - b.bas)
         for q in ps {
+            let (g, d) = (std.f32.max(q.s0, b.a), std.f32.min(q.s1, b.b))
+            if d - g < 0.01 { continue }
+            // Ce que la pièce occupe au droit de l'ouverture : son pied et sa tête peuvent être en pente.
+            let (pied, tete) = (q.monte0 / (q.s1 - q.s0), q.monte1 / (q.s1 - q.s0))
+            let bas = std.f32.min(q.z0 + pied * (g - q.s0), q.z0 + pied * (d - q.s0))
+            let haut = std.f32.max(q.z1 + tete * (g - q.s0), q.z1 + tete * (d - q.s0))
             t.show("dans l'ouverture", en_clair(q))
-            assert q.s1 < b.a + 0.01 || q.s0 > b.b - 0.01 || q.z1 < b.bas + 0.01 || q.z0 > b.haut - 0.01
+            assert haut < b.bas + 0.01 || bas > b.haut - 0.01
         }
     }
     // Un jeu de 1/8 po sépare les feuilles : on l'accepte, jamais plus.
@@ -188,7 +194,8 @@ test "un mur de 20 pi qui monte de 8 pi à 12 pi" {
     let c = cotes(contour, rien)
     for i in 0..4u64 { murs.push(mur(c, i)) }
     let hauteurs: Vec<Saisie> = [Saisie { mur: 0, h0: 96.0, h1: 144.0 }, Saisie { mur: 1, h0: 144.0, h1: 144.0 }, Saisie { mur: 2, h0: 144.0, h1: 96.0 }, Saisie { mur: 3, h0: 96.0, h1: 96.0 }]
-    regler_hauteurs(mut murs, hauteurs, plan.haut_murs())
+    let etage: Vec<Cote> = []
+    regler_hauteurs(mut murs, hauteurs, plan.haut_murs(), etage)
     // Les murs en angle passent devant les murs de niveau, sans croiser leurs sablières.
     assert murs[0].fin0 == .Passe && murs[0].fin1 == .Passe && murs[1].fin0 == .Bute && murs[1].fin1 == .Bute && murs[0].seul0 && murs[3].seul1
     let ps: Vec<Piece> = []
@@ -214,6 +221,118 @@ test "un mur de 20 pi qui monte de 8 pi à 12 pi" {
     // Deux rangs de 244,753 po, et 0,3 po de plus à chacun des quatre morceaux pour la coupe d'aplomb.
     assert std.f32.abs(sabliere - (2.0 * 244.75294 + 4.0 * 0.3)) < 0.01
     assert aire_ <= 200.1 && aire_ > 198.5
+}
+
+test "le mur d'un pignon de 24 pi à 6/12 monte jusqu'au toit et tient lieu de sa ferme" {
+    // Calculé à la main : 1,11803 po en pente par pouce. La membrure de 3 1/2 po part à 97,125 + 3,9131 = 101,0381 po, et les traverses de rive
+    // l'abaissent de 1,6771 po ; en 144 po, elle monte de 72 po.
+    let contour: [f32; 8] = [0.0, 0.0, 288.0, 0.0, 288.0, 384.0, 0.0, 384.0]
+    let pignons: [u32; 4] = [1, 0, 1, 0]
+    let r = Reglages { poteaux: [92.625; 3], plan: Plan { poteau: 92.625, entraxe: 16.0, pente: 0.5, egout: 16.0, rive: 16.0 }, f: SUR_DALLE }
+    let niv = lire_niveaux(contour, pignons, r)
+    let aucune: Vec<Cloison> = []
+    let l = sous_toit(niv, aucune, r, 0)
+    assert l.len() == 4 && l[0].s == 144.0 && std.f32.abs(l[0].h0 - 99.36107) < 0.001 && std.f32.abs(l[0].h1 - 99.36107) < 0.001 && std.f32.abs(l[0].hs - 171.36107) < 0.001
+    assert l[1].h0 == 97.125 && l[1].h1 == 97.125 && l[1].s == 0.0
+    // À trois quarts de pouce du toit, le mur ne le suit plus, et la ferme reste.
+    let rien: Vec<Saisie> = []
+    let suit: Vec<Saisie> = [l[0]]
+    let loin: Vec<Saisie> = [Saisie { h0: l[0].h0 - 0.75, ..l[0] }]
+    let (avant, apres) = (couverts_de(niv, r, rien), couverts_de(niv, r, suit))
+    assert avant[0].fermes().len() == 17 && apres[0].fermes().len() == 16 && couverts_de(niv, r, loin)[0].fermes().len() == 17
+    // Chaque triangle fait 24 x 6 / 2 = 72 pi² ; le premier appartient maintenant au mur.
+    let baies: Vec<Baie> = []
+    assert std.f32.abs(enveloppe_de(niv, avant, baies, r, rien)[43] - 144.0) < 0.01 && std.f32.abs(enveloppe_de(niv, apres, baies, r, suit)[43] - 72.0) < 0.01
+}
+
+test "un toit d'un seul versant de 32 pi sur 24 à 3/12 monte de 6 pi" {
+    // Calculé à la main : 288 po de profondeur montent de 72 po ; 1,0307764 po en pente par pouce.
+    let contour: [f32; 8] = [0.0, 0.0, 384.0, 0.0, 384.0, 288.0, 0.0, 288.0]
+    let r = Reglages { poteaux: [92.625; 3], plan: Plan { poteau: 92.625, entraxe: 16.0, pente: 0.25, egout: 16.0, rive: 16.0 }, f: SUR_DALLE }
+    let niv = lire_niveaux(contour, [0, 1, HAUT_DU_VERSANT, 1], r)
+    let rien: Vec<Saisie> = []
+    let toits = couverts_de(niv, r, rien)
+    assert toits.len() == 1 && toits[0].seul && toits[0].fermes().len() == 0
+    let l = avec_le_versant(niv, toits, rien)
+    let voulus: [(f32, f32); 4] = [(97.125, 97.125), (97.125, 169.125), (169.125, 169.125), (169.125, 97.125)]
+    for i in 0..4u64 { assert l[i].mur == i.to_u32() && std.f32.abs(l[i].h0 - voulus[i].0) < 0.001 && std.f32.abs(l[i].h1 - voulus[i].1) < 0.001 && l[i].s == 0.0 }
+    // En plan, 384 + 32 po sur 288 + 32 po, débords compris.
+    assert std.f32.abs(toits[0].aire_du_versant() / 144.0 - 952.8955) < 0.01
+    let ps: Vec<Piece> = []
+    let _ = toits[0].charpenter_le_versant(mut ps, 0)
+    let (courants, rives, traverses, bordures): (u32, u32, u32, u32) = (0, 0, 0, 0)
+    for q in ps {
+        // 320 po en plan font 329,848 po en pente, et la coupe d'aplomb prend 9,25 / 4 po de plus.
+        if q.genre == .Chevron { if std.f32.abs(q.longueur - 332.161) < 0.01 { courants += 1 } else { rives += 1 } }
+        if q.genre == .Traverse { traverses += 1 }
+        if q.genre == .Bordure { bordures += 1 }
+    }
+    // Aux 24 po du coin : 15 chevrons entre les murs, un sur chaque mur de rive. Aux 24 po dans la pente : 15 traverses par rive.
+    assert courants == 15 && rives == 2 && traverses == 30 && bordures == 2
+    // Deux hauts qui se tournent le dos ne font pas un seul versant : le toit se fait comme sans ce drapeau.
+    assert !couverts_de(lire_niveaux(contour, [HAUT_DU_VERSANT, 1, HAUT_DU_VERSANT, 1], r), r, rien)[0].seul
+}
+
+test "un toit d'un seul versant au hasard : les murs le suivent, rien ne se traverse, un chevron aux 24 po, et les panneaux font son aire" (seed: u64, mut t: std.Tape) {
+    // De une à trois parties de profondeurs différentes, sur la même ligne d'égout.
+    let n = t.pick(3) + 1
+    let (bords, fonds): (Vec<f32>, Vec<f32>) = ([0.0], [])
+    for i in 0..n {
+        let fond = 96.0 + 12.0 * t.pick(16).to_f32()
+        if i > 0 && std.f32.abs(fond - fonds[i - 1]) < 24.0 { fond = fonds[i - 1] + 36.0 }
+        fonds.push(fond)
+        bords.push(bords[i] + 60.0 + 12.0 * t.pick(16).to_f32())
+    }
+    let contour: Vec<f32> = [0.0, 0.0, bords[n], 0.0]
+    let drapeaux: Vec<u32> = [0, 1]
+    for k in 0..n {
+        let i = n - 1 - k
+        for v in [bords[i + 1], fonds[i], bords[i], fonds[i]] { contour.push(v) }
+        drapeaux.push(HAUT_DU_VERSANT)
+        drapeaux.push(1)
+    }
+    let pente = (1.0 + t.pick(12).to_f32()) / 12.0
+    let plan = Plan { poteau: 92.625, entraxe: 16.0, pente, egout: 4.0 * t.pick(7).to_f32(), rive: 4.0 * t.pick(8).to_f32() }
+    let r = Reglages { poteaux: [92.625; 3], plan, f: SUR_DALLE }
+    let niv = lire_niveaux(contour, drapeaux, r)
+    let rien: Vec<Saisie> = []
+    let toits = couverts_de(niv, r, rien)
+    assert toits.len() == 1 && toits[0].seul
+    let c = niv[0].c
+    t.show("contour", contour)
+    for q in avec_le_versant(niv, toits, rien) {
+        let (a, b) = (c[q.mur.to_u64()], c[(q.mur.to_u64() + 1) % c.len()])
+        assert std.f32.abs(q.h0 - 97.125 - pente * a.y) < 0.01 && std.f32.abs(q.h1 - 97.125 - pente * b.y) < 0.01
+    }
+    let ps: Vec<Piece> = []
+    let _ = toits[0].charpenter_le_versant(mut ps, 0)
+    let _ = toits[0].couvrir_le_versant(mut ps, 0)
+    let aire_: f32 = 0.0
+    for q in ps { if q.genre == .PanneauToit { aire_ += q.surface } }
+    assert std.f32.abs(aire_ - toits[0].aire_du_versant()) < 0.012 * aire_ + 144.0
+    for i in 0..n {
+        for y in [fonds[i] * 0.5, fonds[i] - 2.0] {
+            let s = bords[i]
+            while s < bords[i + 1] - 24.8 {
+                let suivant = s
+                for q in ps {
+                    if q.genre != .Chevron || q.bas.y > y || q.haut.y < y { continue }
+                    let axe = (q.bas.x + q.haut.x) * 0.5
+                    if axe > suivant && axe < s + 24.8 { suivant = axe }
+                }
+                assert suivant > s
+                s = suivant
+            }
+        }
+    }
+    for i in 0..ps.len() {
+        for j in (i + 1)..ps.len() {
+            if !se_traversent(ps[i], ps[j]) { continue }
+            t.show("pièce 1", en_clair(ps[i]))
+            t.show("pièce 2", en_clair(ps[j]))
+            assert false
+        }
+    }
 }
 
 test "un demi-mur de 42 po a des poteaux de 37 1/2 po, et ne porte plus les poutrelles" {

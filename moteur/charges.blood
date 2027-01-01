@@ -1,0 +1,683 @@
+/// La descente des charges concentrées : du bout d'une poutre, d'une colonne, d'une ferme maîtresse ou du jambage d'une grande ouverture
+/// jusqu'au béton. L'outil suit le chemin, pose le bois qui manque et dit où il n'y a rien dessous ; la charge, les poteaux et les semelles
+/// restent à calculer.
+namespace charpente
+
+/// Au-delà de 1,8 m, on suit la charge que le linteau d'une ouverture ramène à ses jambages. C'est notre seuil : le Code n'en donne pas.
+const GRANDE_BAIE: f32 = 1800.0 / 25.4
+/// Une charge tombe « sur » un mur, une poutre ou une colonne si son milieu en dépasse de ceci au plus.
+const DEBORD: f32 = 1.5
+/// Un mur porteur, ou une poutre, repose par les poutrelles sur ce qui court dessous à 600 mm au plus (CNB 2020, 9.23.9.8. 5)).
+const A_L_APLOMB: f32 = 600.0 / 25.4
+
+/// D'où vient une charge.
+@repr(u32) @derive(Copy, Eq, Show)
+pub enum Origine {
+    /// Une colonne d'une poutre dessinée.
+    Colonne
+    /// Le bout d'une poutre dessinée, dans un mur.
+    Bout
+    /// Le bout d'une ferme maîtresse.
+    Ferme
+    /// Le jambage d'une ouverture de plus de 1,8 m, dans un mur porteur.
+    Jambage
+    /// Une poutre que le plancher pose d'office, ou sa colonne.
+    Office
+}
+
+/// Ce qui reçoit une charge à un niveau.
+@repr(u32) @derive(Copy, Eq, Show)
+pub enum Receveur {
+    Rien
+    /// Des poteaux composés dans un mur de bois.
+    Mur
+    /// Une colonne, à l'aplomb.
+    Colonne
+    /// Une poutre, ailleurs qu'à une colonne.
+    Poutre
+    /// Un mur de fondation.
+    Beton
+    /// Une semelle sous la dalle.
+    Semelle
+    /// Le dessus d'une ouverture.
+    Ouverture
+}
+
+fn Origine.numero(o: Origine) -> f32 { match o { .Colonne => 0.0, .Bout => 1.0, .Ferme => 2.0, .Jambage => 3.0, .Office => 4.0 } }
+fn Receveur.numero(o: Receveur) -> f32 { match o { .Rien => 0.0, .Mur => 1.0, .Colonne => 2.0, .Poutre => 3.0, .Beton => 4.0, .Semelle => 5.0, .Ouverture => 6.0 } }
+
+/// Ce qu'une charge occupe sur un plancher : son milieu, une direction, et ses deux demi-largeurs, dans cette direction puis en travers.
+@derive(Copy)
+pub struct Pied { pub x: f32, pub y: f32, pub ux: f32, pub uy: f32, pub l: f32, pub t: f32 }
+
+/// La demi-largeur d'un pied dans une direction donnée.
+fn Pied.vers(q: Pied, ux: f32, uy: f32) -> f32 { std.f32.abs(q.ux * ux + q.uy * uy) * q.l + std.f32.abs(q.ux * uy - q.uy * ux) * q.t }
+
+/// Une charge concentrée, telle qu'un niveau la reçoit.
+@derive(Copy)
+pub struct Charge {
+    /// Le même numéro à tous les niveaux qu'elle traverse.
+    pub no: u32
+    pub niveau: u32
+    /// Ce qu'elle occupe sur ce qui la reçoit ; `arrivee` : ce qu'elle occupait au-dessus.
+    pub pied: Pied
+    pub arrivee: Pied = Pied { x: 0.0, y: 0.0, ux: 1.0, uy: 0.0, l: 0.0, t: 0.0 }
+    pub origine: Origine
+    /// Le mur ou la poutre d'où elle vient, puis celui qui la reçoit ; SANS_MUR s'il n'y en a pas.
+    pub de: u32
+    pub recu: Receveur = .Rien
+    pub par: u32 = SANS_MUR
+    /// Poteaux qui la portent dans ce mur.
+    pub poteaux: u32 = 0
+    /// Planchers qui pèsent sur elle, à ce niveau.
+    pub planchers: u32
+    /// Le plancher de poutrelles qu'elle vient de traverser ; SANS_MUR s'il n'y en a pas.
+    pub traverse: u32 = SANS_MUR
+    /// Dans un mur de bois, où il lui faut des poteaux ; `a_garnir` est vrai tant qu'on ne les a pas posés.
+    pub a: f32 = 0.0
+    pub b: f32 = 0.0
+    pub a_garnir: bool = false
+}
+
+/// Un numéro pour la page : -1 s'il n'y en a pas.
+fn numero_ou_rien(m: u32) -> f32 { if m == SANS_MUR { -1.0 } else { m.to_f32() } }
+
+/// Les dix nombres de `c_charges`.
+pub fn Charge.nombres(q: Charge) -> [f32; 10] {
+    [q.no.to_f32(), q.niveau.to_f32(), q.pied.x, q.pied.y, q.origine.numero(), numero_ou_rien(q.de), q.recu.numero(), numero_ou_rien(q.par), q.poteaux.to_f32(), q.planchers.to_f32()]
+}
+
+/// La même charge au niveau suivant, avant de savoir ce qui la reçoit.
+fn Charge.plus_bas(q: Charge, niveau: u32) -> Charge { Charge { niveau, recu: .Rien, par: SANS_MUR, poteaux: 0, a_garnir: false, arrivee: q.pied, ..q } }
+
+/// Un niveau tel que la descente le voit : tous ses murs, les `n` du contour puis l'intérieur `l`, ses poutres dessinées, et les poutres et les
+/// colonnes que demande l'étage en retrait posé dessus.
+pub struct Etage { pub k: u32, pub p: Plan, pub n: u64, pub murs: Vec<Mur>, pub l: Vec<Cloison>, pub pose: Poutraison, pub recul: Vec<Piece> }
+
+/// Le pied d'une colonne d'une poutre dessinée, à `s` de son départ.
+fn Poutrage.pied_en(o: Poutrage, s: f32) -> Pied {
+    let (x, y) = o.m.c.point(s, o.m.prof * 0.5)
+    Pied { x, y, ux: o.m.c.ux, uy: o.m.c.uy, l: o.fut.demi(), t: o.fut.demi_travers(o.m.prof) }
+}
+
+/// Le pied d'une colonne d'acier que le plancher pose d'office.
+fn pied_d_acier(q: Piece) -> Pied { Pied { x: (q.bas.x + q.haut.x) * 0.5, y: (q.bas.y + q.haut.y) * 0.5, ux: 1.0, uy: 0.0, l: Fut.Acier.demi(), t: Fut.Acier.demi() } }
+
+/// Le pied de ce qui occupe un mur de `a` à `b`, sur toute son épaisseur.
+fn Mur.pied_de(w: Mur, a: f32, b: f32) -> Pied {
+    let (x, y) = w.c.point((a + b) * 0.5, w.prof * 0.5)
+    Pied { x, y, ux: w.c.ux, uy: w.c.uy, l: (b - a) * 0.5, t: w.prof * 0.5 }
+}
+
+// ── Ce qui reçoit une charge ────────────────────────────────────────────────────────────────
+
+/// La poutre dessinée où tombe une charge, à `jeu` près : ce qui la reçoit est cette poutre, ou sa colonne si elle est juste dessous.
+fn Etage.sur_poutre(e: Etage, q0: Charge, jeu: f32) -> Option<Charge> {
+    for o in e.pose.poutres {
+        if o.dans != SANS_MUR { continue }
+        let (s, t) = o.m.c.mesurer(q0.pied.x, q0.pied.y)
+        if t < -jeu || t > o.m.prof + jeu || s < o.a - jeu || s > o.b + jeu { continue }
+        let q = Charge { recu: .Poutre, par: o.m.no, ..q0 }
+        for c in o.colonnes {
+            if std.f32.abs(s - c) >= o.fut.demi() + DEBORD { continue }
+            q.recu = .Colonne
+            q.pied = o.pied_en(c)
+        }
+        return .Some(q)
+    }
+    .None
+}
+
+/// Vrai si une poutre dessinée s'appuie dans un mur à cet endroit : la charge passe alors tout droit de l'une à l'autre.
+fn Etage.sur_un_appui(e: Etage, x: f32, y: f32) -> bool {
+    for o in e.pose.poutres {
+        for a in o.repos {
+            for w in e.murs {
+                if w.no != a.mur { continue }
+                let (s, t) = w.c.mesurer(x, y)
+                if t > -DEBORD && t < w.prof + DEBORD && std.f32.abs(s - a.s) < std.f32.max(a.plis.to_f32() * EP, o.m.prof) * 0.5 + DEBORD { return true }
+            }
+        }
+    }
+    false
+}
+
+/// Le mur dont une ouverture, jambages compris, se trouve là où une colonne se dresserait.
+fn Etage.dans_une_ouverture(e: Etage, q: Pied, baies: [Baie]) -> Option<u32> {
+    for j in 0..e.murs.len() {
+        let w = e.murs[j]
+        if w.c.butee == .Existant || est_poutre(e.l, e.n, j) { continue }
+        let (s, t) = w.c.mesurer(q.x, q.y)
+        let (long, travers) = (q.vers(w.c.ux, w.c.uy), q.vers(-w.c.uy, w.c.ux))
+        if t + travers < 0.1 || t - travers > w.prof - 0.1 { continue }
+        for o in baies_du_mur(baies, w) {
+            let plus = w.jambage(o) + long - 0.1
+            if s > o.a - plus && s < o.b + plus { return .Some(w.no) }
+        }
+    }
+    .None
+}
+
+/// Une place de `a` à `b`, large d'un 2 × N au moins, sans sortir de `g` à `d`.
+fn au_moins_un(a: f32, b: f32, g: f32, d: f32) -> (f32, f32) {
+    if b - a >= EP { return (a, b) }
+    let m = std.f32.max(std.f32.min((a + b) * 0.5, d - EP * 0.5), g + EP * 0.5)
+    (m - EP * 0.5, m + EP * 0.5)
+}
+
+/// Cherche ce qui reçoit la charge dans les murs de ce niveau : celui qui suit sa direction d'abord.
+fn Etage.sur_mur(e: Etage, q0: Charge, baies: [Baie]) -> Option<Charge> {
+    let (x, y) = (q0.pied.x, q0.pied.y)
+    for tour in 0..2u32 {
+        for j in 0..e.murs.len() {
+            let w = e.murs[j]
+            let suit = std.f32.abs(w.c.ux * q0.pied.ux + w.c.uy * q0.pied.uy) > 0.7
+            if suit != (tour == 0) || w.c.butee == .Existant || est_poutre(e.l, e.n, j) || !w.atteint(e.p.haut_murs()) { continue }
+            let (s, t) = w.c.mesurer(x, y)
+            if t < -DEBORD || t > w.prof + DEBORD || s < w.s0 - DEBORD || s > w.s1 + DEBORD { continue }
+            let q = Charge { par: w.no, ..q0 }
+            // Ce que le mur laisse à la charge entre ses ouvertures ; au coin, le béton et la sablière continuent.
+            let (g, d) = (0.0f32, w.c.long)
+            for o in baies_du_mur(baies, w) {
+                if s > o.a && s < o.b { return .Some(Charge { recu: .Ouverture, ..q }) }
+                if s >= o.b { g = std.f32.max(g, o.b) } else { d = std.f32.min(d, o.a) }
+            }
+            let h = q.pied.vers(w.c.ux, w.c.uy)
+            let (u, v) = au_moins_un(std.f32.max(s - h, g), std.f32.min(s + h, d), g, d)
+            q.pied = w.pied_de(u, v)
+            if e.k == SOUS_SOL && j < e.n { return .Some(Charge { recu: .Beton, ..q }) }
+            // Ses poteaux, eux, s'arrêtent au bout du mur.
+            let (a, b) = au_moins_un(std.f32.max(u, w.s0), std.f32.min(v, w.s1), std.f32.max(g, w.s0), std.f32.min(d, w.s1))
+            return .Some(Charge { recu: .Mur, a, b, a_garnir: true, ..q })
+        }
+    }
+    .None
+}
+
+/// Cherche ce qui reçoit la charge à ce niveau : une poutre dessinée, entre ses appuis ; un mur ; puis une colonne ou une poutre d'office.
+fn Etage.recevoir(e: Etage, q0: Charge, baies: [Baie]) -> Charge {
+    let q = q0.plus_bas(e.k)
+    if !e.sur_un_appui(q.pied.x, q.pied.y) { if e.sur_poutre(q, 0.0) is .Some(r) { return r } }
+    if e.sur_mur(q, baies) is .Some(r) { return r }
+    if e.sur_poutre(q, DEBORD) is .Some(r) { return r }
+    q.tomber(e.recul, 0)
+    q
+}
+
+/// La charge que rien de dessiné ne reçoit tombe peut-être sur une poutre d'office, ou sur sa colonne, parmi ces pièces à partir de `debut`.
+fn Charge.tomber(mut q: Charge, ps: Vec<Piece>, debut: u64) {
+    let (x, y) = (q.pied.x, q.pied.y)
+    for i in debut..ps.len() {
+        let p = ps[i]
+        if !(p.genre is .Poutre | .Colonne) || x < p.bas.x - DEBORD || x > p.haut.x + DEBORD || y < p.bas.y - DEBORD || y > p.haut.y + DEBORD { continue }
+        if p.genre == .Colonne {
+            q.recu = .Colonne
+            q.pied = pied_d_acier(p)
+            return
+        }
+        if p.contient(v3(x, y, (p.bas.z + p.haut.z) * 0.5), -DEBORD) { q.recu = .Poutre }
+    }
+}
+
+/// Vrai si un point est dans l'épaisseur d'un mur du contour.
+fn au_bord(c: Vec<Cote>, x: f32, y: f32) -> bool {
+    for m in c {
+        let (s, t) = m.mesurer(x, y)
+        if t > -DEBORD && t < L6 + DEBORD && s > -DEBORD && s < m.long + DEBORD { return true }
+    }
+    false
+}
+
+/// Le chantier où l'on suit les charges.
+struct Chantier { r: Reglages, niv: Vec<Niveau>, etages: Vec<Etage>, baies: Vec<Baie> }
+
+/// Vrai si le plancher du niveau `k` est une dalle sur le sol, à cet endroit.
+fn Chantier.sur_le_sol(z: Chantier, k: u32, x: f32, y: f32) -> bool {
+    k == SOUS_SOL || k == 0 && (z.r.plancher(0).sorte == 0 || sous_sol_partiel(z.niv, z.r) && !dedans(plancher_du_sous_sol(z.niv), x, y))
+}
+
+/// Suit une charge qui se pose sur le plancher du niveau `k0`, jusqu'au sol ou jusqu'à ce qui l'arrête, et note chaque niveau qui la reçoit.
+fn Chantier.suivre(z: Chantier, mut out: Vec<Charge>, k0: u32, q0: Charge) {
+    let q = Charge { traverse: SANS_MUR, ..q0.plus_bas(k0) }
+    let k = k0
+    for _tour in 0..NIVEAUX {
+        let bord = k == 0 && au_bord(z.niv[0].c, q.pied.x, q.pied.y)
+        if z.sur_le_sol(k, q.pied.x, q.pied.y) {
+            out.push(Charge { recu: if bord { .Beton } else { .Semelle }, traverse: SANS_MUR, ..q.plus_bas(k) })
+            return
+        }
+        q.planchers += 1
+        q.traverse = k
+        if k == 0 && !z.r.sous_sol {
+            // Un vide sanitaire : il n'y a dessous que le muret du tour.
+            out.push(Charge { recu: if bord { .Beton } else { .Rien }, ..q.plus_bas(0) })
+            return
+        }
+        k = if k == 0 { SOUS_SOL } else { k - 1 }
+        for e in z.etages { if e.k == k { q = e.recevoir(q, z.baies) } }
+        out.push(q)
+        if !(q.recu is .Mur | .Colonne) { return }
+    }
+}
+
+// ── D'où elles viennent ─────────────────────────────────────────────────────────────────────
+
+/// Vrai si `haut`, un mur intérieur ou une poutre, court au-dessus de `bas`, assez près pour s'y appuyer.
+fn a_l_aplomb(bas: Cloison, haut: Cloison) -> bool {
+    let (a, b) = (mur_de(bas, 0).c, mur_de(haut, 0).c)
+    if std.f32.abs(a.ux * b.uy - a.uy * b.ux) > 0.17 { return false }
+    let (s0, t0) = a.mesurer(haut.x0, haut.y0)
+    let (s1, t1) = a.mesurer(haut.x1, haut.y1)
+    std.f32.abs((t0 + t1 - bas.prof) * 0.5) <= A_L_APLOMB && std.f32.min(std.f32.max(s0, s1), a.long) - std.f32.max(std.f32.min(s0, s1), 0.0) > 12.0
+}
+
+/// Planchers au-dessus d'un mur du contour : les niveaux plus hauts qui couvrent encore cet endroit.
+fn Chantier.au_dessus(z: Chantier, k: u32, m: Mur, s: f32) -> u32 {
+    let n: u32 = 0
+    let (x, y) = m.c.point(s, 12.0)
+    let premier: u32 = if k == SOUS_SOL { 0 } else { k + 1 }
+    for j in premier..z.r.niveaux { if dedans(z.niv[j.to_u64()].c, x, y) { n += 1 } }
+    n
+}
+
+/// Toutes les charges concentrées d'une maison, du haut vers le bas, chacune suivie jusqu'au sol. Seules celles des poutres d'office n'y sont
+/// pas encore : ces poutres n'existent qu'une fois leur plancher posé.
+pub fn descendre(r: Reglages, niv: Vec<Niveau>, etages: Vec<Etage>, toits: Vec<Couvert>, baies: [Baie]) -> Vec<Charge> {
+    let out: Vec<Charge> = []
+    let b: Vec<Baie> = []
+    for t in baies { b.push(t) }
+    let z = Chantier { r, niv: niv.clone(), etages: etages.clone(), baies: b }
+    // Les murs porteurs et les poutres du niveau du dessus, avec le nombre de planchers que chacun porte.
+    let dessus: Vec<(Cloison, u32)> = []
+    let no: u32 = 0
+    for i in 0..etages.len() {
+        let e = z.etages[etages.len() - 1 - i]
+        let suivant: u32 = if e.k == SOUS_SOL { 0 } else { e.k + 1 }
+        let porte: Vec<u32> = []
+        for j in 0..e.l.len() {
+            let n: u32 = 0
+            for h in dessus { if h.0.porteur && a_l_aplomb(e.l[j], h.0) { n = std.num.max(n, h.1) } }
+            if suivant < r.niveaux { if survolee(e.l[j], z.niv[suivant.to_u64()].c) { n += 1 } }
+            // Ce qui est tombé d'en haut sur cette poutre compte déjà son plancher.
+            for q in out { if q.niveau == e.k && q.par == e.murs[e.n + j].no && q.recu is .Colonne | .Poutre { n = std.num.max(n, q.planchers) } }
+            porte.push(n)
+        }
+        for o in e.pose.poutres {
+            let j = (o.m.no % PAR_NIVEAU).to_u64() - e.n
+            // Dessinée dans un mur du contour, la poutre est à déplacer : une seule charge, en son milieu, et rien n'en descend.
+            if o.dans != SANS_MUR {
+                out.push(Charge { no, niveau: e.k, pied: o.pied_en((o.a + o.b) * 0.5), origine: .Colonne, de: o.m.no, recu: .Ouverture, par: o.dans, planchers: porte[j] })
+                no += 1
+                continue
+            }
+            for s in o.colonnes {
+                let q = Charge { no, niveau: e.k, pied: o.pied_en(s), origine: .Colonne, de: o.m.no, planchers: porte[j] }
+                if e.dans_une_ouverture(q.pied, z.baies) is .Some(w) { out.push(Charge { recu: .Ouverture, par: w, ..q }) } else { z.suivre(mut out, e.k, q) }
+                no += 1
+            }
+            for a in o.repos {
+                for w in e.murs {
+                    if w.no != a.mur { continue }
+                    let large = if a.plis > 0 { a.plis.to_f32() * EP } else { o.m.prof }
+                    let q = Charge { no, niveau: e.k, pied: w.pied_de(a.s - large * 0.5, a.s + large * 0.5), origine: .Bout, de: o.m.no, recu: if a.plis > 0 { .Mur } else { .Beton }, par: w.no, poteaux: a.plis, planchers: porte[j] }
+                    out.push(q)
+                    if a.plis > 0 { z.suivre(mut out, e.k, q) }
+                    no += 1
+                }
+            }
+        }
+        for o in toits {
+            if o.niveau != e.k { continue }
+            for f in o.fermes() {
+                if !(f.role is .Croupe | .Jonction) { continue }
+                for bout in 0..2u64 {
+                    // Portée par une autre ferme maîtresse, elle lui laisse sa charge.
+                    if f.appuis[bout] != .Mur { continue }
+                    let (x, y) = f.point(if bout == 0 { L6 * 0.5 } else { f.portee - L6 * 0.5 }, f.axe())
+                    let q = e.recevoir(Charge { no, niveau: e.k, pied: Pied { x, y, ux: f.ux, uy: f.uy, l: L6 * 0.5, t: f.plis.to_f32() * EP * 0.5 }, origine: .Ferme, de: SANS_MUR, planchers: 0 }, z.baies)
+                    out.push(q)
+                    if q.recu is .Mur | .Colonne { z.suivre(mut out, e.k, q) }
+                    no += 1
+                }
+            }
+        }
+        for j in 0..e.murs.len() {
+            let w = e.murs[j]
+            if !w.porteur || w.c.butee == .Existant || est_poutre(e.l, e.n, j) || !w.atteint(e.p.haut_murs()) { continue }
+            for t in baies_du_mur(z.baies, w) {
+                if t.b - t.a <= GRANDE_BAIE { continue }
+                let large = w.jambage(t)
+                for s in [t.a - large * 0.5, t.b + large * 0.5] {
+                    let q = Charge { no, niveau: e.k, pied: w.pied_de(s - large * 0.5, s + large * 0.5), origine: .Jambage, de: w.no, recu: .Mur, par: w.no, poteaux: std.f32.round(large / EP).to_u32(), planchers: if j < e.n { z.au_dessus(e.k, w, s) } else { porte[j - e.n] } }
+                    out.push(q)
+                    z.suivre(mut out, e.k, q)
+                    no += 1
+                }
+            }
+        }
+        // Les colonnes d'office sous le coin d'un étage en retrait.
+        for v in e.recul {
+            if v.genre != .Colonne { continue }
+            z.suivre(mut out, e.k, Charge { no, niveau: e.k, pied: pied_d_acier(v), origine: .Office, de: SANS_MUR, planchers: r.niveaux - suivant })
+            no += 1
+        }
+        dessus = []
+        for j in 0..e.l.len() { dessus.push((e.l[j], porte[j])) }
+    }
+    out
+}
+
+// ── Dans les planchers ──────────────────────────────────────────────────────────────────────
+
+/// Pose les blocs de transfert du plancher `k`, dont les pièces commencent à `debut` : sous chaque charge qui le traverse, des bouts de 2 × N
+/// debout, de ce qui la reçoit au sous-plancher. Rien là où rien ne la reçoit. Rend le nombre de blocs.
+pub fn transferer(mut out: Vec<Piece>, debut: u64, c: Vec<Cote>, f: Plancher, trous: Vec<Carre>, mut l: Vec<Charge>, k: u32) -> u32 {
+    let n: u32 = 0
+    for q in mut l {
+        if q.traverse != k { continue }
+        if q.recu == .Rien { q.tomber(out, debut) }
+        let vide = q.recu == .Rien
+        for t in trous { if q.pied.x > t.x0 && q.pied.x < t.x1 && q.pied.y > t.y0 && q.pied.y < t.y1 { vide = true } }
+        if !vide { n += poser_blocs(mut out, debut, c, f, q, k) }
+    }
+    n
+}
+
+/// Une place prise, ou à prendre, sur une ligne. Quand une poutrelle en fait le bord, elle y va de `g` à `jg`, ou de `jd` à `d`.
+@derive(Copy)
+struct Creneau { g: f32, d: f32, jg: f32, jd: f32 }
+fn creneau(g: f32, d: f32) -> Creneau { Creneau { g, d, jg: g, jd: d } }
+
+fn en_ordre(mut l: Vec<Creneau>) { l.sort_by { a, b => if a.g < b.g { Ordering.Less } else if a.g > b.g { Ordering.Greater } else { Ordering.Equal } } }
+
+/// Ce qui occupe un plancher de `v0` à `v1` le long des poutrelles : des places en travers, de gauche à droite, réunies quand elles se touchent.
+fn occupes(ps: Vec<Piece>, debut: u64, sens: u32, v0: f32, v1: f32) -> Vec<Creneau> {
+    let l: Vec<Creneau> = []
+    for i in debut..ps.len() {
+        let p = ps[i]
+        if !(p.genre is .Poutrelle | .Bloc | .Chevetre) { continue }
+        let (a, g) = tourner(sens, p.bas.x, p.bas.y)
+        let (b, d) = tourner(sens, p.haut.x, p.haut.y)
+        let j = p.genre == .Poutrelle
+        if b > v0 + 0.05 && a < v1 - 0.05 { l.push(if j { Creneau { g, d, jg: d, jd: g } } else { creneau(g, d) }) }
+    }
+    en_ordre(mut l)
+    let out: Vec<Creneau> = []
+    for q in l {
+        let n = out.len()
+        if n == 0 || q.g > out[n - 1].d + 0.05 {
+            out.push(q)
+            continue
+        }
+        if q.d > out[n - 1].d {
+            out[n - 1].d = q.d
+            out[n - 1].jd = q.jd
+        }
+    }
+    out
+}
+
+/// Ce qu'il faut de 2 × N pour couvrir une largeur : un de plus dès qu'il en manque un tiers.
+fn plis_pour(large: f32) -> f32 { std.f32.max(std.f32.ceil(large / EP - 0.35), 0.0) }
+
+/// Vrai si une poutrelle, de `a` à `b`, passe sous une charge qui va de `g` à `d` : plus de la moitié de la plus étroite des deux.
+fn passe_dessous(a: f32, b: f32, g: f32, d: f32) -> bool { std.f32.min(b, d) - std.f32.max(a, g) > std.f32.min(b - a, d - g) * 0.5 }
+
+/// Ce que la charge et ce qui la reçoit ont en commun sur un axe : le milieu et la demi-largeur. S'il n'en reste pas l'épaisseur d'un 2 × N,
+/// toute la place de ce qui la reçoit.
+fn en_commun(c0: f32, h0: f32, c1: f32, h1: f32) -> (f32, f32) {
+    let (a, b) = (std.f32.max(c0 - h0, c1 - h1), std.f32.min(c0 + h0, c1 + h1))
+    if b - a < EP { (c1, h1) } else { ((a + b) * 0.5, (b - a) * 0.5) }
+}
+
+/// Une rangée de blocs à poser : de `v` à `v + large` le long des poutrelles, de `g` à `d` en travers, sans sortir de `u0` à `u1`.
+@derive(Copy)
+struct Rangee { v: f32, large: f32, g: f32, d: f32, u0: f32, u1: f32 }
+
+/// Remplit un plancher sous une charge. Les blocs se dressent serrés les uns contre les autres, leur largeur le long des poutrelles ; une
+/// poutrelle qui passe sous la charge en a au moins un de chaque côté. La solive de rive, les chevêtres et les blocs d'une charge voisine
+/// gardent leur place.
+fn poser_blocs(mut out: Vec<Piece>, debut: u64, c: Vec<Cote>, f: Plancher, q: Charge, k: u32) -> u32 {
+    // Au-dessus d'une colonne, les blocs portent sur la poutre, qui continue de part et d'autre.
+    let dessous = if q.recu == .Colonne { q.arrivee } else { q.pied }
+    // `v` le long des poutrelles, `u` en travers.
+    let (xv, yv) = tourner(f.sens, 1.0, 0.0)
+    let (v, u) = tourner(f.sens, q.arrivee.x, q.arrivee.y)
+    let (w, t) = tourner(f.sens, dessous.x, dessous.y)
+    let (cv, hv) = en_commun(v, q.arrivee.vers(xv, yv), w, dessous.vers(xv, yv))
+    let (cu, hu) = en_commun(u, q.arrivee.vers(yv, xv), t, dessous.vers(yv, xv))
+    let (x, y) = tourner(f.sens, cv, cu)
+    let (v0, v1, u0, u1): (f32, f32, f32, f32) = (-1.0e9, 1.0e9, -1.0e9, 1.0e9)
+    let biais: Vec<Cote> = []
+    for m in c {
+        let (s, t) = m.mesurer(x, y)
+        if t < -DEBORD || t > 16.0 || s < -DEBORD || s > m.long + DEBORD { continue }
+        let (nv, nu) = tourner(f.sens, -m.uy, m.ux)
+        let (xr, yr) = m.point(s, EP_RIVE)
+        let (pv, pu) = tourner(f.sens, xr, yr)
+        if nv > 0.9999 { v0 = std.f32.max(v0, pv) } else if nv < -0.9999 { v1 = std.f32.min(v1, pv) } else if nu > 0.9999 { u0 = std.f32.max(u0, pu) } else if nu < -0.9999 { u1 = std.f32.min(u1, pu) } else { biais.push(m) }
+    }
+    for i in debut..out.len() {
+        let p = out[i]
+        if !(p.genre is .Chevetre | .Bloc) { continue }
+        let (a, g) = tourner(f.sens, p.bas.x, p.bas.y)
+        let (b, d) = tourner(f.sens, p.haut.x, p.haut.y)
+        if p.genre == .Bloc {
+            // Ceux d'une charge à l'aplomb servent aux deux ; à côté de ceux d'une voisine, on se glisse.
+            let large = std.f32.max(hv, L4 * 0.5)
+            if d < cu - hu + 0.05 || g > cu + hu - 0.05 || b < cv - large + 0.05 || a > cv + large - 0.05 { continue }
+            if b <= cv + 0.3 { v0 = std.f32.max(v0, b) } else if a >= cv - 0.3 { v1 = std.f32.min(v1, a) }
+            continue
+        }
+        if d < cu - hu || g > cu + hu || b < cv - 16.0 || a > cv + 16.0 { continue }
+        if (a + b) * 0.5 > cv { v1 = std.f32.min(v1, a) } else { v0 = std.f32.max(v0, b) }
+    }
+    // Un 2 × 4, un 2 × 6 ou un 2 × 8, selon ce que la charge prend le long des poutrelles, entre la rive et le bord de ce qui la porte.
+    let (a, b) = (std.f32.max(cv - hv, v0), std.f32.min(cv + hv, v1))
+    let large: f32 = if b - a > L8 - 0.3 { L8 } else if b - a > L6 - 0.3 { L6 } else { L4 }
+    if v1 - v0 < large || u1 - u0 < EP || b < a { return 0 }
+    let v = std.f32.min(std.f32.max((a + b - large) * 0.5, v0), v1 - large)
+    let (g, d) = (std.f32.max(cu - hu, u0), std.f32.min(cu + hu, u1))
+    let n = Rangee { v, large, g, d, u0, u1 }.poser(mut out, debut, f, biais, k)
+    // Devant une rive oblique, une poutrelle peut finir sous la charge : des 2 × 4 prennent la suite de sa ligne.
+    for i in debut..out.len() {
+        let p = out[i]
+        if p.genre != .Poutrelle { continue }
+        let (a1, g1) = tourner(f.sens, p.bas.x, p.bas.y)
+        let (b1, d1) = tourner(f.sens, p.haut.x, p.haut.y)
+        if !passe_dessous(g1, d1, g, d) { continue }
+        let finit = b1 > v + 0.05 && b1 < cv + 0.3
+        let commence = a1 < v + large - 0.05 && a1 > cv - 0.3
+        if !finit && !commence { continue }
+        let s = if finit { b1 } else { a1 - L4 }
+        if s < v0 - 0.01 || s + L4 > v1 + 0.01 { continue }
+        n += Rangee { v: s, large: L4, g: std.f32.max(g, g1), d: std.f32.min(d, d1), u0, u1 }.poser(mut out, debut, f, biais, k)
+    }
+    n
+}
+
+/// Pose une rangée dans les vides que laissent les pièces du plancher. `biais` : les côtés obliques, où les blocs se coupent comme la rive.
+fn Rangee.poser(l: Rangee, mut out: Vec<Piece>, debut: u64, f: Plancher, biais: Vec<Cote>, k: u32) -> u32 {
+    let (v, large, g, d, u0, u1) = (l.v, l.large, l.g, l.d, l.u0, l.u1)
+    let pris = occupes(out, debut, f.sens, v, v + large)
+    pris.push(creneau(u1, u1))
+    let places: Vec<f32> = []
+    let avant = creneau(u0, u0)
+    for o in pris {
+        // Entre deux places prises, le vide va de `h` à `t`.
+        let (h, t) = (std.f32.max(avant.d, u0), std.f32.min(o.g, u1))
+        let n = plis_pour(std.f32.min(t, d) - std.f32.max(h, g))
+        let contre_avant = passe_dessous(avant.jd, avant.d, g, d)
+        let contre_apres = passe_dessous(o.g, o.jg, g, d)
+        if contre_avant || contre_apres { n = std.f32.max(n, 1.0) }
+        n = std.f32.min(n, std.f32.floor((t - h) / EP + 0.01))
+        if n > 0.5 {
+            let depart = if contre_avant || h > g { h } else if contre_apres || t < d { t - n * EP } else { std.f32.min(std.f32.max((g + d - n * EP) * 0.5, h), t - n * EP) }
+            for j in 0..n.to_u32() { places.push(depart + j.to_f32() * EP) }
+        }
+        if o.d > avant.d { avant = o }
+    }
+    let poses: u32 = 0
+    for u in places {
+        let (x0, y0) = tourner(f.sens, v, u)
+        let (x1, y1) = tourner(f.sens, v + large, u + EP)
+        let r = Option.Some(bloc(x0, x1, y0, y1, -EP_PLANCHER - f.prof, -EP_PLANCHER, .Bloc, v3(0.0, 0.0, 1.0), k * PAR_ETAGE))
+        // Contre une rive oblique, le bloc se coupe comme elle.
+        for m in biais {
+            let (x, y) = m.point(0.0, EP_RIVE)
+            let n = v3(m.uy, -m.ux, 0.0)
+            if r is .Some(p) { r = p.en_deca(n, n.scalaire(v3(x, y, 0.0))) }
+        }
+        let .Some(p) = r else { continue }
+        // Un éclat ne porte rien.
+        if p.haut.x - p.bas.x < 0.75 || p.haut.y - p.bas.y < 0.75 { continue }
+        p.mur = PLANCHERS + k
+        p.nominal = if large == L8 { 8 } else if large == L6 { 6 } else { 4 }
+        p.longueur = f.prof
+        out.push(p)
+        poses += 1
+    }
+    poses
+}
+
+// ── Dans les murs ───────────────────────────────────────────────────────────────────────────
+
+/// Ajoute dans un mur levé les poteaux qui manquent sous une charge, de `a` à `b`, serrés contre ceux qui s'y trouvent déjà : poteaux
+/// courants, coins, jambages. Rend le nombre de poteaux qui la portent.
+fn Mur.garnir(m: Mur, mut l: Vec<Piece>, p: Plan, trous: Vec<Baie>, entailles: Vec<Entaille>, a: f32, b: f32, etape: u32) -> u32 {
+    let pris: Vec<Creneau> = []
+    for q in l { if q.genre is .Poteau | .Huisserie { pris.push(creneau(q.s0, q.s1)) } }
+    for t in trous { pris.push(creneau(t.a, t.b)) }
+    en_ordre(mut pris)
+    pris.push(creneau(m.s1, m.s1))
+    let u = m.s0
+    let neufs: Vec<Creneau> = []
+    for o in pris {
+        let n = std.f32.min(plis_pour(std.f32.min(o.g, b) - std.f32.max(u, a)), std.f32.floor((o.g - u) / EP + 0.01))
+        if n > 0.5 {
+            let depart = if u > a - 0.01 { u } else if o.g < b + 0.01 { o.g - n * EP } else { std.f32.min(std.f32.max((a + b - n * EP) * 0.5, u), o.g - n * EP) }
+            neufs.push(creneau(depart, depart + n * EP))
+        }
+        u = std.f32.max(u, o.d)
+    }
+    for v in neufs {
+        // Les blocages qui donnaient prise à une cloison vont d'un poteau à l'autre.
+        let autres: Vec<Piece> = []
+        let blocages: Vec<Piece> = []
+        for q in l { if q.genre == .Blocage { blocages.push(q) } else { autres.push(q) } }
+        for q in m.evider(blocages, v.g, v.d, 0.0, 1.0e6) { autres.push(q) }
+        l = autres
+        for j in 0..std.f32.round((v.d - v.g) / EP).to_u32() {
+            let s = v.g + j.to_f32() * EP
+            let r = if m.haut.actif { m.monter(s, s + EP, 0.0, EP, .Poteau, etape) } else { Option.Some(m.piece(s, s + EP, 0.0, m.prof, EP, p.haut_poteaux(), .Poteau, etape)) }
+            let .Some(q) = r else { continue }
+            // Là où une poutre dessinée traverse le mur, le poteau s'arrête dessous.
+            let reste: Vec<Piece> = [q.a_mesure(p)]
+            for t in entailles { if t.mur == m.no { reste = m.evider(reste, t.a, t.b, t.z0, t.z1) } }
+            for w in reste { l.push(w) }
+        }
+    }
+    let n: u32 = 0
+    for q in l { if q.genre is .Poteau | .Huisserie && q.z0 < EP + 0.1 && q.s1 > a + 0.3 && q.s0 < b - 0.3 { n += 1 } }
+    n
+}
+
+/// Lève un mur, puis y fait la place des poutres qui le rencontrent et y ajoute les poteaux des charges qui lui viennent d'en haut. Un mur
+/// que rien de cela ne touche est levé comme avant.
+pub fn lever_sous_charges(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, jonctions: Vec<Jonction>, etapes: [u32; 3], entailles: Vec<Entaille>, mut charges: Vec<Charge>) {
+    let touche = false
+    for t in entailles { if t.mur == m.no { touche = true } }
+    for q in charges { if q.a_garnir && q.par == m.no { touche = true } }
+    if !touche { return lever_mur(mut out, p, m, trous, jonctions, etapes) }
+    let l: Vec<Piece> = []
+    lever_mur(mut l, p, m, trous, jonctions, etapes)
+    for t in entailles { if t.mur == m.no { l = m.entailler(l, p, t, etapes) } }
+    for q in mut charges {
+        if !q.a_garnir || q.par != m.no { continue }
+        q.poteaux = m.garnir(mut l, p, trous, entailles, q.a, q.b, etapes[1])
+        q.a_garnir = false
+    }
+    // Dans l'ordre où on les pose : la lisse, les poteaux d'un bout à l'autre, la sablière.
+    l.sort_by { a, b => if a.s0 + a.s1 < b.s0 + b.s1 { Ordering.Less } else if a.s0 + a.s1 > b.s0 + b.s1 { Ordering.Greater } else { Ordering.Equal } }
+    for q in l { if q.genre == .Lisse { out.push(q) } }
+    for q in l { if !(q.genre is .Lisse | .Sabliere) { out.push(q) } }
+    for q in l { if q.genre == .Sabliere && q.z0 < p.haut_poteaux() + 0.1 { out.push(q) } }
+    for q in l { if q.genre == .Sabliere && q.z0 >= p.haut_poteaux() + 0.1 { out.push(q) } }
+}
+
+// ── Les poutres d'office ────────────────────────────────────────────────────────────────────
+
+/// Le nombre de planchers que porte une poutre d'office du plancher `k` : le sien, et ceux d'un mur porteur, d'une poutre ou d'une autre
+/// charge qui lui tombe dessus.
+fn planchers_sur(p: Piece, k: u32, l: Vec<Charge>, r: Reglages, etages: Vec<Etage>) -> u32 {
+    let n: u32 = 1
+    let (x, y) = ((p.bas.x + p.haut.x) * 0.5, (p.bas.y + p.haut.y) * 0.5)
+    for e in etages {
+        if e.k != k { continue }
+        for h in 0..e.l.len() {
+            let w = e.murs[e.n + h]
+            let (s, t) = w.c.mesurer(x, y)
+            if e.l[h].porteur && s > -12.0 && s < w.c.long + 12.0 && std.f32.abs(t - w.prof * 0.5) <= A_L_APLOMB { n = r.niveaux - k }
+        }
+    }
+    for q in l { if q.traverse == k && q.par == SANS_MUR && q.recu is .Poutre | .Colonne && q.pied.x > p.bas.x - 48.0 && q.pied.x < p.haut.x + 48.0 && q.pied.y > p.bas.y - 48.0 && q.pied.y < p.haut.y + 48.0 { n = std.num.max(n, q.planchers) } }
+    n
+}
+
+/// Ajoute, une fois la maison bâtie, les charges des poutres d'office, et la semelle des colonnes d'office qui en reçoivent une autre. Dans un
+/// mur, le bout d'une poutre d'office n'a pas de poteaux à lui : ils restent à prévoir, comme la poutre.
+pub fn ajouter_l_office(l: Vec<Charge>, ps: Vec<Piece>, r: Reglages, etages: Vec<Etage>, baies: [Baie]) -> Vec<Charge> {
+    let out: Vec<Charge> = []
+    let no: u32 = 0
+    for q in l {
+        out.push(q)
+        no = std.num.max(no, q.no + 1)
+        if q.recu == .Colonne && q.par == SANS_MUR && q.niveau == SOUS_SOL { out.push(Charge { recu: .Semelle, traverse: SANS_MUR, ..q }) }
+    }
+    for p in ps {
+        if !(p.genre is .Poutre | .Colonne) || p.mur < PLANCHERS || p.mur >= PLANCHERS + r.niveaux { continue }
+        let k = p.mur - PLANCHERS
+        if k == 0 && !r.sous_sol { continue }
+        let j: u32 = if k == 0 { SOUS_SOL } else { k - 1 }
+        let planchers = planchers_sur(p, k, l, r, etages)
+        if p.genre == .Colonne {
+            // Celles d'un étage en retrait sont déjà suivies.
+            if j != SOUS_SOL { continue }
+            out.push(Charge { no, niveau: j, pied: pied_d_acier(p), origine: .Office, de: SANS_MUR, recu: .Semelle, planchers })
+            no += 1
+            continue
+        }
+        for sens in [-1.0f32, 1.0] {
+            // Le bout, puis le milieu de ses 3 1/2 po d'appui.
+            let d = p.longueur * 0.5
+            let (xb, yb) = ((p.bas.x + p.haut.x) * 0.5 + p.fil.x * sens * d, (p.bas.y + p.haut.y) * 0.5 + p.fil.y * sens * d)
+            let pied = Pied { x: xb - p.fil.x * sens * 1.75, y: yb - p.fil.y * sens * 1.75, ux: p.fil.x, uy: p.fil.y, l: 1.75, t: 2.25 }
+            let colonne = false
+            for v in ps { if v.genre == .Colonne && std.f32.abs(v.haut.z - p.bas.z) < 0.1 && std.f32.abs((v.bas.x + v.haut.x) * 0.5 - xb) < 18.0 && std.f32.abs((v.bas.y + v.haut.y) * 0.5 - yb) < 18.0 { colonne = true } }
+            if colonne { continue }
+            let q = Charge { no, niveau: j, pied, origine: .Office, de: SANS_MUR, planchers }
+            for e in etages {
+                if e.k != j { continue }
+                for i in 0..e.murs.len() {
+                    let w = e.murs[i]
+                    if q.recu != .Rien || w.c.butee == .Existant || est_poutre(e.l, e.n, i) || !w.atteint(e.p.haut_murs()) { continue }
+                    let (s, t) = w.c.mesurer(pied.x, pied.y)
+                    if t < -2.0 * DEBORD || t > w.prof + 2.0 * DEBORD || s < w.s0 - w.prof || s > w.s1 + w.prof { continue }
+                    q.par = w.no
+                    if j == SOUS_SOL && i < e.n {
+                        q.recu = .Beton
+                        continue
+                    }
+                    // Aux étages, la poutre s'arrête à la face du mur : son appui est à prévoir dedans.
+                    q.recu = .Mur
+                    q.pied = w.pied_de(s - 2.25, s + 2.25)
+                    for o in baies_du_mur(baies, w) { if s > o.a && s < o.b { q.recu = .Ouverture } }
+                }
+                if q.recu == .Rien { if e.sur_poutre(q, 2.0 * DEBORD) is .Some(v) { q = v } }
+            }
+            out.push(q)
+            no += 1
+        }
+    }
+    out
+}

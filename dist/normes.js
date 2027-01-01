@@ -1,4 +1,4 @@
-// Ce que le Code demande et que la page sait vérifier : charges de neige, linteaux, poteaux et murs de béton.
+// Ce que le Code demande et que la page sait vérifier : charges de neige, linteaux, poteaux, poutres, semelles et murs de béton.
 // Source : Code national du bâtiment 2020, Division B, partie 9 et annexe C, tel que le Québec l'a adopté. Les mesures sont en pouces.
 (function(racine){
 'use strict';
@@ -34,9 +34,41 @@ function beton({haut,ep,hors}){
 
 // Boulons d'ancrage de 1/2 po de la lisse d'assise (9.23.6.1.) : entraxe permis, en pouces, et nombre pour des murs de ces longueurs.
 const ancrage=etages=>etages>1?po(1.7):po(2.4),boulons=(longs,etages)=>longs.reduce((s,l)=>s+(l>.5?Math.max(2,Math.ceil((l-24)/ancrage(etages)-1e-6)+1):0),0);
+
+// Portée libre, en mètres, d'une poutre de trois, quatre ou cinq 2 × 8, puis 2 × 10, puis 2 × 12 d'épinette-pin-sapin no 1 ou 2, sous un, deux ou trois
+// planchers (tableaux 9.23.4.2.-H, -I et -J). Une rangée par longueur de solives supportée, de 2,4 à 6 m.
+const POUTRES=[
+  '3.07 3.38 3.64 3.92 4.32 4.65 4.57 5.25 5.59/2.85 3.14 3.38 3.52 4.01 4.32 4.09 4.72 5.25/2.63 2.95 3.18 3.22 3.71 4.06 3.73 4.31 4.82/2.44 2.80 3.02 2.98 3.44 3.84 3.46 3.99 4.46/2.28 2.63 2.89 2.79 3.22 3.60 3.23 3.73 4.17/2.15 2.48 2.77 2.63 3.03 3.39 3.05 3.52 3.93/2.04 2.35 2.63 2.49 2.88 3.22 2.89 3.34 3.73',
+  '2.41 2.79 3.03 2.95 3.41 3.81 3.42 3.95 4.42/2.16 2.49 2.79 2.64 3.05 3.41 3.06 3.53 3.95/1.97 2.27 2.54 2.41 2.78 3.11 2.79 3.23 3.61/1.82 2.11 2.35 2.23 2.57 2.88 2.59 2.99 3.34/1.71 1.97 2.20 2.09 2.41 2.69 2.42 2.79 3.12/1.61 1.86 2.08 1.97 2.27 2.54 2.28 2.63 2.95/1.53 1.76 1.97 1.86 2.15 2.41 2.11 2.50 2.79',
+  '2.01 2.32 2.60 2.46 2.84 3.17 2.85 3.29 3.68/1.80 2.08 2.32 2.20 2.54 2.84 2.55 2.95 3.29/1.64 1.90 2.12 2.01 2.32 2.59 2.33 2.69 3.01/1.52 1.75 1.96 1.85 2.15 2.40 2.10 2.49 2.78/1.40 1.64 1.84 1.68 2.01 2.24 1.91 2.33 2.60/1.28 1.55 1.73 1.54 1.89 2.12 1.76 2.16 2.46/1.19 1.47 1.64 1.44 1.76 2.01 1.64 2.00 2.33',
+].map(t=>t.split('/').map(r=>r.split(' ').map(Number))),HAUTEURS=[7.25,9.25,11.25];
+// `solives` : la longueur supportée, soit la moitié de la somme des portées de part et d'autre de la poutre (note 3). `planchers` : ceux qu'elle porte ; le toit
+// n'entre pas dans ces tableaux. Rend la distance libre permise d'un appui à l'autre, en pouces ; 0 hors des tableaux ; null pour du bois composite, que son
+// fabricant dimensionne. Entre deux rangées, on interpole (note 4).
+function poutre({plis,hauteur,solives,planchers,composite=false}){
+  const h=HAUTEURS.findIndex(v=>Math.abs(v-hauteur)<.02);if(composite||h<0)return null;
+  const t=POUTRES[planchers-1],m=Math.max(0,(solives/po(1)-2.4)/.6);if(!t||plis<3||plis>5||!(m<=6.0001))return 0;
+  const c=h*3+plis-3,i=Math.min(5,Math.floor(m)),f=Math.min(1,m-i);return po(t[i][c]+(t[i+1][c]-t[i][c])*f)}
+// La longueur d'appui de chaque bout, en pouces : 89 mm (9.23.8.1.), ou plus selon la note 6 des mêmes tableaux.
+function appuiPoutre({plis,solives,planchers}){const long=solives/po(1);return po([0,plis===3&&long>4.2?.114:.089,plis===3||long>3?.114:.089,plis===3&&long>4.2?.152:.114][Math.max(1,Math.min(3,planchers))])}
+
+// Aire minimale de la semelle d'un poteau, en mètres carrés : pour des poteaux aux 3 m, d'axe en axe (tableau 9.15.3.4.), puis en proportion de l'écart
+// (9.15.3.7.). 0 si elle se calcule : plus de trois planchers, ou des solives de plus de 4,9 m (9.15.3.3.). Au double si la nappe d'eau est toute proche (9.15.3.4. 3)).
+function semelle({planchers,ecart,solives=0}){const a=[0,.4,.75,1][planchers];return!a||solives>po(4.9)?0:a*ecart/po(3)}
+// Vrai si un poteau est dans les limites de la section 9.17 : deux planchers de bois au plus, des solives de 5 m au plus (9.17.1.1. 1)) ; il n'y est pas s'il porte
+// aussi le toit. Autrement, il se calcule.
+const poteau=({planchers,solives,toit=false})=>!toit&&planchers<=2&&solives<=po(5)+1e-6;
+
+// Largeur et épaisseur minimales d'une semelle filante sur un sol ordinaire, au pouce (9.15.3.4. et 9.15.3.8.) ; rien au-delà de trois planchers.
+// `dedans` : sous un mur porteur intérieur ; `ep` : l'épaisseur de ce qu'elle porte. Des solives de plus de 4,9 m l'élargissent en proportion.
+const FILANTES=[[0,250,350,450],[0,200,350,500]];
+function filante({planchers,solives=0,dedans=false,ep=8}){const w=FILANTES[dedans?1:0][planchers];if(!w)return null;const l=Math.ceil(w/25.4*Math.max(1,solives/po(4.9))-.01);return{l,ep:Math.max(4,Math.ceil((l-ep)/2-.01))}}
+// Portée d'un chevron de toit 2 × 10 d'épinette-pin-sapin no 1 ou 2, en pouces (tableaux 9.23.4.2.-F et -G), selon la neige et l'entraxe ; 0 au-delà de 3 kPa.
+const CHEVRON={12:[8.22,7.18,6.52,6.06,5.59],16:[7.47,6.52,5.82,5.27,4.84],24:[6.38,5.39,4.75,4.3,3.96]};
+const chevron=({S=3,entraxe=24}={})=>{const c=colonne(S);return c<0?0:po(CHEVRON[entraxe][c])};
 // Les localités où le contreventement demande plus que le revêtement d'usage (9.23.13.).
 const seisme=ville=>(VILLES.get(ville)?.Sa??0)>.7;
 
-const api={VILLES,neige,linteau,poteaux,hautPoteaux,VOLEE,beton,ancrage,boulons,seisme,po};
+const api={VILLES,neige,linteau,poteaux,hautPoteaux,VOLEE,beton,ancrage,boulons,poutre,appuiPoutre,semelle,filante,poteau,chevron,seisme,po};
 if(typeof module!=='undefined')module.exports=api;else racine.Normes=api;
 })(typeof window!=='undefined'?window:globalThis);

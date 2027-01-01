@@ -17,8 +17,8 @@ pub struct Ligne {
 @inline pub fn Piece.des_murs(q: Piece, de: u32, a: u32) -> bool { if q.mur == SANS_MUR { a == SANS_MUR } else { q.mur >= de && q.mur < a } }
 
 /// Quantités par genre de pièce, pour les numéros de `de` à `a` exclu : des murs, un plancher, un escalier ou le toit.
-pub fn metre(pieces: [Piece], de: u32, a: u32) -> [Ligne; 32] {
-    let t: [Ligne; 32] = [Ligne {}; 32]
+pub fn metre(pieces: [Piece], de: u32, a: u32) -> [Ligne; 45] {
+    let t: [Ligne; 45] = [Ligne {}; 45]
     let ferme: u32 = 0xffff_ffff
     for q in pieces {
         if !q.des_murs(de, a) { continue }
@@ -115,12 +115,13 @@ fn a_couper(q: Piece, partie: u32) -> bool {
         2 => q.genre == .Assise
         3 => q.genre is .Limon | .Marche | .CadrePalier
         4 => q.genre == .Poteau && q.a_part == 1
+        5 => q.genre == .Bloc
         _ => false
     }
 }
 
 /// Achat des 2 × `nominal` d'une partie : 0 pour les murs, 1 pour le toit, 2 pour la lisse d'assise, 3 pour l'escalier, 4 pour les poteaux
-/// d'une autre longueur que ceux de leur niveau.
+/// d'une autre longueur que ceux de leur niveau, 5 pour les blocs de transfert des planchers.
 pub fn liste_achat(pieces: [Piece], nominal: u32, partie: u32, de: u32, a: u32) -> [u32; 6] {
     let l: Vec<f32> = []
     for q in pieces { if q.nominal == nominal && a_couper(q, partie) && q.des_murs(de, a) { l.push(q.longueur) } }

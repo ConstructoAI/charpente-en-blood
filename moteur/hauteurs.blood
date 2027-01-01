@@ -42,9 +42,9 @@ pub fn lire_saisies(o: [f32]) -> Vec<Saisie> {
 // ── Le dessus d'un mur ──────────────────────────────────────────────────────────────────────
 
 /// Le dessus d'un mur à hauteur propre, à sa face de référence : une ligne droite, ou deux qui se rejoignent à une pointe, à `s` de son
-/// départ. Inactif, le mur a la hauteur de son niveau.
+/// départ. Inactif, le mur a la hauteur de son niveau. `arret` : où ses panneaux s'arrêtent, si la charpente du toit y passe.
 @derive(Copy)
-pub struct Profil { pub actif: bool = false, pub h0: f32 = 0.0, pub h1: f32 = 0.0, pub s: f32 = 0.0, pub hs: f32 = 0.0, pub long: f32 = 0.0 }
+pub struct Profil { pub actif: bool = false, pub h0: f32 = 0.0, pub h1: f32 = 0.0, pub s: f32 = 0.0, pub hs: f32 = 0.0, pub long: f32 = 0.0, pub arret: f32 = AU_DESSUS }
 
 /// Pente du dessus, avant ou après la pointe.
 pub fn Profil.pente(p: Profil, apres: bool) -> f32 {
@@ -95,6 +95,20 @@ pub fn Mur.a_hauteur(m: Mur, l: Vec<Saisie>, niveau: f32) -> Mur {
 /// Hauteur d'un mur à `s` ; `niveau` : celle des murs ordinaires.
 pub fn Mur.hauteur(m: Mur, s: f32, niveau: f32) -> f32 { if m.haut.actif { m.haut.en(s) } else { niveau } }
 
+/// Le pied d'un poteau court centré à `s`, sur la sablière double : sa hauteur à chaque rive. À cheval sur une pointe, il pose sur elle, sans
+/// entamer les deux pentes.
+pub fn Mur.pied_sur(m: Mur, s: f32, niveau: f32) -> [f32; 2] {
+    let (h, g, d) = (m.haut, s - EP * 0.5, s + EP * 0.5)
+    if h.actif && h.s > g && h.s < d && h.s > 0.0 {
+        let (avant, apres) = (h.pente(false), h.pente(true))
+        if avant > apres {
+            let k = std.f32.min(std.f32.max(0.0, apres), avant)
+            return [h.hs - k * (h.s - g), h.hs + k * (d - h.s)]
+        }
+    }
+    [m.hauteur(g, niveau), m.hauteur(d, niveau)]
+}
+
 /// Vrai si le mur monte partout au moins à la hauteur du niveau : lui seul peut porter le plancher du dessus.
 fn Mur.atteint(m: Mur, niveau: f32) -> bool {
     let h = m.haut
@@ -126,6 +140,9 @@ pub fn cotes_des_niveaux(r: Reglages, n: u64) -> [u32; 4] {
 
 // ── Les coins ───────────────────────────────────────────────────────────────────────────────
 
+/// Vrai si un mur peut se prolonger de son épaisseur au-delà d'un bout : il y garde la place d'un poteau.
+fn Mur.se_prolonge(m: Mur, arrivee: bool) -> bool { !m.haut.actif || m.haut.sous(if arrivee { m.c.long + m.prof } else { -m.prof }, arrivee) >= EP + POTEAU_MIN }
+
 /// Donne au bout d'un mur une autre façon de finir à un angle droit.
 fn Mur.finir(mut m: Mur, arrivee: bool, f: Bout) {
     let rentrant = if arrivee { m.c.rentrant1 } else { m.c.rentrant0 }
@@ -141,8 +158,9 @@ fn Mur.finir(mut m: Mur, arrivee: bool, f: Bout) {
 
 /// Donne leur hauteur aux murs d'un contour, puis règle leurs coins. Là où deux murs n'ont pas la même hauteur, ou pas un dessus de niveau,
 /// leurs sablières ne se croisent plus : chacune s'arrête à son mur. Le plus haut passe alors devant l'autre, ou, à hauteur égale, celui qui
-/// est en pente : rien ne reste ouvert au-dessus du plus bas.
-pub fn regler_hauteurs(mut murs: Vec<Mur>, l: Vec<Saisie>, niveau: f32) {
+/// est en pente : rien ne reste ouvert au-dessus du plus bas. À un angle rentrant, celui qui passe se prolonge sous l'étage ou sous le toit :
+/// c'est le plus bas des deux. `etage` : les murs du niveau au-dessus ; un mur plus haut qui arrive contre eux laisse passer leur panneau.
+pub fn regler_hauteurs(mut murs: Vec<Mur>, l: Vec<Saisie>, niveau: f32, etage: Vec<Cote>) {
     for m in mut murs { if m.c.butee != .Existant { m = m.a_hauteur(l, niveau) } }
     let n = murs.len()
     for i in 0..n {
@@ -151,12 +169,17 @@ pub fn regler_hauteurs(mut murs: Vec<Mur>, l: Vec<Saisie>, niveau: f32) {
         if !a.haut.actif && !b.haut.actif || !(a.fin1 is .Passe | .Bute) || !(b.fin0 is .Passe | .Bute) { continue }
         let ecart = a.hauteur(a.c.long, niveau) - b.hauteur(0.0, niveau)
         let (pa, pb) = (a.haut.actif && a.haut.pente(true) != 0.0, b.haut.actif && b.haut.pente(false) != 0.0)
-        let pareils = std.f32.abs(ecart) < PAREIL
-        if pareils && !pa && !pb { continue }
+        if std.f32.abs(ecart) < PAREIL && !pa && !pb { continue }
         a.seul1 = true
         b.seul0 = true
-        if !pareils || pa != pb {
-            let premier = if pareils { pa } else { ecart > 0.0 }
+        if a.c.rentrant1 {
+            let plus = b.hauteur(-b.prof, niveau) - a.hauteur(a.c.long + a.prof, niveau)
+            let premier = if !a.se_prolonge(true) { false } else if !b.se_prolonge(false) { true } else if std.f32.abs(plus) < PAREIL { a.fin1 == .Passe } else { plus > 0.0 }
+            a.finir(true, if premier { .Passe } else { .Bute })
+            b.finir(false, if premier { .Bute } else { .Passe })
+            if (if premier { -ecart } else { ecart }) > PAREIL && distance(etage, b.c.x, b.c.y) < 0.05 { if premier { b.s0 = JEU_MUR } else { a.s1 = a.c.long - JEU_MUR } }
+        } else if std.f32.abs(ecart) >= PAREIL || pa != pb {
+            let premier = if std.f32.abs(ecart) < PAREIL { pa } else { ecart > 0.0 }
             a.finir(true, if premier { .Passe } else { .Bute })
             b.finir(false, if premier { .Bute } else { .Passe })
         }
@@ -383,15 +406,38 @@ fn etayer(l: Vec<Piece>, m: Mur, entraxe: f32, trous: Vec<Baie>, e: u32) -> Vec<
 
 // ── Les panneaux ────────────────────────────────────────────────────────────────────────────
 
-/// Les portions d'un mur à hauteur propre : ses panneaux suivent son dessus, seul leur pied change encore d'une portion à l'autre.
-pub fn Mur.portions(m: Mur, l: Vec<Pan>) -> Vec<Pan> {
+/// Les portions d'un mur à hauteur propre : ses panneaux suivent son dessus. Leur pied change d'une portion à l'autre et, sous un avant-toit
+/// en chevrons, la hauteur où ils s'arrêtent. `toits` : ceux du niveau du mur.
+pub fn Mur.portions(m: Mur, l: Vec<Pan>, k: u32, toits: Vec<Couvert>) -> Vec<Pan> {
     if !m.haut.actif { return l.clone() }
+    let cime = std.f32.max(std.f32.max(m.haut.h0, m.haut.h1), if m.haut.s > 0.0 { m.haut.hs } else { 0.0 })
     let out: Vec<Pan> = []
     for z in l {
+        let arret = AU_DESSUS
+        for o in toits { if o.niveau == k { if o.dessus_sous_l_avant_toit(m.c, (z.a + z.b) * 0.5) is .Some(h) { if cime < h + PAREIL { arret = std.f32.min(arret, z.haut) } } } }
         let n = out.len()
-        if n > 0 && std.f32.abs(out[n - 1].pied - z.pied) < 0.001 { out[n - 1].b = z.b } else { out.push(Pan { haut: AU_DESSUS, ..z }) }
+        if n > 0 && std.f32.abs(out[n - 1].pied - z.pied) < 0.001 && out[n - 1].arret == arret { out[n - 1].b = z.b } else { out.push(Pan { haut: AU_DESSUS, arret, ..z }) }
     }
     out
+}
+
+/// Le même mur, dont les panneaux s'arrêtent où cette portion le veut.
+pub fn Mur.dans_la_portion(m: Mur, z: Pan) -> Mur { Mur { haut: Profil { arret: z.arret, ..m.haut }, ..m } }
+
+/// Le dessus d'un mur d'égout qui touche juste la charpente de ce toit, au droit de `s` : plus haut, il la traverse. Rien ailleurs qu'à un égout.
+fn Couvert.dessus_sous_l_avant_toit(o: Couvert, m: Cote, s: f32) -> Option<f32> {
+    let (x, y) = m.point(s, 0.0)
+    for q in o.brut {
+        if q.pignon || q.butee != .Aucune || q.ux * m.ux + q.uy * m.uy < 0.9999 { continue }
+        let (u, t) = q.mesurer(x, y)
+        if t > -0.05 && t < 24.0 && u > 0.0 && u < q.long { return .Some(o.t.zt) }
+    }
+    for q in o.brut {
+        if q.ux * m.ux + q.uy * m.uy < 0.9999 { continue }
+        let (u, t) = q.mesurer(x, y)
+        if std.f32.abs(t) < 0.05 && u > 0.0 && u < q.long { return o.dessus_du_mur(q) }
+    }
+    .None
 }
 
 /// Une feuille, ou un morceau de feuille, qui monte de `z0` au dessus du mur. Une pointe la coupe en deux.
@@ -404,6 +450,20 @@ pub fn morceau_en_pente(mut out: Vec<Piece>, m: Mur, a: f32, b: f32, z0: f32, ra
     }
     let apres = (a + b) * 0.5 > h.s
     let (za, zb) = (h.ligne(a, apres), h.ligne(b, apres))
+    if za > h.arret - 0.01 && zb > h.arret - 0.01 {
+        za = h.arret
+        zb = h.arret
+    } else if za > h.arret || zb > h.arret {
+        // Le dessus du mur passe sous la charpente au milieu de la feuille.
+        let c = a + (b - a) * (h.arret - za) / (zb - za)
+        if c > a + 0.05 && c < b - 0.05 {
+            morceau_en_pente(mut out, m, a, c, z0, rang)
+            morceau_en_pente(mut out, m, c, b, z0, rang)
+            return
+        }
+        za = std.f32.min(za, h.arret)
+        zb = std.f32.min(zb, h.arret)
+    }
     if std.f32.min(za, zb) - z0 < 0.05 { return }
     let q = m.piece(a, b, -EP_MUR, 0.0, z0, za, .PanneauMur, ETAPE_PANNEAUX)
     if za != zb {
@@ -421,14 +481,273 @@ pub fn morceau_en_pente(mut out: Vec<Piece>, m: Mur, a: f32, b: f32, z0: f32, ra
 
 // ── Sous le toit ────────────────────────────────────────────────────────────────────────────
 
-/// Pour chaque mur du niveau `k`, le contour puis l'intérieur, le profil qui monte juste sous la charpente du toit.
+/// Vrai si un mur et un côté de toit sont au même endroit, d'un bout à l'autre.
+fn meme_cote(a: Cote, b: Cote) -> bool {
+    if a.ux * b.ux + a.uy * b.uy < 0.9999 || std.f32.abs(a.long - b.long) > 0.05 { return false }
+    let (s, t) = a.mesurer(b.x, b.y)
+    std.f32.abs(s) < 0.05 && std.f32.abs(t) < 0.05
+}
+
+/// Les lignes du toit au-dessus d'un de ses côtés, du départ à l'arrivée, dans le repère de celui-ci ; l'avancée donne la hauteur. Avec chacune,
+/// le rang du côté dont monte le versant.
+fn Couvert.lignes_sur(o: Couvert, k: u64) -> Vec<(Trait, u64)> {
+    let q = o.brut[k]
+    let l: Vec<(Trait, u64)> = []
+    for r in o.h.traces {
+        if r.a.to_u64() != k && r.b.to_u64() != k { continue }
+        let autre = (if r.a.to_u64() == k { r.b } else { r.a }).to_u64()
+        let (a, b) = (q.mesurer(r.x0, r.y0).0, q.mesurer(r.x1, r.y1).0)
+        if std.f32.abs(b - a) < 0.5 { continue }
+        l.push((if a < b { Trait { u0: a, t0: r.t0, u1: b, t1: r.t1 } } else { Trait { u0: b, t0: r.t1, u1: a, t1: r.t0 } }, autre))
+    }
+    l.sort_by { a, b => if a.0.u0 < b.0.u0 { Ordering.Less } else if a.0.u0 > b.0.u0 { Ordering.Greater } else { Ordering.Equal } }
+    l
+}
+
+/// Vrai si une ferme se dresse contre ce côté : elle tient lieu du mur au-dessus de la sablière.
+pub fn longe_une_ferme(q: Cote, fermes: Vec<Assemblage>) -> bool {
+    for f in fermes {
+        let (a, b) = (f.point(0.0, 0.0), f.point(f.portee, 0.0))
+        if f.role is .Reguliere | .Tronquee && std.f32.abs(q.mesurer(a.0, a.1).1) < 3.0 && std.f32.abs(q.mesurer(b.0, b.1).1) < 3.0 { return true }
+    }
+    false
+}
+
+/// Le profil du mur qui monterait juste sous la charpente, au droit du côté `k` d'un toit. À un pignon, c'est le dessus de la ferme de pignon,
+/// abaissée sous les traverses de rive s'il y en a ; au bout d'un appentis, le dessous du chevron ou de la lambourde. Rien ailleurs, ni là où
+/// une ferme longe le mur, ni là où il faudrait plus de deux pentes.
+fn Couvert.profil_de(o: Couvert, k: u64) -> Option<Profil> {
+    let (q, t) = (o.brut[k], o.t)
+    if q.pignon {
+        let h = t.base - t.baisse()
+        // Une pointe rasée par la croupe d'en face n'en est plus une.
+        for f in o.d { if f.role == .Pignon && f.plat < f.portee * 0.5 - 0.01 && std.f32.abs(f.x - q.x) < 1.0 && std.f32.abs(f.y - q.y) < 1.0 { return .None } }
+        return .Some(Profil { actif: true, h0: h, h1: h, s: q.long * 0.5, hs: h + t.s * q.long * 0.5, long: q.long })
+    }
+    let l = o.lignes_sur(k)
+    let n = l.len()
+    if q.butee != .Rampant || o.seul || n == 0 || n > 2 || l[0].0.u0 > 8.0 || l[n - 1].0.u1 < q.long - 8.0 || longe_une_ferme(q, o.fermes()) { return .None }
+    let p = Profil { actif: true, h0: o.sous_la_ligne(k, l[0], 0.0), h1: o.sous_la_ligne(k, l[n - 1], q.long), long: q.long }
+    if n == 2 {
+        p.s = l[0].0.u1
+        p.hs = std.f32.min(o.sous_la_ligne(k, l[0], p.s), o.sous_la_ligne(k, l[1], p.s))
+    }
+    .Some(p)
+}
+
+/// Le dessous de la charpente à `s` du départ du côté `k`, sous l'une de ses lignes : le chevron borde le mur, ou bien il y monte, et c'est une
+/// lambourde qui le reçoit.
+fn Couvert.sous_la_ligne(o: Couvert, k: u64, l: (Trait, u64), s: f32) -> f32 {
+    let (q, v, t) = (o.brut[k], o.c[l.1], o.t)
+    let en_face = std.f32.abs(v.ux * q.ux + v.uy * q.uy)
+    let pente = l.0.pente() * t.s
+    let z = t.base + t.s * l.0.en(s)
+    if en_face < 0.02 { z - L8 * t.biais } else { z - 0.06 - std.f32.max(EP * t.s + L10 * std.f32.sqrt(1.0 + pente * pente), L6 * en_face * t.s + L8 * t.biais) }
+}
+
+/// Pour chaque mur du niveau `k`, le contour puis l'intérieur, le profil qui monte juste sous la charpente du toit ; sous des fermes ou sous
+/// un étage, la hauteur du niveau. Un toit d'un seul versant donne le sien à tous les murs qu'il couvre.
 pub fn sous_toit(niv: Vec<Niveau>, interieurs: [Cloison], r: Reglages, k: u32) -> Vec<Saisie> {
     let out: Vec<Saisie> = []
     let h = r.plan_de(k).haut_murs()
     let no0 = k * PAR_NIVEAU
-    for i in 0..niv[k.to_u64()].c.len() { out.push(Saisie { mur: no0 + i.to_u32(), h0: h, h1: h }) }
-    for q in interieurs { if q.niveau == k { out.push(Saisie { mur: no0 + out.len().to_u32(), h0: h, h1: h }) } }
+    let toits = couverts(niv, r)
+    for q in niv[k.to_u64()].c {
+        let v = Saisie { mur: no0 + out.len().to_u32(), h0: h, h1: h }
+        for o in toits {
+            if o.niveau != k || q.butee == .Existant { continue }
+            if o.seul { if o.profil_du_contour(mur_bati(niv[k.to_u64()].c, out.len(), L6)) is .Some(p) { v = Saisie { mur: v.mur, h0: p.h0, h1: p.h1 } } }
+            for j in 0..o.brut.len() {
+                if !meme_cote(o.brut[j], q) { continue }
+                if o.profil_de(j) is .Some(p) { v = Saisie { mur: v.mur, h0: p.h0, h1: p.h1, s: p.s, hs: p.hs } }
+            }
+        }
+        out.push(v)
+    }
+    for q in interieurs {
+        if q.niveau != k { continue }
+        let v = Saisie { mur: no0 + out.len().to_u32(), h0: h, h1: h }
+        for o in toits { if o.niveau == k { if o.profil_sous_les_chevrons(mur_de(q, v.mur)) is .Some(p) { v = Saisie { mur: v.mur, h0: p.h0, h1: p.h1 } } } }
+        out.push(v)
+    }
     out
+}
+
+/// Vrai si un mur suit cette ligne à un demi-pouce près, d'un bout à l'autre.
+fn Profil.suit(p: Profil, q: Profil) -> bool {
+    let places: [f32; 4] = [0.0, p.s, q.s, p.long]
+    for s in places { if !(std.f32.abs(p.en(s) - q.en(s)) <= 0.501) { return false } }
+    true
+}
+
+/// Vrai si un mur rampant monte, là où le toit est le plus haut, jusqu'à la lambourde ou à la faîtière qui y arrive. `q` : la ligne du toit, le
+/// dessous des chevrons ; une lambourde, plus large qu'eux, descend jusqu'à 2 po plus bas.
+fn Profil.touche(p: Profil, q: Profil) -> bool {
+    let s: f32 = if q.s > 0.0 && q.hs > std.f32.max(q.h0, q.h1) { q.s } else if q.h0 > q.h1 { 0.0 } else { q.long }
+    p.en(s) > q.en(s) - 2.05
+}
+
+/// Les toits de la maison, où le mur de pignon qui monte jusqu'au toit tient lieu de ferme de pignon. Contre un mur rampant qui monte jusqu'à
+/// elles, la lambourde et la faîtière s'arrêtent à sa face intérieure.
+pub fn couverts_de(niv: Vec<Niveau>, r: Reglages, l: Vec<Saisie>) -> Vec<Couvert> {
+    let out = couverts(niv, r)
+    if l.len() == 0 { return out }
+    for o in mut out {
+        let c = niv[o.niveau.to_u64()].c
+        let garnis = false
+        for k in 0..o.c.len() {
+            if !o.c[k].pignon && o.c[k].butee != .Rampant { continue }
+            for i in 0..c.len() {
+                if !meme_cote(o.brut[k], c[i]) { continue }
+                let saisi = profil_saisi(l, o.niveau * PAR_NIVEAU + i.to_u32(), c[i].long, r.plan_de(o.niveau).haut_murs()) ?? Profil {}
+                let voulu = o.profil_de(k) ?? Profil {}
+                if !saisi.actif || !voulu.actif || !(if o.c[k].pignon { saisi.suit(voulu) } else { saisi.touche(voulu) }) { continue }
+                o.c[k].garni = true
+                o.brut[k].garni = true
+                if o.c[k].pignon { garnis = true }
+            }
+        }
+        if garnis && o.d.len() > 0 { o.d = sans_pignons_garnis(o.d, o.c) }
+    }
+    out
+}
+
+/// Une disposition de fermes sans celles dont un mur de pignon tient lieu, ni celles qui tomberaient dans son épaisseur.
+fn sans_pignons_garnis(d: Vec<Assemblage>, c: Vec<Cote>) -> Vec<Assemblage> {
+    let out: Vec<Assemblage> = []
+    let rangs: Vec<u32> = []
+    for f in d {
+        let garde = true
+        for q in c {
+            if !q.garni || !q.pignon || std.f32.abs(f.ux * q.uy - f.uy * q.ux) > 0.01 { continue }
+            let (x, y) = f.point(0.0, f.axe())
+            let (_s, e) = q.mesurer(x, y)
+            if f.role is .Pignon | .Reguliere | .Tronquee && e > -EP && e < L6 + EP * 0.5 + 0.1 { garde = false }
+        }
+        rangs.push(out.len().to_u32())
+        if garde { out.push(f) }
+    }
+    for f in mut out { for k in 0..2u64 { if f.appuis[k] is .Maitresse | .Faitier { f.porteurs[k] = rangs[f.porteurs[k].to_u64()] } } }
+    out
+}
+
+/// Où la faîtière s'arrête devant un mur de pignon qui monte jusqu'au toit : la place, le long de la ligne, d'une ferme qui s'y appuierait.
+pub fn Arete.au_mur(r: Arete, q: Cote, l: f32) -> Option<f32> {
+    if !q.garni { return .None }
+    let place = L6 + 0.06 - EP * 0.5
+    for (x, y, s) in [(r.x0, r.y0, place), (r.x1, r.y1, l - place)] {
+        let (u, e) = q.mesurer(x, y)
+        if std.f32.abs(e) < 1.0 && u > 0.0 && u < q.long { return .Some(s) }
+    }
+    .None
+}
+
+/// Aux deux coins d'un pignon dont le mur monte jusqu'au toit, un bout de 2 × 4 porte l'avant-toit, comme la queue d'une ferme : il continue la
+/// sablière en pente devant le panneau du mur voisin. Rend le rang suivant.
+pub fn Couvert.poser_queues(o: Couvert, mut out: Vec<Piece>, rang0: u32) -> u32 {
+    let t = o.t
+    let rang = rang0
+    let (j, g) = (EP_MUR + 0.06, t.egout)
+    let (h, c) = (t.base - t.baisse(), L4 * t.biais)
+    for q in o.c {
+        if !q.garni || !q.pignon || g <= 2.0 { continue }
+        let p = Plan2 { o: v3(q.x, q.y, 0.0), u: v3(q.ux, q.uy, 0.0), e: v3(-q.uy, q.ux, 0.0) }
+        let (bas, haut) = (h - t.s * g, h - t.s * j)
+        out.push(planche(p, [-g, -j, -j, -g], [bas - c, haut - c, haut, bas], 0.0, EP, .Bordure, 4, ETAPE_TOIT, rang))
+        out.push(planche(p, [q.long + j, q.long + g, q.long + g, q.long + j], [haut - c, bas - c, bas, haut], 0.0, EP, .Bordure, 4, ETAPE_TOIT, rang + 1))
+        rang += 2
+    }
+    rang
+}
+
+// ── Entre le mur et le toit ─────────────────────────────────────────────────────────────────
+
+/// Une portion d'aplomb entre le dessus d'un mur et le toit : où elle commence et finit le long du côté, puis le bas et le haut à ses deux bouts.
+@derive(Copy)
+struct Bande { a: f32, b: f32, bas: [f32; 2], haut: [f32; 2] }
+
+fn ranger_coupes(mut l: Vec<f32>) { l.sort_by { a, b => if a < b { Ordering.Less } else if a > b { Ordering.Greater } else { Ordering.Equal } } }
+
+/// Ce qui reste entre le mur `m` et le toit au-dessus du côté `k`, coupé aux joints des panneaux et partout où le bas ou le haut change de
+/// direction. `egout` : la hauteur du toit à l'égout. Le bas ne descend pas sous la hauteur du niveau : plus bas, le mur est bâti tel que saisi.
+fn Couvert.bandes(o: Couvert, k: u64, m: Mur, egout: f32) -> Vec<Bande> {
+    let (q, t) = (o.brut[k], o.t)
+    let depart = m.c.mesurer(q.x, q.y).0
+    let out: Vec<Bande> = []
+    for l in o.lignes_sur(k) {
+        let v = l.0
+        let (g, d) = (std.f32.max(v.u0, 0.0), std.f32.min(v.u1, q.long))
+        let coupes: Vec<f32> = [g, d]
+        let x = (std.f32.floor(g / 48.0 + 0.001) + 1.0) * 48.0
+        while x < d {
+            coupes.push(x)
+            x += 48.0
+        }
+        let pointe = m.haut.s - depart
+        if m.haut.s > 0.0 && pointe > g && pointe < d { coupes.push(pointe) }
+        // Où le mur passe la hauteur du niveau, puis où il rejoint le toit.
+        for tour in 0..2u32 {
+            ranger_coupes(mut coupes)
+            let plus: Vec<f32> = []
+            for i in 1..coupes.len() {
+                let (a, b) = (coupes[i - 1], coupes[i])
+                let (ha, hb) = (m.hauteur(a + depart, t.zt), m.hauteur(b + depart, t.zt))
+                let (fa, fb) = if tour == 0 { (ha - t.zt, hb - t.zt) } else { (egout + t.s * v.en(a) - std.f32.max(ha, t.zt), egout + t.s * v.en(b) - std.f32.max(hb, t.zt)) }
+                if fa < 0.0 && fb > 0.0 || fa > 0.0 && fb < 0.0 { plus.push(a + (b - a) * fa / (fa - fb)) }
+            }
+            for c in plus { coupes.push(c) }
+        }
+        ranger_coupes(mut coupes)
+        for i in 1..coupes.len() {
+            let (a, b) = (coupes[i - 1], coupes[i])
+            let z = Bande {
+                a, b, bas: [std.f32.max(m.hauteur(a + depart, t.zt), t.zt), std.f32.max(m.hauteur(b + depart, t.zt), t.zt)], haut: [egout + t.s * v.en(a), egout + t.s * v.en(b)],
+            }
+            if b - a > 0.02 && z.haut[0] + z.haut[1] - z.bas[0] - z.bas[1] > 0.02 { out.push(z) }
+        }
+    }
+    out
+}
+
+/// Ferme de panneaux ce qui reste entre un mur à hauteur propre et le toit au-dessus du côté `k`. `fin0` et `fin1` : le retrait des panneaux à
+/// ses bouts ; à un angle rentrant d'un toit d'un seul versant, ceux du mur qui bute s'arrêtent devant ceux de l'autre, comme plus bas. Rend le
+/// rang suivant.
+pub fn Couvert.fermer_le_reste(o: Couvert, mut out: Vec<Piece>, k: u64, m: Mur, fin0: f32, fin1: f32, rang0: u32) -> u32 {
+    let (q, t) = (o.brut[k], o.t)
+    let rang = rang0
+    if q.garni && q.pignon { return rang }
+    let (debut, fin): (f32, f32) = (if o.seul && q.rentrant0 && m.fin0 == .Bute { 0.5 } else { fin0 }, q.long - (if o.seul && q.rentrant1 && m.fin1 == .Bute { 0.5 } else { fin1 }))
+    for z in o.bandes(k, m, o.plan_des_panneaux(q)) {
+        let (a, b) = (std.f32.max(z.a, debut) + 0.06, std.f32.min(z.b, fin) - 0.06)
+        if b - a < 0.2 { continue }
+        // Hauteur de la feuille à ses deux bouts ; en pointe, elle s'arrête où il n'en reste presque rien.
+        let bas = (z.bas[1] - z.bas[0]) / (z.b - z.a)
+        let haut = (z.haut[1] - z.haut[0]) / (z.b - z.a)
+        let (ea, eb) = (z.haut[0] - z.bas[0] + (haut - bas) * (a - z.a) - 0.06, z.haut[0] - z.bas[0] + (haut - bas) * (b - z.a) - 0.06)
+        if std.f32.max(ea, eb) < 0.3 { continue }
+        if ea < 0.1 { a += (b - a) * (0.1 - ea) / (eb - ea) } else if eb < 0.1 { b -= (b - a) * (0.1 - eb) / (ea - eb) }
+        if b - a < 0.2 { continue }
+        let (ga, gb) = (a - z.a, b - z.a)
+        out.push(pan_de_mur(q, m.no, a, b, z.bas[0] + bas * ga + 0.06, z.bas[0] + bas * gb + 0.06, z.haut[0] + haut * ga, z.haut[0] + haut * gb, rang))
+        rang += 1
+    }
+    rang
+}
+
+/// Aire de ce qui reste entre le mur et le toit au-dessus du côté `k`, comptée de la hauteur du niveau comme un triangle de pignon. Rien si ce
+/// mur n'a pas de hauteur propre : le calcul ordinaire vaut pour lui.
+pub fn Couvert.reste_au_dessus(o: Couvert, k: u64, c: Vec<Cote>, r: Reglages, l: Vec<Saisie>) -> Option<f32> {
+    let q = o.brut[k]
+    if q.garni && q.pignon { return .Some(0.0) }
+    if !(q.pignon || q.butee == .Rampant) { return .None }
+    let i = mur_sous(q, c)
+    if i == c.len() { return .None }
+    let nu = Mur { no: o.niveau * PAR_NIVEAU + i.to_u32(), ..mur_bati(c, i, L6) }
+    let m = nu.a_hauteur(l, o.t.zt)
+    if !m.haut.actif { return .None }
+    let aire_: f32 = 0.0
+    for z in o.bandes(k, m, o.t.zt) { aire_ += (z.b - z.a) * (z.haut[0] + z.haut[1] - z.bas[0] - z.bas[1]) * 0.5 }
+    .Some(aire_)
 }
 
 // ── Les poteaux à part ──────────────────────────────────────────────────────────────────────

@@ -32,6 +32,8 @@ pub fn c_pignons_possibles(contour: [f32], pignons: [u32], options: [f32], mut p
         for i in 0..n {
             if e.nu[i].butee != .Aucune { continue }
             let essai = niv[e.source.to_u64()].drapeaux.clone()
+            // On juge les pignons comme si le toit avait ses versants ordinaires.
+            for v in mut essai { if v == HAUT_DU_VERSANT { v = 0 } }
             for v in [(i + 1) % n, (i + n - 1) % n] { if e.nu[v].butee == .Aucune && e.nu[v].origine != e.nu[i].origine { essai[e.nu[v].origine.to_u64()] = 0 } }
             essai[e.nu[i].origine.to_u64()] = 1
             for q in couvrir_ebauche(e, essai).c { if q.origine == e.nu[i].origine && (q.pignon || q.butee == .Rampant) { possibles[depart + q.origine.to_u64()] = 1 } }
@@ -134,6 +136,28 @@ fn lire_reglages(o: [f32]) -> Reglages {
     }
 }
 
+/// Les charges concentrées et leur chemin jusqu'au sol : le nombre d'enregistrements de dix nombres, écrits tant que `sortie` a de la place.
+/// Pour chacun : le numéro de la charge, le même à tous les niveaux ; le niveau où elle est reçue ; x, y ; son origine ; le mur ou la poutre
+/// d'où elle vient, ou -1 ; ce qui la reçoit ; le mur ou la poutre qui la reçoit, ou -1 ; le nombre de poteaux sous elle dans ce mur ; le
+/// nombre de planchers qu'elle supporte.
+@export("c_charges")
+pub fn c_charges(contour: [f32], pignons: [u32], baies: [f32], cloisons: [f32], escaliers: [f32], options: [f32], mut sortie: [f32]) -> u32 {
+    let r = lire_reglages(options)
+    let niv = lire_niveaux(contour, pignons, r)
+    let l = lire_cloisons(cloisons)
+    regler_poutres(mut l, options, [niv[0].c.len().to_u32(), niv[1].c.len().to_u32(), niv[2].c.len().to_u32(), niv[3].c.len().to_u32()])
+    let m = batir(contour, pignons, lire_baies(baies), l, lire_escaliers(escaliers), r, lire_saisies(options))
+    let n: u64 = 0
+    for q in m.charges {
+        if (n + 1) * 10 <= sortie.len() {
+            let v = q.nombres()
+            for i in 0..10u64 { sortie[n * 10 + i] = v[i] }
+        }
+        n += 1
+    }
+    n.to_u32()
+}
+
 /// Bâtit la maison. `infos` reçoit : largeur, profondeur, faîte, terrain, sous-sol, plus grand débord du toit ; puis, pour chacun
 /// des quatre niveaux, son plancher, sa lampe (x, y), son cœur (x, y, dégagement) ; puis le début et la fin de chaque étape.
 @export("c_batir")
@@ -182,11 +206,15 @@ pub fn c_assembler(pieces: [Piece], avancement: f32, lampe: u32, mut prismes: [P
 
 /// La maison finie, pour l'image seulement : une seconde liste de pièces, dont les moments vont de 1,00 à 1,25. `pieces` : celles que
 /// `c_batir` vient d'écrire, avec les mêmes tableaux. `sortes` : ce qui va dans chaque ouverture ; `choix` : les couleurs (voir
-/// `finition`) ; tous deux peuvent être vides. Rend le nombre de pièces, même si la place manque.
+/// `finition`) ; tous deux peuvent être vides. `cloisons` et `escaliers`, comme pour `c_batir`, servent à finir les pièces.
+/// Rend le nombre de pièces, même si la place manque.
 @export("c_finir")
-pub fn c_finir(pieces: [Piece], contour: [f32], pignons: [u32], baies: [f32], sortes: [u32], options: [f32], choix: [u32], mut sortie: [Piece]) -> u32 {
+pub fn c_finir(
+    pieces: [Piece], contour: [f32], pignons: [u32], baies: [f32], sortes: [u32], options: [f32], choix: [u32], mut sortie: [Piece],
+    cloisons: [f32], escaliers: [f32],
+) -> u32 {
     let r = lire_reglages(options)
-    let l = finir(pieces, lire_niveaux(contour, pignons, r), lire_baies(baies), sortes, r, lire_choix(choix))
+    let l = finir(pieces, lire_niveaux(contour, pignons, r), lire_baies(baies), sortes, r, lire_choix(choix), lire_cloisons(cloisons), lire_escaliers(escaliers))
     for i in 0..std.num.min(l.len(), sortie.len()) { sortie[i] = l[i] }
     l.len().to_u32()
 }
@@ -204,11 +232,11 @@ pub fn posees(pieces: [Piece], avancement: f32) -> u32 {
 pub fn c_total(pieces: [Piece]) -> u32 { posees(pieces, 2.0) }
 
 /// Quatre nombres par genre de pièce : quantité, pieds linéaires, PMP, pieds carrés, pour les numéros de `de` à `a` exclu.
-/// `a` = 4294967295 y ajoute le toit.
+/// `a` = 4294967295 y ajoute le toit. Autant de genres que `sortie` en peut recevoir : 128 nombres pour la charpente, 180 avec les blocs.
 @export("c_metre")
 pub fn c_metre(pieces: [Piece], de: u32, a: u32, mut sortie: [f32]) {
     let t = metre(pieces, de, a)
-    for i in 0..GENRES {
+    for i in 0..std.num.min(TOUS_GENRES, sortie.len() / 4) {
         sortie[i * 4] = t[i].nombre.to_f32()
         sortie[i * 4 + 1] = t[i].pieds
         sortie[i * 4 + 2] = t[i].pmp
@@ -256,11 +284,13 @@ pub fn c_poutrelles(contour: [f32], cloisons: [f32], escaliers: [f32], options: 
     let rien: Vec<u32> = []
     let r = lire_reglages(options)
     let appuis = qui_portent(lire_cloisons(cloisons), lire_saisies(options), r, cotes_des_niveaux(r, contour.len() / 2))
-    let s = solivage(cotes(contour, rien), r.plancher(niveau), tremies(r, lire_escaliers(escaliers), niveau), porteurs_sous(r, appuis, niveau))
+    let (c, f) = (cotes(contour, rien), r.plancher(niveau))
+    let s = solivage(c, f, tremies(r, lire_escaliers(escaliers), niveau), porteurs_sous(r, appuis, niveau))
+    let a_prevoir = s.a_prevoir(f, interieur_de(c, if niveau == 0 && r.sous_sol { r.ep_beton } else { L6 }))
     let k: u64 = 0
     for groupe in 0..2u32 {
         let n: u32 = 0
-        for q in (if groupe == 0 { s.poutrelles } else { s.appuis }) {
+        for q in (if groupe == 0 { s.poutrelles } else { a_prevoir }) {
             if k + 3 > sortie.len() { break }
             sortie[k] = q.p
             sortie[k + 1] = q.a
@@ -314,15 +344,16 @@ pub fn c_escalier(escalier: [f32], options: [f32], mut sortie: [f32]) {
 pub fn c_enveloppe(contour: [f32], pignons: [u32], baies: [f32], options: [f32], mut sortie: [f32]) -> u32 {
     let r = lire_reglages(options)
     let niv = lire_niveaux(contour, pignons, r)
-    let toits = couverts(niv, r)
-    let e = enveloppe(niv, toits, lire_baies(baies), r)
+    let hauteurs = lire_saisies(options)
+    let toits = couverts_de(niv, r, hauteurs)
+    let e = enveloppe_de(niv, toits, lire_baies(baies), r, hauteurs)
     for i in 0..std.num.min(e.len(), sortie.len()) { sortie[i] = e[i] }
     toits.len().to_u32()
 }
 
 /// Les toits de la maison, les bas d'abord, le principal en dernier ; rend leur nombre. Pour chacun : niveau, nombre de côtés, deux zéros ;
 /// puis, par côté : x, y, numéro du côté dans le contour de son niveau (1000 + numéro du mur de l'étage s'il bute contre lui), et sa sorte :
-/// 0 versant, 1 pignon, 2 contre un mur.
+/// 0 versant, 1 pignon, 2 contre un mur, 3 haut d'un toit d'un seul versant.
 @export("c_toits")
 pub fn c_toits(contour: [f32], pignons: [u32], options: [f32], mut sortie: [f32]) -> u32 {
     let r = lire_reglages(options)
@@ -337,7 +368,7 @@ pub fn c_toits(contour: [f32], pignons: [u32], options: [f32], mut sortie: [f32]
         i += 4
         for q in o.brut {
             if q.butee == .Decroche { continue }
-            let w: [f32; 4] = [q.x, q.y, q.origine.to_f32(), match q.butee { .Aucune => if q.pignon { 1.0 } else { 0.0 }, .Rampant => 1.0, _ => 2.0 }]
+            let w: [f32; 4] = [q.x, q.y, q.origine.to_f32(), match q.butee { .Aucune => if q.pignon { 1.0 } else { 0.0 }, .Rampant => if o.monte_vers(q) { 3.0 } else { 1.0 }, _ => 2.0 }]
             for j in 0..4u64 { sortie[i + j] = w[j] }
             i += 4
         }
@@ -350,7 +381,7 @@ pub fn c_toits(contour: [f32], pignons: [u32], options: [f32], mut sortie: [f32]
 @export("c_disposition")
 pub fn c_disposition(contour: [f32], pignons: [u32], options: [f32], mut sortie: [f32]) -> u32 {
     let r = lire_reglages(options)
-    let l = nomenclature(couverts(lire_niveaux(contour, pignons, r), r))
+    let l = nomenclature(couverts_de(lire_niveaux(contour, pignons, r), r, lire_saisies(options)))
     for i in 0..std.num.min(l.len(), sortie.len() / 20) { for j in 0..20u64 { sortie[i * 20 + j] = l[i][j] } }
     l.len().to_u32()
 }
@@ -360,7 +391,7 @@ pub fn c_disposition(contour: [f32], pignons: [u32], options: [f32], mut sortie:
 @export("c_fermes")
 pub fn c_fermes(contour: [f32], pignons: [u32], options: [f32], mut sortie: [f32]) -> u32 {
     let r = lire_reglages(options)
-    let toits = couverts(lire_niveaux(contour, pignons, r), r)
+    let toits = couverts_de(lire_niveaux(contour, pignons, r), r, lire_saisies(options))
     let n: u64 = 0
     for i in 0..toits.len() {
         for f in toits[i].fermes() {

@@ -38,6 +38,9 @@ pub struct Cote {
     pub butee: Butee = .Aucune
     /// Numéro du côté dans le contour de son niveau ; à partir de 1000, celui d'un mur de l'étage.
     pub origine: u32 = 0
+    /// Vrai si le mur de ce pignon, ou de ce côté rampant, monte lui-même jusqu'à la charpente. À un pignon, il tient lieu de ferme ; contre
+    /// un côté rampant, la lambourde et la faîtière s'arrêtent à sa face intérieure.
+    pub garni: bool = false
 }
 
 /// Au-delà, un coin n'est plus considéré comme droit.
@@ -61,12 +64,13 @@ const DROIT: f32 = 0.004
 /// Vrai si le toit ne descend pas vers ce côté : un pignon, ou quelque chose contre quoi il bute.
 @inline pub fn Cote.fixe(q: Cote) -> bool { q.pignon || q.butee != .Aucune }
 
-/// Les côtés d'un contour et, pour chacun, ce que la page demande : 0 pour un versant, 1 pour un pignon, 2 pour le mur d'un bâtiment existant.
+/// Les côtés d'un contour et, pour chacun, ce que la page demande : 0 pour un versant, 1 pour un pignon, 2 pour le mur d'un bâtiment existant,
+/// 3 pour le haut d'un toit d'un seul versant.
 pub fn cotes(contour: [f32], pignons: [u32]) -> Vec<Cote> {
     let out = cotes_nus(contour)
     for i in 0..out.len() {
         if i >= pignons.len() { break }
-        if pignons[i] == MUR_EXISTANT { out[i].butee = .Existant } else { out[i].pignon = pignons[i] != 0 }
+        if pignons[i] == MUR_EXISTANT { out[i].butee = .Existant } else { out[i].pignon = pignons[i] == 1 }
     }
     regler_pignons(mut out)
     out

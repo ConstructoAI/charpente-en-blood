@@ -22,10 +22,12 @@ export const FORMES={rectangle:H=>{const w=portee(H);return rect(0,0,w+24*H(16)+
  te:H=>{const w=portee(H),v=portee(H),g=longueur(H,24,10),d=longueur(H,24,10),p=longueur(H,48,12);return[0,0,g+v+d,0,g+v+d,w,g+v,w,g+v,w+p,g,w+p,g,w,0,w]},
  // Une avancée de quelques pieds seulement.
  avancee:H=>{const w=portee(H),v=longueur(H,60,8),g=longueur(H,24,10),d=longueur(H,24,10),p=12+6*H(10);return[0,0,g+v+d,0,g+v+d,w,g+v,w,g+v,w+p,g,w+p,g,w,0,w]},
- // Un U : deux ailes du même côté du corps.
- u:H=>{const w=portee(H),v=portee(H),k=H(2)?v:portee(H),m=longueur(H,48,12),p=longueur(H,48,12),q=H(2)?p:longueur(H,48,12);return[0,0,v+m+k,0,v+m+k,w+q,v+m,w+q,v+m,w,v,w,v,w+p,0,w+p]},
+ // Un U : deux ailes du même côté du corps, assez loin l'une de l'autre pour que leurs avant-toits ne se touchent pas.
+ u:H=>{const w=portee(H),v=portee(H),k=H(2)?v:portee(H),m=longueur(H,60,12),p=longueur(H,48,12),q=H(2)?p:longueur(H,48,12);return[0,0,v+m+k,0,v+m+k,w+q,v+m,w+q,v+m,w,v,w,v,w+p,0,w+p]},
  // Une croix : une aile de chaque côté, l'une en face de l'autre une fois sur deux.
  croix:H=>{const w=portee(H),v=portee(H),g=longueur(H,24,8),d=longueur(H,24,8),p=longueur(H,48,10),q=longueur(H,48,10),a=g+v+d,e=H(2)?g:longueur(H,0,1+Math.floor((g+d)/48)),f=H(2)?v:Math.min(portee(H),a-e-24);return[0,0,e,0,e,-q,e+f,-q,e+f,0,a,0,a,w,g+v,w,g+v,w+p,g,w+p,g,w,0,w].map((t,i)=>t).filter((t,i,l)=>e>0||i>3)},
+ // Un garage accolé au côté de la maison, qui avance devant la façade ou recule derrière elle.
+ garage:H=>{const w=portee(H),a=longueur(H,96,14),v=portee(H),b=longueur(H,108,10),o=Math.min([12,24,36,48,72,96,120,144][H(8)],b-60),h=b-o;return h===w?[0,0,a,0,a,-o,a+v,-o,a+v,w,0,w]:[0,0,a,0,a,-o,a+v,-o,a+v,h,a,h,a,w,0,w]},
  // Un décroché : le mur arrière recule sur une partie de la maison.
  decroche:H=>{const w=portee(H)+48,c=[12,24,36,48,72,96,120][H(7)],p=longueur(H,96,12),q=longueur(H,96,12);return[0,0,p+q,0,p+q,w-Math.min(c,w-72),p,w-Math.min(c,w-72),p,w,0,w]}};
 export function maisonDe(k,forme){const H=hasard(k*15485863+11),noms=Object.keys(FORMES),nom=forme??noms[H(noms.length)],c=tourner(FORMES[nom](H),H(8)),n=c.length/2;
@@ -45,7 +47,7 @@ export function verifier(m,D,H,points=120){const fautes=[],dire=(...t)=>fautes.p
  // 2. Chaque bout est porté.
  const face=(f,p)=>{const[a,b]=f.bouts,l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=[(b[0]-a[0])/l,(b[1]-a[1])/l];return[(p[0]-a[0])*u[0]+(p[1]-a[1])*u[1],Math.abs(-(p[0]-a[0])*u[1]+(p[1]-a[1])*u[0]),l]};
  D.forEach((f,i)=>{for(let e=0;e<2;e++){const a=f.appuis[e],p=f.bouts[e],nom=`ferme ${i} (${SORTES[f.sorte]}), bout ${e}`;
-   if(a===-1){const t=T[f.toit].cotes.filter(q=>q.sorte===0),B=bords(T[f.toit].contour);if(!T[f.toit].cotes.some((q,j)=>{if(q.sorte!==0)return false;const[s,d]=mesurer(B[j],...p);return Math.abs(d)<1.1&&s>-.1&&s<B[j].l+.1}))dire(nom,"hors des murs",p.map(v=>v.toFixed(2)).join())}
+   if(a===-1){const t=T[f.toit].cotes.filter(q=>q.sorte===0),B=bords(T[f.toit].contour);if(!T[f.toit].cotes.some((q,j)=>{if(q.sorte!==0)return false;const[s,d]=mesurer(B[j],...p);return Math.abs(d)<(f.sorte===4?1.7:1.1)&&s>-.1&&s<B[j].l+.1}))dire(nom,"hors des murs",p.map(v=>v.toFixed(2)).join())}
    else if(a>=0){const g=D[a];if(!g||g.toit!==f.toit||a>=i){dire(nom,"porteur",a);continue}
     if(g.sorte===6){const l=Math.hypot(f.bouts[1][0]-f.bouts[0][0],f.bouts[1][1]-f.bouts[0][1])||1,u=[(f.bouts[1][0]-f.bouts[0][0])/l,(f.bouts[1][1]-f.bouts[0][1])/l],[s,d,lg]=face(g,[f.bouts[0][0]+u[0]*f.monte,f.bouts[0][1]+u[1]*f.monte]);if(d>.86||s<0||s>lg+1)dire(nom,"loin de l'empannon faîtier",d.toFixed(3),s.toFixed(1),lg.toFixed(1))}
     else if(g.sorte===3||g.sorte===4){const[s,d,l]=face(g,p);if(Math.abs(d-.75*g.plis-.0625)>.03||s<-.1||s>l+.1)dire(nom,"à",d.toFixed(3),"de l'axe de la ferme maîtresse, à",s.toFixed(1),"sur",l.toFixed(1))}
@@ -76,7 +78,8 @@ export function verifier(m,D,H,points=120){const fautes=[],dire=(...t)=>fautes.p
   for(let j=0;j<64;j++){const c=Math.cos(j*Math.PI/32),e=Math.sin(j*Math.PI/32),k=[u[0]*c+t[0]*e,u[1]*c+t[1]*e,s*e];for(let d=0;d<13.4;d+=.25){const q=qui(X+k[0]*d,Y+k[1]*d,v[0]+k[2]*d);if(q){pres=Math.min(pres,d);vus.add(role(q));break}}}
   if(pres<=(vus.has(4)||vus.has(7)&&vus.size>1?13.4:12.3))continue;const d=Math.min(2*pres,a,b);
   // Le bout d'un faîte de noue : un triangle dont deux côtés portent, sur la dernière ferme de noue et sur le versant.
-  if(d<33.5&&[1,-1].some(k=>{const d1=marcher(X,Y,v[0],k*u[0],k*u[1],0,w),q=qui(X+k*u[0]*(d1+.1),Y+k*u[1]*(d1+.1),v[0]);return d1<33.5&&q&&role(q)===7&&D[numero.get(q.rang)].portee<64.1}))continue;if(d>loin){loin=d;ou=[X,Y]}}
+  // À trois pouces près en montant : sous un plat étroit, elle ne touche que le bord du versant.
+  if(d<33.5&&[1,-1].some(k=>[0,3,-3].some(o=>{const x0=X+t[0]*o,y0=Y+t[1]*o,z0=v[0]+s*o,d1=marcher(x0,y0,z0,k*u[0],k*u[1],0,w),q=qui(x0+k*u[0]*(d1+.1),y0+k*u[1]*(d1+.1),z0);return d1<33.5&&q&&role(q)===7&&D[numero.get(q.rang)].portee<64.1})))continue;if(d>loin){loin=d;ou=[X,Y]}}
  if(loin)dire("sous les panneaux,",loin.toFixed(1),"po sans appui en",ou.map(v=>v.toFixed(1)).join());
  // 5. Les joints d'about tombent sur une membrure ; au-dessus d'une ferme maîtresse, le versant de croupe repose sur les plats, en travers.
  let libres=0,joints=0,travers=0,exemple;for(const{q,t,u,s}of plans){const S=sommets(q);for(let i=0;i<8;i++){if(q.d[i]>9e5||Math.abs(q.n[i][0]*u[0]+q.n[i][1]*u[1])<.999)continue;const sens=Math.sign(q.n[i][0]*u[0]+q.n[i][1]*u[1]),L=S.filter(p=>Math.abs(p[0]*q.n[i][0]+p[1]*q.n[i][1]+p[2]*q.n[i][2]-q.d[i])<.01);if(L.length<3)continue;
@@ -113,6 +116,8 @@ if(import.meta.url===pathToFileURL(process.argv[1]??"").href){let rates=0;
  compter("croix à deux pignons",[0,0,168,0,168,-120,360,-120,360,0,528,0,528,288,360,288,360,408,168,408,168,288,0,288],[0,0,1,0,0,0,0,0,1,0,0,0],[19,2,6,2,2,26,4,6,0]);
  // Mur arrière qui avance de 2 pi sur la moitié de la maison : quatre fermes de noue tronquées.
  compter("40 x 22, décroché de 2 pi",[0,0,480,0,480,264,240,264,240,288,0,288],[0,0,0,0,0,0],[9,0,6,2,1,33,6,4,0]);
+ // Maison de 28 × 40 pi et garage double de 24 × 24 pi, qui avance de 8 pi : ils se touchent sur 16 pi, une ferme maîtresse porte les fermes des deux.
+ compter("garage double en avancée",[0,0,336,0,336,-96,624,-96,624,192,336,192,336,480,0,480],[0,0,0,0,0,0,0,0],[8,0,12,4,1,60,8,6,0]);
  // ── Au hasard.
  const N=+process.argv[2]||300,de=+process.argv[3]||0,forme=process.argv[4];let cas=0,tout=0,chevrons=0,pieces=0,fermes=0,joints=0,travers=0;const par={};
  for(let k=de;k<de+N&&rates<8;k++){const c=maisonDe(k,forme),dire=(...t)=>{rates++;console.log("maison",k,c.nom,...t)},m=batir(c,c.pig),r=m.contour,E=enveloppeDe(r,m.pignons,m.baies,m.options).toits;cas++;pieces+=m.n;

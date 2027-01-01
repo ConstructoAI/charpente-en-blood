@@ -2,7 +2,7 @@
 //   node essais/moteur/finition.mjs [nombre de maisons au hasard] [première]
 // Des rayons partent de tout autour : le premier objet touché doit être une pièce finie, la fondation ou la dalle, jamais un panneau ni du bois nu.
 import {M,OPT,maison,finition,baiesDe,reunir,sommets} from "./etages.mjs";import {auHasard,batir,rect} from "./niveaux.mjs";import {simple} from "./toit-simple.mjs";const{x,T,U,F,al}=M;
-export const FINIS=new Set(["Revetement","Bardeau","Faitage","Corniche","Moulure","Cadre","Vitre","Vantail","Store","Perron","Ferrure","Gazon"]);
+export const FINIS=new Set(["Revetement","Bardeau","Faitage","Corniche","Moulure","Cadre","Vitre","Vantail","Store","Perron","Ferrure","Gazon","Gypse","Parquet","Boiserie","Rampe","Plafonnier"]);
 const CN=20000,pr=al(T[1]*M.CP),pn=al(T[2]*CN),octets=(p,n)=>Buffer.from(M.x.memory.buffer,p,n).toString("latin1");
 // Ce que touche d'abord chaque rayon, parmi des solides convexes.
 export function viser(P){const n=P.length,A=new Float64Array(n*32);P.forEach((q,i)=>{for(let j=0;j<8;j++){A[i*32+j*4]=q.n[j][0];A[i*32+j*4+1]=q.n[j][1];A[i*32+j*4+2]=q.n[j][2];A[i*32+j*4+3]=q.d[j]}});

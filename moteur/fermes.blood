@@ -60,6 +60,10 @@ pub struct Assemblage {
     pub appuis: [Porteur; 2] = [.Mur, .Mur]
     /// Rang, dans la liste, de la ferme qui porte chaque bout.
     pub porteurs: [u32; 2] = [0, 0]
+    /// Ce qui manque à chaque bout, le long de la portée, quand il s'accroche à la face du fond d'une ferme maîtresse. Négatif : ce dont
+    /// l'entrait se prolonge sur un mur qui est dans le fil de la ferme. Pour un empannon faîtier : depuis le mur d'about, puis depuis le mur
+    /// de côté.
+    pub retraits: [f32; 2] = [0.0, 0.0]
 }
 
 @inline fn Assemblage.repere(f: Assemblage) -> Plan2 { Plan2 { o: v3(f.x, f.y, 0.0), u: v3(f.ux, f.uy, 0.0), e: v3(f.ex, f.ey, 0.0) } }
@@ -67,6 +71,12 @@ pub struct Assemblage {
 @inline pub fn Assemblage.point(f: Assemblage, b: f32, q: f32) -> (f32, f32) { (f.x + f.ux * b + f.ex * q, f.y + f.uy * b + f.ey * q) }
 /// Milieu de l'épaisseur, tous plis compris.
 @inline pub fn Assemblage.axe(f: Assemblage) -> f32 { f.e + EP * f.plis.to_f32() * 0.5 }
+/// Ce qui manque au bout `e`, le long de la ferme.
+fn Assemblage.retrait(f: Assemblage, e: u64) -> f32 {
+    if f.role != .Faitier { f.retraits[e] } else if e == 0 { std.f32.max(f.retraits[0], f.retraits[1]) * std.f32.sqrt(2.0) } else { 0.0 }
+}
+/// Le bout `e`, dans l'axe de la ferme, là où elle s'arrête vraiment.
+pub fn Assemblage.bout(f: Assemblage, e: u64) -> (f32, f32) { f.point(if e == 0 { f.retrait(0) } else { f.portee - f.retrait(1) }, f.axe()) }
 
 // ── Les ailes ───────────────────────────────────────────────────────────────────────────────
 
@@ -226,7 +236,8 @@ fn redonne(l: Vec<Aile>, c: Vec<Cote>, h: Toiture) -> bool {
     true
 }
 
-/// Une partie d'aile, hors des ailes plus grandes qu'elle rejoint. `a0` et `a1` : son étendue le long du faîte. `libres` : vrai si ce bout est
+/// Une partie d'aile, hors des ailes plus grandes qu'elle rejoint ; sans longueur, là où deux d'entre elles se touchent sur une partie de leur
+/// largeur : l'aile est alors la bande qui les joint, toute en noues. `a0` et `a1` : son étendue le long du faîte. `libres` : vrai si ce bout est
 /// celui de l'aile. `grandes` : sinon, l'aile qu'elle y rejoint. `jonctions` : rang de la ferme maîtresse de ce bout.
 @derive(Copy)
 struct Troncon { aile: u64, a0: f32, a1: f32, libres: [bool; 2], grandes: [u64; 2], jonctions: [u32; 2] }
@@ -251,8 +262,7 @@ fn ailes_vues(c: Vec<Cote>) -> Vec<Aile> {
     vues
 }
 
-/// Ajoute les parties de l'aile `i` qui sont hors des ailes plus grandes. Faux si l'une de ces parties n'est pas un rectangle, ou si le versant
-/// qui reçoit la petite aile ne monte pas droit devant elle : ses fermes de noue n'y seraient pas de niveau.
+/// Ajoute les parties de l'aile `i` qui sont hors des ailes qui la précèdent. Faux si l'une de ces parties n'est pas un rectangle.
 fn decouper_aile(l: Vec<Aile>, i: u64, mut out: Vec<Troncon>) -> bool {
     let q = l[i]
     let pris: Vec<(f32, f32, u64)> = []
@@ -271,7 +281,12 @@ fn decouper_aile(l: Vec<Aile>, i: u64, mut out: Vec<Troncon>) -> bool {
     let ici: f32 = 0.0
     let avant = l.len()
     for x in pris {
-        if x.0 > ici + 0.2 { out.push(Troncon { aile: i, a0: ici, a1: x.0, libres: [avant == l.len(), false], grandes: [avant, x.2], jonctions: [0, 0] }) }
+        if x.0 > ici + 0.2 {
+            out.push(Troncon { aile: i, a0: ici, a1: x.0, libres: [avant == l.len(), false], grandes: [avant, x.2], jonctions: [0, 0] })
+        } else if avant < l.len() && std.f32.abs(x.0 - ici) < 0.2 {
+            let (xm, ym) = q.point(ici, q.portee * 0.5)
+            if q.haut(xm, ym) > sommet_de(l, i, xm, ym) + 0.3 { out.push(Troncon { aile: i, a0: ici, a1: ici, libres: [false, false], grandes: [avant, x.2], jonctions: [0, 0] }) }
+        }
         if x.1 > ici {
             ici = x.1
             avant = x.2
@@ -279,8 +294,14 @@ fn decouper_aile(l: Vec<Aile>, i: u64, mut out: Vec<Troncon>) -> bool {
     }
     if q.long > ici + 0.2 { out.push(Troncon { aile: i, a0: ici, a1: q.long, libres: [avant == l.len(), true], grandes: [avant, 0], jonctions: [0, 0] }) }
     // Une aile plus grande qui n'en couvre qu'une partie de la largeur y laisserait une forme en L.
-    for x in entames { for k in premier..out.len() { if std.f32.min(x.1, out[k].a1) - std.f32.max(x.0, out[k].a0) > 0.2 { return false } } }
-    // Là où l'aile dépasse une plus grande, elle est au-delà d'une jonction, et le versant y monte d'un pouce par pouce d'avancée.
+    for x in entames { for k in premier..out.len() { if std.f32.min(x.1, out[k].a1 + 0.3) - std.f32.max(x.0, out[k].a0 - 0.3) > 0.5 { return false } } }
+    true
+}
+
+/// Vrai si, là où l'aile `i` dépasse celles qui la précèdent, elle est au-delà d'une jonction, et que le versant y monte droit devant elle, d'un
+/// pouce par pouce d'avancée : ses fermes de noue y sont de niveau.
+fn versant_droit(l: Vec<Aile>, z: Vec<Troncon>, i: u64) -> bool {
+    let q = l[i]
     let a: f32 = 2.9
     while a < q.long {
         let b: f32 = 1.7
@@ -288,9 +309,9 @@ fn decouper_aile(l: Vec<Aile>, i: u64, mut out: Vec<Troncon>) -> bool {
             let (x, y) = q.point(a, b)
             let dessous = sommet_de(l, i, x, y)
             let bon = q.haut(x, y) < dessous + 0.3
-            for k in premier..out.len() {
-                let z = out[k]
-                if a > z.a0 - 0.1 && a < z.a1 + 0.1 || !z.libres[0] && a < z.a0 && std.f32.abs(z.a0 - a - dessous) < 0.3 || !z.libres[1] && a > z.a1 && std.f32.abs(a - z.a1 - dessous) < 0.3 { bon = true }
+            for p in z {
+                if p.aile != i { continue }
+                if a > p.a0 - 0.1 && a < p.a1 + 0.1 || !p.libres[0] && a < p.a0 && std.f32.abs(p.a0 - a - dessous) < 0.3 || !p.libres[1] && a > p.a1 && std.f32.abs(a - p.a1 - dessous) < 0.3 { bon = true }
             }
             if !bon { return false }
             b += 7.3
@@ -351,20 +372,35 @@ fn ranger(a0: Option<f32>, a1: Option<f32>, milieu: f32, bas: f32, haut: f32, av
     out
 }
 
-/// Ce qui porte une ferme qui part du point (x, y) vers la direction (dx, dy) : un mur, avec l'avant-toit qu'il permet, ou la ferme maîtresse
-/// d'une jonction. Rien s'il n'y a ni l'un ni l'autre.
-fn appui_en(c: Vec<Cote>, t: Toit, f: Vec<Assemblage>, x: f32, y: f32, dx: f32, dy: f32) -> Option<(Porteur, u32, f32)> {
+/// Ce qui porte un bout de ferme : un mur, avec l'avant-toit qu'il permet, ou la ferme maîtresse de ce rang. `retrait` : ce qui manque au bout
+/// quand la ferme est du même côté du mur que la maîtresse, et s'accroche à sa face du fond.
+@derive(Copy)
+struct Appui { porteur: Porteur, rang: u32 = 0, queue: f32 = 0.0, retrait: f32 = 0.0 }
+
+/// Ce qui porte une ferme qui part du point (x, y) vers la direction (dx, dy). Rien s'il n'y a là ni mur ni ferme maîtresse d'une jonction.
+fn appui_en(c: Vec<Cote>, t: Toit, f: Vec<Assemblage>, x: f32, y: f32, dx: f32, dy: f32) -> Option<Appui> {
+    for k in 0..f.len() {
+        let g = f[k]
+        if g.role != .Jonction || g.ex * dx + g.ey * dy < 0.999 { continue }
+        // Devant son entrait prolongé aussi, la ferme commence à sa face du fond.
+        let s = (x - g.x) * g.ux + (y - g.y) * g.uy
+        let e = (x - g.x) * g.ex + (y - g.y) * g.ey
+        let marge = EP * 0.5 + ENTRE
+        if std.f32.abs(e + JEU_ETRIER) < 0.25 && s > std.f32.min(g.retraits[0], 0.0) - marge && s < g.portee - std.f32.min(g.retraits[1], 0.0) + marge {
+            return .Some(Appui { porteur: .Maitresse, rang: k.to_u32(), retrait: 2.0 * JEU_ETRIER + EP * g.plis.to_f32() })
+        }
+    }
     for q in c {
         if q.fixe() || -q.uy * dx + q.ux * dy < 0.999 { continue }
         let (s, e) = q.mesurer(x, y)
-        if std.f32.abs(e) < 0.25 && s > -0.05 && s < q.long + 0.05 { return .Some((.Mur, 0, t.queue(q, s))) }
+        if std.f32.abs(e) < 0.25 && s > -0.05 && s < q.long + 0.05 { return .Some(Appui { porteur: .Mur, queue: t.queue(q, s) }) }
     }
     for k in 0..f.len() {
         let g = f[k]
         if g.role != .Jonction || g.ex * dx + g.ey * dy > -0.999 { continue }
         let s = (x - g.x) * g.ux + (y - g.y) * g.uy
         let e = (x - g.x) * g.ex + (y - g.y) * g.ey
-        if std.f32.abs(e + JEU_ETRIER) < 0.25 && s > -0.05 && s < g.portee + 0.05 { return .Some((.Maitresse, k.to_u32(), 0.0)) }
+        if std.f32.abs(e + JEU_ETRIER) < 0.25 && s > -0.05 && s < g.portee + 0.05 { return .Some(Appui { porteur: .Maitresse, rang: k.to_u32() }) }
     }
     .None
 }
@@ -378,7 +414,7 @@ fn ferme_de(c: Vec<Cote>, t: Toit, f: Vec<Assemblage>, q: Aile, a: f32) -> Optio
     let role: Role = if plat > q.portee * 0.5 - 1.0 { .Reguliere } else { .Tronquee }
     if appui_en(c, t, f, x, y, -q.uy, q.ux) is .Some(g) {
         if appui_en(c, t, f, x1, y1, q.uy, -q.ux) is .Some(d) {
-            return .Some(Assemblage { role, x, y, ux: -q.uy, uy: q.ux, ex: q.ux, ey: q.uy, portee: q.portee, plat, queues: [g.2, d.2], appuis: [g.0, d.0], porteurs: [g.1, d.1] })
+            return .Some(Assemblage { role, x, y, ux: -q.uy, uy: q.ux, ex: q.ux, ey: q.uy, portee: q.portee, plat, queues: [g.queue, d.queue], appuis: [g.porteur, d.porteur], porteurs: [g.rang, d.rang], retraits: [g.retrait, d.retrait] })
         }
     }
     .None
@@ -399,6 +435,17 @@ pub fn disposer(c: Vec<Cote>, h: Toiture, t: Toit, voulu: f32) -> Vec<Assemblage
     // Les fermes maîtresses des jonctions d'abord, à partir des plus petites ailes : elles portent les fermes des plus grandes.
     for k in 0..z.len() {
         let i = z.len() - 1 - k
+        if z[i].a1 - z[i].a0 < 0.1 {
+            // Une seule pour les deux ailes, du côté de la plus petite si elle y trouve ses appuis.
+            let sens: f32 = if z[i].grandes[1] > z[i].grandes[0] { 1.0 } else { -1.0 }
+            let g = relier(out, c, t, l[z[i].aile], z[i].a0, sens)
+            if g is .None { g = relier(out, c, t, l[z[i].aile], z[i].a0, -sens) }
+            if g is .Some(f) {
+                z[i].jonctions = [out.len().to_u32(), out.len().to_u32()]
+                out.push(f)
+            } else { return rien }
+            continue
+        }
         for e in 0..2u64 {
             if z[i].libres[e] { continue }
             if franchir(out, c, t, l[z[i].aile], z[i], e) is .Some(f) {
@@ -407,7 +454,19 @@ pub fn disposer(c: Vec<Cote>, h: Toiture, t: Toit, voulu: f32) -> Vec<Assemblage
             } else { return rien }
         }
     }
+    for i in 1..l.len() { if !versant_droit(l, z, i) { return rien } }
     for x in z { if !garnir(mut out, c, t, l, x, voulu) { return rien } }
+    // Un entrait prolongé va jusque sous la dernière ferme qui s'y accroche.
+    for f in out.clone() {
+        for e in 0..2u64 {
+            if f.appuis[e] != .Maitresse || f.retraits[e] <= 0.0 { continue }
+            let k = f.porteurs[e].to_u64()
+            let (x, y) = f.bout(e)
+            let s = (x - out[k].x) * out[k].ux + (y - out[k].y) * out[k].uy
+            if out[k].retraits[0] < 0.0 { out[k].retraits[0] = std.f32.min(out[k].retraits[0], s - EP) }
+            if out[k].retraits[1] < 0.0 { out[k].retraits[1] = std.f32.min(out[k].retraits[1], out[k].portee - s - EP) }
+        }
+    }
     for x in z { for e in 0..2u64 { if !x.libres[e] { monter_noue(mut out, l, x, e) } } }
     for i in 0..out.len() { if out[i].role == .Noue && !repose(out, i) { return rien } }
     out
@@ -421,15 +480,51 @@ fn franchir(f: Vec<Assemblage>, c: Vec<Cote>, t: Toit, q: Aile, z: Troncon, e: u
     let epais = JEU_ETRIER + EP * PLIS.to_f32()
     // Il faut la place de ses plis, et de la pièce qui termine le tronçon.
     if z.a1 - z.a0 < epais + (if z.libres[1 - e] { EP } else { epais }) + ENTRE { return .None }
-    // L'avant-toit, court près du coin rentrant, est celui du premier pli ; la croupe d'en face limite la hauteur du dernier.
+    // L'avant-toit, court près du coin rentrant, est celui du premier pli ; une croupe limite la hauteur du pli le plus bas.
     if ferme_de(c, t, f, q, ligne + sens * (JEU_ETRIER + EP * 0.5)) is .Some(g) {
         if ferme_de(c, t, f, q, ligne + sens * (epais - EP * 0.5)) is .Some(d) {
-            if d.role == .Tronquee && !assez_haut(t, d.plat) { return .None }
+            let plat = std.f32.min(g.plat, d.plat)
+            if (g.role == .Tronquee || d.role == .Tronquee) && !assez_haut(t, plat) { return .None }
             let (x, y) = q.point(ligne + sens * JEU_ETRIER, 0.0)
-            return .Some(Assemblage { role: .Jonction, plis: PLIS, x, y, ex: q.ux * sens, ey: q.uy * sens, e: 0.0, plat: d.plat, ..g })
+            return .Some(Assemblage { role: .Jonction, plis: PLIS, x, y, ex: q.ux * sens, ey: q.uy * sens, e: 0.0, plat, ..g })
         }
     }
     .None
+}
+
+/// La ferme maîtresse qui joint deux ailes là où elles se touchent sur une partie de leur largeur, comme une maison et le garage qui avance devant
+/// elle : les fermes des deux s'y accrochent. Elle a le profil de la bande `q` qui les joint, et se pose à `ligne`, du côté `sens`. Un de ses
+/// bouts porte sur un mur d'équerre ; à l'autre, son entrait se prolonge sur le mur qui est dans son fil.
+fn relier(f: Vec<Assemblage>, c: Vec<Cote>, t: Toit, q: Aile, ligne: f32, sens: f32) -> Option<Assemblage> {
+    let plat = std.f32.min(q.plat(ligne + sens * JEU_ETRIER), q.plat(ligne + sens * (JEU_ETRIER + EP * PLIS.to_f32())))
+    if !assez_haut(t, plat) { return .None }
+    let (x, y) = q.point(ligne + sens * JEU_ETRIER, 0.0)
+    let r = Assemblage { role: .Jonction, plis: PLIS, x, y, ux: -q.uy, uy: q.ux, ex: q.ux * sens, ey: q.uy * sens, e: 0.0, portee: q.portee, plat }
+    for k in 0..2u64 {
+        let (b, dedans): (f32, f32) = if k == 0 { (0.0, 1.0) } else { (q.portee, -1.0) }
+        let (x, y) = q.point(ligne + sens * (JEU_ETRIER + EP * 0.5), b)
+        let (xc, yc) = q.point(ligne, b)
+        if appui_en(c, t, f, x, y, r.ux * dedans, r.uy * dedans) is .Some(a) {
+            r.queues[k] = a.queue
+            r.appuis[k] = a.porteur
+            r.porteurs[k] = a.rang
+            r.retraits[k] = a.retrait
+        } else if mur_dans_le_fil(c, xc, yc, -r.ux * dedans, -r.uy * dedans, r.ex, r.ey) {
+            r.retraits[k] = -L6
+        } else { return .None }
+    }
+    .Some(r)
+}
+
+/// Vrai si un mur d'égout part de ce coin dans la direction (dx, dy), la maison du côté (ex, ey), assez long pour recevoir un bout d'entrait.
+fn mur_dans_le_fil(c: Vec<Cote>, x: f32, y: f32, dx: f32, dy: f32, ex: f32, ey: f32) -> bool {
+    for q in c {
+        if q.fixe() || q.long < L6 + 2.0 || -q.uy * ex + q.ux * ey < 0.999 { continue }
+        let (s, e) = q.mesurer(x, y)
+        let sens = q.ux * dx + q.uy * dy
+        if std.f32.abs(e) < 0.25 && (sens > 0.999 && std.f32.abs(s) < 0.25 || sens < -0.999 && std.f32.abs(s - q.long) < 0.25) { return true }
+    }
+    false
 }
 
 /// Hauteur du dessus d'une ferme à `b` de son départ, en pouces d'avancée ; négative hors d'elle.
@@ -476,8 +571,11 @@ fn monter_noue(mut out: Vec<Assemblage>, l: Vec<Aile>, z: Troncon, e: u64) {
     let sens: f32 = if e == 0 { -1.0 } else { 1.0 }
     let ligne = if e == 0 { z.a0 } else { z.a1 }
     let long = z.a1 - z.a0
-    // `d` : distance à la jonction. La trame de la petite aile continue au-delà ; sans bout libre, elle part de la ferme maîtresse.
+    // `d` : distance à la jonction. La trame de la petite aile continue au-delà ; sans bout libre, elle part du pli le plus proche de la ferme
+    // maîtresse, qui est d'ordinaire en deçà.
+    let m = out[z.jonctions[e].to_u64()]
     let d = ENTRAXE_FERMES - JEU_ETRIER - EP * 0.5
+    if (m.ex * q.ux + m.ey * q.uy) * sens > 0.5 { d = ENTRAXE_FERMES + JEU_ETRIER + EP * (m.plis.to_f32() - 0.5) }
     // Sur la croupe de la grande aile, chacune est au droit de la ferme tronquée qui la porte : son pied touche le versant là où le plat le touche,
     // d'une épaisseur en deçà de l'axe de cette ferme.
     let sur_croupe = std.f32.abs(q.ux * p.ux + q.uy * p.uy) > 0.999
@@ -487,7 +585,7 @@ fn monter_noue(mut out: Vec<Assemblage>, l: Vec<Aile>, z: Troncon, e: u64) {
         d = std.f32.ceil((long + EP * 0.5 + ENTRE) / ENTRAXE_FERMES - 0.0001) * ENTRAXE_FERMES - long
     }
     // Un versant de croupe repose sur les plats : ils se suivent aux 24 po, de face en face, à partir de celui de la ferme maîtresse.
-    if q.plat(ligne + sens * d) < q.portee * 0.5 - 1.0 && !sur_croupe { d = std.f32.min(d, ENTRAXE_FERMES - JEU_ETRIER - EP * (PLIS.to_f32() - 0.5)) }
+    if long > 0.1 && q.plat(ligne + sens * d) < q.portee * 0.5 - 1.0 && !sur_croupe { d = std.f32.min(d, ENTRAXE_FERMES - JEU_ETRIER - EP * (PLIS.to_f32() - 0.5)) }
     while q.portee - 2.0 * d - EP >= 16.0 {
         if sur_croupe {
             let voulu = d + 5.0
@@ -505,8 +603,10 @@ fn monter_noue(mut out: Vec<Assemblage>, l: Vec<Aile>, z: Troncon, e: u64) {
             if voulu < d + 5.0 { d = voulu }
         }
         let a = ligne + sens * d
-        // Son pied est à la hauteur de sa face la plus haute sur le versant.
+        // Son pied est à la hauteur de sa face la plus haute sur le versant. Sous la croupe de sa propre aile, la suite peut finir avant la pointe :
+        // de la dernière au faîte de la grande aile, il reste 25 1/2 po au plus.
         let pied = d + EP * 0.5
+        if q.plat(a) < pied + 4.5 { return }
         let (x, y) = q.point(a, pied)
         out.push(Assemblage { role: .Noue, x, y, ux: -q.uy, uy: q.ux, ex: q.ux, ey: q.uy, portee: q.portee - 2.0 * pied, plat: q.plat(a), pied, appuis: [.Versant, .Versant] })
         d += ENTRAXE_FERMES
@@ -516,6 +616,7 @@ fn monter_noue(mut out: Vec<Assemblage>, l: Vec<Aile>, z: Troncon, e: u64) {
 /// Pose les fermes d'un tronçon : ses bouts, ses fermes en travers, puis les empannons de ses croupes.
 fn garnir(mut out: Vec<Assemblage>, c: Vec<Cote>, t: Toit, l: Vec<Aile>, z: Troncon, voulu: f32) -> bool {
     let q = l[z.aile]
+    if z.a1 - z.a0 < 0.1 { return true }
     // À chaque bout : où commence la première place permise, la pièce qui s'y trouve, et la face de la ferme maîtresse d'une croupe.
     let bornes: [f32; 2] = [0.0, 0.0]
     let voisins: [f32; 2] = [0.0, 0.0]
@@ -559,6 +660,8 @@ fn garnir(mut out: Vec<Assemblage>, c: Vec<Cote>, t: Toit, l: Vec<Aile>, z: Tron
                 g.plis = PLIS
                 g.ex = q.ux * sens
                 g.ey = q.uy * sens
+                // Près d'un angle rentrant, l'avant-toit est celui du pli qui en est le plus près.
+                if ferme_de(c, t, out, q, a + sens * EP * (PLIS - 1).to_f32()) is .Some(d) { for k in 0..2u64 { g.queues[k] = std.f32.min(g.queues[k], d.queues[k]) } }
                 maitresses[e] = out.len().to_u32()
                 out.push(g)
             } else { return false }
@@ -583,7 +686,7 @@ fn garnir(mut out: Vec<Assemblage>, c: Vec<Cote>, t: Toit, l: Vec<Aile>, z: Tron
             for k in 0..2u64 {
                 let (x, y) = g.point(if k == 0 { 0.0 } else { m.long }, EP * 0.5)
                 let sens: f32 = if k == 0 { 1.0 } else { -1.0 }
-                if appui_en(c, t, out, x, y, m.ux * sens, m.uy * sens) is .Some(a) { if a.0 == .Mur { g.queues[k] = a.2 } }
+                if appui_en(c, t, out, x, y, m.ux * sens, m.uy * sens) is .Some(a) { g.queues[k] = a.queue }
             }
             out.push(g)
         } else if ferme_de(c, t, out, q, depart + sens * EP * 0.5) is .Some(f) {
@@ -627,15 +730,17 @@ fn monter_croupe(mut out: Vec<Assemblage>, c: Vec<Cote>, t: Toit, q: Aile, e: u6
         let (xa, ya) = q.point(depart, b0 + pas * 0.5)
         let (xc, yc) = q.point(depart + sens * 0.5, b0)
         // Au coin de la maison, l'empannon faîtier se prolonge sous l'avant-toit ; au coin d'une jonction, il s'arrête au mur. Là où deux jonctions
-        // se rejoignent, le coin de leurs fermes maîtresses le porte.
+        // se rejoignent, le coin de leurs fermes maîtresses le porte ; il s'accroche aussi à la face du fond de celle qui occupe son coin.
         let queue: f32 = 0.0
         let (appui, porteur): (Porteur, u32) = (.Mur, 0)
+        let retraits: [f32; 2] = [0.0, 0.0]
         if appui_en(c, t, out, xa, ya, vx, vy) is .Some(g) {
             if appui_en(c, t, out, xc, yc, bx, by) is .Some(d) {
-                if g.0 == .Mur && d.0 == .Mur { queue = std.f32.min(g.2, d.2) }
-                if g.0 == .Maitresse && d.0 == .Maitresse {
+                if g.porteur == .Mur && d.porteur == .Mur { queue = std.f32.min(g.queue, d.queue) }
+                retraits = [g.retrait, d.retrait]
+                if g.porteur == .Maitresse && d.porteur == .Maitresse || g.retrait + d.retrait > 0.0 {
                     appui = .Maitresse
-                    porteur = g.1
+                    porteur = if d.retrait > g.retrait { d.rang } else { g.rang }
                 }
             } else { return false }
         } else { return false }
@@ -643,7 +748,7 @@ fn monter_croupe(mut out: Vec<Assemblage>, c: Vec<Cote>, t: Toit, q: Aile, e: u6
         let k = std.f32.sqrt(0.5)
         out.push(Assemblage {
             role: .Faitier, x, y, ux: (vx + bx) * k, uy: (vy + by) * k, ex: vx, ey: vy, portee: bout / k, plat: bout,
-            queues: [queue, 0.0], appuis: [appui, .Maitresse], porteurs: [porteur, m],
+            queues: [queue, 0.0], appuis: [appui, .Maitresse], porteurs: [porteur, m], retraits,
         })
         // Du mur d'about à la ferme maîtresse. Près du coin, la membrure du haut s'arrête à l'empannon faîtier ; l'entrait continue.
         let premier = w
@@ -657,7 +762,7 @@ fn monter_croupe(mut out: Vec<Assemblage>, c: Vec<Cote>, t: Toit, q: Aile, e: u6
                 let coin = biseau - EP * 0.5 < bout
                 out.push(Assemblage {
                     role: .Empannon, x, y, ux: vx, uy: vy, ex: bx, ey: by, portee: bout, plat: std.f32.min(bout, biseau), biseau: if coin { biseau } else { 1.0e9 }, arret: bout,
-                    queues: [g.2, 0.0], appuis: [g.0, if coin { .Faitier } else { .Maitresse }], porteurs: [g.1, if coin { faitier } else { m }],
+                    queues: [g.queue, 0.0], appuis: [g.porteur, if coin { .Faitier } else { .Maitresse }], porteurs: [g.rang, if coin { faitier } else { m }], retraits: [g.retrait, 0.0],
                 })
             } else { return false }
         }
@@ -669,7 +774,7 @@ fn monter_croupe(mut out: Vec<Assemblage>, c: Vec<Cote>, t: Toit, q: Aile, e: u6
                 let biseau = v - DEMI_FAITIER - ENTRE
                 out.push(Assemblage {
                     role: .Empannon, x, y, ux: bx, uy: by, ex: vx, ey: vy, portee: std.f32.max(premier - EP * 0.5 - JEU_ETRIER, 0.0), plat: biseau, biseau,
-                    queues: [g.2, 0.0], appuis: [g.0, .Faitier], porteurs: [g.1, faitier],
+                    queues: [g.queue, 0.0], appuis: [g.porteur, .Faitier], porteurs: [g.rang, faitier], retraits: [g.retrait, 0.0],
                 })
             } else { return false }
             v += ENTRAXE_FERMES
@@ -684,7 +789,9 @@ fn monter_croupe(mut out: Vec<Assemblage>, c: Vec<Cote>, t: Toit, q: Aile, e: u6
 pub fn poser_disposition(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, d: Vec<Assemblage>, rang0: u32) -> u32 {
     let rang = rang0
     for f in d {
+        let debut = out.len()
         poser_assemblage(mut out, t, f, rang)
+        if f.role != .Faitier { for k in 0..2u64 { retailler(mut out, t, f, k, debut, rang) } }
         rang += 1
     }
     if t.rive > 0.0 {
@@ -709,6 +816,30 @@ pub fn poser_disposition(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, d: Vec<Asse
         }
     }
     rang
+}
+
+/// Coupe d'aplomb le bout `k` d'une ferme dont les pièces commencent à `debut`, devant la maîtresse à laquelle il s'accroche ; ou prolonge son
+/// entrait sur le mur qui est dans son fil.
+fn retailler(mut out: Vec<Piece>, t: Toit, f: Assemblage, k: u64, debut: u64, rang: u32) {
+    let r = f.retraits[k]
+    if r == 0.0 { return }
+    let b = if k == 0 { r } else { f.portee - r }
+    if r < 0.0 {
+        let (g, d): (f32, f32) = if k == 0 { (r, 0.0) } else { (f.portee, b) }
+        for j in 0..f.plis { out.push(planche(f.repere(), [g, d, d, g], [t.zt, t.zt, t.zt + L4, t.zt + L4], f.e + EP * j.to_f32(), f.e + EP * (j + 1).to_f32(), .Ferme, 4, ETAPE_TOIT, rang)) }
+        return
+    }
+    let sens: f32 = if k == 0 { -1.0 } else { 1.0 }
+    for i in debut..out.len() {
+        // Seules les membrures qui passent au droit de la coupe en perdent un bout.
+        for j in 0..(f.plis * 24) {
+            let (x, y) = f.point(b, f.e + EP * ((j % f.plis).to_f32() + 0.5))
+            if out[i].contient(v3(x, y, t.zt + 0.2 + (j / f.plis).to_f32() * 0.5), 0.0) {
+                out[i].couper(v3(f.ux * sens, f.uy * sens, 0.0), v3(x, y, 0.0), r)
+                break
+            }
+        }
+    }
 }
 
 fn poser_assemblage(mut out: Vec<Piece>, t: Toit, f: Assemblage, rang: u32) {
@@ -920,7 +1051,7 @@ fn poser_faitier(mut out: Vec<Piece>, t: Toit, f: Assemblage, rang: u32) {
         if k == 0 {
             plan = rogner(rogner(rogner(plan, -1.0, 0.0, q), 0.0, -1.0, q), 1.0, 1.0, 0.0)
         } else if k == 1 {
-            plan = rogner(if q > 0.0 { rogner(plan, -1.0, -1.0, 0.0) } else { rogner(rogner(plan, -1.0, 0.0, -ENTRE), 0.0, -1.0, -ENTRE) }, 0.0, 1.0, d)
+            plan = rogner(if q > 0.0 { rogner(plan, -1.0, -1.0, 0.0) } else { rogner(rogner(plan, -1.0, 0.0, -std.f32.max(f.retraits[1], ENTRE)), 0.0, -1.0, -std.f32.max(f.retraits[0], ENTRE)) }, 0.0, 1.0, d)
         } else {
             plan = rogner(rogner(plan, 0.0, 1.0, d), 0.0, -1.0, -g)
         }
@@ -957,7 +1088,7 @@ pub fn marques_de(t: Toit, d: Vec<Assemblage>, q: Cote) -> Vec<Marque> {
             for k in 0..f.plis {
                 let (x, y) = f.point(b, f.e + EP * (k.to_f32() + 0.5))
                 let (u, e) = q.mesurer(x, y)
-                if std.f32.abs(e) < 0.3 { out.push(Marque { u, t0: if f.pied > 0.0 { f.pied } else { -f.queues[bout.to_u64()] }, t1: f.plat }) }
+                if std.f32.abs(e) < 0.3 { out.push(Marque { u, t0: if f.pied > 0.0 { f.pied } else { std.f32.max(f.retraits[bout.to_u64()], 0.0) - f.queues[bout.to_u64()] }, t1: f.plat }) }
             }
         }
     }
@@ -1110,8 +1241,8 @@ pub fn Couvert.en_chevrons(o: Couvert) -> f32 {
 /// Ce qu'on dit d'une ferme à la page, hors de son toit, de ses porteurs et de son modèle : vingt nombres, décrits dans MOTEUR.md.
 fn Assemblage.mesures(f: Assemblage, t: Toit) -> [f32; 20] {
     let talon = t.base - t.zt - (if f.role == .Pignon { t.baisse() } else { 0.0 })
-    let (x0, y0) = f.point(0.0, f.axe())
-    let (x1, y1) = f.point(f.portee, f.axe())
+    let (x0, y0) = f.bout(0)
+    let (x1, y1) = f.bout(1)
     // De son pied au début du plat, ou au faîte.
     let monte = if f.role is .Reguliere | .Pignon { f.portee * 0.5 } else { f.plat - f.pied }
     let plate = if f.role is .Empannon | .Faitier { 0.0 } else { std.f32.max(f.portee - 2.0 * monte, 0.0) }
@@ -1137,14 +1268,24 @@ fn Assemblage.mesures(f: Assemblage, t: Toit) -> [f32; 20] {
         }
         _ => {}
     }
+    // Accrochée à la face du fond d'une maîtresse, elle est plus courte et son talon plus haut ; prolongée sur un mur, seul son entrait l'est.
+    for k in 0..2u64 {
+        let r = f.retrait(k)
+        v[3] -= r
+        if k == 0 { v[18] -= r }
+        if r > 0.0 { v[6 + k] += t.s * (if f.role == .Faitier { std.f32.max(f.retraits[0], f.retraits[1]) } else { r }) }
+        if r < 0.0 { v[6 + k] = L4 }
+    }
     v
 }
 
 /// Vrai si deux fermes sont du même modèle, dans un sens ou dans l'autre.
 fn meme_modele(a: [f32; 20], b: [f32; 20]) -> bool {
-    for k in [1u64, 2, 3, 4, 5, 18] { if std.f32.abs(a[k] - b[k]) > 0.06 { return false } }
+    for k in [1u64, 2, 3, 4, 5] { if std.f32.abs(a[k] - b[k]) > 0.06 { return false } }
     if std.f32.abs(a[8] - b[8]) > 0.0005 { return false }
-    let (droit, renverse) = (true, a[1] < 4.5 || a[1] > 6.5)
+    // Renversée, son plat commence où il finissait.
+    let droit = std.f32.abs(a[18] - b[18]) < 0.06
+    let renverse = (a[1] < 4.5 || a[1] > 6.5) && std.f32.abs(a[18] - (b[3] - b[18] - b[5])) < 0.06
     for k in 0..2u64 {
         if std.f32.abs(a[6 + k] - b[6 + k]) > 0.06 || std.f32.abs(a[9 + k] - b[9 + k]) > 0.06 { droit = false }
         if std.f32.abs(a[6 + k] - b[7 - k]) > 0.06 || std.f32.abs(a[9 + k] - b[10 - k]) > 0.06 { renverse = false }

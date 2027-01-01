@@ -2,7 +2,7 @@
 import fs from "node:fs"; import path from "node:path"; import {fileURLToPath} from "node:url";
 export const RACINE=path.join(path.dirname(fileURLToPath(import.meta.url)),"..",".."),dossier=d=>path.join(RACINE,d,"charpente.wasm");
 export const image=n=>{const d=path.join(RACINE,"essais","images");fs.mkdirSync(d,{recursive:true});return path.join(d,n)};
-export const GENRES=["Dalle","Lisse","Poteau","Huisserie","PetitPoteau","Linteau","Appui","Sabliere","Ferme","PanneauToit","PanneauMur","Pied","Chevron","Aretier","Noue","Faitiere","Blocage","Poutrelle","SousPlancher","Rive","Assise","Poutre","Fondation","Limon","Marche","Contremarche","Palier","CadrePalier","Chevetre","Colonne","Traverse","Bordure","Revetement","Bardeau","Faitage","Corniche","Moulure","Cadre","Vitre","Vantail","Store","Perron","Ferrure","Gazon"];
+export const GENRES=["Dalle","Lisse","Poteau","Huisserie","PetitPoteau","Linteau","Appui","Sabliere","Ferme","PanneauToit","PanneauMur","Pied","Chevron","Aretier","Noue","Faitiere","Blocage","Poutrelle","SousPlancher","Rive","Assise","Poutre","Fondation","Limon","Marche","Contremarche","Palier","CadrePalier","Chevetre","Colonne","Traverse","Bordure","Revetement","Bardeau","Faitage","Corniche","Moulure","Cadre","Vitre","Vantail","Store","Perron","Ferrure","Gazon","Bloc","Gypse","Parquet","Boiserie","Rampe","Plafonnier"];
 export function charger(chemin,CP=40000){
  const x=new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(chemin)),{}).exports;if(x.__wasm_call_ctors)x.__wasm_call_ctors();
  const al=t=>{const p=x.blood_alloc(t,16)>>>0;if(!p)throw new Error("mémoire");new Uint8Array(x.memory.buffer,p,t).fill(0);return p},F=(p,n)=>new Float32Array(x.memory.buffer,p,n),U=(p,n)=>new Uint32Array(x.memory.buffer,p,n);
@@ -11,7 +11,7 @@ export function charger(chemin,CP=40000){
  const tampons=[];const mettre=(k,a,entier)=>{const n=Math.max(a.length,1);let b=tampons[k];if(!b||b.n<n){b={n:Math.max(n,256),p:al(Math.max(n,256)*4)};tampons[k]=b}(entier?U:F)(b.p,a.length).set(a);return[b.p,a.length]};
  const sortie=al(400000);
  // Lecture d'une pièce : huit normales, huit distances, boîte, fil, puis ses champs.
- const piece=i=>{const o=pp+i*T[0],f=F(o,T[0]/4),u=U(o,T[0]/4);let k=0;const n=[],d=[];for(let j=0;j<8;j++){n.push([f[k],f[k+1],f[k+2]]);k+=3}for(let j=0;j<8;j++)d.push(f[k++]);const v=()=>[f[k++],f[k++],f[k++]],bas=v(),haut=v(),fil=v();return{n,d,bas,haut,fil,genre:GENRES[u[k]]??u[k++],...(()=>{k++;return{nominal:u[k++],longueur:f[k++],surface:f[k++],mur:u[k++],s0:f[k++],s1:f[k++],z0:f[k++],z1:f[k++],creux:f[k++],depart:f[k++],pose:f[k++],rang:u[k++],etape:u[k++]}})()}};
+ const piece=i=>{const o=pp+i*T[0],f=F(o,T[0]/4),u=U(o,T[0]/4);let k=0;const n=[],d=[];for(let j=0;j<8;j++){n.push([f[k],f[k+1],f[k+2]]);k+=3}for(let j=0;j<8;j++)d.push(f[k++]);const v=()=>[f[k++],f[k++],f[k++]],bas=v(),haut=v(),fil=v();return{n,d,bas,haut,fil,genre:GENRES[u[k]]??u[k++],...(()=>{k++;return{nominal:u[k++],longueur:f[k++],surface:f[k++],mur:u[k++],s0:f[k++],s1:f[k++],z0:f[k++],z1:f[k++],creux:f[k++],depart:f[k++],pose:f[k++],rang:u[k++],etape:u[k++],...(k+3<=f.length?{monte0:f[k++],monte1:f[k++],a_part:u[k++]}:{})}})()}};
  return{x,T,F,U,al,pp,CP,mettre,sortie,piece};
 }
 // Les sommets d'un solide convexe donné par ses faces actives.

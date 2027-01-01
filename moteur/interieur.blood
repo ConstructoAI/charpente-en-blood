@@ -1,0 +1,817 @@
+/// L'intérieur de la maison finie, pour l'image seulement : gypse, plafonds, planchers, boiseries, portes, escaliers et garde-corps. Tout suit
+/// les pièces bâties : la hauteur d'un mur vient de sa sablière, celle d'une ouverture, de son linteau.
+namespace charpente
+
+/// Épaisseur du gypse, puis du plancher de bois.
+const EP_GYPSE: f32 = 0.5
+const EP_PARQUET: f32 = 0.75
+/// Largeur d'un cadrage, hauteur d'une plinthe, et ce dont ils avancent sur le gypse.
+const CADRAGE: f32 = 2.75
+const PLINTHE: f32 = 4.5
+const SAILLIE: f32 = 0.6
+
+/// Une face de mur, vue de la pièce. `p` : le repère du mur, à la cote du plancher ; `d` : la profondeur du nu du mur ; `vers` : 1 si la pièce
+/// est plus loin dans la profondeur, -1 sinon. À la profondeur `x`, la face va de `a + ka * x` à `b - kb * x`.
+@derive(Copy)
+struct Face { p: Plan2, d: f32, vers: f32, a: f32, ka: f32, b: f32, kb: f32 }
+
+/// Une portion droite du dessus d'un mur, mesurée du plancher.
+@derive(Copy)
+struct Cime { a: f32, b: f32, za: f32, zb: f32 }
+
+@inline fn Cime.en(t: Cime, s: f32) -> f32 { t.za + (t.zb - t.za) * (s - t.a) / std.f32.max(t.b - t.a, 0.01) }
+
+/// Un niveau à finir : la cote de son sous-plancher, le dessous de son plafond et le dessus de son plancher mesurés de là ; ses murs, dont les
+/// `n` premiers sont ceux du contour ; l'intérieur de celui-ci ; les trous de son plancher, et ceux de son plafond ; la place de son escalier.
+struct Logis { k: u32, sol: f32, haut: f32, pas: f32, n: u64, murs: Vec<Mur>, dans: Vec<Cote>, trous: Vec<Carre>, percees: Vec<Carre>, marches: Vec<Carre> }
+
+/// Le niveau où mène l'escalier qui part du niveau `k`.
+@inline fn au_dessus(k: u32) -> u32 { if k == SOUS_SOL { 0 } else { k + 1 } }
+
+/// Vrai si cet escalier est bâti.
+@inline fn Reglages.monte(r: Reglages, e: Escalier) -> bool { if e.niveau == SOUS_SOL { r.sous_sol } else { e.niveau + 1 < r.niveaux } }
+
+fn loger(r: Reglages, c: Vec<Cote>, interieurs: [Cloison], escaliers: [Escalier], k: u32) -> Logis {
+    let murs: Vec<Mur> = []
+    for i in 0..c.len() { murs.push(Mur { no: k * PAR_NIVEAU + i.to_u32(), ..mur_bati(c, i, r.ep_mur(k)) }) }
+    // Une poutre sur colonnes compte dans les numéros, mais ce n'est pas un mur : on passe dessous.
+    let no = k * PAR_NIVEAU + murs.len().to_u32()
+    for q in interieurs {
+        if q.niveau != k { continue }
+        if q.poutre is .None { murs.push(mur_de(q, no)) }
+        no += 1
+    }
+    let marches: Vec<Carre> = []
+    for e in escaliers { if e.niveau == k && r.monte(e) { marches.push(tracer_escalier(e, r.montee(k), r.f.prof).emprise) } }
+    Logis {
+        k, sol: r.cote(k), haut: r.plan_de(k).haut_murs() - EP_PLAFOND, pas: if k == SOUS_SOL { 0.08 } else { EP_PARQUET }, n: c.len(), murs, dans: interieur_de(c, r.ep_mur(k)),
+        trous: tremies(r, escaliers, k), percees: tremies(r, escaliers, au_dessus(k)), marches,
+    }
+}
+
+/// Vrai si ce point est dans un mur du niveau, ou dehors. `sauf` : le rang d'un mur à ignorer.
+fn Logis.plein(l: Logis, x: f32, y: f32, sauf: u64) -> bool {
+    if !dedans(l.dans, x, y) { return true }
+    for i in l.n..l.murs.len() {
+        if i == sauf { continue }
+        let (s, d) = l.murs[i].c.mesurer(x, y)
+        if s > -0.6 && s < l.murs[i].c.long + 0.6 && d > -0.6 && d < l.murs[i].prof + 0.6 { return true }
+    }
+    false
+}
+
+/// La hauteur de ce qui se dresse en un point : sans limite dehors, ou dans un mur qui monte au plafond ; rien s'il n'y a pas de mur.
+fn Logis.dressee(l: Logis, hauts: Vec<Vec<Cime>>, x: f32, y: f32, sauf: u64) -> f32 {
+    if !dedans(l.dans, x, y) { return 1.0e9 }
+    let h: f32 = 0.0
+    for i in l.n..l.murs.len() {
+        if i == sauf { continue }
+        let (s, d) = l.murs[i].c.mesurer(x, y)
+        if s < -0.6 || s > l.murs[i].c.long + 0.6 || d < -0.6 || d > l.murs[i].prof + 0.6 { continue }
+        if hauts[i].len() == 0 { return 1.0e9 }
+        for t in hauts[i] { if s > t.a - 0.7 && s < t.b + 0.7 { h = std.f32.max(h, t.en(s)) } }
+    }
+    h
+}
+
+/// Tout l'intérieur, niveau par niveau.
+pub fn finir_dedans(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, baies: [Baie], sortes: [u32], r: Reglages, interieurs: [Cloison], escaliers: [Escalier]) {
+    for k in r.ordre() {
+        let c = niv[k.to_u64()].c
+        let l = loger(r, c, interieurs, escaliers, k)
+        poser_sols(mut f, l, c, r)
+        let retombees = gainer(mut f, pieces, l)
+        eclairer_pieces(mut f, l, baies, sortes, retombees)
+        let hauts: Vec<Vec<Cime>> = []
+        for m in l.murs { hauts.push(cimes(pieces, m, l)) }
+        for i in 0..l.murs.len() {
+            let m = l.murs[i]
+            let p = repere_fini(m.c, l.sol)
+            if i < l.n && m.c.butee == .Existant {
+                // La face d'un bâtiment voisin, et le bout des murs neufs qui s'y appuient.
+                let (a, b): (f32, f32) = (if c[i].rentrant0 { -r.ep_mur(k) - EP_GYPSE } else { 0.0 }, if c[i].rentrant1 { c[i].long + r.ep_mur(k) + EP_GYPSE } else { c[i].long })
+                finir_paroi(mut f, l, Face { p, d: 0.0, vers: 1.0, a, ka: 0.0, b, kb: 0.0 }, [], [])
+                continue
+            }
+            let trous = trous_batis(pieces, baies, sortes, r, l, i)
+            if i < l.n {
+                finir_paroi(mut f, l, Face { p, d: m.prof, vers: 1.0, a: 0.0, ka: m.c.biais0, b: m.c.long, kb: m.c.biais1 }, hauts[i], trous)
+                for t in trous {
+                    // De la fenêtre ou de la porte jusqu'au gypse.
+                    let s = sorte_de(demande(baies, sortes, t), t)
+                    let x0: f32 = if s == OUVERTE { -EP_MUR } else if s == PORTE { 4.5 } else if s == PATIO { 3.3 } else if s == GARAGE { 3.1 } else if k == SOUS_SOL { 3.9 } else { 2.7 }
+                    f.ebraser(p, t, x0, m.prof + EP_GYPSE + 0.1, m.prof + EP_GYPSE + 1.7)
+                }
+                continue
+            }
+            finir_paroi(mut f, l, Face { p, d: 0.0, vers: -1.0, a: 0.0, ka: 0.0, b: m.c.long, kb: 0.0 }, hauts[i], trous)
+            finir_paroi(mut f, l, Face { p, d: m.prof, vers: 1.0, a: 0.0, ka: 0.0, b: m.c.long, kb: 0.0 }, hauts[i], trous)
+            let libres = fermer_bouts(mut f, l, i, hauts)
+            for t in trous {
+                f.ebraser(p, t, -EP_GYPSE - 0.1, m.prof + EP_GYPSE + 0.1, m.prof + EP_GYPSE + 1.7)
+                poser_interieure(mut f, l, i, t, demande(baies, sortes, t))
+            }
+            // Là où il reste sous le plafond, un mur reçoit une tablette, qui avance un peu à un bout libre.
+            let (z, dernier) = (l.haut - 0.95, hauts[i].len())
+            for j in 0..dernier {
+                let t = hauts[i][j]
+                if std.f32.min(t.za, t.zb) > z { continue }
+                let (g, d) = (if j == 0 && libres[0] { t.a - 1.2 } else { t.a }, if j + 1 == dernier && libres[1] { t.b + 1.2 } else { t.b })
+                if t.en(g) > z { g = t.a + (t.b - t.a) * (t.za - z) / (t.za - t.zb) }
+                if t.en(d) > z { d = t.a + (t.b - t.a) * (t.za - z) / (t.za - t.zb) }
+                if d - g < 0.5 { continue }
+                let (h0, h1) = (t.en(g), t.en(d))
+                f.mettre(AUX_BOISERIES, planche(p, [g, d, d, g], [h0, h1, h1 + 0.9, h0 + 0.9], -EP_GYPSE - 0.7, m.prof + EP_GYPSE + 0.7, .Boiserie, 0, 0, 0), 0)
+            }
+        }
+        for e in escaliers {
+            if e.niveau != k || !r.monte(e) { continue }
+            let m = tracer_escalier(e, r.montee(k), r.f.prof)
+            finir_escalier(mut f, l, m)
+            let j = au_dessus(k)
+            garder_tremie(mut f, loger(r, niv[j.to_u64()].c, interieurs, escaliers, j), m, EP_PLANCHER + r.f.prof + EP_PLAFOND)
+        }
+    }
+}
+
+/// Une poutre sous le plafond reçoit une retombée de gypse, et chacune de ses colonnes, une gaine. Rend les retombées du niveau.
+fn gainer(mut f: Atelier, pieces: [Piece], l: Logis) -> Vec<Piece> {
+    let out: Vec<Piece> = []
+    let z = l.sol + l.haut
+    // Le numéro de mur d'une poutre que l'entrepreneur a dessinée : ses colonnes de bois composées sont faites de poteaux.
+    let dessinees: Vec<u32> = []
+    for i in 0..pieces.len() { if pieces[i].genre == .Poutre && pieces[i].mur / PAR_NIVEAU == l.k { dessinees.push(pieces[i].mur) } }
+    for i in 0..pieces.len() {
+        let genre = pieces[i].genre
+        if genre == .Poteau {
+            let pli = false
+            for m in dessinees { if m == pieces[i].mur { pli = true } }
+            if !pli { continue }
+        } else if !(genre is .Poutre | .Colonne) { continue }
+        let q = pieces[i]
+        if q.haut.z < z - 40.0 || q.bas.z > z - 0.3 || q.haut.z > z + 24.0 { continue }
+        let poutre = genre == .Poutre
+        let w = Piece { genre: if poutre { .Gypse } else { .Boiserie }, ..q }
+        for j in 0..8u64 {
+            if w.d[j] > 9.0e5 { continue }
+            if std.f32.abs(w.n[j].z) < 0.9 || w.n[j].z < 0.0 && poutre { w.d[j] += EP_GYPSE } else if poutre { w.d[j] = std.f32.max(w.d[j], z + 0.4) }
+        }
+        f.mettre(AU_GYPSE, w, if poutre { 1 } else { 0 })
+        if poutre { out.push(w) }
+    }
+    out
+}
+
+/// Vrai si un plafonnier placé là toucherait une retombée.
+fn sous_une(l: Vec<Piece>, x: f32, y: f32) -> bool {
+    for q in l { if q.contient(v3(x, y, (q.bas.z + q.haut.z) * 0.5), -LUMINAIRE * 1.42 - 1.0) { return true } }
+    false
+}
+
+// ── Les murs ────────────────────────────────────────────────────────────────────────────────
+
+/// Cote de la face `j` d'une pièce au droit d'un point.
+@inline fn Piece.cote_en(q: Piece, j: u64, x: f32, y: f32) -> f32 { (q.d[j] - q.n[j].x * x - q.n[j].y * y) / q.n[j].z }
+
+/// Le dessus d'un mur, d'après le rang du haut de sa sablière. Rien s'il monte partout au plafond, comme le font presque tous les murs.
+fn cimes(pieces: [Piece], m: Mur, l: Logis) -> Vec<Cime> {
+    let rangs: Vec<Cime> = []
+    let bas = false
+    for i in 0..pieces.len() {
+        if pieces[i].mur != m.no || pieces[i].genre != .Sabliere { continue }
+        let q = pieces[i]
+        let (xa, ya) = m.c.point(q.s0, m.prof * 0.5)
+        let (xb, yb) = m.c.point(q.s1, m.prof * 0.5)
+        for j in 0..8u64 {
+            if q.d[j] > 9.0e5 || q.n[j].z < 0.2 { continue }
+            let t = Cime { a: q.s0, b: q.s1, za: q.cote_en(j, xa, ya) - l.sol, zb: q.cote_en(j, xb, yb) - l.sol }
+            if std.f32.min(t.za, t.zb) < l.haut - 1.0 { bas = true }
+            rangs.push(t)
+        }
+    }
+    let out: Vec<Cime> = []
+    if !bas { return out }
+    for i in 0..rangs.len() {
+        let t = rangs[i]
+        // Un point où ne tombe aucun joint du rang du dessus.
+        let s = t.a + (t.b - t.a) * 0.4371
+        let couvert = false
+        for j in 0..rangs.len() { if j != i && s > rangs[j].a && s < rangs[j].b && rangs[j].en(s) > t.en(s) + 0.5 { couvert = true } }
+        if !couvert { out.push(t) }
+    }
+    out.sort_by { a, b => if a.a < b.a { Ordering.Less } else if a.a > b.a { Ordering.Greater } else { Ordering.Equal } }
+    // Le rang du haut peut s'arrêter avant le bout du mur : sa ligne continue.
+    let n = out.len()
+    for i in 0..n {
+        let t = out[i]
+        let a: f32 = if i == 0 { 0.0 } else { out[i - 1].b }
+        let b: f32 = if i + 1 == n { m.c.long } else { t.b }
+        out[i] = Cime { a, b, za: t.en(a), zb: t.en(b) }
+    }
+    out
+}
+
+/// Le dessous du linteau bâti au-dessus d'une ouverture, mesuré du plancher ; rien si elle n'a pas été faite.
+fn tete_batie(pieces: [Piece], t: Baie) -> Option<f32> {
+    let m = (t.a + t.b) * 0.5
+    let z: f32 = 1.0e9
+    for i in 0..pieces.len() {
+        if pieces[i].mur != t.mur || !(pieces[i].genre is .Linteau | .Chevetre) { continue }
+        if pieces[i].s0 < m && pieces[i].s1 > m { z = std.f32.min(z, pieces[i].z0) }
+    }
+    if z < 1.0e8 { .Some(z) } else { .None }
+}
+
+/// Les ouvertures d'un mur, chacune avec le dessous de son linteau. La poche d'une porte escamotable n'en fait pas partie.
+fn trous_batis(pieces: [Piece], baies: [Baie], sortes: [u32], r: Reglages, l: Logis, i: u64) -> Vec<Baie> {
+    let out: Vec<Baie> = []
+    for t in baies_du_mur(baies, l.murs[i]) {
+        if l.k == SOUS_SOL && i < l.n {
+            out.push(Baie { haut: tete_beton(t, r.haut_beton()), ..t })
+            continue
+        }
+        if tete_batie(pieces, t) is .Some(z) {
+            let q = Baie { haut: z, ..t }
+            let s = demande(baies, sortes, t)
+            if i >= l.n && s & 15 == ESCAMOTABLE { if s >= 16 && (s / 16 - 1) & 2 == 2 { q.b = (t.a + t.b) * 0.5 } else { q.a = (t.a + t.b) * 0.5 } }
+            out.push(q)
+        }
+    }
+    out
+}
+
+/// Pose sur une paroi un panneau ou une planche, de `a` à `b`, de `e0` à `e1` devant le nu du mur, du pied `z0` à un dessus qui va de `h0` à
+/// `h1`. Aux bouts de la paroi, elle suit l'onglet du coin.
+@inline(never)
+fn Atelier.appliquer(mut f: Atelier, temps: u64, w: Face, a: f32, b: f32, e0: f32, e1: f32, z0: f32, h0: f32, h1: f32, genre: Genre, matiere: u32) {
+    if b - a < 0.25 || std.f32.max(h0, h1) - z0 < 0.25 { return }
+    let (x0, x1) = (w.d + w.vers * e0, w.d + w.vers * e1)
+    let q = caisse(w.p, a, b, std.f32.min(x0, x1), std.f32.max(x0, x1), z0, std.f32.max(h0, h1), genre)
+    if a < w.a + 0.01 && w.ka != 0.0 { q.face(0, w.p.e.fois(w.ka).moins(w.p.u), w.p.en(w.a + w.ka * w.d, z0, w.d)) }
+    if b > w.b - 0.01 && w.kb != 0.0 { q.face(1, w.p.e.fois(w.kb).plus(w.p.u), w.p.en(w.b - w.kb * w.d, z0, w.d)) }
+    if std.f32.abs(h1 - h0) > 0.01 { q.face(5, v3(0.0, 0.0, b - a).moins(w.p.u.fois(h1 - h0)), w.p.en(a, h0, w.d)) }
+    f.mettre(temps, q, matiere)
+}
+
+/// Monte le gypse de `a` à `b`, de `z0` au dessus du mur, ou au plafond.
+fn Atelier.monter(mut f: Atelier, w: Face, hauts: Vec<Cime>, plafond: f32, a: f32, b: f32, z0: f32) {
+    if hauts.len() == 0 { f.appliquer(AU_GYPSE, w, a, b, 0.0, EP_GYPSE, z0, plafond, plafond, .Gypse, 0) }
+    for t in hauts {
+        let (g, d) = (std.f32.max(a, t.a), std.f32.min(b, t.b))
+        let (h0, h1) = (t.en(g), t.en(d))
+        let perdu = std.f32.min(h0, h1) > plafond
+        f.appliquer(AU_GYPSE, w, g, d, 0.0, EP_GYPSE, z0, if perdu { plafond } else { h0 }, if perdu { plafond } else { h1 }, .Gypse, 0)
+    }
+}
+
+/// Le gypse d'une paroi autour de ses ouvertures, leur cadrage, et la plinthe, interrompue aux portes.
+fn finir_paroi(mut f: Atelier, l: Logis, w: Face, hauts: Vec<Cime>, trous: Vec<Baie>) {
+    let plafond = l.haut + 0.4
+    let (z0, z1) = (l.pas - 0.02, l.pas + PLINTHE)
+    f.lot(AU_GYPSE)
+    f.lot(AUX_BOISERIES)
+    let (g, h) = (w.a, w.a)
+    for t in trous {
+        f.monter(w, hauts, plafond, g, t.a, 0.0)
+        f.monter(w, hauts, plafond, t.a, t.b, t.haut)
+        g = t.b
+        f.cadrer(w, t, l)
+        if t.bas > 1.0 {
+            f.appliquer(AU_GYPSE, w, t.a, t.b, 0.0, EP_GYPSE, 0.0, t.bas, t.bas, .Gypse, 0)
+            continue
+        }
+        f.appliquer(AUX_BOISERIES, w, h, t.a - CADRAGE + 0.5, EP_GYPSE - 0.05, EP_GYPSE + 0.5, z0, z1, z1, .Boiserie, 0)
+        h = t.b + CADRAGE - 0.5
+    }
+    f.monter(w, hauts, plafond, g, w.b, 0.0)
+    f.appliquer(AUX_BOISERIES, w, h, w.b, EP_GYPSE - 0.05, EP_GYPSE + 0.5, z0, z1, z1, .Boiserie, 0)
+}
+
+/// Le cadrage d'une ouverture : deux montants et un linteau, puis une allège sous la tablette d'une fenêtre.
+fn Atelier.cadrer(mut f: Atelier, w: Face, t: Baie, l: Logis) {
+    let (e0, e1) = (EP_GYPSE - 0.05, EP_GYPSE + SAILLIE)
+    let (a, b, tete) = (t.a + 0.45, t.b - 0.45, t.haut - 0.45)
+    let haut = std.f32.min(tete + CADRAGE, l.haut - 0.03)
+    let pied = if t.bas > 1.0 { t.bas + 0.7 } else { l.pas - 0.02 }
+    f.appliquer(AUX_BOISERIES, w, a - CADRAGE, a, e0, e1, pied, tete, tete, .Boiserie, 0)
+    f.appliquer(AUX_BOISERIES, w, b, b + CADRAGE, e0, e1, pied, tete, tete, .Boiserie, 0)
+    f.appliquer(AUX_BOISERIES, w, a - CADRAGE - 0.3, b + CADRAGE + 0.3, e0, e1 + 0.15, tete, haut, haut, .Boiserie, 0)
+    if t.bas > 1.0 { f.appliquer(AUX_BOISERIES, w, a - CADRAGE, b + CADRAGE, e0, e1, t.bas - 2.3, t.bas, t.bas, .Boiserie, 0) }
+}
+
+/// L'ébrasement d'une ouverture, de `x0` à `x1` dans l'épaisseur du mur. Sous une fenêtre, sa tablette avance jusqu'à `x2`.
+fn Atelier.ebraser(mut f: Atelier, p: Plan2, t: Baie, x0: f32, x1: f32, x2: f32) {
+    let pied = if t.bas > 1.0 { t.bas } else { 0.0 }
+    f.mettre(AUX_BOISERIES, caisse(p, t.a - 0.05, t.a + 0.72, x0, x1, pied, t.haut, .Boiserie), 0)
+    f.mettre(AUX_BOISERIES, caisse(p, t.b - 0.72, t.b + 0.05, x0, x1, pied, t.haut, .Boiserie), 0)
+    f.mettre(AUX_BOISERIES, caisse(p, t.a + 0.7, t.b - 0.7, x0, x1, t.haut - 0.72, t.haut + 0.05, .Boiserie), 0)
+    if t.bas > 1.0 { f.mettre(AUX_BOISERIES, caisse(p, t.a - CADRAGE - 0.2, t.b + CADRAGE + 0.2, if x0 < 0.0 { x1 - x2 + x0 } else { x0 }, x2, t.bas - 0.02, t.bas + 0.74, .Boiserie), 0) }
+}
+
+/// Le bout d'une cloison que rien ne ferme, ou que ferme un mur plus bas qu'elle, reçoit son gypse et sa plinthe. Rend lesquels des deux
+/// bouts sont libres.
+fn fermer_bouts(mut f: Atelier, l: Logis, i: u64, hauts: Vec<Vec<Cime>>) -> [bool; 2] {
+    let m = l.murs[i]
+    let p = repere_fini(m.c, l.sol)
+    let libres: [bool; 2] = [false, false]
+    for bout in 0..2u64 {
+        let (x, y) = m.c.point(if bout == 0 { -1.5 } else { m.c.long + 1.5 }, m.prof * 0.5)
+        let (s, k): (f32, f32) = if bout == 0 { (0.0, -1.0) } else { (m.c.long, 1.0) }
+        let n = hauts[i].len()
+        let h = if n == 0 { l.haut + 0.4 } else { std.f32.min(hauts[i][if bout == 0 { 0 } else { n - 1 }].en(s), l.haut + 0.4) }
+        let voisin = l.dressee(hauts, x, y, i)
+        if voisin > h - 0.5 { continue }
+        libres[bout] = voisin == 0.0
+        for (e, d, z0, z1, temps, genre) in [(EP_GYPSE, EP_GYPSE, 0.0f32, h, AU_GYPSE, Genre.Gypse), (1.0f32, 1.0f32, l.pas - 0.02, l.pas + PLINTHE, AUX_BOISERIES, Genre.Boiserie)] {
+            f.mettre(temps, caisse(p, std.f32.min(s, s + k * e), std.f32.max(s, s + k * e), -d, m.prof + d, z0, z1, genre), 0)
+        }
+    }
+    libres
+}
+
+// ── Les planchers et les plafonds ───────────────────────────────────────────────────────────
+
+/// Le plancher d'un niveau et son plafond, autour des trémies ; au sous-sol et au garage, du béton peint.
+fn poser_sols(mut f: Atelier, l: Logis, c: Vec<Cote>, r: Reglages) {
+    f.lot(AU_GYPSE)
+    for t in trapezes(l.dans) {
+        for q in retrancher([t[0], t[1], t[2], t[3]], l.percees) {
+            let coins = sommets(q)
+            if coins.len() > 2 && coins.len() < 7 { f.mettre(AU_GYPSE, entre_deux(coins, de_niveau(l.sol + l.haut + 1.0), de_niveau(l.sol + l.haut), .Gypse, v3(1.0, 0.0, 0.0)).grossie(0.1), 1) }
+        }
+    }
+    // Les lames suivent la longueur de la maison. Le plancher passe sous les portes.
+    let (x0, y0) = origine_de(l.dans)
+    let (x1, y1) = etendue(l.dans)
+    let fil = if x1 - x0 > y1 - y0 { v3(1.0, 0.0, 0.0) } else { v3(0.0, 1.0, 0.0) }
+    f.lot(AUX_BOISERIES)
+    for t in trapezes(interieur_de(c, r.ep_mur(l.k) - 1.2)) {
+        for q in retrancher([t[0], t[1], t[2], t[3]], l.trous) {
+            let coins = sommets(q)
+            if coins.len() > 2 && coins.len() < 7 { f.mettre(AUX_BOISERIES, entre_deux(coins, de_niveau(l.sol + l.pas), de_niveau(l.sol - 0.1), .Parquet, fil).grossie(0.1), if l.k == SOUS_SOL { 256 } else { f.choix.plancher }) }
+        }
+    }
+}
+
+// ── Les plafonniers ─────────────────────────────────────────────────────────────────────────
+
+/// Pas de la grille qui distingue les pièces d'un niveau, et demi-côté d'un plafonnier.
+const MAILLE: f32 = 6.0
+const LUMINAIRE: f32 = 6.5
+
+/// Ce qu'il y a de libre autour d'un point, jusqu'au mur le plus proche ; rien dans un mur, ni dehors.
+fn Logis.marge(l: Logis, x: f32, y: f32) -> f32 {
+    if !dedans(l.dans, x, y) { return 0.0 }
+    let r: f32 = 1.0e9
+    for q in l.dans {
+        let (s, d) = q.mesurer(x, y)
+        let e = std.f32.max(std.f32.max(-s, s - q.long), 0.0)
+        r = std.f32.min(r, e * e + d * d)
+    }
+    for i in l.n..l.murs.len() {
+        let (s, d) = l.murs[i].c.mesurer(x, y)
+        let e = std.f32.max(std.f32.max(-s, s - l.murs[i].c.long), 0.0)
+        let g = std.f32.max(std.f32.max(-d, d - l.murs[i].prof), 0.0)
+        r = std.f32.min(r, e * e + g * g)
+    }
+    std.f32.sqrt(r)
+}
+
+/// Un plafonnier par pièce, ou plusieurs, en rangs, dans une grande. Une ouverture sans porte sépare deux pièces comme une porte.
+/// Le motif 1 dit qu'une pièce n'a aucune fenêtre : elle reste allumée le jour. Au passage, un garage reçoit un plancher de béton.
+fn eclairer_pieces(mut f: Atelier, l: Logis, baies: [Baie], sortes: [u32], retombees: Vec<Piece>) {
+    let (x0, y0) = origine_de(l.dans)
+    let (x1, y1) = etendue(l.dans)
+    let (nx, ny) = (std.f32.ceil((x1 - x0) / MAILLE).to_u64(), std.f32.ceil((y1 - y0) / MAILLE).to_u64())
+    if nx == 0 || ny == 0 || nx * ny > 60000 { return }
+    // Zéro : libre, mais d'aucune pièce encore ; un : un mur, ou dehors.
+    let salles = Vec.with_capacity<u32>(nx * ny)
+    for j in 0..ny { for i in 0..nx { salles.push(if l.marge(x0 + (i.to_f32() + 0.5) * MAILLE, y0 + (j.to_f32() + 0.5) * MAILLE) < 2.0 { 1 } else { 0 }) } }
+    // Les cases où donne une fenêtre ou une porte du contour, et si c'est une porte de garage.
+    let jours: Vec<(u64, bool)> = []
+    for i in 0..l.n {
+        for t in baies_du_mur(baies, l.murs[i]) {
+            let (x, y) = l.murs[i].c.point((t.a + t.b) * 0.5, l.murs[i].prof + 10.0)
+            if x > x0 && y > y0 && x < x1 && y < y1 { jours.push((((y - y0) / MAILLE).to_u64() * nx + ((x - x0) / MAILLE).to_u64(), l.k != SOUS_SOL && sorte_de(demande(baies, sortes, t), t) == GARAGE)) }
+        }
+    }
+    f.lot(AUX_BOISERIES)
+    let no: u32 = 1
+    for depart in 0..(nx * ny) {
+        if salles[depart] != 0 { continue }
+        no += 1
+        let pile: Vec<u64> = [depart]
+        salles[depart] = no
+        let (i0, i1, j0, j1, nombre) = (nx, 0u64, ny, 0u64, 0u32)
+        while pile.try_pop() is .Some(k) {
+            let (i, j) = (k % nx, k / nx)
+            nombre += 1
+            i0 = std.num.min(i0, i)
+            i1 = std.num.max(i1, i)
+            j0 = std.num.min(j0, j)
+            j1 = std.num.max(j1, j)
+            if i > 0 { gagner(mut salles, mut pile, k - 1, no) }
+            if i + 1 < nx { gagner(mut salles, mut pile, k + 1, no) }
+            if j > 0 { gagner(mut salles, mut pile, k - nx, no) }
+            if j + 1 < ny { gagner(mut salles, mut pile, k + nx, no) }
+        }
+        // Un placard s'en passe.
+        if nombre < 48 { continue }
+        let (aveugle, garage) = (true, false)
+        for (k, auto) in jours {
+            if salles[k] != no { continue }
+            aveugle = false
+            if auto { garage = true }
+        }
+        let (gx, gy) = (x0 + i0.to_f32() * MAILLE, y0 + j0.to_f32() * MAILLE)
+        let (lx, ly) = ((i1 - i0 + 1).to_f32() * MAILLE, (j1 - j0 + 1).to_f32() * MAILLE)
+        let (rx, ry) = (std.f32.max(std.f32.round(lx / 150.0), 1.0), std.f32.max(std.f32.round(ly / 150.0), 1.0))
+        // Seule une pièce rectangulaire est bétonnée : au-delà, on en couvrirait une autre.
+        for j in j0..(j1 + 1) {
+            for i in i0..(i1 + 1) {
+                let s = salles[j * nx + i]
+                if s != no && (s != 1 || !dedans(l.dans, x0 + (i.to_f32() + 0.5) * MAILLE, y0 + (j.to_f32() + 0.5) * MAILLE)) { garage = false }
+            }
+        }
+        if garage {
+            let (mx, my) = (gx + lx * 0.5, gy + ly * 0.5)
+            let (a0, a1) = (gx - l.butee(gx, my, -1.0, 0.0), gx + lx + l.butee(gx + lx, my, 1.0, 0.0))
+            let (b0, b1) = (gy - l.butee(mx, gy, 0.0, -1.0), gy + ly + l.butee(mx, gy + ly, 0.0, 1.0))
+            f.mettre(AUX_BOISERIES, entre_deux([(a0, b0), (a1, b0), (a1, b1), (a0, b1)], de_niveau(l.sol + l.pas + 0.04), de_niveau(l.sol), .Parquet, v3(1.0, 0.0, 0.0)), 256)
+        }
+        let places: Vec<(f32, f32)> = []
+        for a in 0..rx.to_u32() {
+            for b in 0..ry.to_u32() {
+                let (x, y) = (gx + (a.to_f32() + 0.5) * lx / rx, gy + (b.to_f32() + 0.5) * ly / ry)
+                if salles[((y - y0) / MAILLE).to_u64() * nx + ((x - x0) / MAILLE).to_u64()] == no && l.marge(x, y) > 15.0 && !dans_un(l.percees, x, y, LUMINAIRE + 1.0) && !sous_une(retombees, x, y) { places.push((x, y)) }
+            }
+        }
+        if places.len() == 0 {
+            // Une pièce tordue ou percée : le point le plus dégagé, le plus près du milieu.
+            let (mieux, px, py) = (8.0f32, 0.0f32, 0.0f32)
+            for j in j0..(j1 + 1) {
+                for i in i0..(i1 + 1) {
+                    if salles[j * nx + i] != no { continue }
+                    let (x, y) = (x0 + (i.to_f32() + 0.5) * MAILLE, y0 + (j.to_f32() + 0.5) * MAILLE)
+                    let m = std.f32.min(l.marge(x, y), 70.0) - 0.05 * (std.f32.abs(x - gx - lx * 0.5) + std.f32.abs(y - gy - ly * 0.5))
+                    if m > mieux && !dans_un(l.percees, x, y, LUMINAIRE + 1.0) && !sous_une(retombees, x, y) {
+                        mieux = m
+                        px = x
+                        py = y
+                    }
+                }
+            }
+            if mieux > 8.0 { places.push((px, py)) }
+        }
+        for (x, y) in places {
+            let p = Plan2 { o: v3(x, y, l.sol), u: v3(1.0, 0.0, 0.0), e: v3(0.0, 1.0, 0.0) }
+            f.mettre(AUX_BOISERIES, caisse(p, -LUMINAIRE, LUMINAIRE, -LUMINAIRE, LUMINAIRE, l.haut - 3.0, l.haut + 0.05, .Plafonnier), if aveugle { 256 } else { 0 })
+        }
+    }
+}
+
+/// Ce qui reste jusque sous le gypse du mur le plus proche, dans une direction.
+fn Logis.butee(l: Logis, x: f32, y: f32, dx: f32, dy: f32) -> f32 {
+    let t: f32 = -2.0
+    while t < 12.0 && !l.plein(x + dx * t, y + dy * t, l.murs.len()) { t += 0.25 }
+    t + 0.8
+}
+
+/// Une case libre voisine fait partie de la même pièce.
+fn gagner(mut salles: Vec<u32>, mut pile: Vec<u64>, k: u64, no: u32) {
+    if salles[k] != 0 { return }
+    salles[k] = no
+    pile.push(k)
+}
+
+/// Vrai si un point est dans un de ces rectangles, ou à moins de `e` pouces.
+fn dans_un(l: Vec<Carre>, x: f32, y: f32, e: f32) -> bool {
+    for g in l { if x > g.x0 - e && x < g.x1 + e && y > g.y0 - e && y < g.y1 + e { return true } }
+    false
+}
+
+/// Vrai pour ce qui est dans une pièce.
+fn Prisme.dedans(p: Prisme) -> bool {
+    p.genre is .Gypse | .Parquet | .Boiserie | .Rampe | .Plafonnier | .Marche | .Contremarche | .Limon | .Palier || p.genre == .Vantail && p.motif() == 3
+}
+
+/// Le reste de la lumière des lampes, renvoyée d'un mur à l'autre, là où le calcul s'arrête.
+fn Ambiance.veiller(a: Ambiance, p: Prisme) -> V3 { AMPOULE.fois(if a.finie && p.dedans() { 0.08 * a.feu * a.lampe.x / 21000.0 } else { 0.0 }) }
+
+/// Dans l'aperçu, le jour d'une pièce : il s'y mêle d'un mur à l'autre, tiédi par le plancher, et n'a plus le bleu du ciel. S'y ajoute le reste
+/// de la lumière des lampes.
+fn Ambiance.penombre(a: Ambiance, v: Vue, p: Prisme, n: V3) -> V3 {
+    let m = 0.5 * (diffuse(a, v, v3(0.0, 0.0, 1.0)).clarte() + diffuse(a, v, v3(0.0, 0.0, -1.0)).clarte())
+    let l = (if v.allumee == 1 { 0.04f32 } else { 0.17f32 }) * (0.3 * diffuse(a, v, n).clarte() + 0.7 * m)
+    v3(1.11, 0.89, 0.74).vers(v3(0.97, 1.0, 1.06), n.z * 0.5 + 0.5).fois(l).plus(a.veiller(p).fois(1.5))
+}
+
+/// À quel point un plafonnier est allumé : avec le soir, ou toujours dans une pièce sans fenêtre.
+fn Ambiance.allumage(a: Ambiance, p: Prisme) -> f32 { std.f32.max(a.lampe.x / 21000.0, if p.motif() == 1 { 0.6 } else { 0.0 }) }
+
+/// Combien de plafonniers au plus ; ceux d'un tableau de même taille dans `Ambiance`.
+const LAMPES_MAX: u64 = 48
+
+/// Couleur de la lumière d'un plafonnier, sa force, et jusqu'où elle compte.
+const AMPOULE: V3 = V3 { x: 1.0, y: 0.925, z: 0.83 }
+const FORCE: f32 = 3200.0
+const PORTEE: f32 = 320.0
+
+/// Note les plafonniers allumés : tous le soir ou au sous-sol, et le jour, ceux des pièces sans fenêtre.
+fn Ambiance.allumer(mut a: Ambiance, prismes: [Prisme]) {
+    for i in 0..prismes.len() {
+        let p = prismes[i]
+        if p.genre != .Plafonnier || a.allumage(p) < 0.005 || a.nombre.to_u64() == LAMPES_MAX { continue }
+        a.forces[a.nombre.to_u64()] = FORCE * a.feu * a.allumage(p)
+        a.lampes[a.nombre.to_u64()] = v3((p.d[0].lane(1) - p.d[0].lane(0)) * 0.5, (p.d[0].lane(3) - p.d[0].lane(2)) * 0.5, -p.d[1].lane(0) - 6.0)
+        a.nombre += 1
+    }
+}
+
+/// La lumière des plafonniers en un point de normale `n` : les trois qui comptent le plus, s'ils se voient de là.
+fn luire(a: Ambiance, noeuds: [Noeud], prismes: [Prisme], q: V3, n: V3, u: f32, w: f32, mut c: Compteur) -> V3 {
+    let forts: [f32; 3] = [0.0; 3]
+    let rangs: [u64; 3] = [0; 3]
+    for i in 0..a.nombre.to_u64() {
+        let s = a.lampes[i].moins(q)
+        let d2 = s.scalaire(s)
+        let k = n.scalaire(s)
+        if k <= 0.0 || d2 > PORTEE * PORTEE || s.z < -10.0 || s.z > 150.0 { continue }
+        let d = std.f32.sqrt(d2)
+        let g = 1.0 - d2 / (PORTEE * PORTEE)
+        let force = a.forces[i] * k / d * (0.35 + 0.65 * std.f32.max(s.z / d, 0.0)) / (d2 + 300.0) * g * g
+        // Les trois plus forts, en ordre.
+        let (x, r) = (force, i)
+        for j in 0..3u64 {
+            if x > forts[j] {
+                let (y, t) = (forts[j], rangs[j])
+                forts[j] = x
+                rangs[j] = r
+                x = y
+                r = t
+            }
+        }
+    }
+    let l: f32 = 0.0
+    for j in 0..3u64 {
+        if forts[j] <= forts[0] * 0.05 { break }
+        let s = a.lampes[rangs[j]].plus(v3((u - 0.5) * 11.0, (w - 0.5) * 11.0, 0.0)).moins(q)
+        let d = s.longueur()
+        c.rayons += 1
+        if !masque(noeuds, prismes, q, s.fois(1.0 / d), d) { l += forts[j] }
+    }
+    AMPOULE.fois(l)
+}
+
+// ── Les portes intérieures ──────────────────────────────────────────────────────────────────
+
+/// Ce que la page peut demander dans un mur intérieur, en plus de `PORTE` et de `OUVERTE`. S'y ajoute 16 × (1 + `o`) quand le sens est connu :
+/// `o` vaut 1 si la porte s'ouvre à gauche du mur, vu de son départ, plus 2 si ses pentures, ou sa poche, sont vers son arrivée.
+const DOUBLE: u32 = 6
+const COULISSANTE: u32 = 7
+const PLIANTE: u32 = 8
+const ESCAMOTABLE: u32 = 9
+
+/// Jusqu'où l'on peut aller devant le mur `i`, à `s` de son départ, d'un côté ou de l'autre.
+fn Logis.recul(l: Logis, i: u64, s: f32, gauche: bool) -> f32 {
+    let t: f32 = 2.0
+    while t < 200.0 {
+        let (x, y) = l.murs[i].c.point(s, if gauche { l.murs[i].prof + t } else { -t })
+        if l.plein(x, y, i) { return t }
+        t += 4.0
+    }
+    t
+}
+
+/// Vrai si un vantail de `large` pouces, ouvert d'équerre à `s`, ne touche ni mur, ni escalier, ni trémie.
+fn Logis.degage(l: Logis, i: u64, s: f32, gauche: bool, large: f32) -> bool {
+    let t: f32 = 1.5
+    while t < large + 1.5 {
+        for e in [-0.3f32, 1.7f32] {
+            let (x, y) = l.murs[i].c.point(s + e, if gauche { l.murs[i].prof + t } else { -t })
+            if l.plein(x, y, i) { return false }
+            for g in l.trous { if x > g.x0 && x < g.x1 && y > g.y0 && y < g.y1 { return false } }
+            for g in l.marches { if x > g.x0 && x < g.x1 && y > g.y0 && y < g.y1 { return false } }
+        }
+        t += 2.0
+    }
+    true
+}
+
+/// Une porte dans un mur intérieur. Battante, elle est ouverte d'équerre, pour qu'on passe ; celles d'un placard sont fermées.
+fn poser_interieure(mut f: Atelier, l: Logis, i: u64, t: Baie, voulue: u32) {
+    let m = l.murs[i]
+    let p = repere_fini(m.c, l.sol)
+    let large = t.b - t.a
+    let code = voulue & 15
+    let sorte = if t.bas > 1.0 { OUVERTE } else if code != SELON { code } else if large <= 39.0 { PORTE } else { OUVERTE }
+    let (z0, z1) = (l.pas + 0.4, t.haut - 0.85)
+    let (a, b) = (t.a + 0.8, t.b - 0.8)
+    f.lot(AUX_BOISERIES)
+    if sorte == COULISSANTE || sorte == PLIANTE {
+        let n: u32 = if sorte == COULISSANTE || large < 42.0 { 2 } else { 4 }
+        let pas = (b - a) / n.to_f32()
+        for k in 0..n {
+            let s = a + pas * k.to_f32()
+            // Deux panneaux qui coulissent l'un devant l'autre ; ou les plis d'une porte pliante, presque fermée.
+            let (d, plus): (f32, f32) = if sorte == PLIANTE { (m.prof * 0.5 - 0.6, -0.06) } else if k == 0 { (m.prof * 0.5 - 1.6, 0.8) } else { (m.prof * 0.5 + 0.2, 0.8) }
+            f.mettre(AUX_BOISERIES, caisse(p, std.f32.max(s - plus, a), std.f32.min(s + pas + plus, b), d, d + 1.3, z0, z1, .Vantail), 768)
+        }
+        return
+    }
+    if sorte != PORTE && sorte != DOUBLE { return }
+    // Sauf avis de la page, les pentures vont vers le bout de mur le plus proche, et le vantail du côté le plus dégagé.
+    let s = (t.a + t.b) * 0.5
+    let o: u32 = if voulue >= 16 { (voulue / 16 - 1) & 3 } else { (if l.recul(i, s, true) >= l.recul(i, s, false) { 1 } else { 0 }) + (if t.a > m.c.long - t.b { 2 } else { 0 }) }
+    let w = if sorte == DOUBLE { (b - a) * 0.5 - 0.06 } else { b - a - 0.1 }
+    for essai in [0u32, 2u32, 1u32, 3u32] {
+        let e = o ^ essai
+        let gauche = e & 1 == 1
+        let places: Vec<f32> = if sorte == DOUBLE { [a, b - 1.4] } else if e & 2 == 2 { [b - 1.4] } else { [a] }
+        let libre = true
+        for x in places { if !l.degage(i, x, gauche, w) { libre = false } }
+        if !libre && voulue < 16 { continue }
+        for x in places {
+            // Le repère du vantail : des pentures vers sa poignée, puis dans son épaisseur.
+            let d = if gauche { m.prof + EP_GYPSE + SAILLIE } else { -EP_GYPSE - SAILLIE }
+            let q = Plan2 { o: p.en(x, 0.0, d), u: p.e.fois(if gauche { 1.0 } else { -1.0 }), e: p.u }
+            f.mettre(AUX_BOISERIES, caisse(q, 0.0, w, 0.0, 1.4, z0, z1, .Vantail), 768)
+            f.mettre(AUX_BOISERIES, caisse(q, w - 2.9, w - 2.3, -2.0, 3.4, 36.6, 37.2, .Ferrure), 2)
+            f.mettre(AUX_BOISERIES, caisse(q, w - 6.8, w - 2.3, -2.2, -1.7, 36.5, 37.3, .Ferrure), 2)
+            f.mettre(AUX_BOISERIES, caisse(q, w - 6.8, w - 2.3, 3.1, 3.6, 36.5, 37.3, .Ferrure), 2)
+        }
+        return
+    }
+}
+
+// ── Les escaliers ───────────────────────────────────────────────────────────────────────────
+
+/// Hauteur d'une main courante au-dessus du nez des marches, puis d'un garde-corps au-dessus du plancher.
+const MAIN: f32 = 35.0
+const GARDE: f32 = 36.5
+
+/// Le dessous d'un escalier, et ses mains courantes : sur barreaux du côté ouvert, seule le long d'un mur.
+fn finir_escalier(mut f: Atelier, l: Logis, m: Montee) {
+    let (g, r) = (m.giron, m.r)
+    let pente = r / g
+    f.lot(AUX_BOISERIES)
+    if m.volees.len() > 1 {
+        // Le dessous du palier est fermé jusqu'au plancher, avec sa plinthe ; l'épaisseur des contremarches cache ce qui dépasse. Au-dessus d'une
+        // trémie, où l'on passe, son cadre seul est habillé.
+        let c = m.palier
+        let perce = false
+        for t in l.trous { if t.x1 > c.x0 + 0.5 && t.x0 < c.x1 - 0.5 && t.y1 > c.y0 + 0.5 && t.y0 < c.y1 - 0.5 { perce = true } }
+        let p = Plan2 { o: v3(c.x0, c.y0, l.sol), u: v3(1.0, 0.0, 0.0), e: v3(0.0, 1.0, 0.0) }
+        let (lx, ly) = (c.x1 - c.x0, c.y1 - c.y0)
+        f.mettre(AU_GYPSE, caisse(p, -EP_GYPSE, lx + EP_GYPSE, -EP_GYPSE, ly + EP_GYPSE, if perce { m.z_palier - EP_PLANCHER - L8 - EP_GYPSE } else { 0.0 }, m.z_palier - EP_PLANCHER, .Gypse), 0)
+        if !perce { f.mettre(AUX_BOISERIES, caisse(p, -1.0, lx + 1.0, -1.0, ly + 1.0, l.pas - 0.02, l.pas + PLINTHE, .Boiserie), 0) }
+    }
+    for i in 0..m.volees.len() {
+        let v = m.volees[i]
+        let p = Plan2 { o: v3(v.p.o.x, v.p.o.y, l.sol), ..v.p }
+        let marches = v.n - 1
+        if marches == 0 { continue }
+        let zb = v.base.to_f32() * r
+        let fin = marches.to_f32() * g + EP_CONTREMARCHE
+        // Du gypse sous les limons, jusqu'au plancher.
+        let bas = zb - EP_MARCHE - r * EP_CONTREMARCHE / g + r - L12 * std.f32.sqrt(g * g + r * r) / g
+        let coins: Vec<(f32, f32)> = [(EP_CONTREMARCHE, bas + pente * EP_CONTREMARCHE - 0.6), (fin, bas + pente * fin - 0.6), (fin, bas + pente * fin), (EP_CONTREMARCHE, bas + pente * EP_CONTREMARCHE)]
+        let bande = sommets(rogner(coins, 0.0, -1.0, -l.pas))
+        if bande.len() > 2 && aire(bande) > 1.0 { f.mettre(AU_GYPSE, profil(p, bande, 0.02, m.large - 0.02, .Gypse, v3(p.u.x * g, p.u.y * g, r), 0, 0, 0), 1) }
+        // En haut, le bout des limons descend un peu sous le plafond : une planche le ferme.
+        let pied = bas + pente * fin - 0.6
+        if i + 1 == m.volees.len() && pied < l.haut - 0.1 { f.mettre(AU_GYPSE, caisse(p, fin - 0.02, fin + EP_GYPSE, 0.02, m.large - 0.02, pied, l.haut + 0.5, .Gypse), 1) }
+        let murs: [bool; 2] = [false, false]
+        for cote in 0..2u64 {
+            let n: u32 = 0
+            for k in 1..4u32 {
+                let q = p.en(fin * 0.25 * k.to_f32(), 0.0, if cote == 0 { -3.0 } else { m.large + 3.0 })
+                if l.plein(q.x, q.y, l.murs.len()) { n += 1 }
+            }
+            murs[cote] = n > 1
+        }
+        // Hauteur de la ligne des nez à `u`.
+        let nez = zb + r + NEZ * pente
+        for cote in 0..2u64 {
+            if murs[cote] && (!murs[1 - cote] || cote == 0) { continue }
+            let axe: f32 = if cote == 0 { 2.0 } else { m.large - 2.0 }
+            let (u0, u1) = (if v.base == 0 { -2.2f32 } else { -0.5f32 }, fin + 1.6)
+            let (h0, h1) = (nez + pente * u0 + MAIN, nez + pente * u1 + MAIN)
+            f.mettre(AUX_BOISERIES, planche(p, [u0, u1, u1, u0], [h0 - 1.6, h1 - 1.6, h1, h0], axe - 1.2, axe + 1.2, .Rampe, 0, 0, 0), 0)
+            if murs[cote] { continue }
+            if v.base == 0 { f.mettre(AUX_BOISERIES, caisse(p, u0 - 1.7, u0 + 1.5, axe - 1.6, axe + 1.6, l.pas - 0.05, h0 + 1.2, .Rampe), 0) }
+            for j in 0..marches {
+                for e in [0.22f32, 0.68f32] {
+                    let u = (j.to_f32() + e) * g
+                    f.mettre(AUX_BOISERIES, caisse(p, u - 0.35, u + 0.35, axe - 0.35, axe + 0.35, zb + (j + 1).to_f32() * r - 0.05, nez + pente * u + MAIN - 1.0, .Rampe), 1)
+                }
+            }
+        }
+    }
+}
+
+/// Les portions du bord `q` d'une trémie où ce bord est libre. `garde` : là où l'on pourrait tomber, sans l'arrivée de l'escalier, ni ce qui
+/// longe un mur, ni ce que couvre l'escalier suivant.
+fn bords_libres(l: Logis, m: Montee, trou: u64, q: Cote, garde: bool) -> Vec<(f32, f32)> {
+    let v = m.volees[m.volees.len() - 1]
+    let fin = (v.n - 1).to_f32() * m.giron + EP_CONTREMARCHE
+    let (a, b) = (v.p.en(fin, 0.0, 0.0), v.p.en(fin, 0.0, m.large))
+    let (sa, ta) = q.mesurer(a.x, a.y)
+    let (sb, tb) = q.mesurer(b.x, b.y)
+    let arrive = std.f32.abs(ta) < 1.0 && std.f32.abs(tb) < 1.0
+    let out: Vec<(f32, f32)> = []
+    let n = std.f32.max(std.f32.ceil(q.long / 2.0), 1.0)
+    let pas = q.long / n
+    let suite = false
+    for k in 0..n.to_u32() {
+        let s = (k.to_f32() + 0.5) * pas
+        let libre = true
+        let (x, y) = q.point(s, -0.6)
+        for j in 0..m.trous.len() {
+            let t = m.trous[j]
+            if j != trou && x > t.x0 && x < t.x1 && y > t.y0 && y < t.y1 { libre = false }
+        }
+        if garde && libre {
+            if arrive && s > std.f32.min(sa, sb) - 0.5 && s < std.f32.max(sa, sb) + 0.5 { libre = false }
+            let (x2, y2) = q.point(s, -3.5)
+            if l.plein(x, y, l.murs.len()) || l.plein(x2, y2, l.murs.len()) || dans_un(l.marches, x2, y2, 0.5) || dans_un(l.marches, x, y, 0.5) { libre = false }
+        }
+        if libre {
+            if suite { out[out.len() - 1].1 = s + pas * 0.5 } else { out.push((s - pas * 0.5, s + pas * 0.5)) }
+        }
+        suite = libre
+    }
+    out
+}
+
+/// Autour d'une trémie, vue du niveau d'arrivée : ses côtés finis, d'une hauteur `epais`, et un garde-corps là où l'on pourrait tomber.
+fn garder_tremie(mut f: Atelier, l: Logis, m: Montee, epais: f32) {
+    f.lot(AUX_BOISERIES)
+    for i in 0..m.trous.len() {
+        let t = m.trous[i]
+        let rien: Vec<u32> = []
+        for q in cotes([t.x0, t.y0, t.x1, t.y0, t.x1, t.y1, t.x0, t.y1], rien) {
+            let p = repere_fini(q, l.sol)
+            for (a, b) in bords_libres(l, m, i, q, false) { f.mettre(AU_GYPSE, caisse(p, a, b, -0.2, EP_GYPSE, -epais, l.pas - 0.04, .Gypse), 0) }
+            for (g, d) in bords_libres(l, m, i, q, true) {
+                if d - g < 7.0 { continue }
+                // À un coin, deux garde-corps se rejoignent sur le même poteau.
+                let (a, b) = (g, d)
+                let (x, y) = q.point(-3.6, -2.2)
+                if g < 0.5 && !l.plein(x, y, l.murs.len()) { a = -2.2 } else { a += 1.7 }
+                let (x2, y2) = q.point(q.long + 3.6, -2.2)
+                if d > q.long - 0.5 && !l.plein(x2, y2, l.murs.len()) { b = q.long + 2.2 } else { b -= 1.7 }
+                for s in [a, b] { f.mettre(AUX_BOISERIES, caisse(p, s - 1.6, s + 1.6, -3.8, -0.6, l.pas - 0.05, l.pas + GARDE + 1.4, .Rampe), 0) }
+                f.mettre(AUX_BOISERIES, caisse(p, a, b, -3.4, -1.0, l.pas + GARDE - 1.6, l.pas + GARDE, .Rampe), 0)
+                f.mettre(AUX_BOISERIES, caisse(p, a, b, -2.75, -1.65, l.pas + 3.0, l.pas + 4.0, .Rampe), 1)
+                let n = std.f32.ceil((b - a) / 4.6)
+                for k in 1..n.to_u32() {
+                    let s = a + (b - a) * k.to_f32() / n
+                    f.mettre(AUX_BOISERIES, caisse(p, s - 0.35, s + 0.35, -2.55, -1.85, l.pas + 3.5, l.pas + GARDE - 1.0, .Rampe), 1)
+                }
+            }
+        }
+    }
+}
+
+// ── Les matières ────────────────────────────────────────────────────────────────────────────
+
+/// Chêne clair, noyer, chêne gris ; puis le bois verni des escaliers.
+const TEINTES_PARQUET: [V3; 3] = [V3 { x: 0.50, y: 0.365, z: 0.235 }, V3 { x: 0.175, y: 0.100, z: 0.060 }, V3 { x: 0.33, y: 0.285, z: 0.235 }]
+const VERNI: V3 = V3 { x: 0.34, y: 0.190, z: 0.095 }
+
+/// La couleur moyenne d'une pièce de l'intérieur.
+fn teinte_dedans(p: Prisme) -> V3 {
+    let k = (p.reserve[0] & 0xff).to_u64()
+    match p.genre {
+        .Gypse => if k == 1 { v3(0.80, 0.80, 0.785) } else { v3(0.735, 0.715, 0.675) }
+        .Parquet => if p.motif() == 1 { v3(0.41, 0.40, 0.38) } else { TEINTES_PARQUET[k] }
+        .Rampe => if k == 1 { v3(0.018, 0.018, 0.020) } else { VERNI }
+        _ => v3(0.79, 0.785, 0.77)
+    }
+}
+
+/// Un plancher de bois : des lames de 5 po, de longueurs inégales, leurs veines et leurs joints.
+@overflow(wrap)
+fn parquet(p: Prisme, q: V3, n: V3, pas: f32, d: V3, base: V3) -> V3 {
+    let travers = v3(-p.fil.y, p.fil.x, 0.0)
+    let (u, t) = (q.scalaire(p.fil), q.scalaire(travers))
+    let (eu, et) = (etirer(d, n, p.fil, pas), etirer(d, n, travers, pas))
+    let j = std.f32.floor(t / 5.0).to_i32()
+    let x = u / 62.0 + 11.3 * sommet(j, 61, 3)
+    let i = std.f32.floor(x).to_i32()
+    let s = sommet(i, j, 67)
+    let net = borne(1.4 - et / 5.0, 0.0, 1.0)
+    let joints = 0.55 * rayures(t, 5.0, 0.09, et) + 0.55 * net * rayures(x * 62.0, 62.0, 0.09, eu)
+    let fine = borne(1.2 - std.f32.max(et * 2.2, eu * 0.5), 0.0, 1.0)
+    let g = nuance(u * 0.045 + s * 40.0, t * 1.5, s * 30.0) - 0.5
+    let w = nuance(u * 0.40, t * 7.5, s * 70.0) - 0.5
+    base.filtre(v3(1.0, 1.0, 1.0).vers(v3(1.07, 0.99, 0.88), std.f32.fract(s * 7.0) * net)).fois((1.0 + 0.26 * (s - 0.5) * net + 0.26 * g * net + 0.22 * w * fine) * (1.0 - joints))
+}
+
+/// Le fil du bois verni d'un escalier ou d'une main courante.
+fn vernir(p: Prisme, q: V3, n: V3, bord: f32, pas: f32) -> V3 {
+    let c = p.fil.croix(n)
+    let trait = (1.0 - seuil_doux(0.0, std.f32.max(0.15, pas * 0.5), bord)) * borne(0.6 / (pas + 0.02), 0.15, 1.0)
+    veiner(VERNI, q.scalaire(p.fil), q.scalaire(c), 3, p.teinte, pas, borne(1.3 - pas * 0.5, 0.0, 1.0)).fois(1.0 - 0.35 * trait)
+}

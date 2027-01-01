@@ -229,9 +229,11 @@ pub fn Piece.chute(q: Piece, avancement: f32) -> Option<f32> {
 pub fn assembler(pieces: [Piece], avancement: f32, lampe: u32, mut prismes: [Prisme], mut noeuds: [Noeud]) -> u32 {
     let boites = Vec.with_capacity<Boite>(pieces.len())
     let source = Vec.with_capacity<(u32, f32)>(pieces.len())
+    // Une maison achevée a ses propres lampes : sa dernière pièce est le gazon.
+    let achevee = pieces.len() > 0 && pieces[pieces.len() - 1].genre == .Gazon && avancement > pieces[pieces.len() - 1].depart
     for i in 0..pieces.len() {
         // Le pied de la lampe n'est là que lorsqu'elle éclaire.
-        if pieces[i].genre == .Pied && pieces[i].mur + 1 != LAMPES + lampe { continue }
+        if pieces[i].genre == .Pied && (achevee || pieces[i].mur + 1 != LAMPES + lampe) { continue }
         if pieces[i].chute(avancement) is .Some(dz) {
             boites.push(boite_piece(pieces[i], dz))
             source.push((i.to_u32(), dz))
