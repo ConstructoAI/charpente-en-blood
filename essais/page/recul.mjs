@@ -103,5 +103,5 @@ await ouvrirPlan({...plan("rect",{recul:R,cotes:1}),forme:null,pig:null});await 
 // Un plan neuf, sans un réglage changé, part par un lien : chez qui le reçoit, il garde le recul d'office.
 {await p.evaluate(()=>{localStorage.clear();sessionStorage.clear()});await p.reload();await pause(900);await p.locator('[data-n="Rectangle"]').first().click();if(await p.isVisible("#clavier"))await p.click("#k-fermer");await pause(500);
  await p.click("#projet");await p.locator("#pr-liste .plus").first().click();await p.evaluate(()=>{window.__presse=""});await p.click('[data-a="envoi"]');await p.waitForFunction(()=>window.__presse,null,{timeout:9000}).catch(()=>{});const u=await p.evaluate(()=>window.__presse);
- await p.evaluate(()=>localStorage.clear());await p.evaluate(h=>{location.hash=h},u.slice(u.indexOf("#")));await pause(1200);const b=await p.evaluate(()=>JSON.parse(localStorage.getItem("charpente-2")||"{}").bat);dit("un plan neuf envoyé par un lien garde son recul",/#plan=/.test(u)&&b?.recul===R,[u.slice(0,60),b])}
+ await p.evaluate(()=>localStorage.clear());await p.evaluate(h=>{location.hash=h},u.slice(u.indexOf("#")));await pause(1200);const b=await p.evaluate(()=>Projets.courant?.plan?.bat);dit("un plan neuf envoyé par un lien garde son recul",/#plan=/.test(u)&&b?.recul===R,[u.slice(0,60),b])}
 await fin();

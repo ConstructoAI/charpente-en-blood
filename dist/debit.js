@@ -50,6 +50,9 @@ function dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ROUGE,Pdf,D}){
   // La place d'une planche de 16 pi, entre le nombre de planches et la case à cocher.
   const X=M+70,H=14,k=(W-70-24)/PLEIN;
   if(C.planches){const[a,b]=phrases(C);ecrire(a,{t:10});ecrire(b,{t:8.5,c:GRIS})}
+  // Ce que ce plan ne dit pas se lit avant de couper : au bout du document, ces lignes prenaient parfois une feuille à elles seules.
+  for(const q of C.longues)ecrire(`Hors de ce plan, à confirmer : ${q.titre}, ${q.n} pièce${s_(q.n)} de ${q.bois} de plus de 16 pi (${q.l.map(l=>D.pieds(l)).join(' ; ')}).`,{t:9.5,g:true,c:ROUGE});
+  ecrire(absents(C),{t:8.5,c:GRIS});
   for(const[i,g]of C.groupes.entries()){
     const tete=plus=>{const x=M+Pdf.largeur(g.bois+' ',13,true)+3,n=`${nombre(g.planches)} planche${s_(g.planches)}, ${nombre(g.pieces)} pièce${s_(g.pieces)}`,t=[11,10,9].find(t=>Pdf.largeur(g.titre+plus,t)<=L_-44-Pdf.largeur(n,9)-x)||8;y+=i||plus?16:12;p.texte(M,y,g.bois,{t:13,g:true}).texte(x,y,g.titre+plus,{t}).texte(L_-36,y,n,{t:9,c:GRIS,a:'d'}).texte(L_,y,'Coupé',{t:9,c:GRIS,a:'d'});y+=7};
     if(y+62>BAS)suite();tete('');
@@ -66,10 +69,7 @@ function dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ROUGE,Pdf,D}){
       if(fin-de>.4){for(let t=de-H+4;t<fin;t+=4){const a=Math.max(t,de),b=Math.min(t+H,fin);if(b>a)p.trait(a,y+H-(a-t),b,y+H-(b-t),{e:.35,c:'#8fa3b8'})}
         p.rect(de,y,fin-de,H,{c:GRIS,e:.5});const t=D.pouces(Math.floor(q.reste*16)/16),w=Pdf.largeur(t,7.5);if(q.reste>=12&&w<=fin-de-6)p.rect((de+fin)/2-w/2-2,y+3,w+4,H-6,{f:'#ffffff',c:null}).texte((de+fin)/2,y+H/2+2.7,t,{t:7.5,a:'c',c:GRIS})}
       dit.forEach((t,i)=>p.texte(X,y+H+(bas?16:8)+9*i,t,{t:7.5,c:GRIS}));
-      p.rect(L_-11,y+2,10.5,10.5,{e:.7});y+=pas}}
-  y+=12;
-  for(const q of C.longues)ecrire(`Hors de ce plan, à confirmer : ${q.titre}, ${q.n} pièce${s_(q.n)} de ${q.bois} de plus de 16 pi (${q.l.map(l=>D.pieds(l)).join(' ; ')}).`,{t:9.5,g:true,c:ROUGE});
-  ecrire(absents(C),{t:8.5,c:GRIS})}
+      p.rect(L_-11,y+2,10.5,10.5,{e:.7});y+=pas}}}
 
 const api={TRAIT,FORMATS,debiter,compter,resteDe,regrouper,origines,enMots,enNoms,phrases,absents,dessiner};
 if(typeof module!=='undefined')module.exports=api;else racine.Debit=api;
