@@ -18,4 +18,7 @@ const P=pages(await fichier("#f-pdf")),mesure=l=>p.evaluate(l=>l.map(o=>Pdf.larg
 // Le titre à gauche, la cote à droite, sur la même ligne : ils ne se touchent sur aucune page.
 const H=P.map(q=>q.filter(o=>o.y===716).sort((a,b)=>a.x-b.x)),L=await mesure(H.map(h=>h[0])),serres=H.map((h,i)=>h[1]?h[1].x-(h[0].x+L[i]):99);
 verifier("aucun titre ne touche sa cote, sur "+P.length+" pages",P.length>30&&serres.every(d=>d>=8),H.filter((_,i)=>serres[i]<8).map(h=>h.map(o=>o.s)));verifier("et les deux se lisent",H.every(h=>h[0].t>=14&&(!h[1]||h[1].t>=7)),H.map(h=>h.map(o=>o.t)));
+// Dans le classeur, une ouverture se mesure du coin du mur, comme sur le plan, pas du bout de sa section.
+const X=feuilles(await fichier("#c-excel")),J=(await plan()).niveaux,ouv=X.Ouvertures.flatMap(r=>{const m=String(r[1]).match(/^(?:Section|Mur) ([A-Z])/);return m&&/^rez/i.test(r[0])?[[m[1],po(r[6])]]:[]}),dites=J[0].baies?.map(b=>["ABCDEFGH"[b.m],b.a])||[];
+verifier("chaque ouverture du rez-de-chaussée à sa distance du coin",dites.length>3&&dites.every(([m,a])=>ouv.some(o=>o[0]===m&&Math.abs(o[1]-a)<.07)),[dites,ouv]);
 await fin();
