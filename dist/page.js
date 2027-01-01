@@ -22,6 +22,9 @@ const EXEMPLE={d:[0,1,2,3],l0:[384,288,384,288],v:[384,288,384,288]};
 const ici=()=>etat.niveaux[etat.niv];
 // Remplace un niveau par une copie modifiée : l'historique des plans garde l'ancien intact.
 const poser=(k,o)=>{etat.niveaux=etat.niveaux.map((q,i)=>i===k?{...q,...o}:q)};
+// Les escaliers qui partent d'un niveau : le principal, `esc`, puis les autres, `escs`. Sans autre, le plan ne garde rien de plus.
+const MAX_ESC=6,escsDe=k=>{const q=etat.niveaux[k];return[q.esc,...(q.escs||[])].filter(Boolean)},
+ poserEscs=(k,L,o)=>{etat.niveaux=etat.niveaux.map((q,i)=>{if(i!==k)return q;const{escs,...r}=q;return{...r,...o,esc:L[0]||null,...(L.length>1?{escs:L.slice(1)}:{})}})};
 const ordre=()=>[...(etat.bat.ss?[SS]:[]),...Array(etat.bat.n).keys()],plusieurs=()=>etat.bat.n>1||!!etat.bat.ss;
 const dessus=k=>k===SS?0:k+1<etat.bat.n?k+1:null,dessous=k=>k===0?(etat.bat.ss?SS:null):k===SS?null:k-1;
 // Le niveau sur lequel un autre repose ; le sous-sol se compare au rez-de-chaussée.
@@ -200,7 +203,7 @@ function lever(N,toits,S,G,O){
   // Ce que la maison finie pose dans chacune : 1 fenêtre, 2 porte, 3 porte-patio, 4 porte de garage ; au dedans, la sorte de la porte et son sens.
   st:[...baies,...portes].filter(b=>!b.hors).map(b=>b.c!=null?POSE[b.t]+16*(1+b.o):b.bas>0?1:b.t==='garage'?4:b.l>60?3:2),L:[...c.noms.map(l=>long[l]),...bonnes.map(z=>z.L)],
   // Tous les murs, dans l'ordre des lettres puis des numéros. Un mur absent de ce niveau garde sa place, sans rang.
-  tous:[...resolu.L.map((_,l)=>({nom:D.lettre(l),i:rang[l]??null,L:long[l]??0,absent:rang[l]==null,existant:N.existants[l]})),...Z.map((z,j)=>({nom:String(j+1),i:z.i,L:z.L,z}))],poutrelles:[],appuis:[],chevetres:[],esc:null,venu:null})}
+  tous:[...resolu.L.map((_,l)=>({nom:D.lettre(l),i:rang[l]??null,L:long[l]??0,absent:rang[l]==null,existant:N.existants[l]})),...Z.map((z,j)=>({nom:String(j+1),i:z.i,L:z.L,z}))],poutrelles:[],appuis:[],chevetres:[],esc:null,venu:null,departs:[],venus:[]})}
 
 // ── Escalier ──
 const ESCALIER={sens:0,forme:0,gauche:1,large:36,giron:10.25,n:0,avant:0,jour:0},nombresEsc=(k,e,px,py)=>[k,px,py,e.sens,e.forme,e.gauche?1:0,e.large,e.giron,e.n||0,e.avant||0,e.jour||0];
@@ -302,8 +305,9 @@ function calculer(){
   // Et l'ouverture des poutrelles ajourées pour les conduits : 262 144, sa largeur, 0, 0, 0.
   o.push(262144,etat.sol.conduit,0,0,0);
   terrasser(K,niv,o,S,G);O[1]=o.length;F(mem.o,o.length).set(o);
-  for(const k of K){const e=etat.niveaux[k].esc,h=dessus(k);if(etat.forme&&e&&h!=null){niv[k].esc=situer(k,e,niv[k].Z);niv[h].venu=niv[k].esc}}
-  const st=K.flatMap(k=>niv[k].st),bt=Float32Array.from(K.flatMap(k=>niv[k].bt)),ct=Float32Array.from(K.flatMap(k=>niv[k].ct)),et=Float32Array.from(K.flatMap(k=>niv[k].esc?nombresEsc(k,niv[k].esc.src,niv[k].esc.x,niv[k].esc.y):[]));
+  // `departs` : tous les escaliers qui partent d'un niveau, le principal d'abord ; `venus` : tous ceux qui y arrivent. `esc` et `venu` : le principal.
+  for(const k of K){const h=dessus(k);if(etat.forme&&h!=null){const L=escsDe(k).map((e,i)=>({...situer(k,e,niv[k].Z),rang:i}));Object.assign(niv[k],{departs:L,esc:L[0]||null});Object.assign(niv[h],{venus:L,venu:L[0]||null})}}
+  const st=K.flatMap(k=>niv[k].st),bt=Float32Array.from(K.flatMap(k=>niv[k].bt)),ct=Float32Array.from(K.flatMap(k=>niv[k].ct)),et=Float32Array.from(K.flatMap(k=>niv[k].departs.flatMap(E=>nombresEsc(k,E.src,E.x,E.y))));
   F(mem.b,bt.length).set(bt);F(mem.k,ct.length).set(ct);F(mem.s,et.length).set(et);
   const batir=()=>x.c_batir(...S,...G,mem.b,bt.length,mem.k,ct.length,mem.s,et.length,...O,mem.p,CP,mem.i,usine()?INFOS:97);
   let np=batir();if(np>CP){x.blood_free(mem.p,mem.tp*CP);CP=np+2000;mem.p=reserver(mem.tp*CP);np=batir()}
@@ -321,7 +325,7 @@ function calculer(){
    N.poutrelles=t.slice(0,a);N.appuis=t.slice(a);N.chevetres=Array.from({length:h},(_,i)=>{const j=(a+b)*3+i*4;return{x0:v[j],y0:v[j+1],x1:v[j+2],y1:v[j+3]}})}
   // Où le module a mis les colonnes de chaque poutre, le long d'elle, et jusqu'où elle entre dans ses murs.
   for(const k of K)for(const z of niv[k].Z)if(z.ok&&z.poutre){const p=elevation(z.i,k,niv[k]);z.colonnes=Poutres.colonnes(p);z.va=Poutres.etendue(p,z.L);z.fut=Poutres.colonne(z.pt,z.colonnes[0]?.n)}
-  for(const k of K)if(niv[k].esc)niv[k].esc.defauts=defauts(niv[k].esc,niv);
+  for(const k of K)for(const E of niv[k].departs)E.defauts=defauts(E,niv);
   // `n` compte les lettres du rez-de-chaussée ; chaque niveau a aussi son propre nombre de murs.
   bati={cle:++cleBati,f:etat.forme,n:resolu.L.length,contour,drapeaux:d,bt,st,ct,et,o,infos,ter,niv,ordre:K,der,toits,dispo,modeles,toit:[0,1,2,3,4,5].map(i=>toits.reduce((s,T)=>s+T.mesures[i],0)),aire:niv[0].aire,total:K.reduce((s,k)=>s+niv[k].aire,0),pareils:K.every(k=>niv[k].r.pareil),
    // Ce qui suit est celui du niveau affiché.
@@ -1581,7 +1585,7 @@ function transposer(o){
  const joints_=v=>{const p=Array(o.f.v.length).fill(null);v.forEach((J,i)=>{if(J)for(const q of o.carte[i])(p[q.m]||=[]).push(...J.filter(s=>s>=q.de&&s<=q.a).map(s=>s-q.de+q.dec))});return p};
  const A=formes;etat.niveaux=etat.niveaux.map((q,k)=>({...q,...(q.joints?{joints:joints_(q.joints)}:{}),rec:aligner_(q.rec,k),exi:etendre(q.exi),pig:q.pig&&pignon_(q.pig),hauts:q.hauts&&haut_(q.hauts)}));resolu=b;
  const suivre=(L,k)=>A[k]&&!A[k].pareil?reporter(L,A[k],D.etager(b,reculs(k)),(i,c)=>{const p=a.pts[i],e=a.pts[(i+1)%a.pts.length],s=((c[0]-p[0])*(e[0]-p[0])+(c[1]-p[1])*(e[1]-p[1]))/a.L[i],l=o.carte[i];return(l.find(t=>s>=t.de&&s<=t.a)||l[0])?.m},d):L.map(baie).filter(Boolean);
- etat.niveaux=etat.niveaux.map((q,k)=>({...q,baies:q.baies&&suivre(q.baies,k),...(q.terrasses?{terrasses:suivre(q.terrasses,k)}:{}),cloisons:q.cloisons&&q.cloisons.map(c=>({...c,f:c.f.map((v,i)=>part(v,i%2))})),esc:q.esc&&{...q.esc,p:q.esc.p.map(part)},...porterNoms(q.pieces,k,part)}));
+ etat.niveaux=etat.niveaux.map((q,k)=>({...q,baies:q.baies&&suivre(q.baies,k),...(q.terrasses?{terrasses:suivre(q.terrasses,k)}:{}),cloisons:q.cloisons&&q.cloisons.map(c=>({...c,f:c.f.map((v,i)=>part(v,i%2))})),esc:q.esc&&{...q.esc,p:q.esc.p.map(part)},...(q.escs?{escs:q.escs.map(e=>({...e,p:e.p.map(part)}))}:{}),...porterNoms(q.pieces,k,part)}));
  if(etat.pig)etat.pig=pignon_(etat.pig)}
 $('formes').onclick=e=>{const b=e.target.closest('button');if(!b)return;fermerClavier();const o=remanie(b.dataset.f,etat.mur);if(!o)return;remanier(o);if(b.dataset.f!=='lisser')clavier({cote:o.cote})};
 let grosElev=1;$('z-elev').onclick=e=>{const b=e.target.closest('button');if(!b)return;const c=$('elev').parentNode,m=(c.scrollLeft+c.clientWidth/2)/c.scrollWidth;grosElev=borne(grosElev*(b.dataset.z==='+'?1.6:1/1.6),1,7);if(grosElev<1.05)grosElev=1;$('elev').style.width=grosElev*100+'%';fiche();c.scrollLeft=m*c.scrollWidth-c.clientWidth/2};
@@ -2603,7 +2607,7 @@ function assainir(){
  const noms_=l=>{const r=Array.isArray(l)?l.filter(e=>Array.isArray(e?.p)&&e.p.length>1&&e.p.slice(0,2).every(v=>nb(v)&&Math.abs(v)<10)).slice(0,80).map(e=>({p:e.p.slice(0,2),nom:nomPropre(e.nom),froid:e.froid?1:0})).filter(e=>e.nom||e.froid):[];return r.length?{pieces:r}:{}};
  // Les terrasses, quand il y en a : seulement ce qu'on a choisi pour chacune.
  const ters_=l=>{const r=Array.isArray(l)?l.map(Terrasses.lire).filter(Boolean).slice(0,Terrasses.MAX):[];return r.length?{terrasses:r}:{}};
- etat.niveaux=[0,1,2,3].map(k=>{const q=etat.niveaux?.[k]||{},a=!!etat.forme;return{baies:a&&Array.isArray(q.baies)?q.baies.filter(baie_).slice(0,150):null,cloisons:a&&Array.isArray(q.cloisons)&&q.cloisons.length?q.cloisons.filter(cloison_).slice(0,60).map(({haut,j,...c})=>{const h=Hauteurs.lire(haut),J=joints_(j);return{...c,...(h?{haut:h}:{}),...(J?{j:J}:{})}}):null,esc:a?e_(q.esc):null,sens:sens(q.sens),H:POTEAU[q.H]?+q.H:nb(q.H)&&q.H>=48?borne(q.H,48,288):8,...suite_(q),sansEsc:q.sansEsc?1:0,...(a?noms_(q.pieces):{}),...(a?ters_(q.terrasses):{})}});
+ etat.niveaux=[0,1,2,3].map(k=>{const q=etat.niveaux?.[k]||{},a=!!etat.forme,S_=a?[q.esc,...(Array.isArray(q.escs)?q.escs:[])].map(e_).filter(Boolean).slice(0,MAX_ESC):[];return{baies:a&&Array.isArray(q.baies)?q.baies.filter(baie_).slice(0,150):null,cloisons:a&&Array.isArray(q.cloisons)&&q.cloisons.length?q.cloisons.filter(cloison_).slice(0,60).map(({haut,j,...c})=>{const h=Hauteurs.lire(haut),J=joints_(j);return{...c,...(h?{haut:h}:{}),...(J?{j:J}:{})}}):null,esc:S_[0]||null,...(S_.length>1?{escs:S_.slice(1)}:{}),sens:sens(q.sens),H:POTEAU[q.H]?+q.H:nb(q.H)&&q.H>=48?borne(q.H,48,288):8,...suite_(q),sansEsc:q.sansEsc?1:0,...(a?noms_(q.pieces):{}),...(a?ters_(q.terrasses):{})}});
  const b=etat.bat||{};etat.bat={n:dans(b.n,[1,2,3],1),ss:b.ss?1:0,chauffe:b.chauffe===0?0:1,et:dans(b.et,[1,2],1),beton:dans(b.beton,[90,96,108],96),ep:dans(b.ep,[8,10],8),hors:borne(Math.round(b.hors)||12,6,48),murs:b.murs===3.5?3.5:5.5,usine:b.usine?1:0,...Object.fromEntries(['long','haut'].map(c=>[c,borne(Math.round(b[c]*16)/16||Sections[c.toUpperCase()],...Sections.BORNES[c])])),...Object.fromEntries(['sl','se'].map(c=>[c,b[c]>0?borne(Math.round(b[c]*16)/16||0,...BORNES_SEMELLE[c]):0]))};
  const q=etat.sol||{};etat.sol={t:dans(q.t,[0,1,2],0),prof:dans(q.prof,[9.5,11.875,14,16],11.875),ep:dans(q.ep,[12,16,19.2,24],16),portee:borne(Math.round(q.portee)||20,10,30),conduit:dans(q.conduit,[0,16,20,24],24)};
  const c=etat.corniche||{};etat.corniche={egout:borne(Math.round(c.egout??16),0,36),rive:borne(Math.round(c.rive??16),0,24)};

@@ -76,10 +76,12 @@ pub fn Reglages.ordre(r: Reglages) -> Vec<u32> {
 /// Les trémies à laisser dans le plancher du niveau `k`.
 pub fn tremies(r: Reglages, escaliers: [Escalier], k: u32) -> Vec<Carre> {
     let l: Vec<Carre> = []
+    let de: u32 = 0
     for e in escaliers {
+        de += 1
         let arrivee = if e.niveau == SOUS_SOL { 0 } else { e.niveau + 1 }
         if arrivee != k || (e.niveau == SOUS_SOL && !r.sous_sol) { continue }
-        for t in tracer_escalier(e, r.montee(e.niveau), r.f.prof).trous { l.push(t) }
+        for t in tracer_escalier(e, r.montee(e.niveau), r.f.prof).trous { l.push(Carre { de, ..t }) }
     }
     l
 }
@@ -476,7 +478,13 @@ pub fn batir_en_sections(
             out[i].rang = nombre[e]
             nombre[e] += 1
         }
-        for e in escaliers { if e.niveau == k && (k == SOUS_SOL || k < dernier) { nombre[(e0 + 6).to_u64()] += poser_escalier(mut out, tracer_escalier(e, r.montee(k), r.f.prof), k) } }
+        // Ceux d'un même étage se montent l'un après l'autre.
+        for e in escaliers {
+            if e.niveau != k || k != SOUS_SOL && k >= dernier { continue }
+            let (avant, deja) = (out.len(), nombre[(e0 + 6).to_u64()])
+            nombre[(e0 + 6).to_u64()] += poser_escalier(mut out, tracer_escalier(e, r.montee(k), r.f.prof), k)
+            for i in avant..out.len() { out[i].rang += deja }
+        }
         let (x, y, d) = coeur_de(r, c, interieurs, escaliers, k)
         let (lx, ly) = lampe(x, y, d)
         out.push(Piece { mur: LAMPES + k, ..bloc(lx - 0.6, lx + 0.6, ly - 0.6, ly + 0.6, 0.0, HAUT_LAMPE - 3.2, .Pied, v3(0.0, 0.0, 1.0), e0) })
