@@ -54,14 +54,18 @@ function etudier({rangs,sens,ep,contour,murs=[],facades=[],lignes=[],prevus=[],t
 const nommer=({sorte,no,nom})=>({mur:`Mur porteur ${no}`,poutre:`Poutre ${no}`,facade:`Mur ${nom} du dessous`,prevoir:'Appui à prévoir'})[sorte];
 // Les quatre coins d'un appui vu de dessus.
 const coins=({a,b,e=0})=>{const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,n=[(a[1]-b[1])/l*e/2,(b[0]-a[0])/l*e/2];return[[a[0]+n[0],a[1]+n[1]],[b[0]+n[0],b[1]+n[1]],[b[0]-n[0],b[1]-n[1]],[a[0]-n[0],a[1]-n[1]]]};
+// De son bout le plus proche à l'axe de son ouverture, ou rien quand elle n'en a pas.
+const duBout=([,a,b,o])=>o==null?null:Math.min(o-a,b-o);
+// Les poutrelles par longueur et par place de l'ouverture, de la plus longue à la plus courte : [nombre, longueur, place].
+function pareilles(rangs){const m=new Map();for(const r of rangs){const v=[r[2]-r[1],duBout(r)].map(v=>v==null?v:Math.round(v*16)/16),c=v.join();m.has(c)?m.get(c)[0]++:m.set(c,[1,...v])}return[...m.values()].sort((a,b)=>b[1]-a[1]||b[0]-a[0])}
 // La poutrelle la plus fréquente, de face, telle que le module l'a bâtie : ses pièces [[s, z]…] depuis son départ et son dessous. Celles qui ont une
-// ouverture passent d'abord. `F`, `U`, `n`, `pas` : les pièces du bâtiment, comme pour la coupe ; `no` : le numéro du plancher.
+// ouverture passent d'abord ; tournée bout pour bout, c'est la même. `F`, `U`, `n`, `pas` : les pièces du bâtiment, comme pour la coupe ; `no` : le numéro du plancher.
 function deFace({rangs,T},F,U,n,pas,no){
- const m=new Map();for(const r of rangs){const c=[r[2]-r[1],r[3]==null?-1:r[3]-r[1]].map(v=>Math.round(v*16)).join();m.has(c)?m.get(c).push(r):m.set(c,[r])}
+ const m=new Map();for(const r of rangs){const c=[r[2]-r[1],duBout(r)??-1].map(v=>Math.round(v*16)).join();m.has(c)?m.get(c).push(r):m.set(c,[r])}
  const G=[...m.values()].sort((a,b)=>(b[0][3]!=null)-(a[0][3]!=null)||b.length-a.length)[0];if(!G)return null;
  const[q,a,b,o]=G[0],l=b-a,P=T([a,q]),B=T([b,q]),L=Coupe.trancher(F,U,n,pas,P,[(B[0]-P[0])/l,(B[1]-P[1])/l]).coupe.filter(p=>p.g===17&&p.mur===no&&p.pts.every(v=>v[0]>-.1&&v[0]<l+.1)).map(p=>p.pts),bas=Math.min(...L.flat().map(v=>v[1]));
  return L.length?{n:G.length,l,o:o==null?null:o-a,pieces:L.map(p=>p.map(([s,z])=>[s,z-bas]))}:null}
 
-const api={bandes,phrase,mot,etudier,nommer,coins,deFace};
+const api={bandes,phrase,mot,etudier,nommer,coins,pareilles,deFace};
 if(typeof module!=='undefined')module.exports=api;else racine.Planchers=api;
 })(typeof window!=='undefined'?window:globalThis);

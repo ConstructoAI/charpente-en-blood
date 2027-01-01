@@ -30,7 +30,7 @@ const LISTE=[
        mur(17,0,17,13,[['libre',72,3]]),mur(24.7,0,24.7,13,[['battante',30,8.4,2]]),mur(10.6,16.46,21.5,16.46,[],{c:[0,0]}),mur(24.7,13,24.7,26,[['battante',28,.5,0],['battante',30,8,0]]),mur(24.7,19.4,32,19.4)],
       pieces:[['Cuisine et salon',5.5,13],['Entrée',20.8,6.6],['Bureau',28.2,6.6],['Salle d’eau',28.2,16.2],['Buanderie',28.2,22.5]]},
    1:{baies:[fen(0,3.5,60),fen(0,14.9,30,54),fen(0,22.5,60),fen(1,19.5,36),fen(2,5.5,60),fen(2,21.5,60),fen(3,5,36)],
-      murs:[mur(0,9.4,32,9.4,[['battante',30,7.6,0],['battante',28,14.3,0],['battante',30,20.6,0]]),mur(0,16.46,32,16.46,[['pliante',36,2],['battante',30,7.6,1],['battante',30,20.9,1],['pliante',36,26.6]]),
+      murs:[mur(0,9.4,32,9.4,[['battante',30,7.6,0],['battante',30,14.3,0],['battante',30,20.6,0]]),mur(0,16.46,32,16.46,[['pliante',36,2],['battante',30,7.6,1],['battante',30,20.9,1],['pliante',36,26.6]]),
        mur(7,9.4,7,16.46),mur(25,9.4,25,16.46),mur(12.4,0,12.4,9.4),mur(19.4,0,19.4,9.4),mur(16,16.46,16,26)],
       pieces:[['Chambre',6.4,4.9],['Salle de bain',15.9,4.9],['Chambre 2',25.5,4.9],['Garde-robe',3.7,12.9],['Corridor',16,12.9],['Garde-robe 2',28.3,12.9],['Chambre 3',8.2,21.1],['Chambre 4',23.8,21.1]]}}},
  {nom:'Deux étages et garage',dit:'32 × 26 pi sur sous-sol, garage de 14 × 24 pi sur dalle',cadre:[46,30],d:[0,3,0,1,2,1,2,3],cotes:[32,4,14,24,14,6,32,26],v:[32,4,14,24,14,6,0,0],bat:{n:2,ss:1},niveaux:{
@@ -41,7 +41,7 @@ const LISTE=[
        mur(17,4,17,17,[['libre',72,3]]),mur(24.7,4,24.7,17,[['battante',30,8.4,2]]),mur(10.6,20.46,21.5,20.46,[],{c:[0,0]}),mur(24.7,17,24.7,30,[['battante',28,.5,0],['battante',30,8,0]]),mur(24.7,24.6,32,24.6)],
       pieces:[['Cuisine et salon',5.5,17],['Entrée',20.8,10.6],['Buanderie',28.2,10.6],['Salle d’eau',28.2,20.8],['Garde-manger',28.2,27.1]]},
    1:{rec:[null,null,{s:0},{s:5},null,null,null,null],baies:[fen(0,3.5,60),fen(0,14.9,30,54),fen(0,22.5,60),fen(6,5.5,60),fen(6,21.5,60),fen(7,5,36)],
-      murs:[mur(0,13.4,32,13.4,[['battante',30,7.6,0],['battante',28,14.3,0],['battante',30,20.6,0]]),mur(0,20.46,32,20.46,[['pliante',36,2],['battante',30,7.6,1],['battante',30,20.9,1],['pliante',36,26.6]]),
+      murs:[mur(0,13.4,32,13.4,[['battante',30,7.6,0],['battante',30,14.3,0],['battante',30,20.6,0]]),mur(0,20.46,32,20.46,[['pliante',36,2],['battante',30,7.6,1],['battante',30,20.9,1],['pliante',36,26.6]]),
        mur(7,13.4,7,20.46),mur(25,13.4,25,20.46),mur(12.4,4,12.4,13.4),mur(19.4,4,19.4,13.4),mur(16,20.46,16,30)],
       pieces:[['Chambre',6.4,8.9],['Salle de bain',15.9,8.9],['Chambre 2',25.5,8.9],['Garde-robe',3.7,16.9],['Corridor',16,16.9],['Garde-robe 2',28.3,16.9],['Chambre 3',8.2,25.1],['Chambre 4',23.8,25.1]]}}},
  {nom:'Garage double',dit:'24 × 24 pi, murs de 9 pi, porte de 16 pi',cadre:[24,24],v:[24,24,0,0],bat:{n:1,ss:0,chauffe:0},niveaux:{
@@ -310,7 +310,7 @@ LISTE.push(
         mur(21.5,16.5,21.5,26),mur(28.6,16.5,28.6,26),mur(22.3,0,22.3,13),mur(31.65,0,31.65,13,[['coulissante',60,.5]]),mur(34.15,0,34.15,13,[['coulissante',60,6.2]]),mur(31.65,6.5,34.15,6.5)],
       pieces:[['Salle familiale',10,6],['Chambre',27,6],['Garde-robe',33,3],['Garde-robe 2',33,10],['Chambre 2',39,6],['Corridor',25,15],['Rangement',10,21],['Salle de bain',25,21],['Buanderie et mécanique',36,21]]},
    0:{baies:[fen(0,2.4,72,24),fen(0,9.2,48,24),porte(0,14.4),fen(0,23.5,60),fen(0,36.5,60),fen(1,4,48),fen(1,18.5,48),fen(2,3.5,60),fen(2,15.5,30,54),fen(2,26,48,44),porte(2,33.5,60.5),fen(3,4,48),fen(3,16.5,60)],
-      murs:[mur(5.9,13,17.3,13,[],{c:[0,0]}),mur(21,0,21,26,[['libre',36,11.2],['battante',30,21.4,0]]),mur(21,11.4,44,11.4,[['battante',30,6.6,0],['battante',30,12.75,0]]),mur(21,15,37.1458,15,[['battante',28,2.5,1],['battante',30,11.3,1]],{c:[1,0]}),mur(37,11.4,37,15),
+      murs:[mur(5.9,13,17.3,13,[],{c:[0,0]}),mur(21,0,21,26,[['libre',36,11.2],['battante',30,21.4,0]]),mur(21,11.4,44,11.4,[['battante',30,6.6,0],['battante',30,12.75,0]]),mur(21,15,37.1458,15,[['battante',30,2.5,1],['battante',30,11.3,1]],{c:[1,0]}),mur(37,11.4,37,15),
         mur(31.1,0,31.1,11.4,[['coulissante',48,.5]]),mur(33.5,0,33.5,11.4,[['coulissante',48,5.9]]),mur(31.1,5.7,33.5,5.7),
         mur(29.1,15,29.1,26),mur(31.5,18.6,31.5,26,[['coulissante',60,.8]],{c:[0,1]}),mur(29.1,18.6,31.6458,18.6,[],{c:[1,0]}),mur(21,20.9,29.1,20.9),
         mur(18.5,0,18.5,5.5,[['coulissante',48,.4]],{c:[1,0]}),mur(18.354,5.5,21,5.5,[],{c:[0,1]})],

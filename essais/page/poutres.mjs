@@ -22,6 +22,7 @@ verifier("quatre colonnes sur le plan",await colonnes()===4,String(await colonne
 verifier("le plancher ne cherche plus d'appui",!/Appui intérieur/.test(await corps())&&!office,await corps());
 verifier("quantités à part",/Poutre et colonnesPoutre de trois 2 × 10.*?140Colonnes, acier de 3 po.*?4\d+/.test((await corps()).replace(/à confirmer/g,"")),(await corps()).slice(0,900));
 const A=await achat();verifier("commande : plis, colonnes et attaches",/Poutre et colonnes2 × 10 × \d+ pi/.test(A)&&/Colonne d’acier de 3 po, 87 7\/8 po/.test(A)&&/Attache d’acier galvanisé de 0,91 mm/.test(A),A.slice(A.indexOf("Poutre et"),A.indexOf("Poutre et")+600));
+verifier("les poteaux sous ses bouts sont nommés pour ce qu'ils sont",/2 × 6 × \d+ pipoteaux sous une poutre/.test(A)&&!/hauteur propre/.test(A),A.slice(0,500));
 // Dix pieds entre colonnes : il en faut trois.
 await p.tap("#po-o");await p.waitForTimeout(150);await cote("10");await p.waitForTimeout(300);if(await p.isVisible("#clavier"))await p.tap("#k-fermer");await p.waitForTimeout(300);
 verifier("dix pieds au plus : trois colonnes",await colonnes()===3&&/10 pi/.test(await t("#po-o")),await colonnes()+" "+await t("#po-o"));
