@@ -109,6 +109,7 @@ const { p, fin } = await ouvrir({ port: 8404, w: 390, h: 844 }), t = async s => 
 const ouvre = async (i, f = "") => { await p.evaluate(async ([i, f]) => { const m = Maisons.LISTE[i], q = Maisons.plan(m); if (f) new Function("q", f)(q); location.hash = "plan=" + await Partage.emballer({ nom: m.nom, plan: q }) }, [i, f]); await p.waitForFunction(() => !location.hash); await pause(450) };
 const liste = async s => (await p.$$eval(s + " li", L => L.map(l => ({ faux: l.className === "faux", t: l.textContent, a: l.querySelector("small")?.textContent || "" })))).map(l => ({ ...l, t: net(l.t) }));
 const rouges = async () => (await liste("#code-liste")).filter(l => l.faux).map(l => l.t), compte = async () => (await t("#code-titre")).match(/\d+/g).map(Number);
+verifier("sans plan, pas de relevé", !await p.isVisible("#code") && !await p.isVisible(".limites"));
 // Aucun modèle n'a de point à corriger, et chaque point de la page a son article.
 const n = await p.evaluate(() => Maisons.LISTE.length);
 for (let i = 0; i < n; i++) { await ouvre(i); const nom = await t("#p-nom"), R = await rouges(), L = [...await liste("#code-liste"), ...await liste("#code-ok")], [ok, voir] = await compte(); verifier(`modèle ${nom} : rien à corriger`, !R.length, R.join(" | ")); verifier(`modèle ${nom} : chaque point a son article`, L.every(l => l.a && !/NaN|undefined|null/.test(l.t)), L.filter(l => !l.a).map(l => l.t).join(" | ")); verifier(`modèle ${nom} : le titre compte juste`, ok + voir === L.length, await t("#code-titre")) }
@@ -137,6 +138,7 @@ for (const nom of ["Bureaux", "Local commercial", "Garage de mécanique"]) { con
 // La municipalité change l'isolation demandée.
 await ouvre(0); for (const [v, r] of [["Montréal", /4 200 degrés-jours.*RSI 4,31.*RSI 7,22/], ["Val-d'Or", /6 180 degrés-jours.*RSI 5,11.*RSI 9,00/]]) { const nom = await p.evaluate(v => [...document.querySelector("#ville").options].find(o => o.value.replace("’", "'") === v)?.value, v); await p.selectOption("#ville", nom); await pause(250); const L = (await liste("#code-liste")).find(l => /^Isolation/.test(l.t)); verifier("isolation à " + v, r.test(L?.t || ""), L?.t) }
 verifier("les deux phrases restent visibles, panneau fermé", await p.evaluate(() => { document.querySelector("#code").open = false; const l = document.querySelector(".limites"); return l.offsetHeight > 20 && /ne remplace ni le concepteur/.test(l.textContent) }));
+await p.evaluate(() => document.querySelector("#pr-nouveau").click()); await pause(300); verifier("nouveau plan : rien ne reste du relevé d'avant", !await p.isVisible("#code") && !await p.isVisible("#charges"));
 
 // ── 3. Les pages de PDF ── Rien ne sort des marges, rien ne se chevauche, et tout y est.
 const pdf = async b => { await p.evaluate(b => { window.__fichiers.length = 0; document.querySelector(b).click() }, b); await p.waitForFunction(() => window.__fichiers.length, null, { timeout: 60000 }); return p.evaluate(() => { const f = window.__fichiers[0], s = atob(f.b), P = s.split("/Type /Page /Parent").slice(1).map(q => q.slice(q.indexOf("stream\n") + 7, q.indexOf("\nendstream")));
