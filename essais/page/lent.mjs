@@ -1,15 +1,15 @@
-// Réseau lent : le module de calcul arrive après les premiers gestes. Rien ne se perd, rien ne plante, et tout s'annule encore.
+// Réseau lent : le module de calcul arrive après les premiers gestes ; l'essai le retient lui-même, pour ne pas dépendre de la vitesse du poste. Rien ne se perd, rien ne plante, et tout s'annule encore.
 import {ouvrir} from "./commun.mjs";
-const RETARD=7000,{p,c,cote,touches,fin}=await ouvrir({port:8260,url:"/formules.json"});
+let lacher;const arrivee=new Promise(f=>lacher=f),{p,c,cote,touches,fin}=await ouvrir({port:8260,url:"/formules.json"});
 const verifier=(quoi,ok)=>console.log(ok?"juste ":"ERREUR",quoi),cotes=()=>p.locator("#cotes li").allTextContents().then(t=>t.join(" | "));
-await c.route("**/charpente.wasm",async r=>{await new Promise(f=>setTimeout(f,RETARD));await r.continue()});
-const debut=Date.now();await p.goto(new URL("/",p.url()).href);await p.waitForTimeout(500);
+await c.route("**/charpente.wasm",async r=>{await arrivee;await r.continue()});
+await p.goto(new URL("/",p.url()).href);await p.waitForTimeout(500);
 await p.tap('[data-n="Rectangle"]');await cote("40");await p.waitForTimeout(650);
 verifier("le clavier s'ouvre sans attendre le calcul",await p.isVisible("#clavier"));
 verifier("le croquis se voit déjà : "+await p.textContent("#stat"),await p.locator("#plan .mur").count()>0&&/se charge/.test(await p.textContent("#stat")));
 await touches("2");await p.screenshot({path:"lent-avant.png"});
 verifier("aucune quantité avant le calcul",!await p.isVisible("#s-quantites")&&!await p.isVisible("#b-cotes"));
-await p.waitForTimeout(Math.max(0,RETARD+2500-(Date.now()-debut)));
+lacher();await p.waitForSelector("#s-quantites",{state:"visible",timeout:60000}).catch(()=>{});await p.waitForTimeout(600);
 verifier("le calcul arrive pendant la saisie, et le clavier reste ouvert",await p.isVisible("#clavier")&&await p.isVisible("#s-quantites"));
 await touches("8");await p.tap("#k-touches .suite");await p.waitForTimeout(650);if(await p.isVisible("#clavier"))await p.tap("#k-fermer");
 verifier("les deux cotes ont tenu : "+await cotes(),/A40 pisaisie \| B28 pisaisie/.test(await cotes()));

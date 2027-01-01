@@ -56,19 +56,23 @@ pub fn lire_coupes(o: [f32]) -> Coupes {
     c
 }
 
-/// Ce qu'un joint évite s'il le peut, le long d'un mur : une charge concentrée, la poche d'une poutre, l'arrivée d'une cloison.
+/// Ce qu'il en coûte de couper là où un joint ne tient pas : la poche d'une poutre interrompt la sablière, et ses poteaux d'appui seraient à
+/// cheval sur le joint.
+pub const INTERDIT: f32 = 1.0e9
+
+/// Ce qu'un joint évite s'il le peut, le long d'un mur : une charge concentrée, l'arrivée d'une cloison ; et, s'il le doit, la poche d'une poutre.
 @derive(Copy)
 pub struct Entrave { pub a: f32, pub b: f32, pub cout: f32 }
 
 /// Le même mur, coupé en sections : aux joints saisis pour lui, sinon à ceux que le moteur choisit. Un joint saisi qui tomberait dans une
-/// ouverture ou ses poteaux, trop près d'un coin ou d'un autre joint, n'est pas fait.
+/// ouverture ou ses poteaux, trop près d'une poutre, d'un coin ou d'un autre joint, n'est pas fait.
 pub fn Mur.en_sections(m: Mur, c: Coupes, trous: Vec<Baie>, genes: Vec<Entrave>, entraxe: f32) -> Mur {
     let bons: Vec<f32> = []
     let saisi = false
     for q in c.saisis {
         if q.mur != m.no { continue }
         saisi = true
-        if m.joint_possible(q.s, trous) { bons.push(q.s) }
+        if m.joint_possible(q.s, trous, genes) { bons.push(q.s) }
     }
     let (g, d) = m.bords()
     if !saisi && c.long > 0.0 && d - g > c.long + 0.01 { bons = m.choisir_joints(c.long, entraxe, trous, genes) }
@@ -90,10 +94,11 @@ fn Mur.bords(m: Mur) -> (f32, f32) {
     (g, d)
 }
 
-/// Vrai si un joint peut se faire à `s` : ses deux poteaux ne touchent ni un coin ni les poteaux d'une ouverture.
-fn Mur.joint_possible(m: Mur, s: f32, trous: Vec<Baie>) -> bool {
+/// Vrai si un joint peut se faire à `s` : ses deux poteaux ne touchent ni un coin ni les poteaux d'une ouverture, et rien n'y est interdit.
+fn Mur.joint_possible(m: Mur, s: f32, trous: Vec<Baie>, genes: Vec<Entrave>) -> bool {
     if s < std.f32.max(m.s0, 0.0) + LOIN_DU_COIN - 0.01 || s > std.f32.min(m.s1, m.c.long) - LOIN_DU_COIN + 0.01 { return false }
     for t in trous { if s + EP > t.a - m.jambage(t) + 0.01 && s - EP < t.b + m.jambage(t) - 0.01 { return false } }
+    for g in genes { if g.cout >= INTERDIT && s > g.a + 0.01 && s < g.b - 0.01 { return false } }
     true
 }
 
@@ -109,12 +114,12 @@ fn Mur.choisir_joints(m: Mur, long: f32, entraxe: f32, trous: Vec<Baie>, genes: 
     let l: Vec<Endroit> = [Endroit { s: debut, cout: 0.0 }]
     let c = entraxe
     while c < m.s1 {
-        if m.joint_possible(c, trous) { l.push(Endroit { s: c, cout: if std.f32.abs(c / 48.0 - std.f32.round(c / 48.0)) < 0.001 { 0.0 } else { 20.0 } }) }
+        if m.joint_possible(c, trous, genes) { l.push(Endroit { s: c, cout: if std.f32.abs(c / 48.0 - std.f32.round(c / 48.0)) < 0.001 { 0.0 } else { 20.0 } }) }
         c += entraxe
     }
-    for t in trous { for s in [t.a - m.jambage(t) - EP, t.b + m.jambage(t) + EP] { if m.joint_possible(s, trous) { l.push(Endroit { s, cout: 200.0 }) } } }
+    for t in trous { for s in [t.a - m.jambage(t) - EP, t.b + m.jambage(t) + EP] { if m.joint_possible(s, trous, genes) { l.push(Endroit { s, cout: 200.0 }) } } }
     l.sort_by { a, b => if a.s < b.s { Ordering.Less } else if a.s > b.s { Ordering.Greater } else { Ordering.Equal } }
-    for q in mut l { if q.s > debut { for g in genes { if q.s + EP > g.a && q.s - EP < g.b { q.cout += g.cout } } } }
+    for q in mut l { if q.s > debut { for g in genes { if g.cout < INTERDIT && q.s + EP > g.a && q.s - EP < g.b { q.cout += g.cout } } } }
     l.push(Endroit { s: bout, cout: 0.0 })
     // Le meilleur chemin du début du mur à chaque endroit : ce qu'il coûte, et d'où il vient.
     let n = l.len()

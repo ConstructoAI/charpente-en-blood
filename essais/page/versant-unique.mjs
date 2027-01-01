@@ -44,7 +44,8 @@ await A.fin();
  await p.reload();await p.waitForTimeout(900);await mur("1");const b=await role(0);dit("redevenu cloison, même après un rechargement, il redescend : "+b,/revient à la hauteur du niveau/.test(b)&&await haut()==="null"&&/celle du niveau/.test(await t("#h-cotes")));
  await role(2);dit("la fiche d'une poutre dit qu'elle n'appuie pas les chevrons",/reste à la hauteur du plafond et n’appuie pas les chevrons/.test(await t("#po-note"))&&/La poutre 1 reste à la hauteur du plafond et ne les appuie pas/.test(await rouge()));
  await role(1);await toucher("#h-niveau");dit("ramené à la hauteur du niveau, il y reste, et la page dit quoi faire",await haut()==="null"&&/Le mur porteur 1 s’arrête plus bas : « Suivre le toit »/.test(await rouge()));
- await toucher("#h-toit");dit("« Suivre le toit » le remonte",await rouge()==="");await role(0);dit("une hauteur choisie reste à une cloison",await haut()==='{"t":1}');
+ dit("une ligne dit ce que fera le bouton, et jusqu'où : "+await t("#h-suivre"),/amène le dessus du mur jusqu’au dessous du toit, à la même pente : 10 pi 5 \d+\/\d+ po au plus haut\.$/.test(await t("#h-suivre")));
+ await toucher("#h-toit");dit("« Suivre le toit » le remonte",await rouge()===""&&!await p.isVisible("#h-suivre"));await role(0);dit("une hauteur choisie reste à une cloison",await haut()==='{"t":1}');
  // Le mur d'abord, le toit ensuite.
  await toucher("#h-niveau");await toucher('#b-toit [data-x="2"]');await avis();await mur("1");dit("sous deux versants, un mur porteur garde la hauteur du niveau",await role(1)===""&&await haut()==="null");
  await toucher('#b-toit [data-x="1"]');const d=await avis();dit("le toit choisi ensuite le fait monter : "+d,/Le mur porteur 1 monte jusqu’aux chevrons\.$/.test(d)&&await haut()==='{"t":1,"a":1}'&&await rouge()==="");

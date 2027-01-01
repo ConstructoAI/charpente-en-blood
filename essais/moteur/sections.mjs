@@ -56,6 +56,16 @@ const SECTIONS=l=>[NO+1024,l,0,0,0],serres={n:0,plus:0};
    verifier("un mur en angle ou intérieur : 16 pi au plus",b.every(q=>!["Lisse","Sabliere"].includes(q.genre)||Math.hypot(q.haut[0]-q.bas[0],q.haut[1]-q.bas[1])<192.1),ici)}
   const g=l=>{const r={};for(const t of recouvrements(l.filter(q=>q.mur<5&&q.genre!=="Pied")))r[genresDe(t)]=(r[genresDe(t)]||0)+1;return r},u=g(A),v=g(B);for(const n in v)verifier("un mur en angle ou intérieur : rien ne se traverse",v[n]<=(u[n]||0),`${n}, ${u[n]||0} puis ${v[n]}, aux ${E} po`);verifier("un mur en angle ou intérieur : rien ne se traverse",true)}}
 
+// ── Une poutre qui entre dans un mur ──
+// Des poteaux d'appui la portent : aucun joint n'y tombe, qu'il soit saisi ou choisi. Sous un étage, elle interrompt aussi la sablière, et le joint s'en
+// tient à un entraxe (9.23.11.4. 1)). Chaque bout de section garde son poteau de pleine hauteur.
+{const contour=rect(0,0,480,336),pignons=[0,1,0,1],poche=l=>{let fin=null,r=null;for(const q of l.filter(q=>q.genre==="Sabliere").sort((p,q)=>p.s0-q.s0)){if(fin!=null&&q.s0>fin+.5)r=[fin,q.s0];fin=Math.max(fin??-1e9,q.s1)}return r};
+ for(const E of[12,16,24])for(const l of[144,168,240])for(const etage of[0,1])for(let x=100;x<=380;x+=35){const base={contour,pignons,cloisons:[x,5.5,x,330.5,4.5,2,0]},o=[...OPT({entraxe:E,niveaux:1+etage}),65536+4,9.25,96,0,0],loin=etage?E:1.5,ici=`poutre à ${x} po, ${etage?"sous un étage":"sous le toit"}, poteaux aux ${E}, sections de ${l}`,{P,J}=coupee({...base,options:[...o,...SECTIONS(l)]});
+  for(const no of[0,2]){const m=P.filter(q=>q.mur===no),court=m.filter(q=>q.genre==="Poteau"&&q.z0<2&&q.z1<90),t=court.length?[Math.min(...court.map(q=>q.s0)),Math.max(...court.map(q=>q.s1))]:null,s=J.get(no)||[],plein=m.filter(q=>q.genre==="Poteau"&&q.z1-q.z0>92);verifier("des poteaux d'appui sous une poutre",court.length===3,`${ici}, mur ${no} : ${court.length}`);verifier("sous un étage, elle interrompt la sablière",!!poche(m)===!!etage,`${ici}, mur ${no} : ${poche(m)}`);if(!t)continue;
+   verifier("aucun joint choisi contre une poutre",s.length>0&&s.every(s=>s<=t[0]-loin+.01||s>=t[1]+loin-.01),`${ici}, mur ${no} : poche de ${t.map(f)}, joints à ${s.map(f)}`);
+   verifier("un poteau de pleine hauteur à chaque bout de section",s.every(s=>plein.some(q=>Math.abs(q.s1-s)<.01)&&plein.some(q=>Math.abs(q.s0-s)<.01)),`${ici}, mur ${no} : ${s.map(f)}`);
+   const saisi=v=>(coupee({...base,options:[...o,...joints(no,[v])]}).J.get(no)||[]).length;if(x===100||x===240)verifier("un joint saisi dans la poche n'est pas fait, plus loin il l'est",!saisi((t[0]+t[1])/2)&&!saisi(t[0]-loin+.5)&&!saisi(t[1]+loin-.5)&&saisi(t[1]+loin)===1&&saisi(t[0]-loin)===1,`${ici}, mur ${no}`)}}}
+
 // ── Les joints choisis, dans des maisons au hasard ──
 // Chaque section tient dans 20 pi, sauf celle qu'une ouverture y force ; il n'y en a pas une de trop ; et tout ce qui vaut d'un joint saisi vaut d'eux.
 {const possible=(s,s0,s1,w,O)=>s>=Math.max(s0,0)+24-.01&&s<=Math.min(s1,w.l)-24+.01&&!O.some(([a,b])=>s+1.5>a+.01&&s-1.5<b-.01);
