@@ -78,7 +78,7 @@ function reglerPlafond(){
  $('m-plafond').hidden=q.f===Plafond.CISEAUX;$('b-montee').hidden=q.f!==Plafond.PLATEAU;$('b-cote').lastElementChild.textContent=D.pieds(Plafond.mesure(q,'cote'));$('b-montee').lastElementChild.textContent=D.pouces(Plafond.mesure(q,'montee'));
  const R=bati.plafond,N=bati.niv[bati.der],bas=R.forme?pignonsBas().map(D.lettre):[],s=bas.length>1;$('n-plafond').classList.toggle('faux',!R.forme);$('m-charniere').hidden=!bas.length;$('n-plafond-murs').hidden=!R.forme;
  if(bas.length){$('b-charniere').textContent=`Monter ${s?'les murs':'le mur'} ${liste(bas)} d’un trait`;$('n-charniere').textContent=insecable(`${s?'Les pignons':'Le pignon'} ${liste(bas)} ${s?'s’arrêtent':'s’arrête'} à la hauteur du niveau : sous ce plafond, le mur et la ferme posée dessus font une charnière. Mieux vaut ${s?'les':'le'} monter d’un trait jusqu’au toit.`)}
- $('n-plafond').textContent=insecable(!R.forme?Plafond.refus(R,q,etat.S):`${Plafond.decrire(R)} ${Plafond.separation(R)}`.trim());
+ $('n-plafond').textContent=insecable(mesure_(!R.forme?Plafond.refus(R,q,etat.S):`${Plafond.decrire(R)} ${Plafond.separation(R)}`.trim()));
  $('n-plafond-murs').textContent=insecable(`${N.Z.some(z=>z.ok&&!z.poutre)?'Les murs intérieurs gardent leur hauteur ; « Suivre le toit », dans la fiche d’un mur, le mène sous ce plafond. ':''}Membrures, pente permise et attaches : à confirmer par le fabricant des fermes et son ingénieur.`)}
 function montrer(){
  if(bati)rubans.av.g=marques();$('av').previousElementSibling.innerHTML=reperes(rubans.av);reglerPlafond();
