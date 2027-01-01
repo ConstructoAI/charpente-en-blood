@@ -3,7 +3,7 @@
 'use strict';
 const D=typeof module!=='undefined'?require('./dessin.js'):racine.Dessin,Pdf=typeof module!=='undefined'?require('./pdf.js'):racine.Pdf;
 const M=36,L=612,W=L-2*M,GRIS='#4a5c73',ORANGE='#f97316',ROUGE='#b42318',BLEU='#0078d4',MARINE='#00204f';
-const TEINTE=['#ffffff','#e3c79c','#f3e2c2','#dcb27c','#f7ecd6','#c79a62','#e3c79c','#e3c79c'];TEINTE[16]='#c9a36c';TEINTE[22]='#d5dbe1';
+const TEINTE=['#ffffff','#e3c79c','#f3e2c2','#dcb27c','#f7ecd6','#c79a62','#e3c79c','#e3c79c'];TEINTE[16]='#c9a36c';TEINTE[22]='#d5dbe1';TEINTE[28]='#a87440';
 
 // La marque de Constructo AI, en `t` points de côté.
 function marque(p,x,y,t){const k=t/134,q=(a,b,c,d)=>p.trait(x+a*k,y+b*k,x+c*k,y+d*k,{e:8*k,c:MARINE});
@@ -54,7 +54,7 @@ function elevation(p,m,y,max){
   if(m.ouvertures.length){
     const T=[0,...m.ouvertures.flatMap(o=>[o.a,o.a+o.l]),m.L];y+=20;for(let i=0;i+1<T.length;i++){const a=X(T[i]),b=X(T[i+1]),t=D.pieds(T[i+1]-T[i]);p.trait(a,y-8,b,y-8,{e:.5,c:GRIS}).trait(a,y-11,a,y-5,{e:.7}).trait(b,y-11,b,y-5,{e:.7});if(T[i+1]-T[i]>.01){const w=Pdf.largeur(t,8,i%2===1);if(w<b-a+10)p.texte((a+b)/2,y-12,t,{t:8,g:i%2===1,a:'c'});else p.texte((a+b)/2+3,y-12,t,{t:7,v:true})}}}
   for(const q of[...m.pieces].sort((a,b)=>b[5]-a[5]))p.rect(X(q[1]),Y(q[4]),(q[2]-q[1])*e,(q[4]-q[3])*e,{f:TEINTE[q[0]]||'#eeeeee',c:q[0]===22?null:'#3b2a12',e:.35});
-  for(const o of m.ouvertures){const cx=X(o.a+o.l/2),cy=Y((o.bas+m.tete)/2);if(o.l*e>(m.beton?19:40))p.texte(cx,cy,D.pouces(o.l).replace(' po','')+' ×',{t:m.beton?7.5:9,g:true,a:'c'}).texte(cx,cy+(m.beton?8:11),D.pouces(m.tete-o.bas),{t:m.beton?7.5:9,g:true,a:'c'})}
+  for(const o of m.ouvertures){const cx=X(o.a+o.l/2),cy=Y((o.bas+o.tete)/2);if(o.l*e>(m.beton?19:40))p.texte(cx,cy,D.pouces(o.l).replace(' po','')+' ×',{t:m.beton?7.5:9,g:true,a:'c'}).texte(cx,cy+(m.beton?8:11),D.pouces(o.tete-o.bas),{t:m.beton?7.5:9,g:true,a:'c'})}
   return{X,y:y+14+(haut-pied)*e}}
 // La longueur hors tout, sous l'élévation.
 function hors_tout(p,m,X,y){p.trait(X(0),y,X(m.L),y,{e:.6}).trait(X(0),y-4,X(0),y+4,{e:.9}).trait(X(m.L),y-4,X(m.L),y+4,{e:.9});const tt=D.pieds(m.L),lw=Pdf.largeur(tt,11,true)+10;p.rect(X(m.L/2)-lw/2,y-6,lw,12,{f:'#ffffff',c:null}).texte(X(m.L/2),y+4,tt,{t:11,g:true,a:'c'})}

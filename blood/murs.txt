@@ -26,6 +26,8 @@ pub const EP_TOIT: f32 = 0.625
 pub const TETE: f32 = 84.875
 /// Dessous des linteaux d'une cloison, pour une porte de 80 po.
 pub const TETE_CLOISON: f32 = 82.5
+/// Au-delà de cette largeur, deux 2 × 10 ne suffisent plus : le linteau est une poutre composite, à faire calculer.
+pub const LARGE_LINTEAU: f32 = 96.0
 
 /// Dessous de la sablière double.
 @inline pub fn Plan.haut_poteaux(p: Plan) -> f32 { EP + p.poteau }
@@ -35,9 +37,16 @@ pub const TETE_CLOISON: f32 = 82.5
 /// Dessus du plancher d'un étage au dessus du suivant, pour des poutrelles de `prof` pouces.
 @inline pub fn Plan.haut_etage(p: Plan, prof: f32) -> f32 { p.haut_murs() + prof + EP_PLANCHER }
 
-/// Une baie libre dans un mur, de `a` à `b`, avec son appui à `bas` (0 pour une porte).
+/// Une baie libre dans un mur, de `a` à `b`, avec son appui à `bas` (0 pour une porte) et le dessous de son linteau à `haut`
+/// (0 : à la hauteur d'usage).
 @repr(C) @derive(Copy)
-pub struct Baie { pub mur: u32, pub a: f32, pub b: f32, pub bas: f32 }
+pub struct Baie { pub mur: u32, pub a: f32, pub b: f32, pub bas: f32, pub haut: f32 = 0.0 }
+
+/// Dessous du linteau d'une ouverture : la hauteur demandée, ou celle d'usage ; sous un plafond bas, le linteau reste sous la sablière.
+pub fn Plan.tete(p: Plan, t: Baie, porteur: bool) -> f32 {
+    let voulue = if t.haut > 0.0 { t.haut } else if porteur { TETE } else { TETE_CLOISON }
+    std.f32.min(voulue, p.haut_poteaux() - (if porteur { L10 } else { 2.0 * EP }))
+}
 
 /// Comment un mur finit à un coin.
 @repr(u32) @derive(Copy, Eq, Show)
@@ -315,17 +324,23 @@ fn axe_libre(trous: Vec<Baie>, c: f32) -> Option<f32> {
 }
 
 /// Une ouverture : poteaux extérieurs, poteaux de huisserie, linteau, appui et petits poteaux.
-/// Le linteau compte deux 2 × 10 de chant dans un mur porteur, deux pièces à plat dans une simple cloison.
+/// Le linteau compte deux 2 × 10 de chant dans un mur porteur, deux pièces à plat dans une simple cloison ; au-dessus d'une porte
+/// de garage, c'est une poutre composite.
 fn encadrer(mut out: Vec<Piece>, m: Mur, p: Plan, t: Baie, zp: f32, porteur: bool, e: u32) {
-    // Sous un plafond bas, comme au sous-sol, le linteau reste sous la sablière.
-    let tete = if porteur { std.f32.min(TETE, zp - L10) } else { std.f32.min(TETE_CLOISON, zp - 2.0 * EP) }
+    let tete = p.tete(t, porteur)
     let l = m.prof
     out.push(m.piece(t.a - 2.0 * EP, t.a - EP, 0.0, l, EP, zp, .Poteau, e))
     out.push(m.piece(t.a - EP, t.a, 0.0, l, EP, tete, .Huisserie, e))
     out.push(m.piece(t.b, t.b + EP, 0.0, l, EP, tete, .Huisserie, e))
     out.push(m.piece(t.b + EP, t.b + 2.0 * EP, 0.0, l, EP, zp, .Poteau, e))
     let haut = if porteur { tete + L10 } else { tete + 2.0 * EP }
-    if porteur {
+    if porteur && t.b - t.a > LARGE_LINTEAU {
+        let q = m.piece(t.a - EP, t.b + EP, 0.0, std.f32.min(EP_CHEVETRE, l), tete, haut, .Chevetre, e)
+        q.nominal = 0
+        q.fil = v3(m.c.ux, m.c.uy, 0.0)
+        q.longueur = t.b - t.a + 2.0 * EP
+        out.push(q)
+    } else if porteur {
         out.push(m.piece(t.a - EP, t.b + EP, 0.0, EP, tete, haut, .Linteau, e))
         out.push(m.piece(t.a - EP, t.b + EP, l - EP, l, tete, haut, .Linteau, e))
     } else {
@@ -351,8 +366,8 @@ fn petits_poteaux(mut out: Vec<Piece>, m: Mur, p: Plan, a: f32, b: f32, z0: f32,
     }
 }
 
-/// Revêt un mur de feuilles verticales de 4 pi, découpées autour des ouvertures. Rend le rang suivant.
-pub fn revetir(mut out: Vec<Piece>, m: Mur, trous: Vec<Baie>, haut: f32, rang0: u32) -> u32 {
+/// Revêt un mur de feuilles verticales de 4 pi, de `pied` à `haut`, découpées autour des ouvertures. Rend le rang suivant.
+pub fn revetir(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, pied: f32, haut: f32, rang0: u32) -> u32 {
     let rang = rang0
     // La tranche d'une feuille se cache sous la voisine dans un angle saillant, et bute dans un angle rentrant.
     let debut: f32 = match m.fin0 {
@@ -372,14 +387,14 @@ pub fn revetir(mut out: Vec<Piece>, m: Mur, trous: Vec<Baie>, haut: f32, rang0: 
         let u = a
         for t in trous {
             if t.b <= u || t.a >= b { continue }
-            if t.a > u + 0.1 { morceau(mut out, m, u, t.a, 0.0, haut, rang) }
+            if t.a > u + 0.1 { morceau(mut out, m, u, t.a, pied, haut, rang) }
             let g = std.f32.max(u, t.a)
             let d = std.f32.min(b, t.b)
-            if t.bas > 0.0 { morceau(mut out, m, g, d, 0.0, t.bas, rang) }
-            morceau(mut out, m, g, d, TETE, haut, rang)
+            if t.bas > pied + 0.01 { morceau(mut out, m, g, d, pied, t.bas, rang) }
+            morceau(mut out, m, g, d, p.tete(t, true), haut, rang)
             u = d
         }
-        if b > u + 0.1 { morceau(mut out, m, u, b, 0.0, haut, rang) }
+        if b > u + 0.1 { morceau(mut out, m, u, b, pied, haut, rang) }
         rang += 1
         s += 48.0
     }

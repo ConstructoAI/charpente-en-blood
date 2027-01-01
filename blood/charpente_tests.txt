@@ -111,6 +111,57 @@ test "deux pièces de mur n'occupent jamais la même place" (seed: u64, mut t: s
     }
 }
 
+test "chaque ouverture a la hauteur demandée, rien ne la traverse, et les panneaux couvrent le reste du mur" (seed: u64, mut t: std.Tape) {
+    let plan = Plan { poteau: [84.625f32, 92.625f32, 104.625f32][t.pick(3)], ..plan_au_hasard(mut t) }
+    let long = 264.0 + 24.0 * t.pick(8).to_f32()
+    let contour: [f32; 8] = [0.0, 0.0, long, 0.0, long, 288.0, 0.0, 288.0]
+    let rien: Vec<u32> = []
+    let m = mur(cotes(contour, rien), 0)
+    let (g, d) = m.utile()
+    let large = 18.0 + 6.0 * t.pick(36).to_f32()
+    let a = g + (d - g - large) * t.pick(9).to_f32() / 8.0
+    let bas = if t.bool() { 0.0f32 } else { 12.0 + t.pick(36).to_f32() }
+    let haut = if t.pick(4) == 0 { 0.0f32 } else { bas + 18.0 + t.pick(80).to_f32() * 0.875 }
+    let trous = baies_du_mur([Baie { mur: 0, a, b: a + large, bas, haut }], m)
+    assert trous.len() == 1
+    let tete = plan.tete(trous[0], true)
+    assert tete <= plan.haut_poteaux() - L10 + 0.001 && (haut == 0.0 || tete <= haut + 0.001)
+    assert haut == 0.0 || tete == haut || tete == plan.haut_poteaux() - L10
+    let ps: Vec<Piece> = []
+    let seul: Vec<Jonction> = []
+    lever_mur(mut ps, plan, m, trous, seul, true, [0, 1, 2])
+    // Sous un plancher de bois, les feuilles descendent jusqu'au béton.
+    let pied = if t.bool() { 0.0f32 } else { -14.09375f32 }
+    let _ = revetir(mut ps, plan, m, trous, pied, plan.haut_murs(), 0)
+    let linteaux: u32 = 0
+    let couvert: f32 = 0.0
+    for i in 0..ps.len() {
+        let q = ps[i]
+        t.show("pièce", "${q.genre} ${q.s0}..${q.s1} z ${q.z0}..${q.z1}")
+        // L'ouverture reste libre, du seuil ou de l'appui jusqu'au linteau.
+        assert q.s1 < a + 0.01 || q.s0 > a + large - 0.01 || q.z1 < bas + 0.01 || q.z0 > tete - 0.01
+        if q.genre is .Linteau | .Chevetre {
+            linteaux += 1
+            assert std.f32.abs(q.z0 - tete) < 0.01 && std.f32.abs(q.longueur - large - 2.0 * EP) < 0.01
+            assert (q.genre == .Chevetre) == (large > LARGE_LINTEAU)
+        }
+        if q.genre == .PanneauMur { couvert += q.surface }
+        for j in (i + 1)..ps.len() {
+            let o = ps[j]
+            let x = std.f32.min(q.haut.x, o.haut.x) - std.f32.max(q.bas.x, o.bas.x)
+            let y = std.f32.min(q.haut.y, o.haut.y) - std.f32.max(q.bas.y, o.bas.y)
+            let z = std.f32.min(q.haut.z, o.haut.z) - std.f32.max(q.bas.z, o.bas.z)
+            t.show("autre", "${o.genre} ${o.s0}..${o.s1} z ${o.z0}..${o.z1}")
+            assert x < 0.02 || y < 0.02 || z < 0.02
+        }
+    }
+    assert linteaux == (if large > LARGE_LINTEAU { 1 } else { 2 })
+    // Un jeu de 1/8 po sépare les feuilles : on l'accepte, jamais plus.
+    let plein = long * (plan.haut_murs() - pied) - large * (tete - bas)
+    t.show("panneaux", "${couvert} pour ${plein}")
+    assert couvert <= plein + 1.0 && couvert > plein - 0.25 * (plan.haut_murs() - pied) * (long / 48.0 + 4.0)
+}
+
 test "l'écart entre deux poteaux ne dépasse jamais l'entraxe" (seed: u64, mut t: std.Tape) {
     let contour = contour_au_hasard(mut t)
     let pignons = pignons_de(contour)
