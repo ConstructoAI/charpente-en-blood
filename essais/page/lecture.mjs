@@ -11,7 +11,8 @@ const dansP=(P,x,y)=>{let r=false;for(let i=0,n=P.length;i<n;i++){const a=P[i],b
 // Le carré de la distance de chaque case à la plus proche case nulle, ligne par ligne puis colonne par colonne.
 const loin=(f,n)=>{const d=new Float64Array(n),v=new Int32Array(n),z=new Float64Array(n+1);let k=0;z[0]=-1e20;z[1]=1e20;for(let q=1;q<n;q++){let s;do{const r=v[k];s=(f[q]+q*q-f[r]-r*r)/(2*q-2*r)}while(s<=z[k]&&--k>-1);k++;v[k]=q;z[k]=s;z[k+1]=1e20}k=0;for(let q=0;q<n;q++){while(z[k+1]<q)k++;d[q]=(q-v[k])**2+f[v[k]]}return d};
 // Un placard ne se traverse pas : sa porte ne compte pas dans le passage de la pièce où elle donne. Son nom le dit, ou ses portes, toutes pliantes ou coulissantes.
-export const placard=r=>/^(Garde-robe|Garde-manger|Vestiaire|Lingerie|Rangement)( \d+)?$/.test(r.nom)||r.portes.length>0&&r.portes.every(q=>q.t==="pliante"||q.t==="coulissante");
+// Un rangement qui a sa porte sur le dehors n'en est pas un.
+export const placard=r=>/^(Garde-robe|Garde-manger|Vestiaire|Lingerie|Rangement)( \d+)?$/.test(r.nom)&&!r.portes.some(q=>q.autre==="dehors")||r.portes.length>0&&r.portes.every(q=>q.t==="pliante"||q.t==="coulissante");
 // `noms` : [nom, x, y] en pieds, un point dans chaque pièce. Rend les pièces et ce qui cloche.
 export function lire(N,noms=[]){
  const P=N.pts,n=P.length,ep=i=>N.nus[i]?0:N.ep,In=D.decaler(P,P.map((_,i)=>ep(i))),x0=Math.min(...P.map(p=>p[0]))-1.28,y0=Math.min(...P.map(p=>p[1]))-1.28,W=Math.ceil(Math.max(...P.map(p=>p[0]))-x0)+2,H=Math.ceil(Math.max(...P.map(p=>p[1]))-y0)+2,fautes=[],
@@ -33,7 +34,7 @@ export function lire(N,noms=[]){
  for(const b of N.portes){const w=axe(b.i),c=b.a+b.l/2,q={...b,w,ou:`la porte du mur ${w.z.k+1} à ${(b.a/12).toFixed(1)} pi`},d=[1,-1].map(s=>piece(...au(w,c,s*(w.e/2+3))));if(b.hors)fautes.push(q.ou+" est refusée");
   d.forEach((r,i)=>{if(!r)return;const s=i?-1:1;if([b.a+2,b.a+b.l-2].some(v=>piece(...au(w,v,s*(w.e/2+2)))!==r))fautes.push(q.ou+" : un mur arrive devant");r.portes.push({...q,b,autre:d[1-i]||null,iso:w.z.iso,face:au(w,c,s*w.e/2),vers:[w.m[0]*s,w.m[1]*s]})});
   if(["battante","double","pliante"].includes(b.t))vantaux.push(battre(q,b.t,b.o))}
- for(const b of N.baies){const w=axe(b.i),c=b.a+b.l/2,r=piece(...au(w,c,w.e+3)),porte=!(b.bas>0),q={...b,w,ou:`${porte?"la porte":"la fenêtre"} du mur ${D.lettre(b.m)} à ${(b.a/12).toFixed(1)} pi`};if(b.hors)fautes.push(q.ou+" est refusée");
+ for(const[rang,b]of N.baies.entries()){const w=axe(b.i),c=b.a+b.l/2,r=piece(...au(w,c,w.e+3)),porte=!(b.bas>0),q={...b,w,rang,ou:`${porte?"la porte":"la fenêtre"} du mur ${D.lettre(b.m)} à ${(b.a/12).toFixed(1)} pi`};if(b.hors)fautes.push(q.ou+" est refusée");
   if(!r||[b.a+1,b.a+b.l-1].some(v=>piece(...au(w,v,w.e+2))!==r)){fautes.push(q.ou+" : un mur arrive devant");continue}
   if(!porte||b.l>60&&b.t!=="garage")r.fen.push({l:b.l,h:b.tete-b.bas});if(b.t==="garage")r.garage=1;if(porte)r.portes.push({...q,t:b.t||"dehors",n:b.l-2.5,autre:"dehors",face:au(w,c,w.e),vers:w.m});
   // Une porte d'entrée prend ses pentures du côté qui gêne le moins.
@@ -53,9 +54,10 @@ export function lire(N,noms=[]){
   r.groupes=w=>{const ray=w/2,vu=new Int32Array(W*H),ok=i=>g[i]===r.id&&Math.sqrt(d2[i])-.5>=ray-.05,G=[];let k=0;for(let q=r.b[1];q<=r.b[3];q++)for(let p=r.b[0];p<=r.b[2];p++){const s=p+q*W;if(vu[s]||!ok(s))continue;const pile=[s];vu[s]=++k;while(pile.length){const i=pile.pop();for(const j of[i-1,i+1,i-W,i+W])if(!vu[j]&&ok(j)){vu[j]=k;pile.push(j)}}}
    for(const c of r.acces){const[x,y]=c.face,u=c.vers,m=ray+6;for(let b=y-m;b<=y+m;b++)for(let a=x-m;a<=x+m;a++){const i=C(a,b);if(vu[i]&&Math.hypot(a-x,b-y)<=m&&(a-x)*u[0]+(b-y)*u[1]>ray*.55)(G[vu[i]]??=new Set()).add(c)}}return G.filter(Boolean)}}
  return{k:N.k,A,fautes,aire:N.aire}}
-// Les pièces où l'on arrive depuis dehors, d'une porte à l'autre et par les escaliers, sans passer à moins de `w` pouces.
-export function atteintes(L,w){const G=new Map(),de=r=>G.get(r)||G.set(r,r.groupes(w)).get(r),vu=new Set(),pile=[],lie=new Set(),va=(r,ok)=>{if(!r)return;for(const s of de(r))if(!lie.has(s)&&[...s].some(ok)){lie.add(s);vu.add(r);pile.push([r,s])}},ordre=[...L].sort((a,b)=>(a.k+1)%4-(b.k+1)%4);
- for(const n of L)for(const r of n.A){if(r.existant){vu.add(r);va(r,()=>1)}va(r,c=>c.autre==="dehors")}
+// Les pièces où l'on arrive depuis dehors, d'une porte à l'autre et par les escaliers, sans passer à moins de `w` pouces. D'un balcon, on n'entre pas.
+// `entree` : par la porte d'entrée seulement, la première du rez-de-chaussée, s'il y en a une.
+export function atteintes(L,w,entree){const E=entree&&L.filter(n=>!n.k).flatMap(n=>n.A.flatMap(r=>r.portes)).filter(q=>q.autre==="dehors"&&q.t==="dehors"&&q.l<=60).sort((a,b)=>a.rang-b.rang)[0],G=new Map(),de=r=>G.get(r)||G.set(r,r.groupes(w)).get(r),vu=new Set(),pile=[],lie=new Set(),va=(r,ok)=>{if(!r)return;for(const s of de(r))if(!lie.has(s)&&[...s].some(ok)){lie.add(s);vu.add(r);pile.push([r,s])}},ordre=[...L].sort((a,b)=>(a.k+1)%4-(b.k+1)%4);
+ for(const n of L)for(const r of n.A){if(r.existant&&!E){vu.add(r);va(r,()=>1)}va(r,c=>c.autre==="dehors"&&(E?c===E:n.k===0||n.k===3))}
  while(pile.length){const[r,s]=pile.pop(),i=ordre.findIndex(n=>n.A.includes(r));for(const c of s)if(c.b)va(c.autre,q=>q.b===c.b);else if(!c.autre)va(ordre[i+(c.part?1:-1)]?.A.find(a=>a[c.part?"arrive":"part"]),q=>!q.autre&&!q.b&&q.part!==c.part)}
  for(const n of L)for(const r of n.A)if(placard(r)&&r.portes.some(q=>vu.has(q.autre)))vu.add(r);
  return vu}
