@@ -2,8 +2,8 @@
 <html lang="fr-CA">
 <head>
 <meta charset="utf-8">
-<title>Charpente en Blood</title>
-<meta name="claude:search" content="Dessin de charpente au doigt : on trace le contour d'une maison, à angle droit ou en biais, chaque côté reçoit une lettre (A, B, C) et une cote en pieds, pouces et fraction, puis on trace les murs intérieurs. L'ossature de bois se construit en 3D, d'un à trois étages, avec sous-sol de béton, escaliers, poutrelles de plancher, murs, fermes, croupes et noues. Donne la fiche et la liste de coupe de chaque mur, les quantités, la commande de bois avec perte, les surfaces d'enveloppe et des fiches de chantier en PDF. Plusieurs plans enregistrés. Outil de métré, calcul en WebAssembly écrit en Blood.">
+<title>Charpente : dessin et métré, par Constructo AI</title>
+<meta name="claude:search" content="Dessin de charpente au doigt : on trace le contour d'une maison, à angle droit ou en biais, chaque côté reçoit une lettre (A, B, C) et une cote en pieds, pouces et fraction, puis on trace les murs intérieurs. L'ossature de bois se construit en 3D, d'un à trois étages, avec sous-sol de béton, escaliers, poutrelles de plancher, murs, fermes, croupes et noues. Donne la fiche et la liste de coupe de chaque mur, les quantités, la commande de bois avec perte, les surfaces d'enveloppe et des fiches de chantier en PDF. Plusieurs plans enregistrés. Outil de dessin et de métré.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Dessinez une maison au doigt, entrez les cotes en pieds et pouces : murs, planchers, escaliers, toit, quantités à commander, fiches de chantier en PDF et vue 3D. Gratuit, sans compte, même sans réseau.">
 <meta name="theme-color" content="#001a3d">
@@ -89,7 +89,7 @@ body[data-clavier] #outils,body[data-clavier] #z-plan{display:none}
 .niveaux{position:absolute;left:8px;top:8px;z-index:1}.niveaux button{min-height:42px;padding:0 10px;font:600 16.5px/1 var(--titre)}body[data-clavier] #n-plan{display:none}
 @media(max-width:350px){.niveaux button{padding:0 7px;font-size:15px}}
 .loupe{position:absolute;top:8px;right:8px;display:flex;z-index:1}.loupe button{width:42px;height:42px;padding:0;border:1px solid #8ec6f5;background:#001f4ee6;color:#fff;font:500 22px/1 var(--mono)}.loupe button+button{border-left:0}.loupe svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;display:block;margin:auto}
-.scene{background:#9db0c4;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}.scene:active{cursor:grabbing}
+.scene{background:#9db0c4;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}.scene:active{cursor:grabbing}.scene.deplacer{touch-action:none;cursor:move}.loupe button[aria-pressed=true]{background:var(--bleu)}
 .scene canvas,.scene img{position:absolute;inset:0;width:100%;height:100%;display:block}.scene img{object-fit:cover}
 #fin{opacity:0;transition:opacity .5s}.scene[data-net] #fin{opacity:1}
 .scene .choix{background:#001f4ee6;border-color:#8ec6f5;color:#fff;pointer-events:auto}.scene .choix button+button{border-color:#8ec6f5}
@@ -108,13 +108,13 @@ body[data-clavier] #outils,body[data-clavier] #z-plan{display:none}
   <div class="loupe" id="z-plan" role="group" aria-label="Zoom" hidden><button data-z="-" aria-label="Dézoomer">−</button><button data-z="+" aria-label="Zoomer">+</button><button data-z="0" aria-label="Tout voir" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg></button></div>
   <div class="outils" id="outils"></div>
  </div>
- <div class="panneau scene" id="scene" hidden tabindex="0" role="group" aria-label="Vue 3D. Les flèches gauche et droite tournent autour de la maison.">
+ <div class="panneau scene" id="scene" hidden tabindex="0" role="group" aria-label="Vue 3D. Les flèches tournent autour de la maison ; avec la touche Maj, elles la déplacent.">
   <canvas id="apercu"></canvas><canvas id="fin" role="img" aria-label="Charpente de bois calculée en direct"></canvas>
   <div class="choix niveaux" id="n-vue" role="group" aria-label="Niveau visité" hidden></div>
-  <div class="loupe" id="z-vue" role="group" aria-label="Zoom"><button data-z="-" aria-label="Dézoomer">−</button><button data-z="+" aria-label="Zoomer">+</button><button data-z="0" aria-label="Tout voir" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg></button></div>
+  <div class="loupe" id="z-vue" role="group" aria-label="Déplacement et zoom"><button data-z="m" aria-pressed="false" aria-label="Se déplacer" title="Se déplacer"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 1.5v17M1.5 10h17M7.5 4L10 1.5 12.5 4M7.5 16l2.5 2.5 2.5-2.5M4 7.5L1.5 10 4 12.5M16 7.5l2.5 2.5-2.5 2.5"/></svg></button><button data-z="-" aria-label="Dézoomer">−</button><button data-z="+" aria-label="Zoomer">+</button><button data-z="0" aria-label="Tout voir" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg></button></div>
   <div class="outils"><div class="choix" id="vues" role="group" aria-label="Point de vue"><button data-v="0" aria-pressed="true">Extérieur</button><button data-v="1" aria-pressed="false">Intérieur</button><button data-v="2" aria-pressed="false">Dessus</button></div></div>
  </div>
- <div class="cadre mesure chiffres"><span id="stat">Démarrage du module Blood…</span><span id="posees"></span><div class="loupe retour" id="z-retour" role="group" aria-label="Annuler ou rétablir" hidden><button data-r="-1" aria-label="Annuler"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3.5L3 7.5l4 4M3.5 7.5H12a4.7 4.7 0 010 9.5H7"/></svg></button><button data-r="1" aria-label="Rétablir"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3.5l4 4-4 4M16.5 7.5H8a4.7 4.7 0 000 9.5h5"/></svg></button></div></div>
+ <div class="cadre mesure chiffres"><span id="stat">Démarrage…</span><span id="posees"></span><div class="loupe retour" id="z-retour" role="group" aria-label="Annuler ou rétablir" hidden><button data-r="-1" aria-label="Annuler"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3.5L3 7.5l4 4M3.5 7.5H12a4.7 4.7 0 010 9.5H7"/></svg></button><button data-r="1" aria-label="Rétablir"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3.5l4 4-4 4M16.5 7.5H8a4.7 4.7 0 000 9.5h5"/></svg></button></div></div>
 </div>
 
 <style>
@@ -128,7 +128,8 @@ body[data-clavier] #outils,body[data-clavier] #z-plan{display:none}
 .cotes small{font-size:14px;text-align:right;color:var(--doux)}
 .etat{padding:10px 14px;background:var(--creux);border-left:4px solid var(--bleu);font-weight:500}.etat.faux{background:var(--C,#fde9e7) var(--S,#3a1613);border-color:var(--rouge);color:var(--C,#8e130b) var(--S,#ffb4ac)}
 .retrait{border-left:3px solid var(--orange);padding-left:14px}
-.ligne{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 14px}.ligne>span{font-weight:600;line-height:1.25}.ligne>.bouton{justify-self:end}
+.ligne{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 14px}.ligne>span,.ligne>label{font-weight:600;line-height:1.25}select{min-height:48px;max-width:min(240px,54vw);padding:0 10px;border:1px solid var(--bleu);border-radius:0;background:var(--carte);color:var(--encre);font:inherit;font-size:16px}
+.code ul{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:12px}.code li{padding-left:12px;border-left:3px solid var(--orange);line-height:1.4}.code li.faux{border-color:var(--rouge)}.code li small{color:var(--doux);font-size:14px}.code.grave summary{color:var(--rouge)}.code[open]{padding-bottom:14px}.ligne>.bouton{justify-self:end}
 /* Sur un téléphone, les choix forment une colonne de même largeur, rangée après rangée. */
 @media(max-width:560px){.ligne:has(>.choix),.ligne:has(>.pas){grid-template-columns:minmax(0,1fr) minmax(0,61%)}.ligne>.pas{grid-template-columns:46px minmax(0,1fr) 46px}.ligne>.choix{display:flex;width:100%}.ligne>.choix button{flex:1 1 auto;padding-inline:3px}.ligne.compter{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:350px){.ligne>.choix button{font-size:12.5px}}
@@ -185,6 +186,8 @@ body[data-clavier] #outils,body[data-clavier] #z-plan{display:none}
    <div class="ligne" id="l-sens"><span id="t-sens">Poutrelles parallèles au mur</span><div class="choix" id="s-sens" role="group" aria-label="Poutrelles parallèles au mur"><button data-x="0">A</button><button data-x="1">B</button></div></div>
    <div id="r-portee"></div><p class="note">Portée à lire dans la table du fabricant. Une longueur libre plus grande s'appuie sur un mur porteur du dessous s'il y en a un, sinon sur un appui intérieur, en orange sur le plan. Au bord d'une trémie, des chevêtres portent les poutrelles coupées.</p>
   </div>
+  <div class="ligne"><label for="ville">Municipalité</label><select id="ville"><option value="">À choisir</option></select></div>
+  <details class="code" id="code"><summary id="code-titre">Selon le Code</summary><ul id="code-liste"></ul><p class="note" id="code-neige"></p><p class="note">Code national du bâtiment 2020, tel que le Québec l’a adopté. La page vérifie les linteaux, l’entraxe des poteaux, les murs de béton et les appuis ; le reste, les charges et les règlements de la municipalité sont à vérifier.</p></details>
   <button class="bouton plein" id="voir">Voir la maison en 3D</button>
  </section>
 </div>
@@ -255,7 +258,7 @@ th{font-weight:500}tr>:first-child{text-align:left;padding-left:0}thead th{borde
  <table class="chiffres"><thead><tr><th>Article</th><th id="q-net">Net</th><th id="q-total">À commander</th></tr></thead><tbody id="q-achat"></tbody></table>
  <p class="note">Les pièces courtes sont regroupées dans les longueurs du commerce, avec un trait de scie de 1/8 po. Bois de charpente : épinette, pin ou sapin n° 2 ou mieux, à confirmer. Les linteaux de deux 2 × 10 servent d'exemple.</p>
  <h2 class="second"><i class="no">06</i>Imprimer et envoyer</h2>
- <p class="note" style="margin:0 0 16px">Les fiches de chantier contiennent le plan coté, une page par mur avec sa liste de coupe, les planchers, les escaliers et la commande, en format lettre.</p>
+ <p class="note" style="margin:0 0 16px">Les fiches de chantier contiennent le plan coté, l'implantation de chaque niveau à l'échelle, une page par mur avec sa liste de coupe, les planchers, les escaliers et la commande, en format lettre.</p>
  <div class="ligne compter partie" hidden><span>Imprimer</span><div class="choix" id="i-partie" role="group" aria-label="Partie du bâtiment à imprimer"></div></div>
  <details class="entete" id="i-entete"><summary><span>En-tête des documents</span><small id="i-resume"></small></summary><div class="champs"><label>Votre entreprise<input id="i-nom" type="text" maxlength="60" autocomplete="organization"></label><label>Téléphone ou courriel<input id="i-contact" type="text" maxlength="60" autocomplete="off"></label><label>Licence RBQ<input id="i-rbq" type="text" maxlength="20" autocomplete="off"></label><label>Client<input id="i-client" type="text" maxlength="60" autocomplete="off"></label><label>Adresse du chantier<input id="i-adresse" type="text" maxlength="90" autocomplete="off"></label><label>Numéro de projet<input id="i-no" type="text" maxlength="30" autocomplete="off"></label></div><p class="note">L’entreprise se garde sur cet appareil et sert à tous vos plans. Le client, l’adresse et le numéro restent avec ce plan.</p></details>
  <div class="moments actions" style="margin-top:0"><button class="bouton plein" id="f-pdf" hidden>Fiches de chantier en PDF</button><button class="bouton" id="f-envoyer" hidden>Envoyer les fiches</button><button class="bouton" id="c-pdf" hidden>Commande en PDF</button><button class="bouton" id="c-excel" hidden>Commande en Excel</button><button class="bouton" id="c-copier">Copier la commande</button></div>
@@ -269,15 +272,11 @@ th{font-weight:500}tr>:first-child{text-align:left;padding-left:0}thead th{borde
 details{border-top:1px solid var(--trait)}details:last-of-type{border-bottom:1px solid var(--trait)}
 summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;font-weight:600;list-style:none}summary::-webkit-details-marker{display:none}
 summary::after{content:"+";font:600 26px/1 var(--titre)}details[open]>summary::after{content:"–"}summary small{font-weight:400;color:var(--doux);margin-left:auto;font-size:14px;text-align:right;min-width:0;overflow-wrap:anywhere}
-pre{margin:0 0 14px;max-height:70vh;overflow:auto;background:var(--carte);border:1px solid var(--trait);padding:14px 16px;font:13.5px/1.6 var(--mono);tab-size:4}
-pre .c{color:var(--C,#5a6b80) var(--S,#94a8c0)}pre .k{color:var(--C,#005a9e) var(--S,#6cb8f6);font-weight:600}pre .s{color:var(--C,#b04a08) var(--S,#ffb27a)}
 .pied{--g1:#ffffff12;--g2:#ffffff08;background:var(--quadrille),var(--marine);color:#fff;border-top:3px solid var(--orange)}.pied .cadre{display:flex;flex-wrap:wrap;align-items:center;gap:14px 28px;padding-block:26px calc(30px + env(safe-area-inset-bottom))}.pied .marque{width:44px;height:44px}.pied b{display:block;font:700 23px/1.1 var(--titre)}.pied a{font:400 13.5px/1.6 var(--mono);color:#8fd0ff}.pied .marque{margin-right:-14px}.pied .libre{flex:1 1 300px;font-size:14px;color:#b9cbe0}
 </style>
-<section class="cadre moteur"><h2><i class="no">07</i>Le moteur est écrit en Blood</h2>
- <p>Murs, toiture, listes de coupe, quantités et image sont calculés par un seul module, dans votre appareil. La page redresse votre tracé, vérifie que les cotes ferment et affiche les résultats.</p>
- <div class="faits chiffres" id="faits"></div>
- <p class="note">Blood est un langage en pré-alpha, publié le 22 décembre 2026 : <a href="https://blood-lang.org">blood-lang.org</a>. Ce programme aide à dessiner et à compter. Il ne remplace ni un plan pour construction ni un calcul de structure.</p>
- <h3>Le code complet</h3><div id="sources"></div>
+<section class="cadre moteur"><h2><i class="no">07</i>Bon à savoir</h2>
+ <div class="faits"><div><b>Gratuit</b><span>sans compte ni installation, sur téléphone, tablette ou ordinateur</span></div><div><b>Privé</b><span>tout se calcule dans votre appareil ; vos plans restent chez vous, sauf ceux que vous envoyez</span></div><div><b>Sans réseau</b><span>après une première visite, la page s’ouvre aussi au chantier, hors du réseau</span></div><div><b>Libre</b><span>licence Apache 2.0 : chacun peut s’en servir, l’adapter et le redistribuer</span></div></div>
+ <p class="note">Cet outil aide à dessiner et à compter. Il ne remplace ni un plan pour construction ni un calcul de structure.</p>
 </section>
 <footer class="pied"><div class="cadre"><svg class="marque" viewBox="0 0 134 134" aria-hidden="true"><path d="M4 70V38L67 5l63 33v91H86M4 77v56M22 133l26-55 27 55M31 116h34" fill="none" stroke="currentColor" stroke-width="8" stroke-linejoin="round"/><path d="M57 29h8v8h-8zM68 29h8v8h-8zM57 40h8v8h-8zM68 40h8v8h-8z" fill="currentColor"/></svg><p><b>Gracieuseté de Constructo&nbsp;AI</b><a href="https://constructoai.ca/" target="_blank" rel="noopener">constructoai.ca</a></p><p class="libre">Logiciel libre, sous licence Apache 2.0 : chacun peut l’utiliser, le modifier et le redistribuer. <a href="https://github.com/ConstructoAI/charpente-en-blood" target="_blank" rel="noopener">Code source</a></p></div></footer>
 </main>
@@ -345,7 +344,7 @@ pre .c{color:var(--C,#5a6b80) var(--S,#94a8c0)}pre .k{color:var(--C,#005a9e) var
 <div class="avis" id="avis" role="status" hidden><span></span><button class="bouton plein" hidden></button><button class="fermer" aria-label="Fermer">×</button></div>
 
 <script id="ouvrier" type="text/plain">
-// Un ouvrier par cœur : chacun possède sa copie du module Blood et calcule ses lignes de l'image.
+// Un ouvrier par cœur : chacun possède sa copie du moteur et calcule ses lignes de l'image.
 function ouvrier(port){
   let CP=0,CN=0,x,T,k,n,pp,pr,pn,pv,pi0,pt,np=0,nr=0,cle=-1,cleA='',tache=0,ps=0,cs=0,pi=0,ci=0;
   const canal=new MessageChannel();let reprise;canal.port1.onmessage=()=>reprise();
@@ -360,6 +359,8 @@ function ouvrier(port){
       np=Math.min(CP,x.c_batir(...E,pp,CP,pi0,90));cle=m.cle;cleA=''}
     const a=m.av+'|'+m.lampe;if(cleA!==a){nr=x.c_assembler(pp,np,m.av,m.lampe,pr,CP,pn,CN);cleA=a}
     x.c_vue(pv,m.w,m.h,k,n,pi0,90,m.j,m.heure,m.cad,m.niveau,m.tour,m.site,m.loupe.k,m.loupe.x,m.loupe.y);
+    // L'œil, trois nombres après les quatre premiers entiers de la vue, avance du déplacement demandé.
+    {const o=new Float32Array(x.memory.buffer,pv+16,3);for(let i=0;i<3;i++)o[i]+=m.pas[i]}
     const nl=x.c_lignes(pv),q=m.w*nl;
     if(q*12>cs){if(ps)x.blood_free(ps,cs);cs=q*12;ps=al(cs)}
     if(q*4>ci){if(pi)x.blood_free(pi,ci);ci=q*4;pi=al(ci)}
@@ -398,7 +399,7 @@ function ouvrier(port){
 }
 </script>
 <script src="dessin.js"></script>
-<script src="pdf.js"></script>
+<script src="pdf.js"></script><script src="implantation.js"></script><script src="fermes.js"></script><script src="normes.js"></script>
 <script src="fiches.js"></script><script src="formules.js"></script>
 <script src="projets.js"></script><script src="partage.js"></script><script src="xlsx.js"></script>
 <script src="page.js"></script>

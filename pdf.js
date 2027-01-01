@@ -28,7 +28,7 @@ class Pdf{
     w('%PDF-1.4\n');w(new Uint8Array([37,226,227,207,211,10]));
     const P=this.pages.length;obj(1,'<< /Type /Catalog /Pages 2 0 R /Lang (fr-CA) >>');obj(2,`<< /Type /Pages /Count ${P} /Kids [${this.pages.map((_,i)=>`${6+i*2} 0 R`).join(' ')}] >>`);
     for(const[i,b]of[[3,'Helvetica'],[4,'Helvetica-Bold']])obj(i,`<< /Type /Font /Subtype /Type1 /BaseFont /${b} /Encoding /WinAnsiEncoding >>`);
-    obj(5,`<< /Title <feff${[...this.titre].map(c=>c.charCodeAt(0).toString(16).padStart(4,'0')).join('')}> /Producer (Charpente en Blood) >>`);
+    obj(5,`<< /Title <feff${[...this.titre].map(c=>c.charCodeAt(0).toString(16).padStart(4,'0')).join('')}> /Producer (Constructo AI) >>`);
     this.pages.forEach((o,i)=>{obj(6+i*2,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${this.L} ${this.H}] /Resources << /Font << /N 3 0 R /G 4 0 R >> >> /Contents ${7+i*2} 0 R >>`);const s=o.join('\n');obj(7+i*2,`<< /Length ${s.length} >>\nstream\n${s}\nendstream`)});
     const m=6+P*2,x=n;w(`xref\n0 ${m}\n0000000000 65535 f \n${Array.from({length:m-1},(_,i)=>String(pos[i+1]).padStart(10,'0')+' 00000 n \n').join('')}trailer\n<< /Size ${m} /Root 1 0 R /Info 5 0 R >>\nstartxref\n${x}\n%%EOF`);
     const r=new Uint8Array(n);let k=0;for(const p of parts){r.set(p,k);k+=p.length}return r;
