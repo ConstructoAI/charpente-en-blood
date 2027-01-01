@@ -147,19 +147,21 @@ const coule=()=>!!etat.bat.ss||!sorteDe(0)||!!etat.bat.dg;
 // La lisse d'assise est un 2 × 6 : un grand recul, sur un mur mince, la pousse en partie hors du béton.
 const resteAppui=()=>{const r=etat.bat.ep-debord();return etat.bat.ss&&r<5.49?` Il ne reste que ${D.pouces(r)} de béton sous la lisse d’assise de 5 1/2 po : à confirmer.`:''};
 // De combien le béton dépasse chaque mur du rez-de-chaussée. Deux murs d'une même ligne, l'un neuf et l'autre existant, restent tous deux où ils sont.
-function avances(){
- const d=debord(),A=D.angles(etat.forme||EXEMPLE),n=A.length,e=A.map((_,i)=>existe(0,i)?0:d);
+function avances(A=D.angles(etat.forme||EXEMPLE)){
+ const d=debord(),n=A.length,e=A.map((_,i)=>existe(0,i)?0:d);
  if(d&&e.includes(0))for(let i=0;i<n;i++){const j=(i+1)%n;if(e[i]!==e[j]&&D.alignes(A,i))e[i]=e[j]=0}
  return e}
+// Les directions du contour résolu : quand la forme change, lui seul a déjà ses nouveaux murs.
+const directions=()=>resolu.pts.map((p,i,P)=>{const q=P[(i+1)%P.length];return Math.atan2(q[1]-p[1],q[0]-p[0])*180/Math.PI});
 // Le long d'un mur du sous-sol, dont `s` dit les écarts, le béton avance comme au rez-de-chaussée s'il le suit, ou s'il prolonge la ligne d'un mur qui avance.
 function avancesSS(s){
- const e=avances(),suit=s.map((v,i)=>Math.abs(v||0)<.01&&!existe(SS,i)?e[i]:0),sur=(i,v,deux)=>{const o=D.alignements(resolu,i,deux).find(o=>suit[o.i]&&Math.abs(o.d-v)<.06);return o?suit[o.i]:0};
+ const e=avances(directions()),suit=s.map((v,i)=>Math.abs(v||0)<.01&&!existe(SS,i)?e[i]:0),sur=(i,v,deux)=>{const o=D.alignements(resolu,i,deux).find(o=>suit[o.i]&&Math.abs(o.d-v)<.06);return o?suit[o.i]:0};
  return s.map((v,i)=>suit[i]||(Math.abs(v||0)<.01?0:sur(i,v)||-sur(i,v,true)))}
 // Le contour d'un niveau, tel qu'il se bâtit. `aligne` : il suit celui du rez-de-chaussée partout, à ce débord près. Le béton avance à partir de la forme finie
 // de la charpente : un mur qui n'existe plus à ce niveau, devant un garage sur dalle par exemple, ne revient pas pour le pouce que son voisin gagne.
 const formeDe=(k,s=k&&!resolu.erreurs.length?reculs(k):null)=>{let r=D.etager(resolu,s);if(k===SS&&s&&debord()&&!r.erreurs.length){const e=avancesSS(s);r=D.avancer(r,r.cote.map(m=>r.part.reduce((v,q,i)=>q?.m===m&&Math.abs(e[i])>Math.abs(v)?e[i]:v,0)))}r.aligne=!s||s.every(v=>Math.abs(v||0)<.01);return r},
  // L'emprise du béton, sous-sol et dalle : le contour du rez-de-chaussée, et ce dont le béton le dépasse le long de chaque mur neuf.
- emprise=()=>D.avancer(D.etager(resolu),avances()),
+ emprise=()=>D.avancer(D.etager(resolu),avances(directions())),
  // Le contour de la charpente que porte un niveau : le sous-sol a le sien quand son béton la dépasse.
  boisDe=N=>N.bois||N;
 // Donne au module le contour d'un seul niveau, et rend les quatre premiers arguments.
