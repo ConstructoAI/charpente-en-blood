@@ -20,4 +20,8 @@ await p.tap("#redessiner");await p.waitForTimeout(150);const q=await p.locator("
 await T("touchStart",S[0]);for(let i=0;i<S.length;i++){const a=S[i],b=S[(i+1)%S.length];for(let k=1;k<=12;k++)await T("touchMove",[a[0]+(b[0]-a[0])*k/12,a[1]+(b[1]-a[1])*k/12])}await T("touchEnd");await p.waitForTimeout(250);
 console.log("murs :",await p.locator("#cotes li").count(),"| avis :",await p.textContent("#avis span"));verifier("le décroché perdu est annoncé",(await p.locator("#cotes li").count())>4||/petit décroché/.test(await p.textContent("#avis span")));
 for(const w of[320,390,412]){await p.setViewportSize({width:w,height:844});await p.waitForTimeout(150);verifier("rien ne déborde à "+w,await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}
+// Une fenêtre sur le mur du décroché s'en va avec lui : la page le dit, et « Annuler » la ramène.
+await p.evaluate(async()=>{location.hash="plan="+await Partage.emballer({nom:"Décroché",plan:{forme:{d:[0,1,0,1,2,3],l0:[240,48,240,288,480,336],v:[240,48,240,288,null,null]},niveaux:[{baies:[{m:1,a:6,l:24,bas:42},{m:0,a:60,l:36,bas:30}]}]}})});await p.waitForFunction(()=>!location.hash);await p.waitForTimeout(700);
+const garnies=()=>p.evaluate(()=>Projets.liste().find(q=>q.nom==="Décroché").plan.niveaux[0].baies.length),n0=await garnies();await mur(1);await p.tap('#formes [data-f="lisser"]');await p.waitForTimeout(400);const dit=(await p.textContent("#avis span")).replace(/\s/g," "),n1=await garnies();
+verifier(`la fenêtre perdue se dit : ${dit}`,n0===2&&n1===1&&/avec une ouverture qui était sur son mur/.test(dit));await p.tap("#avis .bouton");await p.waitForTimeout(400);verifier("et « Annuler » la ramène",await garnies()===2&&(await p.locator("#cotes li").count())===6);
 await fin();
