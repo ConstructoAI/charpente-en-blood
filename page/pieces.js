@@ -166,8 +166,9 @@ function aireMur(N,h,z,i,de,a){const p=N.profils[z<0?i:N.Z[z].i],L=z<0?N.long(i)
   const v=s=>H.en(p,L,Math.max(0,Math.min(L,s))),B=[de,...[0,p.s,L].filter(s=>s>de&&s<a).sort((a,b)=>a-b),a];let t=0;for(let k=0;k+1<B.length;k++)t+=(v(B[k])+v(B[k+1]))/2*(B[k+1]-B[k]);return t}
 // Les ouvertures d'un mur, entre deux points : leur aire, et la largeur de celles qui partent du plancher.
 function percees(N,z,i,de,a){let s=0,l=0;for(const b of z<0?N.baies:N.portes){if(b.hors||(z<0?b.i!==i:b.c!==z))continue;const w=Math.min(a,b.a+b.l)-Math.max(de,b.a);if(w>0){s+=w*(b.tete-b.bas);if(!b.bas)l+=w}}return{s,l}}
-// Une pièce où donne une porte de garage.
-const garage=(p,N)=>N.baies.some(b=>b.t==='garage'&&!b.hors&&p.faces.some(f=>f.z<0&&f.i===b.i&&Math.min(f.a,b.a+b.l)-Math.max(f.de,b.a)>b.l/2));
+// Les portes et les fenêtres du contour qui donnent dans une pièce ; une pièce où l'on entre par une porte de garage ; les pièces de part et d'autre d'une porte intérieure.
+const devant=(f,b)=>Math.min(f.a,b.a+b.l)-Math.max(f.de,b.a)>b.l/2,dehors=(p,N)=>N.baies.filter(b=>!b.hors&&p.faces.some(f=>f.z<0&&f.i===b.i&&devant(f,b))),garage=(p,N)=>dehors(p,N).some(b=>b.t==='garage'),
+ deChaque=(P,b)=>[0,2].map(i=>P.pieces.find(p=>p.faces.some(f=>f.z===b.c&&f.i===i&&devant(f,b)))||null);
 // D'une face à l'autre, en pieds carrés et en pieds : plancher et plafond sans les trémies, murs sans les ouvertures, plinthes sans ce qui part du plancher.
 // Un mur existant n'a rien à recevoir. `trous` : les trémies de son plancher ; `vides` : celles de son plafond.
 function mesurer(p,N,h,trous=[],vides=[]){
@@ -235,6 +236,6 @@ function habiller(P,L,N,M){const noms=nommer(L,P.pieces,M);
   for(const p of P.pieces)if(p.gaine){const q=P.pieces.filter(o=>o!==p&&!o.gaine&&o.faces.some(f=>f.z>=0&&p.faces.some(v=>v.z===f.z)));p.froid=q.length&&q.every(froide)?1:0;p.garage=p.froid&&q.every(o=>o.garage)}
   return noms}
 
-const api={trouver,trancher,morceaux,boite,commun,aireDe,dans,en,prise,rectangle,loin,gaine,ecrire,nommer,retenir,deplacer,suivre,racineDe,libre,garage,mesurer,habiller,plancher,froidure,JEU};
+const api={trouver,trancher,morceaux,boite,commun,aireDe,dans,en,prise,rectangle,loin,gaine,ecrire,nommer,retenir,deplacer,suivre,racineDe,libre,dehors,deChaque,garage,mesurer,habiller,plancher,froidure,JEU};
 if(typeof module!=='undefined')module.exports=api;else racine.Pieces=api;
 })(typeof window!=='undefined'?window:globalThis);
