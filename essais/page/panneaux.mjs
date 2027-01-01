@@ -1,13 +1,15 @@
 // Le plan des panneaux : autant de feuilles de mur que la commande, chaque morceau une fois et une seule, dans sa feuille et sans en mordre un autre ; aucune
-// ouverture bouchée, aucun trou ailleurs. Ce que disent le PDF et le classeur Excel. Quand le plan ne suit pas la commande, rien ne s'imprime.
+// ouverture bouchée, aucun trou ailleurs. Ce que disent le PDF, à la suite du plan de coupe du bois, et le classeur Excel. Quand le plan ne suit pas la
+// commande, il ne paraît nulle part et la page le dit.
 import {ouvrir} from "./commun.mjs"; import zlib from "node:zlib";
 const plat=t=>(t||"").replace(/[\u202f\u00a0]/g," ").replace(/\s+/g," ").trim(),verifier=(quoi,ok,d)=>console.log(ok?"juste ":"ERREUR",quoi,ok?"":"| "+JSON.stringify(d??null).slice(0,900)),somme=(L,f)=>L.reduce((s,o)=>s+f(o),0);
 const {p,fin}=await ouvrir({port:8930,w:1280,h:900});
 // Les données que la page donne à la feuille, gardées au passage.
-await p.evaluate(()=>{const f=Fiches.panneaux;Fiches.panneaux=d=>{window.__X=d.panneaux;return f(d)}});
+await p.evaluate(()=>{const f=Panneaux.dessiner;Panneaux.dessiner=(d,...a)=>{window.__X=d.panneaux;return f(d,...a)}});
 const modele=async nom=>{if(!await p.isVisible("#pr-modeles button")){await p.evaluate(()=>scrollTo(0,0));if(await p.locator('[data-a="modeles"]').count())await p.click('[data-a="modeles"]');else{await p.click("#projet");await p.waitForTimeout(150);await p.click("#pr-modeles summary")}await p.waitForTimeout(200)}
  await p.evaluate(nom=>document.querySelector(`#pr-modeles [data-i="${Maisons.LISTE.findIndex(m=>m.nom===nom)}"]`).click(),nom);await p.waitForTimeout(900);if(await p.isVisible("#avis .fermer"))await p.locator("#avis .fermer").click({timeout:3000}).catch(()=>{})};
 const appuyer=s=>p.evaluate(s=>{window.__fichiers.length=0;window.__X=null;document.querySelector(s).click()},s),fichier=async s=>{await appuyer(s);for(let k=0;k<300&&!await p.evaluate(()=>window.__fichiers.length);k++)await p.waitForTimeout(100);return{nom:await p.evaluate(()=>window.__fichiers[0].filename),b:Buffer.from(await p.evaluate(()=>window.__fichiers[0].b),"base64")}};
+const titre=q=>q.find(o=>o.t>20)?.s||"",les=(P,ou)=>P.filter(q=>/^Panneaux/.test(titre(q))===ou);
 const mot=async()=>plat(await p.textContent("#c-etat")),partie=async x=>{await p.evaluate(x=>document.querySelector(`#q-partie [data-x="${x}"]`).click(),x);await p.waitForTimeout(200)};
 // Les pages d'un PDF, texte par texte, et les feuilles d'un classeur, rangée par rangée.
 const pages=b=>[...b.toString("latin1").matchAll(/stream\n([\s\S]*?)endstream/g)].map(m=>m[1]).filter(s=>s.includes(" Tj")).map(s=>[...s.matchAll(/BT \/([GN]) ([\d.]+) Tf (?:1 0 0 1|0 1 -1 0) (-?[\d.]+) (-?[\d.]+) Tm <([0-9a-f]*)> Tj/gi)].map(m=>({g:m[1]==="G",t:+m[2],x:+m[3],y:792-m[4],s:plat(Buffer.from(m[5],"hex").toString("latin1").replace(/\x92/g,"’").replace(/\x9c/g,"œ"))})));
@@ -28,8 +30,9 @@ const mesurer=()=>p.evaluate(()=>{const X=window.__X,r={};
  return r});
 const achat=nom=>p.evaluate(nom=>{const l=[...document.querySelectorAll("#q-achat tr")].find(t=>!t.classList.contains("groupe")&&t.children[0]?.textContent.startsWith(nom));return l?[1,2].map(i=>parseFloat(l.children[i].textContent.replace(/[\s\u00a0\u202f]/g,"").replace(",","."))):null},nom);
 async function maison(nom,dire=nom){
- const avant=plat(await p.textContent("#q-achat")),f=await fichier("#c-panneaux"),r=await mesurer(),P=pages(f.b),texte=P.flat().map(o=>o.s).join(" "),parts=["murs","plancher","toit"].filter(c=>r[c]);
- console.log(dire,"|",parts.map(c=>`${c} ${r[c].n}, commande ${r[c].n===r[c].t?"pareille":r[c].t}`).join(" ; "),"|",P.length,"pages");
+ const avant=plat(await p.textContent("#q-achat")),f=await fichier("#c-decoupe"),r=await mesurer(),tout=pages(f.b),P=les(tout,true),bois=les(tout,false),texte=P.flat().map(o=>o.s).join(" "),parts=["murs","plancher","toit"].filter(c=>r[c]);
+ console.log(dire,"|",parts.map(c=>`${c} ${r[c].n}, commande ${r[c].n===r[c].t?"pareille":r[c].t}`).join(" ; "),"|",P.length,"pages, après",bois.length,"du bois");
+ verifier(`${dire} : un seul document, le bois puis les panneaux, numéroté d’un bout à l’autre`,/^Plan de coupe/.test(f.nom)&&bois.length>0&&tout.slice(0,bois.length).every(q=>/^Plan de coupe/.test(titre(q)))&&tout.every((q,i)=>q.some(o=>o.s===`${i+1} / ${tout.length}`)),[f.nom,tout.map(titre)]);
  if(r.murs)verifier(`${dire} : ${r.murs.n} feuilles de mur, comme la commande`,r.murs.n===r.murs.t&&(await achat("Panneau mural"))?.[1]===r.murs.n,[r.murs,await achat("Panneau mural")]);
  verifier(`${dire} : rien de perdu ni de doublé`,parts.every(c=>!r[c].perdus&&!r[c].double&&!r[c].dehors&&!r[c].sansMarque),r);if(r.murs)verifier(`${dire} : les murs sont couverts, leurs ouvertures sont libres`,!r.ouvertures.length,r.ouvertures.slice(0,8));
  if(r.surfaces)verifier(`${dire} : les planchers sont couverts, l’escalier est libre`,r.surfaces.every(([a,b])=>Math.abs(a-b)<.004*b+40),r.surfaces);
@@ -48,14 +51,15 @@ for(const nom of["Bungalow","Deux étages","Quatre versants","Plain-pied en L","
 // Une partie seulement.
 await partie("toit");{const r=await maison("toit seul","Maison de campagne, toit seul");verifier("le toit seul : ni murs ni plancher",!r.murs&&!r.plancher&&r.toit.n>0,r)}
 await partie("1");{const r=await maison("2e étage","Maison de campagne, 2e étage");verifier("le 2e étage seul : murs et plancher",!!r.murs&&!!r.plancher&&!r.toit,r)}
-await partie("3");await appuyer("#c-panneaux");await p.waitForTimeout(500);verifier("le sous-sol seul n’a pas de panneaux, et la page le dit",!await p.evaluate(()=>window.__fichiers.length)&&/aucun panneau à découper/.test(await mot()),await mot());verifier("son classeur n’a pas la feuille des panneaux",!("Panneaux"in feuilles((await fichier("#c-excel")).b)));await partie("tout");
+await partie("3");{const P=pages((await fichier("#c-decoupe")).b);verifier("le sous-sol seul n’a pas de panneaux, mais son bois a son plan",P.length>0&&!les(P,true).length&&!/panneaux/.test(await mot()),[P.map(titre),await mot()]);const x=feuilles((await fichier("#c-excel")).b);verifier("son classeur n’a pas la feuille des panneaux",!("Panneaux"in x)&&"Plan de coupe"in x&&!/panneaux/.test(await mot()),[Object.keys(x),await mot()])}await partie("tout");
 
-// Un écart avec la commande, provoqué : le plan ne s'imprime pas, et la page dit pourquoi.
-await p.evaluate(()=>{const f=Panneaux.ranger;window.__ranger=f;Panneaux.ranger=M=>{const R=f(M);R.compte++;return R}});await appuyer("#c-panneaux");await p.waitForTimeout(600);
-verifier("au moindre écart, rien ne s’imprime et la page le dit",!await p.evaluate(()=>window.__fichiers.length)&&/ne suit pas la commande : il n’est pas imprimé/.test(await mot()),await mot());verifier("ni feuille dans le classeur",!("Panneaux"in feuilles((await fichier("#c-excel")).b)));
-await p.evaluate(()=>{Panneaux.ranger=window.__ranger});verifier("l’écart passé, le plan revient",/^Panneaux/.test((await fichier("#c-panneaux")).nom));
+// Un écart avec la commande, provoqué : les panneaux n'y sont pas, la page le dit, et le plan du bois reste.
+const absents=/^Le plan des panneaux ne suit pas la commande : il n’y est pas\. Le (fichier PDF|classeur Excel) est prêt\.$/;
+await p.evaluate(()=>{const f=Panneaux.ranger;window.__ranger=f;Panneaux.ranger=M=>{const R=f(M);R.compte++;return R}});
+{const P=pages((await fichier("#c-decoupe")).b);await p.waitForTimeout(200);verifier("au moindre écart, les panneaux ne s’impriment pas et la page le dit",P.length>0&&!les(P,true).length&&absents.test(await mot()),[P.map(titre),await mot()]);const x=feuilles((await fichier("#c-excel")).b);await p.waitForTimeout(200);verifier("ni feuille dans le classeur, qui le dit aussi",!("Panneaux"in x)&&"Plan de coupe"in x&&absents.test(await mot()),[Object.keys(x),await mot()])}
+await p.evaluate(()=>{Panneaux.ranger=window.__ranger});verifier("l’écart passé, le plan revient",les(pages((await fichier("#c-decoupe")).b),true).length>0);
 
 // Le bouton, à trois largeurs, en clair et en sombre.
-for(const theme of["light","dark"]){await p.emulateMedia({colorScheme:theme});for(const w of[320,390,1280]){await p.setViewportSize({width:w,height:844});await p.waitForTimeout(200);const r=await p.evaluate(()=>{const b=document.querySelector("#c-panneaux"),q=b.getBoundingClientRect();return{page:document.documentElement.scrollWidth<=innerWidth,bouton:!b.hidden&&q.left>=0&&q.right<=innerWidth&&b.scrollWidth<=b.clientWidth+1,haut:Math.round(q.height)}});
- verifier(`rien ne déborde à ${w}, ${theme==="dark"?"en sombre":"en clair"}`,r.page&&r.bouton,r);if(w<400||theme==="dark"){await p.evaluate(()=>document.querySelector("#c-panneaux").scrollIntoView({block:"center"}));await p.screenshot({path:`panneaux-${w}-${theme}.png`})}}}
+for(const theme of["light","dark"]){await p.emulateMedia({colorScheme:theme});for(const w of[320,390,1280]){await p.setViewportSize({width:w,height:844});await p.waitForTimeout(200);const r=await p.evaluate(()=>{const b=document.querySelector("#c-decoupe"),q=b.getBoundingClientRect();return{page:document.documentElement.scrollWidth<=innerWidth,bouton:!b.hidden&&q.left>=0&&q.right<=innerWidth&&b.scrollWidth<=b.clientWidth+1,haut:Math.round(q.height)}});
+ verifier(`rien ne déborde à ${w}, ${theme==="dark"?"en sombre":"en clair"}`,r.page&&r.bouton,r);if(w<400||theme==="dark"){await p.evaluate(()=>document.querySelector("#c-decoupe").scrollIntoView({block:"center"}));await p.screenshot({path:`panneaux-${w}-${theme}.png`})}}}
 await fin();
