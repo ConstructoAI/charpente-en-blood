@@ -72,10 +72,20 @@ verifier("la porte de garage a 85 1/2 po", B2.some(l => l.nom === "Porte de gara
 { const q = maison(); q.sol = { t: 1, prof: 11.875, ep: 16, portee: 20 }; await ecrire(q); const A = await achat(); await baisser("10"); const B = await achat(), g = /^Dalle du garage/; verifier("la dalle du garage a son groupe", v(B, "Béton de la dalle de 4 po", g) > 0 && !A.some(l => g.test(l.g)) && pres(v(B, "Mur de fondation et sa semelle, sous la dalle", g), 52), JSON.stringify(B.filter(l => g.test(l.g))));
   const pieds2 = L => L.filter(l => /ous-plancher/.test(l.nom)).map(l => l.v).join(); verifier("le plancher ne couvre plus le garage", +pieds2(B).split(",")[0] < +pieds2(A).split(",")[0], pieds2(A) + " puis " + pieds2(B)) }
 
+// Un garage sans chauffage n'a aucun isolant sous sa dalle, que la charpente soit en retrait du béton ou non, la dalle plus basse ou non ; chauffé, il en a partout.
+{ const isole = L => L.filter(l => l.nom === "Isolant et pare-vapeur sous la dalle" && !/^Béton du sous-sol/.test(l.g)).reduce((s, l) => s + l.v, 0), coulee = L => n(/sur ([\d ,]+) pi²/.exec(L.find(l => l.nom === "Béton de la dalle de 4 po" && /garage|hors du sous-sol/.test(l.g))?.note || "")?.[1]), dits = [], regler = async x => { await p.click(`#b-garage [data-x="${x}"]`); await pause(300); return achat() };
+  for (const nom of ["Bungalow et garage", "Chambre au-dessus du garage", ""]) for (const recul of [0, 1.125, 3]) for (const dg of nom ? [0, 20] : [20]) {
+    const q = nom ? Maisons.plan(Maisons.LISTE.find(m => m.nom === nom)) : maison(); if (!nom) q.sol = { t: 1, prof: 11.875, ep: 16, portee: 20 }; q.bat.recul = recul; if (dg) q.bat.dg = dg; await ecrire(q);
+    const chaud = await regler(1), froid = await regler(0), d = coulee(chaud); if (!(d > 300) || !pres(isole(chaud), d, 1.01) || isole(froid)) dits.push(`${nom || "sur poutrelles"}, retrait ${recul}, ${dg} po plus bas : dalle ${d}, chauffé ${isole(chaud)}, sans chauffage ${isole(froid)}`) }
+  verifier("aucun isolant sous la dalle d’un garage sans chauffage, recul ou pas, plus basse ou pas", !dits.length, dits.join(" ; "));
+  // L'inverse : la maison sans chauffage, sur ses poutrelles, n'ôte rien sous la dalle du garage.
+  const q = maison(); q.sol = { t: 1, prof: 11.875, ep: 16, portee: 20 }; q.bat.dg = 20; q.niveaux[0].pieces = [{ p: [.3, .5], nom: "Atelier", froid: 1 }]; await ecrire(q); const L = await achat(); verifier("une pièce froide sur poutrelles n’ôte rien sous la dalle du garage", pres(isole(L), coulee(L), 1.01) && L.some(l => /^Isolant des murs intérieurs isolés/.test(l.nom)), isole(L) + " pour " + coulee(L)) }
+
 // ── 5. Rien ne déborde, au téléphone comme ailleurs, en clair et en sombre. ──
 // Sur un poste occupé, un navigateur met des minutes à se fermer : on ne l'attend pas plus de huit secondes, et la fin de l'essai l'emporte.
+// Son port reste pris d'ici là : chaque thème a le sien.
 const fermer = f => Promise.race([f(), new Promise(r => setTimeout(r, 8000))]); await fermer(fin);
-for (const theme of ["light", "dark"]) { const { p, fin } = await ouvrir({ port: 8414, w: 390, h: 844, theme });
+for (const theme of ["light", "dark"]) { const { p, fin } = await ouvrir({ port: theme === "dark" ? 8415 : 8414, w: 390, h: 844, theme });
   await p.evaluate(async () => { const q = Maisons.plan(Maisons.LISTE[2]); q.bat.dg = 20; location.hash = "plan=" + await Partage.emballer({ nom: "Essai", plan: q }) }); await p.waitForFunction(() => !location.hash); await p.waitForTimeout(900);
   for (const w of [320, 390, 412]) { await p.setViewportSize({ width: w, height: 844 }); await p.waitForTimeout(250); const r = await p.evaluate(() => { const e = document.documentElement, L = [...document.querySelectorAll("#m-dg, #m-dg *, #n-dg, #m-note, #code-liste li")].filter(x => x.offsetWidth && getComputedStyle(x).display !== "inline" && x.scrollWidth > x.clientWidth + 1).map(x => x.id || x.textContent.slice(0, 40)); return [e.scrollWidth <= e.clientWidth, L] }); verifier(`rien ne déborde à ${w}, ${theme === "dark" ? "sombre" : "clair"}`, r[0] && !r[1].length, r[1].join(" ; ")) }
   await p.setViewportSize({ width: 390, height: 844 }); await p.locator("#m-dg").scrollIntoViewIfNeeded(); await p.waitForTimeout(200); await p.screenshot({ path: `garage-${theme}.png` }); await fermer(fin) }
