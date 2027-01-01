@@ -43,7 +43,7 @@ function plan(d,p,N,premier){
   const n=d.cotes.length,cols=n>8?3:2,lig=Math.ceil(n/cols),lc=W/cols;
   d.cotes.forEach((c,i)=>{const x=M+Math.floor(i/lig)*lc,yy=y+(i%lig)*19;carre(p,x+8,yy-3.4,7.5,{f:ORANGE,c:null}).texte(x+8,yy-.4,c.nom,{t:9,g:true,a:'c'}).texte(x+22,yy,c.cote,{t:11,g:true}).texte(x+22+Pdf.largeur(c.cote,11,true)+7,yy,c.etat,{t:9,c:c.etat==='estimée'?ROUGE:GRIS})});
   y+=lig*19+10;for(const l of d.reglages){p.texte(M,y,l,{t:10});y+=14}
-  if(d.alerte)p.texte(M,y+6,d.alerte,{t:10.5,g:true,c:ROUGE});
+  for(const t of d.alertes){p.texte(M,y+6,t,{t:10.5,g:true,c:ROUGE});y+=14}
 }
 // Les lettres des murs du contour et leurs cotes.
 const lettres=(p,g,y)=>g.places.forEach(m=>{const gx=M+m.gx,gy=y+m.gy;carre(p,gx,gy,g.R,{f:ORANGE,c:null}).texte(gx,gy+g.R*.36,m.nom,{t:g.R*1.05,g:true,a:'c'});if(m.texte)p.texte(M+m.tx,y+m.ty,m.texte,{t:10.5,g:true,a:m.col?'c':'g'})});
@@ -52,20 +52,21 @@ const lettres=(p,g,y)=>g.places.forEach(m=>{const gx=M+m.gx,gy=y+m.gy;carre(p,gx
 function elevation(p,m,y,max){
   const pied=Math.min(0,...m.pieces.map(q=>q[3])),haut=Math.max(...m.pieces.map(q=>q[4]),m.beton?80:97),g=Math.min(0,...m.pieces.map(q=>q[1])),dr=Math.max(m.L,...m.pieces.map(q=>q[2])),e=Math.min(W/(dr-g),max/(haut-pied)),x0=M+(W-(dr-g)*e)/2-g*e,X=s=>x0+s*e,Y=z=>y+14+(haut-z)*e;
   if(m.ouvertures.length){
-    const T=[0,...m.ouvertures.flatMap(o=>[o.a,o.a+o.l]),m.L];y+=20;for(let i=0;i+1<T.length;i++){const a=X(T[i]),b=X(T[i+1]),t=D.pieds(T[i+1]-T[i]);p.trait(a,y-8,b,y-8,{e:.5,c:GRIS}).trait(a,y-11,a,y-5,{e:.7}).trait(b,y-11,b,y-5,{e:.7});if(T[i+1]-T[i]>.01){const w=Pdf.largeur(t,8,i%2===1);if(w<b-a+10)p.texte((a+b)/2,y-12,t,{t:8,g:i%2===1,a:'c'});else p.texte((a+b)/2+3,y-12,t,{t:7,v:true})}}}
+    const T=[0,...m.ouvertures.flatMap(o=>[o.a,o.a+o.l]),m.L];let v=0;for(let i=0;i+1<T.length;i++){const t=D.pieds(T[i+1]-T[i]);if(T[i+1]-T[i]>.01&&Pdf.largeur(t,8,i%2===1)>=(T[i+1]-T[i])*e+10)v=Math.max(v,Pdf.largeur(t,7)-6)}y+=20+v;for(let i=0;i+1<T.length;i++){const a=X(T[i]),b=X(T[i+1]),t=D.pieds(T[i+1]-T[i]);p.trait(a,y-8,b,y-8,{e:.5,c:GRIS}).trait(a,y-11,a,y-5,{e:.7}).trait(b,y-11,b,y-5,{e:.7});if(T[i+1]-T[i]>.01){const w=Pdf.largeur(t,8,i%2===1);if(w<b-a+10)p.texte((a+b)/2,y-12,t,{t:8,g:i%2===1,a:'c'});else p.texte((a+b)/2+3,y-12,t,{t:7,v:true})}}}
   for(const q of[...m.pieces].sort((a,b)=>b[5]-a[5]))p.rect(X(q[1]),Y(q[4]),(q[2]-q[1])*e,(q[4]-q[3])*e,{f:TEINTE[q[0]]||'#eeeeee',c:q[0]===22?null:'#3b2a12',e:.35});
-  for(const o of m.ouvertures){const cx=X(o.a+o.l/2),cy=Y((o.bas+o.tete)/2);if(o.l*e>(m.beton?19:40))p.texte(cx,cy,D.pouces(o.l).replace(' po','')+' ×',{t:m.beton?7.5:9,g:true,a:'c'}).texte(cx,cy+(m.beton?8:11),D.pouces(o.tete-o.bas),{t:m.beton?7.5:9,g:true,a:'c'})}
+  for(const o of m.ouvertures){const cx=X(o.a+o.l/2),cy=Y((o.bas+o.tete)/2);const a=D.pouces(o.l).replace(' po','')+' ×',b=D.pouces(o.tete-o.bas),t=[m.beton?7.5:9,7.5,6.5].find(t=>Pdf.largeur(b,t,true)<o.l*e-3);if(t)p.texte(cx,cy,a,{t,g:true,a:'c'}).texte(cx,cy+t*1.2,b,{t,g:true,a:'c'});else if(o.l*e>8){const s=a+' '+b,w=Pdf.largeur(s,6.5,true);if(w<(o.tete-o.bas)*e)p.texte(cx+2.3,cy+w/2,s,{t:6.5,g:true,v:true})}}
   return{X,y:y+14+(haut-pied)*e}}
 // La longueur hors tout, sous l'élévation.
 function hors_tout(p,m,X,y){p.trait(X(0),y,X(m.L),y,{e:.6}).trait(X(0),y-4,X(0),y+4,{e:.9}).trait(X(m.L),y-4,X(m.L),y+4,{e:.9});const tt=D.pieds(m.L),lw=Pdf.largeur(tt,11,true)+10;p.rect(X(m.L/2)-lw/2,y-6,lw,12,{f:'#ffffff',c:null}).texte(X(m.L/2),y+4,tt,{t:11,g:true,a:'c'})}
 
 function mur(d,p,m){
   let{X,y}=elevation(p,m,entete(d,p,m.titre,m.cote),225);
-  // Traçage de la lisse : bord gauche de chaque poteau, mesuré du coin gauche.
+  // Traçage de la lisse : bord gauche de chaque poteau, mesuré du bout gauche de la lisse, là où s'accroche le ruban.
+  const lisses=m.pieces.filter(q=>q[0]===1),org=lisses.length?Math.min(...lisses.map(q=>q[1])):0;
   const marques=m.pieces.filter(q=>(q[0]===2||q[0]===3||q[0]===4)&&q[3]<2.1).sort((a,b)=>a[1]-b[1]);let der=-1e9;
-  for(const q of marques){const x=X((q[1]+q[2])/2);p.trait(x,y+1,x,y+5,{e:.5});if(x-der>7.4){p.texte(x+2.4,y+8+Pdf.largeur(D.plan(q[1]),6.8,q[0]!==2),(q[1]<-.01?'-':'')+D.plan(q[1]),{t:6.8,g:q[0]!==2,v:true});der=x}}
+  for(const q of marques){const x=X((q[1]+q[2])/2);p.trait(x,y+1,x,y+5,{e:.5});if(x-der>7.4){p.texte(x+2.4,y+8+Pdf.largeur(D.plan(Math.max(0,q[1]-org)),6.8,q[0]!==2),D.plan(Math.max(0,q[1]-org)),{t:6.8,g:q[0]!==2,v:true});der=x}}
   y+=50;hors_tout(p,m,X,y);
-  y+=20;p.texte(M,y,m.vue+'. Traçage : bord gauche de chaque pièce, mesuré du coin gauche ; en gras, les pièces d’ouverture.',{t:8.5,c:GRIS});if(m.reperes){y+=14;p.texte(M,y,m.reperes,{t:10})}y+=26;
+  y+=20;p.texte(M,y,m.vue+'. Traçage : bord gauche de chaque pièce ; en gras, les pièces d’ouverture.',{t:8.5,c:GRIS});y+=11;p.texte(M,y,'Mesures prises du bout gauche de la lisse'+(Math.abs(org)<.02?'.':org>0?`, à ${D.pouces(org)} du coin.`:`, ${D.pouces(-org)} avant le coin.`),{t:8.5,c:GRIS});if(m.reperes){y+=14;p.texte(M,y,m.reperes,{t:10})}y+=26;
   p.texte(M,y,'Liste de coupe',{t:14,g:true});y+=8;
   const col=[M,M+250,M+330,L-M-14];p.texte(col[1],y+12,'Quantité',{t:9,c:GRIS,a:'d'}).texte(col[2]+90,y+12,'Longueur',{t:9,c:GRIS,a:'d'}).texte(L-M,y+12,'Coupé',{t:9,c:GRIS,a:'d'});y+=16;
   const pas=Math.min(21,(740-y)/Math.max(1,m.coupe.length));
@@ -118,11 +119,11 @@ function escalier(d,p,f){
 function tenir(t,w,s,g=false){if(Pdf.largeur(t,s,g)<=w)return t;const m=t.split(' ');while(m.length&&Pdf.largeur(m.join(' ')+' …',s,g)>w)m.pop();return m.length?m.join(' ')+' …':''}
 
 function commande(d,p){
-  const nom='Commande'+(d.partie?', '+d.partie:'');let y=entete(d,p,nom,d.sousCommande);const suite=()=>{y=entete(d,p,nom+' (suite)',d.sousCommande)};
-  p.texte(M,y+2,d.perte,{t:10,c:GRIS});y+=18;
+  const nom='Commande'+(d.parArticle?' par article':'')+(d.partie?', '+d.partie:'');let y=entete(d,p,nom,d.sousCommande);const suite=()=>{y=entete(d,p,nom+' (suite)',d.sousCommande)};
+  p.texte(M,y+2,d.perte,{t:10,c:GRIS});y+=18;for(const t of d.alertes){p.texte(M,y,t,{t:10.5,g:true,c:ROUGE});y+=14}
   if(d.questions.length){p.texte(M,y,'Questions ouvertes',{t:11,g:true,c:ROUGE});y+=14;for(const q of d.questions){p.texte(M,y,q,{t:9.5});y+=12}y+=4}
   for(const g of d.commande){const tete=t=>{y+=14;p.texte(M,y,t,{t:13,g:true}).texte(L-M-90,y,d.colonnes[0],{t:9,c:GRIS,a:'d'}).texte(L-M,y,d.colonnes[1],{t:9,c:GRIS,a:'d'});y+=6};if(y>670)suite();tete(g.titre);
-    for(const l of g.lignes){if(y>732){suite();tete(g.titre+' (suite)')}p.trait(M,y,L-M,y,{e:.4,c:'#b4cbe2'}).texte(M,y+13,l.nom,{t:10.5});if(l.note){const x=M+Pdf.largeur(l.nom,10.5)+6;p.texte(x,y+13,tenir(l.note,L-M-90-Pdf.largeur(l.net,10.5)-8-x,8.5),{t:8.5,c:l.doute?ROUGE:GRIS})}p.texte(L-M-90,y+13,l.net,{t:10.5,a:'d',c:GRIS}).texte(L-M,y+13,l.total,{t:11.5,g:true,a:'d'});y+=18}
+    for(const l of g.lignes){if(y>732){suite();tete(g.titre+' (suite)')}p.trait(M,y,L-M,y,{e:.4,c:'#b4cbe2'}).texte(M,y+13,l.nom,{t:10.5});if(l.note){const x=M+Pdf.largeur(l.nom,10.5)+6;p.texte(x,y+13,tenir(l.note,L-M-90-Pdf.largeur(l.net,10.5)-8-x,8.5),{t:8.5,c:l.doute?ROUGE:GRIS})}p.texte(L-M-90,y+13,l.net,{t:10.5,a:'d',c:GRIS}).texte(L-M,y+13,l.total,{t:l.t==null?10:11.5,g:true,a:'d',c:l.t==null?ROUGE:'#000000'});y+=18}
     p.trait(M,y,L-M,y,{e:.4,c:'#b4cbe2'});y+=6}
 }
 

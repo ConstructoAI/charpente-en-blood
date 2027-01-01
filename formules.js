@@ -73,8 +73,13 @@ function bordereau(D,m){
   calque('3.13.01','',{surface_toiture:S,pente:T.pente,longueur_facia:facia,longueur_faite:T.faite+T.aretiers,longueur_noue:T.noues,longueur_bas_toiture:T.egouts});
   calque('3.22.01','',{nb_ouvertures_total:somme(m.niveaux,n=>n.fenetres.length+n.portes.length)});
   calque('3.28.00','',{longueur_depart:m.depart,longueur_facia:facia,perimetre_soffite:T.egouts,surface_fourrure:m.revetement});
-  calque('3.00.01','',{surface_toit_vraie:T.aire,toit_tole:0,galerie_sur_equerre:0});
+  const R=m.reponses||{};calque('3.00.01','',{surface_toit_vraie:T.aire,toit_tole:0,galerie_sur_equerre:0,...(R.canexel!=null?{canexel:R.canexel}:{}),...(R.trappes!=null?{nb_trappes:R.trappes}:{})});
   groupes.sort((a,b)=>a.code<b.code?-1:a.code>b.code?1:0);
+  // À la lecture : la pierre donnée en mètres cubes et en tonnes ne fait qu'une ligne, des clous comptés un à un se nomment ainsi,
+  // et le temps de pose se range à part des matériaux.
+  const temps=[];for(const g of groupes){for(const l of g.lignes){const n=l.nom.replace(/ \(tonnes\)$/,''),o=n!==l.nom&&g.lignes.find(q=>q.nom===n);if(o){o.plus=`soit ${Math.round(l.q)} t`;l.q=0}else if(l.u==='un'&&l.q>=1000&&/^clou/i.test(l.nom))l.u='clous';else if(l.u==='h'){temps.push({...l,nom:`${l.nom.replace(/^Temps (de )?/,'').replace(/^./,c=>c.toUpperCase())}, ${g.titre}`});l.q=0}}g.lignes=g.lignes.filter(l=>l.q>0)}
+  for(let i=groupes.length-1;i>=0;i--)if(!groupes[i].lignes.length)groupes.splice(i,1);
+  if(temps.length)groupes.push({code:'',titre:'Temps, à part des matériaux',lignes:temps});
   return{groupes,questions};
 }
 const api={evaluer,bordereau};
