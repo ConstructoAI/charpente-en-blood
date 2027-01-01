@@ -582,7 +582,7 @@ const lacher=e=>{if(e.pointerId!==actif)return;actif=null;
  // Un simple toucher choisit ; un trait dessine un mur intérieur.
  if(t.every(p=>Math.hypot(p[0]-appui.p[0],p[1]-appui.p[1])<9)){const vue=charge_;if(e.type==='pointerup'&&(appui.q||charge_)){choisirCharge(appui.q);if(appui.q)return}dessiner();const c=appui.l&&auMilieu(appui.p)?null:appui.c;if(e.type==='pointerup'){if(c)toucher(c);else{if(manie!=null){manie=null;dessiner();statut()}if(choisie&&!choisie.piece)fermerClavier();else if(!vue&&!cible)toucherPiece(appui.p)}}return}
  const neufs=D.tracerCloisons(forme_(),bati.Z.filter(z=>z.ok),t.map(enPouces),22/G.z,epDe(etat.niv));
- if(neufs.length){fermerClavier();manie=null;const l=[...(ici().cloisons||[]),...neufs];poser(etat.niv,{cloisons:l});etat.mur=bati.n+l.length-1;calculer();memoriser()}
+ if(neufs.length){fermerClavier();manie=null;const l=[...(ici().cloisons||[]),...neufs];poser(etat.niv,{cloisons:l});etat.mur=bati.n+l.length-1;calculer();memoriser();Barre.venir('s-murs')}
  else{dessiner();$('stat').textContent='Aucun mur reconnu : tracez-le d’un bord à l’autre, à l’intérieur du contour.'}};
 svg.addEventListener('pointerup',lacher);svg.addEventListener('pointercancel',lacher);
 // Un point du dessin, en pouces sur le plan.
@@ -822,16 +822,16 @@ function toucher(d){
  if(d.baie!=null)return d.champ?clavier({baie:+d.baie,champ:d.champ,carte:1}):carteBaie(+d.baie);
  if(d.porte!=null)return d.champ?clavier({cl:+d.c,porte:+d.porte,champ:d.champ,carte:1}):carte(+d.c,+d.porte);
  if(d.ejauge)return clavier({esc:1,axe:d.ejauge,s:+d.s});
- if(d.monte){etat.vue='escalier';fermerClavier();escalier_();dessiner();statut();memoriser();return}
+ if(d.monte){etat.vue='escalier';fermerClavier();escalier_();dessiner();statut();memoriser();Barre.venir('b-escalier');return}
  if(d.s!=null)return clavier({cl:+d.cl,champ:'d',s:+d.s});
- if(d.cl!=null){if(choisie)fermerClavier();etat.mur=bati.n+ +d.cl;manie=+d.cl;if(mode()!=='cloisons')etat.vue='cloisons';fiche();dessiner();statut();memoriser();return}
+ if(d.cl!=null){if(choisie)fermerClavier();etat.mur=bati.n+ +d.cl;manie=+d.cl;if(mode()!=='cloisons')etat.vue='cloisons';fiche();dessiner();statut();memoriser();Barre.venir('s-murs');return}
  // Au rez-de-chaussée, une lettre ouvre la longueur du mur ; à un étage, son retrait.
- if(d.mur!=null)clavier(propre_(etat.niv)?{recul:+d.mur}:{cote:+d.mur});
+ if(d.mur!=null){clavier(propre_(etat.niv)?{recul:+d.mur}:{cote:+d.mur});Barre.venir('s-murs')}
 }
 function essayer(forcer){
  if(!traits.length){ouvert=null;dessiner();statut();return}
  const r=D.redresser(traits.flat(),forcer);
- if(r.ferme){const i=D.avale(traits.flat(),r.pts);tenirPhoto(r.pts);adopter(D.forme(r.pts));if(i>=0)annoncer(`Le mur ${D.lettre(i)} semblait avoir un petit décroché : il a été redressé. Pour l’ajouter, allez à « Forme du mur », dans la fiche du mur ${D.lettre(i)}.`,'Y aller',()=>{fermerClavier();etat.mur=i;fiche();dessiner();Barre.mener($('m-titre').parentNode)})}else{ouvert=r.pts.length>1?r.pts:null;if(!ouvert)traits=[];dessiner();statut();
+ if(r.ferme){const i=D.avale(traits.flat(),r.pts);tenirPhoto(r.pts);adopter(D.forme(r.pts));if(i>=0)annoncer(`Le mur ${D.lettre(i)} semblait avoir un petit décroché : il a été redressé. Pour l’ajouter, allez à « Forme du mur », dans la fiche du mur ${D.lettre(i)}.`,'Y aller',()=>{fermerClavier();etat.mur=i;fiche();dessiner();Barre.aller('s-murs')})}else{ouvert=r.pts.length>1?r.pts:null;if(!ouvert)traits=[];dessiner();statut();
   if(forcer)$('stat').textContent='La forme n’est pas reconnue : il faut au moins trois murs qui ne se croisent pas.'}
 }
 const vider=()=>etat.niveaux=etat.niveaux.map(q=>({...niveauVide(),H:q.H}));
@@ -841,7 +841,7 @@ const DESSIN=['forme','pig','niveaux'];
 function redessiner(){fermerClavier();ancien=JSON.stringify(DESSIN.map(c=>etat[c]));etat.forme=etat.pig=null;vider();etat.niv=0;etat.vue='contour';calculer();memoriser();scrollTo({top:0})}
 $('redessiner').onclick=redessiner;
 $('outils').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;if(gestesPhoto[a])return gestesPhoto[a]();if(a==='modeles')return voirModeles();
- if(b.dataset.vue){etat.vue=b.dataset.vue;fermerClavier();if(etat.vue==='cloisons'&&bati?.Z.length&&etat.mur<bati.n){etat.mur=bati.n;fiche()}if(etat.vue==='escalier'&&!ici().esc&&bati&&!fautes.length){poser(etat.niv,{esc:proposerEsc(etat.niv)});calculer()}escalier_();dessiner();statut();memoriser()}
+ if(b.dataset.vue){etat.vue=b.dataset.vue;fermerClavier();if(etat.vue==='cloisons'&&bati?.Z.length&&etat.mur<bati.n){etat.mur=bati.n;fiche()}if(etat.vue==='escalier'&&!ici().esc&&bati&&!fautes.length){poser(etat.niv,{esc:proposerEsc(etat.niv)});calculer()}escalier_();dessiner();statut();memoriser();if(etat.vue==='escalier')Barre.venir('b-escalier')}
  else if(a==='porter')porterPlancher(etat.niv,b.dataset.n==='poutre');
  else if(a==='pose'){const t=pose===b.dataset.n?null:b.dataset.n;fermerClavier();pose=t;dessiner();statut()}
  else if(a==='annuler'){traits.pop();essayer(false)}else if(a==='fermer')essayer(true);
@@ -955,7 +955,7 @@ function clavier(c,suite){
  k.sens=o.sens||1;if(mur||recul)etat.mur=c.cote??c.recul;const plan=mur||recul||c.champ==='d'||!!c.esc||!!c.carte;
  const etait=document.body.dataset.clavier!=null;$('clavier').hidden=false;$('k-titre').textContent=o.titre||'';$('k-titre').hidden=mur;$('k-angles').hidden=!(mur&&oblique(c.cote));$('k-recul').hidden=!recul;if(recul)choixRecul(c.recul);
  if(plan){if(!large.matches){if(!etait)monterAuPlan();document.body.style.setProperty('--k',$('clavier').offsetHeight+'px');document.body.dataset.clavier=''}onglet('plan')}
- $('k-lettre').textContent=o.nom;$('k-lettre').classList.toggle('bleue',c.cl!=null||!!c.esc||!!c.haut&&!!bati.tous[etat.mur].z);$('clavier').setAttribute('aria-label',mur?'Cote du mur '+o.nom:o.titre);
+ $('k-lettre').textContent=o.nom;$('k-lettre').disabled=!plan||!!c.esc;$('k-lettre').classList.toggle('bleue',c.cl!=null||!!c.esc||!!c.haut&&!!bati.tous[etat.mur].z);$('clavier').setAttribute('aria-label',mur?'Cote du mur '+o.nom:o.titre);
  cotes();fiche();affiche();
 }
 function affiche(){
@@ -1025,6 +1025,8 @@ for(const b of document.querySelectorAll('.case'))b.onclick=()=>choisir(b.datase
 const rouvrir=c=>c.baie!=null?carteBaie(c.baie):carte(c.cl,c.porte);
 const quitter=()=>{const c=cible;fermerClavier();if(c?.carte)rouvrir(c)};
 $('k-fermer').onclick=quitter;
+// Au téléphone, la fiche du mur est à des écrans de là : sa lettre y mène, et la cote tapée est gardée.
+$('k-lettre').onclick=()=>{fermerClavier();Barre.aller('s-murs')};
 $('k-angles').onclick=e=>{const b=e.target.closest('button');if(!b||cible?.cote==null)return;const i=cible.cote,a=D.angles(etat.forme).slice(),t=b.dataset.a?+b.dataset.a:borne(Math.round(angleDe(i))+ +b.dataset.g,1,89);a[i]=D.incliner(a[i],t);if(k.touche&&saisie()>0)etat.forme.v[i]=saisie();etat.forme={...etat.forme,a};const c=cible;cible=null;calculer();memoriser();clavier(c,true)};
 addEventListener('keydown',e=>{if(e.key==='Escape'&&etire?.bouge){muet=performance.now();laisserEtirer();return}if(e.key==='Escape'&&(!$('carte').hidden||pose)){fermerClavier();statut();return}if($('clavier').hidden||e.ctrlKey||e.metaKey)return;
  // Échap ferme sans rien garder de ce qui vient d'être tapé. Dans un champ de texte, les chiffres vont au champ.

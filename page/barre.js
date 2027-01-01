@@ -15,8 +15,8 @@ const ecartDe=e=>cadre(e).top-colle(e)-MARGE,glisser=y=>scrollTo({top:Math.max(0
 function mener(e){e.tabIndex=-1;e.focus({preventScroll:true});glisser(scrollY+ecartDe(e))}
 
 // `cap` : le bouton qu'on vient de toucher. Il reste allumé pendant que la page défile vers sa partie, sans que celles d'entre les deux s'allument en chemin.
-let cap=null,montre=0;
-const allumer=b=>{for(const o of boutons())if(o===b)o.setAttribute('aria-current','true');else o.removeAttribute('aria-current')};
+let cap=null,montre=0,allume=null;
+const allumer=b=>{if(b===allume)return;allume?.removeAttribute('aria-current');b?.setAttribute('aria-current','true');allume=b};
 // Où l'on est : la dernière partie dont le titre est entré dans le haut de la place libre ; au bout de la page, la dernière de toutes. En 3D, pas au dessin.
 function suivre(){
   if(cap||!$('barre').offsetWidth)return;
@@ -27,12 +27,21 @@ function suivre(){
 // Au bout du chemin, la page a pu changer de hauteur : on se remet juste.
 function arriver(){clearTimeout(montre);if(!cap)return;const e=titre(cap),d=e?ecartDe(e):0;cap=null;if(Math.abs(d)>2)scrollBy(0,d);suivre()}
 
-// Le mur choisi prête sa lettre au bouton des murs, comme sur le plan.
-function mur(nom,interieur,quoi){const i=$('barre').querySelector('i');i.textContent=nom;i.classList.toggle('bleue',interieur);i.parentNode.setAttribute('aria-label',`Murs, fiche ${quoi} ${nom}`)}
+// Le mur choisi prête sa lettre au bouton des murs, comme sur le plan : elle bouge un peu quand elle change, pour dire où est sa fiche.
+function mur(nom,interieur,quoi){const i=$('barre').querySelector('i');if(i.textContent!==nom)i.classList.add('neuve');i.textContent=nom;i.classList.toggle('bleue',interieur);
+  i.parentNode.setAttribute('aria-label',`Murs, fiche ${quoi} ${nom}`);const k=$('k-lettre');if(k.disabled)k.removeAttribute('aria-label');else k.setAttribute('aria-label',`Fiche ${quoi} ${nom}`)}
 
-// `avant` : ce que la page fait avant de mener à une partie.
-function monter(avant){
-  $('barre').onclick=e=>{const b=e.target.closest('button');if(!b)return;avant();cap=b;allumer(b);clearTimeout(montre);montre=setTimeout(arriver,1500);const t=titre(b);if(t)mener(t);else glisser(0)};
+// Mène à une partie, comme son bouton ; `avant` : ce que la page fait d'abord.
+let avant=()=>{};
+function aller(vers){const b=boutons().find(o=>o.dataset.vers===vers);avant();cap=b;allumer(b);clearTimeout(montre);montre=setTimeout(arriver,1500);const t=titre(b);if(t)mener(t);else glisser(0)}
+// Sur un écran large, la colonne de droite va d'elle-même à ce qu'on vient de choisir sur le plan. Pas si on l'a déjà sous les yeux : son titre s'y voit, ou elle
+// occupe le milieu de la place que laisse le clavier.
+function venir(vers){
+  if(!large.matches)return;const s=$(vers),e=s.querySelector('h2'),b=cadre(s),t=cadre(e),bas=Math.min(innerHeight,...[...document.querySelectorAll('.clavier:not([hidden])')].map(c=>cadre(c).top));
+  if(!(t.top>=0&&t.bottom<=bas)&&!(b.top<=bas/2&&b.bottom>=bas/2))glisser(scrollY+ecartDe(e))}
+
+function monter(f){
+  avant=f;$('barre').onclick=e=>{const b=e.target.closest('button');if(b)aller(b.dataset.vers)};$('barre').querySelector('i').onanimationend=e=>e.target.classList.remove('neuve');
   let tour=0;const voir=()=>{tour||=requestAnimationFrame(()=>{tour=0;suivre()})};
   addEventListener('scroll',voir,{passive:true});addEventListener('scrollend',arriver);new ResizeObserver(voir).observe(document.body);
   // Le doigt qui reprend la page en main abandonne le chemin.
@@ -43,5 +52,5 @@ function monter(avant){
   if(v){let l=innerWidth,pleine=haut();v.addEventListener('resize',()=>{pleine=innerWidth===l?Math.max(pleine,haut()):haut();l=innerWidth;if(champ())ecrire(haut()<pleine*.8)})}
   suivre()}
 
-racine.Barre={monter,mener,mur};
+racine.Barre={monter,aller,venir,mur};
 })(window);

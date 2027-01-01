@@ -3,8 +3,8 @@ import {ouvrir} from "./commun.mjs";
 const verifier=(quoi,ok,d="")=>console.log(ok?"juste ":"ERREUR",quoi,ok?"":"| "+JSON.stringify(d)),NOMS=["Dessin","Réglages","Murs","Quantités","Fiches"],TITRES=["","#b-reglages h2","#s-murs h2","#s-quantites h2","#t-imprimer"];
 // Un L de 40 par 32 pi, toutes ses cotes saisies.
 const maison=async(p,cote)=>{await p.tap('[data-n="L"]');for(const c of["40","20","16","12"])await cote(c);await fermer(p)},fermer=async p=>{if(await p.isVisible("#clavier"))await p.tap("#k-fermer");await p.waitForTimeout(150)};
-// La page qui défile d'elle-même s'est arrêtée.
-const calme=async p=>{let a=-1,n=0;for(let i=0;i<80&&n<4;i++){await p.waitForTimeout(60);const y=await p.evaluate(()=>scrollY);n=y===a?n+1:0;a=y}return a};
+// La page qui défile d'elle-même s'est arrêtée : quinze images de suite au même endroit. Des images, et non des millisecondes : un poste chargé en saute.
+const calme=p=>p.evaluate(()=>new Promise(fini=>{let a=-1,n=0;const f=()=>{n=scrollY===a?n+1:0;a=scrollY;if(n<15)requestAnimationFrame(f);else fini(a)};requestAnimationFrame(f)}));
 const bouton=(p,i)=>p.locator("#barre button").nth(i),vue=p=>p.isVisible("#barre"),ici=p=>p.evaluate(()=>[...document.querySelectorAll("#barre [aria-current]")].map(b=>b.querySelector("span").textContent).join());
 // Le titre d'une partie : sous le dessin s'il reste collé, sinon en haut de l'écran, et rien ne le couvre.
 const place=(p,s)=>p.evaluate(s=>{const e=document.querySelector(s),b=e.getBoundingClientRect(),f=Math.max(0,document.querySelector(".fixe").getBoundingClientRect().bottom),t=document.elementFromPoint(b.left+b.width/3,b.top+b.height/2);return{sous:Math.round(b.top-f),vu:t===e||e.contains(t),bout:scrollY+innerHeight>=document.documentElement.scrollHeight-3}},s);
@@ -42,4 +42,29 @@ for(const[w,h,theme]of[[320,568,"dark"],[360,740,"light"],[390,844,"light"],[412
  await p.emulateMedia({media:"print"});verifier("rien à l’impression",!await vue(p));await p.emulateMedia({media:"screen"});
  await p.setViewportSize({width:844,height:390});await p.waitForTimeout(250);verifier("téléphone couché : pas de barre",!await vue(p));
  await p.setViewportSize({width:960,height:900});await p.waitForTimeout(250);verifier("à 960 points, pas de barre",!await vue(p));verifier("à 960 points, la fin de la page est comme avant",await p.evaluate(()=>getComputedStyle(document.querySelector(".pied .cadre")).paddingBottom)==="30px");
+ await fin()}
+
+// ── Ce qu'on choisit vient à l'écran. Au téléphone, la lettre du mur mène à sa fiche, dans la barre et dans le clavier. ──
+{const{p,cote,touches,fin}=await ouvrir({w:390,h:844,port:port++});await maison(p,cote);const lettre=()=>p.evaluate(()=>{const e=document.querySelector("#barre i");return e.textContent+(e.classList.contains("bleue")?" bleue":"")}),titre=()=>p.textContent("#m-titre");
+ const toucher=async l=>{await p.waitForTimeout(400);const o=await p.evaluate(l=>{const b=[...document.querySelectorAll("#plan .lettre")].find(g=>g.querySelector("text").textContent===l).querySelector("rect").getBoundingClientRect();return[b.left+b.width/2,b.top+b.height/2]},l);await p.touchscreen.tap(...o);await p.waitForTimeout(250)};
+ await toucher("C");const k=await p.evaluate(()=>{const e=document.querySelector("#k-lettre"),b=e.getBoundingClientRect();return{l:b.width,h:b.height,mot:getComputedStyle(e,"::after").content,dit:e.getAttribute("aria-label"),actif:!e.disabled}});verifier("dans le clavier, la lettre du mur est le bouton de sa fiche",await p.isVisible("#clavier")&&k.actif&&k.l>=44&&k.h>=44&&/Fiche/.test(k.mot)&&k.dit==="Fiche du mur C",k);
+ await p.tap("#k-fermer");await p.waitForTimeout(150);verifier("le clavier fermé, la barre montre le mur choisi",await lettre()==="C",await lettre());
+ await bouton(p,2).tap();await calme(p);let t=await place(p,TITRES[2]);verifier("« Murs » mène à la fiche du mur C",/^Mur C, 16 pi/.test(await titre())&&t.vu&&t.sous>=0&&t.sous<=30,[await titre(),t]);
+ await bouton(p,0).tap();await calme(p);await toucher("B");await touches("22");await p.tap("#k-lettre");await calme(p);t=await place(p,TITRES[2]);verifier("du clavier à la fiche, la cote tapée est gardée",!await p.isVisible("#clavier")&&/^Mur B, 22 pi/.test(await titre())&&t.vu&&t.sous>=0&&t.sous<=30&&await ici(p)==="Murs",[await titre(),t,await ici(p)]);
+ await bouton(p,0).tap();verifier("« Dessin » ramène au plan entier",await calme(p)===0);
+ // Un mur intérieur, tracé du doigt, prête son numéro.
+ await p.tap('#outils [data-vue="cloisons"]');await p.waitForTimeout(400);const cdp=await p.context().newCDPSession(p),T=(type,pt)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints:pt?[{x:pt[0],y:pt[1]}]:[]}),c=await p.evaluate(()=>{const b=document.querySelector("#plan .sol").getBoundingClientRect();return[b.left,b.top,b.width,b.height]}),y=c[1]+c[3]*.62;
+ await T("touchStart",[c[0]+4,y]);for(let i=1;i<=12;i++){await T("touchMove",[c[0]+4+(c[2]-8)*i/12,y]);await p.waitForTimeout(16)}await T("touchEnd");await p.waitForTimeout(350);verifier("un mur intérieur neuf prête son numéro, en bleu",await lettre()==="1 bleue",await lettre());
+ await bouton(p,2).tap();await calme(p);verifier("et sa fiche est au bout du bouton",/^Mur intérieur 1/.test(await titre())&&(await place(p,TITRES[2])).vu,await titre());
+ await fin()}
+// À l'ordinateur, la colonne de droite va d'elle-même à la fiche du mur choisi sur le plan ; si on l'a sous les yeux, rien ne bouge.
+{const{p,fin}=await ouvrir({w:1280,h:800,dpr:1,port:port++});await p.click('[data-n="L"]');for(const v of["40","20","16","12"]){await p.keyboard.type(v);await p.keyboard.press("Enter")}await p.keyboard.press("Escape");await p.waitForTimeout(400);
+ const y=()=>p.evaluate(()=>scrollY),choisir=async l=>{await p.waitForTimeout(400);const o=await p.evaluate(l=>{const b=[...document.querySelectorAll("#plan .lettre")].find(g=>g.querySelector("text").textContent===l).querySelector("rect").getBoundingClientRect();return[b.left+b.width/2,b.top+b.height/2]},l);await p.mouse.click(...o);return calme(p)},
+  vu=()=>p.evaluate(()=>{const b=document.querySelector("#m-titre").getBoundingClientRect(),c=document.querySelector("#clavier"),bas=c.hidden?innerHeight:c.getBoundingClientRect().top;return b.top>=0&&b.bottom<=bas});
+ verifier("ordinateur : la saisie des cotes ne fait pas défiler la colonne",await y()===0,await y());
+ await p.click('#cotes [data-i="1"]');await calme(p);verifier("ordinateur : une cote touchée dans la liste non plus",await y()===0,await y());await p.keyboard.press("Escape");
+ const a=await choisir("C");verifier("ordinateur : un mur touché sur le plan amène sa fiche",a>0&&/^Mur C/.test(await p.textContent("#m-titre"))&&await vu(),[a,await p.textContent("#m-titre")]);verifier("ordinateur : la lettre du clavier reste une lettre",await p.evaluate(()=>getComputedStyle(document.querySelector("#k-lettre"),"::after").content)==="none");
+ await p.keyboard.press("Escape");const b=await choisir("E");verifier("ordinateur : la fiche en vue, rien ne bouge",b===a&&/^Mur E/.test(await p.textContent("#m-titre")),[a,b]);await p.keyboard.press("Escape");
+ await p.evaluate(()=>document.querySelector("#ajouts").scrollIntoView({block:"center"}));const d=await y();await choisir("A");verifier("ordinateur : au milieu de la fiche, on y reste",Math.abs(await y()-d)<150&&!await vu(),[d,await y()]);await p.keyboard.press("Escape");
+ await p.evaluate(()=>document.querySelector("#q-achat").scrollIntoView());await p.waitForTimeout(150);await choisir("F");verifier("ordinateur : des quantités, on y revient",await vu()&&/^Mur F/.test(await p.textContent("#m-titre")));
  await fin()}
