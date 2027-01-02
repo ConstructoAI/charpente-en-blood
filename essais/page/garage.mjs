@@ -3,10 +3,11 @@
 //   node essais/page/garage.mjs
 import { ouvrir } from "./commun.mjs";
 await import("../../page/modeles.js"); const Maisons = globalThis.Maisons;
-const verifier = (quoi, ok, d = "") => console.log(ok ? "juste " : "ERREUR", quoi, ok ? "" : "| " + d), { p, c, fin } = await ouvrir({ port: 8412, w: 1280, h: 900 }), pause = ms => p.waitForTimeout(ms);
+const verifier = (quoi, ok, d = "") => console.log(ok ? "juste " : "ERREUR", quoi, ok ? "" : "| " + d), { p, c, fin } = await ouvrir({ port: 8412, w: 1280, h: 900 }), pause = ms => p.waitForTimeout(ms), LENT = 120000; p.setDefaultTimeout(LENT); // Un poste occupé met parfois plus de 30 s à répondre.
 const net = t => (t || "").replace(/[\u00a0\u202f]/g, " ").replace(/\s+/g, " ").trim(), n = t => parseFloat(net(t).replace(/ /g, "").replace(",", ".")), pres = (a, b, e = .51) => Math.abs(a - b) <= e;
-const ecrire = async q => { await p.evaluate(async d => { location.hash = "plan=" + await Partage.emballer(d) }, { nom: "Essai", plan: q }); await p.waitForFunction(() => !location.hash); await pause(700); if (await p.isVisible("#avis .fermer")) await p.locator("#avis .fermer").click({ timeout: 3000 }).catch(() => {}) };
-const achat = () => p.$$eval("#q-achat tr", L => { let g = ""; return L.flatMap(r => r.classList.contains("groupe") ? (g = r.textContent, []) : [{ g, nom: r.querySelector("th").firstChild?.textContent || "", note: r.querySelector("small")?.textContent || "", c: [...r.children].slice(1).map(c => c.textContent) }]) }).then(L => L.map(l => ({ g: net(l.g), nom: net(l.nom), note: net(l.note), v: n(l.c[0]) })));
+// Un plan neuf est prêt quand la commande et la liste du Code ont remplacé celles d'avant : sur un poste occupé, une pause ne suffit pas.
+const VIEUX = "#q-achat tr, #code-liste li", ecrire = async q => { await p.$$eval(VIEUX, L => L.forEach(x => { x.dataset.vieux = 1 })); await p.evaluate(async d => { location.hash = "plan=" + await Partage.emballer(d) }, { nom: "Essai", plan: q }); await p.waitForFunction(() => !location.hash); await p.waitForFunction(() => !document.querySelector("[data-vieux]"), null, { timeout: 60000 }); await pause(700); if (await p.isVisible("#avis .fermer")) await p.locator("#avis .fermer").click({ timeout: 3000 }).catch(() => {}) };
+const achat = () => p.$$eval("#q-achat tr", L => { let g = ""; return L.flatMap(r => r.classList.contains("groupe") ? (g = r.textContent, []) : [{ g, nom: r.querySelector("th").firstChild?.textContent || "", note: r.querySelector("small")?.textContent || "", c: [...r.children].slice(1).map(c => c.textContent) }]) }).then(L => L.map(l => ({ g: net(l.g), nom: net(l.nom), note: net(l.note), v: n(l.c[0]), total: n(l.c.at(-1)) })));
 const code = () => p.$$eval("#code-liste li", L => L.map(l => [l.className === "faux", l.textContent])).then(L => L.map(([f, t]) => (f ? "ROUGE " : "") + net(t)));
 const pris = async id => { await p.evaluate(() => { window.__fichiers.length = 0 }); await p.click(id); await p.waitForFunction(() => window.__fichiers.length, null, { timeout: 90000 }); return Buffer.from(await p.evaluate(() => window.__fichiers[0].b), "base64") };
 const textes = b => [...b.toString("latin1").matchAll(/<([0-9a-f]+)> Tj/g)].map(m => net(Buffer.from(m[1], "hex").toString("latin1")));
@@ -40,6 +41,28 @@ await p.keyboard.press("Control+z"); await pause(350); verifier("annuler ramène
 verifier("refaire la redescend", JSON.stringify(await achat()) === JSON.stringify(B)); await p.reload(); await pause(1200); verifier("le plan se rouvre pareil", JSON.stringify(await achat()) === JSON.stringify(B));
 await baisser("0"); verifier("à zéro, le plan n’en garde rien, et tout redevient comme avant", !("dg" in (await plan()).bat) && JSON.stringify(await achat()) === JSON.stringify(A), JSON.stringify((await plan()).bat));
 await baisser("60"); verifier("plus de 48 po : refusé, et dit", !("dg" in (await plan()).bat) && /48 po/.test(await t("#avis")), await t("#avis"));
+
+// ── 1 bis. Un agrandissement de 32 × 24 pi sur dalle, contre une maison existante, le mur C ; le garage est à droite d'un mur placé à 8 pi. ──
+// Le garage commence à 98 3/4 po, la face de ce mur. Ses murs neufs : 285 1/4 po en façade et 288 po à droite ; au dedans, 279 3/4 et 282 1/2 po. Sur 20 po de plus,
+// cela fait 79,6 pi² au dehors et 78,1 au dedans. Les 285 1/4 po du mur existant ne reçoivent rien.
+{ const q = Maisons.plan({ cadre: [32, 24], v: [32, 24, 0, 0], bat: { n: 1, ss: 0 }, niveaux: { 0: { exi: [null, null, 1, null], baies: [{ m: 0, a: 20, l: 38.5, bas: 0 }], murs: [mur(8, 0, 8, 24, [], { p: 1, e: 5.5 })], pieces: [["Vestiaire", 4, 12], ["Garage", 20, 12]] } } });
+  await ecrire(q); const formules = async () => { await p.click('#q-liste [data-x="formules"]'); await pause(200); const L = await achat(); await p.click('#q-liste [data-x="plan"]'); await pause(200); return L }, laine = L => L.filter(l => /^Laine isolante/.test(l.nom)).reduce((s, l) => s + l.total, 0);
+  const A = await achat(), Fa = await formules(); await baisser("20"); const B = await achat(), Fb = await formules(), dehors = (285.25 + 288) * 20 / 144, dedans = (279.75 + 282.5) * 20 / 144, V = { "Revêtement extérieur": dehors, "Pare-air": dehors, "Isolant des murs, 2 × 6": dehors, "Pare-vapeur, murs et plafond": dehors, "Gypse des murs du contour": dedans };
+  const mal = Object.entries(V).filter(([k, x]) => !pres(v(B, k) - v(A, k), x, 1.01)).map(([k, x]) => `${k} : ${v(A, k)} puis ${v(B, k)}, au lieu de ${x.toFixed(1)} de plus`); verifier("un mur existant le long du garage ne reçoit rien de plus", !mal.length, mal.join(" ; "));
+  verifier("ni dans les formules de métré", pres(laine(Fb) - laine(Fa), dehors, 1.01), laine(Fa) + " puis " + laine(Fb)) }
+
+// ── 1 ter. La maison du début, dalle 20 po plus bas. Le mur B, à droite du garage, a sa propre hauteur : ses poteaux partent de la dalle. ──
+// À 10 pi : 120 − 4 1/2 (lisse et sablière) + 20 = 135 1/2 po, 11 pi 3 1/2 po, au-delà des 3 m du Code ; à 11 pi, 147 1/2 po, 12 pi 3 1/2 po. Les autres : 92 5/8 + 20 = 112 5/8 po.
+{ const haut = g => { const q = maison({ dg: 20 }); if (g) q.niveaux[0].hauts = [null, { g }, null, null, null, null]; return q }, fiche = async () => textes(await pris("#f-pdf")).join(" "), respecte = T => (T.match(/Poteaux des murs du garage.{0,90}/g) || []).join(" | ");
+  await ecrire(haut(0)); const T0 = await fiche(), E = await achat(); verifier("les poteaux du garage : 9 pi 4 5/8 po, respecté", /Poteaux des murs du garage 2 × 6, de 9 pi 4 5\/8 po/.test(T0), respecte(T0));
+  await ecrire(haut(120)); const C = await code(), T = await fiche(), L = await achat();
+  verifier("un mur du garage à 10 pi : ses poteaux de 11 pi 3 1/2 po sont à faire calculer", C.some(l => /^Mur B : des poteaux jusqu’à 11 pi 3 1\/2 po\. Le Code s’arrête à 9 pi 10 po sans appui/.test(l)), C.filter(l => /oteaux/.test(l)).join("\n"));
+  verifier("et la fiche ne les dit plus respectés", !respecte(T), respecte(T)); verifier("ses poteaux s’achètent en 12 pi", v(L, "2 × 6 × 12 pi", /contour/) > 0 && !v(E, "2 × 6 × 12 pi", /contour/), L.filter(l => /contour/.test(l.g)).map(l => l.nom + " " + l.v).join(" ; "));
+  await ecrire(haut(132)); const H = await code(); verifier("à 11 pi, 12 pi 3 1/2 po", H.some(l => /^Mur B : des poteaux jusqu’à 12 pi 3 1\/2 po/.test(l)), H.filter(l => /oteaux/.test(l)).join("\n")) }
+// Entre les deux dalles, 24 pi de béton : la profondeur du garage. Le plan de coupe nomme les poteaux du garage comme la commande ; aucune poutre ici.
+{ await ecrire(maison()); const entre = L => L.filter(l => l.nom === "Mur de béton entre les deux dalles"), A = await achat(); await baisser("20"); const B = await achat(), l = entre(B)[0];
+  verifier("le béton entre les deux dalles a sa ligne, à confirmer", !entre(A).length && entre(B).length === 1 && l.v === 24 && /^haut de 20 po au-dessus de la dalle du garage ; .*à confirmer$/.test(l.note), JSON.stringify(entre(B)));
+  const T = textes(await pris("#c-decoupe")).join(" "); verifier("le plan de coupe nomme les poteaux du garage", /poteaux du garage, jusqu.à sa dalle/.test(T) && !/sous une poutre/.test(T), (T.match(/poteaux d.{50}|poteaux sous.{40}/g) || []).join(" | ")) }
 
 // ── 2. Un modèle sur sous-sol, son garage à côté : « Deux étages et garage », 14 × 24 pi, 4 pi en avant de la façade. ──
 await ecrire(Maisons.plan(Maisons.LISTE[2])); const A2 = await achat(); await baisser("20"); const B2 = await achat(), hors = /hors du sous-sol/i;
@@ -81,11 +104,18 @@ verifier("la porte de garage a 85 1/2 po", B2.some(l => l.nom === "Porte de gara
   // L'inverse : la maison sans chauffage, sur ses poutrelles, n'ôte rien sous la dalle du garage.
   const q = maison(); q.sol = { t: 1, prof: 11.875, ep: 16, portee: 20 }; q.bat.dg = 20; q.niveaux[0].pieces = [{ p: [.3, .5], nom: "Atelier", froid: 1 }]; await ecrire(q); const L = await achat(); verifier("une pièce froide sur poutrelles n’ôte rien sous la dalle du garage", pres(isole(L), coulee(L), 1.01) && L.some(l => /^Isolant des murs intérieurs isolés/.test(l.nom)), isole(L) + " pour " + coulee(L)) }
 
+// Le mur porteur entre la maison et le garage est sur la fondation : au modèle, de 330,45 à 335,95 po, sur 8 po de béton, de 328 à 336. Il n'a besoin d'aucun autre appui.
+{ const q = Maisons.plan(Maisons.LISTE.find(m => m.nom === "Chambre au-dessus du garage")); q.bat.ss = 0; q.bat.dg = 20; q.sol = { ...q.sol, t: 1, prof: 11.875, ep: 16, portee: 20 }; await ecrire(q); const C = await code(), L = await achat();
+  verifier("le mur porteur mitoyen est sur la fondation de la maison", !C.some(l => /porteur.*rien ne (le|les) porte/.test(l)) && !L.some(l => /^Appui sous les murs porteurs/.test(l.nom)) && !L.some(l => l.nom === "Mur de béton entre les deux dalles"), C.filter(l => /porteur/.test(l)).join("\n") + L.filter(l => /Appui|entre les deux/.test(l.nom)).map(l => l.nom + " " + l.v).join()) }
+// Le garage effacé, son réglage reste mais ne change plus rien : mêmes fiches que si la dalle n'avait jamais été baissée.
+{ const efface = dg => { const q = maison(dg ? { dg } : {}); q.sol = { t: 1, prof: 11.875, ep: 16, portee: 20 }; delete q.niveaux[0].baies[2].t; return q }, fiches = async dg => { await ecrire(efface(dg)); return textes(await pris("#f-pdf")).map(s => s.replace(/Essai \(\d+\)/, "Essai")) }, A = await fiches(0), B = await fiches(20), i = B.findIndex((s, i) => s !== A[i]);
+  verifier("un garage effacé ne laisse pas de retrait dans les fiches", A.length > 200 && A.length === B.length && i < 0 && !B.some(s => /retrait de 1 1\/8/.test(s)), A.length + " et " + B.length + " : " + B.slice(Math.max(0, i - 1), i + 2).join(" / ")) }
+
 // ── 5. Rien ne déborde, au téléphone comme ailleurs, en clair et en sombre. ──
 // Sur un poste occupé, un navigateur met des minutes à se fermer : on ne l'attend pas plus de huit secondes, et la fin de l'essai l'emporte.
 // Son port reste pris d'ici là : chaque thème a le sien.
 const fermer = f => Promise.race([f(), new Promise(r => setTimeout(r, 8000))]); await fermer(fin);
-for (const theme of ["light", "dark"]) { const { p, fin } = await ouvrir({ port: theme === "dark" ? 8415 : 8414, w: 390, h: 844, theme });
+for (const theme of ["light", "dark"]) { const { p, fin } = await ouvrir({ port: theme === "dark" ? 8415 : 8414, w: 390, h: 844, theme }); p.setDefaultTimeout(LENT);
   await p.evaluate(async () => { const q = Maisons.plan(Maisons.LISTE[2]); q.bat.dg = 20; location.hash = "plan=" + await Partage.emballer({ nom: "Essai", plan: q }) }); await p.waitForFunction(() => !location.hash); await p.waitForTimeout(900);
   for (const w of [320, 390, 412]) { await p.setViewportSize({ width: w, height: 844 }); await p.waitForTimeout(250); const r = await p.evaluate(() => { const e = document.documentElement, L = [...document.querySelectorAll("#m-dg, #m-dg *, #n-dg, #m-note, #code-liste li")].filter(x => x.offsetWidth && getComputedStyle(x).display !== "inline" && x.scrollWidth > x.clientWidth + 1).map(x => x.id || x.textContent.slice(0, 40)); return [e.scrollWidth <= e.clientWidth, L] }); verifier(`rien ne déborde à ${w}, ${theme === "dark" ? "sombre" : "clair"}`, r[0] && !r[1].length, r[1].join(" ; ")) }
   await p.setViewportSize({ width: 390, height: 844 }); await p.locator("#m-dg").scrollIntoViewIfNeeded(); await p.waitForTimeout(200); await p.screenshot({ path: `garage-${theme}.png` }); await fermer(fin) }
