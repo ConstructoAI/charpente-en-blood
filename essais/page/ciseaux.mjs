@@ -3,7 +3,8 @@
 // enfin 320, 390 et 412 points de large, en clair et en sombre. Les fichiers restent dans essais/images/ pour qu'on les regarde.
 import fs from "node:fs"; import zlib from "node:zlib"; import {ouvrir} from "./commun.mjs";
 let bon=0,mal=0;const dit=(t,v,d="")=>{console.log(v?"juste ":"FAUX  ",t,v||d===""?"":"| "+d);v?bon++:mal++},net=s=>(s||"").replace(/[\u00a0\u202f]/g," ").replace(/\s+/g," ").trim();
-const outils=p=>{const t=async s=>net(await p.textContent(s)),presse=s=>p.locator(`${s} [aria-pressed="true"]`).textContent(),toucher=async s=>{await p.locator(s).scrollIntoViewIfNeeded();await p.tap(s);await p.waitForTimeout(350)},avis=async()=>{const v=await p.isVisible("#avis")?await t("#avis span"):"";if(v)await p.locator("#avis .fermer").click();return v},
+// Un avis se referme seul après neuf secondes : sur un poste occupé, il a pu partir entre le toucher et le regard. Son texte, lui, reste.
+const outils=p=>{let lu="";const t=async s=>net(await p.textContent(s)),presse=s=>p.locator(`${s} [aria-pressed="true"]`).textContent(),toucher=async s=>{await p.locator(s).scrollIntoViewIfNeeded();await p.tap(s);await p.waitForTimeout(350)},avis=async()=>{const vu=await p.isVisible("#avis"),v=await t("#avis span"),neuf=vu||v!==lu;lu=v;if(vu)await p.locator("#avis .fermer").click({timeout:3000}).catch(()=>{});return neuf?v:""},
  plan=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("charpente-2"))),garde=()=>p.evaluate(()=>{const o=JSON.parse(localStorage.getItem("charpente-projets"));return o.P[o.courant].plan}),
  lignes=async s=>(await p.locator(s).evaluateAll(l=>l.map(r=>[...r.cells].map(c=>c.textContent).join(" | ")))).map(net),
  glisser=async(id,v)=>{await p.locator("#"+id).evaluate((e,v)=>{e.value=v;e.dispatchEvent(new Event("input",{bubbles:true}))},String(v));await p.waitForTimeout(300)},
