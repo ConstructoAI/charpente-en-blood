@@ -439,8 +439,8 @@ function immeuble({nom,dit,n,sud,nord=sud,balcons}){
     for(const z of M.murs(p,k))murs.push(place(q,z));
     for(const[nom,u,v]of M.noms(k))pieces.push([M.no?nom.replace(/( [AB])?$/,(_,s)=>` ${no}${s||''}`):nom,X(q,u),Y(v)]);
     for(const[u,l,porte_]of M.jour(k))percer(q,u,l,porte_?porte:fen);
-    // Le salon : une grande fenêtre, ou une porte-patio et son balcon, plus large d'un étage à l'autre pour que ses poteaux passent à côté de celui du dessous.
-    if(M.salon){const patio=balcons&&k,l=patio?60.5:72,b=6+2*k;percer(q,M.salon-l/24,l,patio?porte:fen);if(patio)terrasses.push([nord?2:0,(nord?L-X(q,M.salon):X(q,M.salon))-b/2,b,5])}
+    // Le salon : une grande fenêtre, ou une porte-patio et son balcon, de 8 pi en haut et plus étroit dessous : ses deux poteaux passent à côté.
+    if(M.salon){const patio=balcons&&k,l=patio?60.5:72,b=10+2*(k-n);percer(q,M.salon-l/24,l,patio?porte:fen);if(patio)terrasses.push([nord?2:0,(nord?L-X(q,M.salon):X(q,M.salon))-b/2,b,5])}
     if(M.bout&&(!i||i===Q.length-1))for(const[v,l]of M.bout)aubout(v,l,fen);
     if(M.cage){const[u,v,sens]=M.cage;cages.push(esc(X(q,u),Y(v),nord?(sens+2)%4:sens,COMMUN()));pieces.push([(k?'Palier ':'Escalier ')+cages.length,X(q,u),Y(sens===3?v+7:v-7)]);
      // L'escalier du bout sort par le côté du bâtiment.
@@ -456,6 +456,7 @@ function immeuble({nom,dit,n,sud,nord=sud,balcons}){
 LISTE.push(
  immeuble({nom:'Huit logements',dit:'62 × 58 pi, deux étages, corridor, deux escaliers, logements de 4 1/2 pièces ; coupe-feu et issues à vérifier',n:2,balcons:1,sud:[COIN(),miroir(DEUX(30.5))]}),
  immeuble({nom:'Douze logements',dit:'56 × 58 pi, trois étages, corridor, deux escaliers, logements de 3 1/2 et 4 1/2 pièces ; coupe-feu et issues à vérifier',n:3,balcons:1,sud:[COIN(),miroir(UNE(24.5))]}),
+ immeuble({nom:'24 logements',dit:'108 × 58 pi, trois étages, corridor, deux escaliers, logements de 3 1/2 et 4 1/2 pièces ; coupe-feu et issues à vérifier',n:3,balcons:1,sud:[COIN(),UNE(),miroir(UNE()),miroir(DEUX())]}),
 );
 // Le plan d'un modèle, prêt à charger par-dessus les réglages d'usage. Un niveau a un escalier, `esc`, et au plus cinq de plus, `escs`.
 function plan(m){
@@ -467,7 +468,7 @@ const api={LISTE,plan};
 // Par genre, et dans l'ordre où on les montre ; le dernier mot est celui du bouton. Un modèle de plus s'ajoute à la fin de la liste, et ici.
 api.GENRES=[['Un étage',['Petit bungalow','Plain-pied sur dalle','Bungalow','Grand bungalow','Bungalow et garage','Bungalow surélevé','Plain-pied sans marche','Bungalow en T','Plain-pied en L']],
  ['Deux étages et plus',['Maison étroite','Maison de ville','Maison sur garage','Deux étages','Cottage carré','Quatre versants','Maison de campagne','Étage en retrait','Deux étages et garage','Chambre au-dessus du garage'],'À étages'],
- ['Plusieurs logements',['Bungalow et logement','Moitié de jumelé','Duplex','Triplex','Quatre logements','Six logements','Huit logements','Douze logements','Bigénération'],'Logements'],
+ ['Plusieurs logements',['Bungalow et logement','Moitié de jumelé','Duplex','Triplex','Quatre logements','Six logements','Huit logements','Douze logements','24 logements','Bigénération'],'Logements'],
  ['Chalets et petites maisons',['Mini-maison','Pavillon de cour','Camp de chasse','Chalet à un versant','Chalet à deux versants','Chalet à étage partiel'],'Chalets'],
  ['Garages et dépendances',['Remise','Cabanon de piscine','Garage simple','Garage et rangement','Garage double','Garage triple','Garage et atelier','Garage haut','Garage et logement','Atelier','Remise à machinerie','Écurie','Cabane à sucre'],'Garages'],
  ['Petits commerces',['Bureaux','Local commercial','Garage de mécanique'],'Commerces'],

@@ -2,7 +2,7 @@
 // Tout se voit sur une trame d'un pouce. Les murs et l'escalier viennent de la page, le débattement des portes, de page/dessin.js.
 await import("../../page/dessin.js"); const D=globalThis.Dessin;
 // La page garde son bâtiment pour elle : on lui fait dire ce qu'elle a calculé, en ajoutant une ligne à page.js au passage.
-export const faireParler=c=>c.route("**/page.js",async r=>{const q=await r.fetch(),t=await q.text(),i=t.lastIndexOf("})();");await r.fulfill({response:q,body:t.slice(0,i)+";globalThis.__essai=()=>[bati,epDe];\n"+t.slice(i)})});
+export const faireParler=c=>c.route("**/page.js",async r=>{const q=await r.fetch(),t=await q.text(),i=t.lastIndexOf("})();");await r.fulfill({response:q,body:t.slice(0,i)+";globalThis.__essai=()=>[bati,epDe,avisTer];\n"+t.slice(i)})});
 export const releve=p=>p.evaluate(()=>{const[b,ep]=__essai(),pts=N=>Array.from({length:N.n},(_,i)=>[N.contour[i*2],N.contour[i*2+1]]),esc=e=>e&&{corps:e.corps,trous:e.trous,volees:e.volees,large:e.large,giron:e.giron,defauts:e.defauts||[]};
  return b.ordre.map(k=>{const N=b.niv[k];return{k,pts:pts(N),ep:ep(k),nus:N.c.noms.map(l=>+!!N.existants[l]),aire:N.aire,esc:esc(N.esc),venu:esc(N.venu),escs:N.departs.map(esc),venus:N.venus.map(esc),
   murs:N.Z.map(z=>({ok:z.ok,k:z.k,i:z.i,x0:z.x0,y0:z.y0,e:z.e,L:z.L,u:z.u,m:z.m,poutre:!!z.poutre,coins:z.coins,conflit:z.conflit||0,iso:z.src?.iso||0,colonnes:(z.colonnes||[]).map(c=>c.s)})),

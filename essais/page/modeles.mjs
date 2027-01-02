@@ -14,7 +14,7 @@ const ATTENDU=[["Bungalow",/^1 120 pi² par niveau, un étage et sous-sol/,3],["
  ["Camp de chasse",/^640 pi² au sol, 104,0 pi/,0],["Cabane à sucre",/^640 pi² au sol, 104,0 pi/,0],["Garage et rangement",/^528 pi² au sol, 92,0 pi/,0],["Remise à machinerie",/^1 440 pi² au sol, 156,0 pi/,0],["Pavillon de cour",/^624 pi² au sol, 100,0 pi/,1],["Plain-pied sans marche",/^1 232 pi² au sol, 144,0 pi/,2],["Bungalow en T",/^1 272 pi² au sol, 156,0 pi/,3],
  ["Bungalow surélevé",/^1 144 pi² par niveau, un étage et sous-sol/,5],["Bungalow et logement",/^1 232 pi² par niveau, un étage et sous-sol/,5],["Maison de campagne",/^936 pi² par niveau, 2 étages et sous-sol/,3],["Maison sur garage",/^864 pi² par niveau, 3 étages,/,3],
  ["Triplex",/^1 152 pi² par niveau, 3 étages et sous-sol/,9],["Cottage carré",/^676 pi² par niveau, 2 étages et sous-sol/,3],["Quatre logements",/^1 664 pi² par niveau, 2 étages et sous-sol/,8],["Six logements",/^1 664 pi² par niveau, 3 étages et sous-sol/,12],
- ["Huit logements",/^3 596 pi² par niveau, 2 étages,/,16],["Douze logements",/^3 248 pi² par niveau, 3 étages,/,18]];
+ ["Huit logements",/^3 596 pi² par niveau, 2 étages,/,16],["Douze logements",/^3 248 pi² par niveau, 3 étages,/,18],["24 logements",/^6 264 pi² par niveau, 3 étages,/,36]];
 // Les six premiers ne changent plus : des plans enregistrés en partent, et d'autres essais en ont les quantités.
 // Les deux maisons à étage ont changé deux fois, le 1er janvier 2027 : la porte de la salle de bain, de 28 à 30 po (9.5.5.3.), puis celle de la
 // buanderie, de 30 à 32 po (9.5.5.1.). Rien d'autre.
@@ -25,7 +25,7 @@ const ETROIT=35;
 // Ce qu'on n'atteint pas de la porte d'entrée, et c'est voulu : un local technique qui a sa porte, l'étage d'une rallonge, ouvert sur celui de la maison.
 const AILLEURS={"Cabanon de piscine":/^0 Rangement et filtration$/,"Rallonge à deux étages":/^1 /};
 // Les immeubles à corridor : combien de logements. Le numéro de chacun est dans le nom de ses pièces.
-const LOGIS={"Huit logements":8,"Douze logements":12};
+const LOGIS={"Huit logements":8,"Douze logements":12,"24 logements":24};
 // Les pièces des six premiers, quand le modèle ne les nomme pas lui-même : [nom, x, y], en pieds, par niveau.
 const ETAGE=d=>[["Chambre",6.4,4.9+d],["Salle de bain",15.9,4.9+d],["Chambre 2",25.5,4.9+d],["Garde-robe",3.7,12.9+d],["Corridor",16,12.9+d],["Garde-robe 2",28.3,12.9+d],["Chambre 3",8.2,21.1+d],["Chambre 4",23.8,21.1+d]],
  NOMS={"Bungalow":{0:[["Cuisine et salon",10.2,7.2],["Chambre",23.7,7.2],["Garde-robe",28.5,10.8],["Chambre 2",35.9,7.2],["Garde-robe 2",30.9,3.5],["Salle de bain",23.8,22.7],["Chambre 3",33.6,22.7],["Garde-robe 3",36.6,15.8]]},
@@ -93,6 +93,8 @@ for(let i=0;i<n;i++){if(seuls.length&&!seuls.includes(i))continue;await tiroir()
  if(LOGIS[nom]){const no=r=>r?.nom?.match(/\d{3}/)?.[0],G=new Map();for(const r of P)if(no(r))(G.get(no(r))||G.set(no(r),[]).get(no(r))).push(r);dire(`${G.size} logements, ${LOGIS[nom]} attendus`,G.size===LOGIS[nom]);
   for(const[n,Q]of G){const manque=[/^Salon/,/^Cuisine/,/^Salle de bain/,/^Chambre/,/^Vestiaire/,/lavage/i].filter(s=>!Q.some(r=>est(r,s)));dire(`logement ${n}, il manque ${manque.join(" ")}`,!manque.length);
    const d=Q.flatMap(r=>r.portes.filter(q=>q.autre!=="dehors"&&no(q.autre)!==n));dire(`logement ${n}, ${d.length} portes vers ${d.map(q=>q.autre?.nom).join(", ")}`,d.length===1&&/^Corridor commun/.test(d[0].autre?.nom)&&d[0].n>=34)}}
+ // Ses terrasses et ses balcons : ce qui s'écrirait en rouge sur les fiches, comme deux balcons qui se croisent.
+ {const T=await p.evaluate(()=>{const[b,,avis]=__essai();return b.ter.flatMap(T=>avis(T).filter(a=>a.g===2).map(a=>`${T.nom} ${T.no} : ${a.t}`))});verifier(nom+" : rien à redire de ses terrasses et balcons",!T.length,T.map(plat).join(" | "))}
  // Au téléphone, un étage de plus de 40 murs ne montre que les numéros qui ont leur place. Celui du mur choisi est toujours là, et les autres viennent quand on s'approche.
  if(LOGIS[nom]){await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(250);const numeros=()=>p.evaluate(()=>[...document.querySelectorAll("#plan g.numero[data-cl]")].map(g=>{const r=g.querySelector("rect");return[+g.dataset.cl,+r.getAttribute("x"),+r.getAttribute("y")]})),
    separes_=L=>L.every(([,x,y],i)=>L.every(([,u,v],j)=>i===j||Math.max(Math.abs(x-u),Math.abs(y-v))>=22)),murs=N[0].cloisons.length,A=await numeros(),cache=N[0].cloisons.findIndex((_,k)=>!A.some(q=>q[0]===k));
