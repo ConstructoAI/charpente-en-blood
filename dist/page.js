@@ -112,7 +112,7 @@ function reglerGrenier(){
  for(const k of[0,1]){const f=R.fenetres[k]||q.f?.[k]||null,l=R.fait&&R.sortes[k]===0;$('l-gf'+k).hidden=!l;$('m-gf'+k).hidden=!l||!f;if(!l)continue;$('t-gf'+k).textContent=`Fenêtre du pignon ${Grenier.du(Grenier.bouts(R)[k])}`;presse('b-gf'+k,f?1:0);if(f)[...$('m-gf'+k).children].forEach((b,i)=>b.lastElementChild.textContent=D.pouces(f[i]))}
  const pente=!R.fait&&R.pente?Grenier.voulue(R):0;$('m-gpente').hidden=!(pente>etat.S&&pente<=rubans.S.max);$('b-gpente').textContent=`Mettre le toit à ${pente}/12`;
  $('n-grenier').classList.toggle('faux',!R.fait);$('n-grenier').textContent=insecable(mesure_(R.fait?[Grenier.decrire(R),Grenier.debout(R),...Grenier.ditBouts(R,q)].join(' '):Grenier.refus(R,q,etat.S)));$('n-grenier-voir').hidden=!R.fait;
- $('n-grenier-voir').textContent=insecable(mesure_(Grenier.aRegler(usageDit()==='logement')))}
+ $('n-grenier-voir').textContent=insecable(mesure_(Grenier.aRegler(usageDit()==='logement')+' L’image 3D en montre la charpente, pas encore la pièce finie.'))}
 // Les pentes des deux versants : ce qu'on demande, et ce que le toit en permet. La réglette du toit garde celle du premier mur, dans l'ordre des lettres.
 const murDe=i=>D.lettre(bati.niv[bati.der].c.noms[i]);
 function reglerPentes(){
@@ -950,6 +950,8 @@ function monde(){
    ...N.c.noms.map((l,i)=>{const[ux,uy,x0,y0]=axe(i,N),e=epDe(k),d=N.existants[l]?-e:0;return{o:[x0-uy*d,y0+ux*d],u:[ux,uy],l:N.L[i],e,contour:!N.existants[l],portes:k||N.existants[l]?[]:passe(N.baies.filter(b=>b.i===i))}}),
    ...N.Z.filter(z=>z.ok).flatMap(z=>{const[ux,uy,x0,y0]=axe(z.i,N),m={u:[ux,uy],e:z.e};return z.poutre?z.colonnes.map(({s})=>({...m,o:[x0+ux*(s-2.75),y0+uy*(s-2.75)],l:5.5,portes:[]})):[{...m,o:[x0,y0],l:z.L,portes:passe(N.portes.filter(b=>b.i===z.i))}]})]}}
  for(const k of bati.ordre)for(const E of bati.niv[k].departs){const K=dessus(k),e={k,K,z:niv[k].z,h:E.h,r:E.r,giron:E.giron,large:E.large,zPalier:E.zPalier,palier:E.palier,volees:E.volees,trous:E.trous};niv[k].escs.push(e);niv[K].venus.push(e)}
+ // On se rend dans le grenier par son bouton : son escalier n'est pas dessiné.
+ if(bati.grenier.fait)niv[GR]=Grenier.visite(bati.grenier,bati.infos[6+6*bati.der]+bati.grenier.dessus,Visite.YEUX);
  const M=Visite.monde(niv,bati.infos[3],bati.ter.filter(T=>T.batie&&!T.k).map(T=>({o:[T.ox,T.oy],u:[T.ux,T.uy],a:T.a,b:T.b,prof:T.prof,z:T.dessus,esc:T.esc&&{cote:T.esc.cote,coins:T.esc.coins}})));monde_={cle:bati.cle,M};return M}
 const niveauVisite=()=>{const E=visite.esc;return E?visite.z-E.z<E.h/2?E.k:E.K:visite.k},auDehors=()=>!!visite&&Visite.dehors(monde(),visite);
 // Le visiteur arrive : dans le niveau affiché, ou par dehors. Une maison qui change sous ses pieds le garde où il est, hors des murs.
@@ -957,12 +959,12 @@ const niveauVisite=()=>{const E=visite.esc;return E?visite.z-E.z<E.h/2?E.k:E.K:v
 function seuil(M,k){if(k)return null;const N=bati.niv[0],au=(b,t)=>{const[ux,uy,x0,y0]=axe(b.i,N),s=b.a+b.l/2;return[x0+ux*s-uy*t,y0+uy*s+ux*t]},B=N.baies.filter(b=>!b.hors&&!b.bas),G=B.filter(b=>b.t==='garage').map(b=>au(b,40));
  const voit=(p,q)=>{const d=[q[0]-p[0],q[1]-p[1]],l=Math.hypot(...d)||1;return Visite.libre(M,0,p[0],p[1],d[0]/l,d[1]/l,l)>=l-4};
  return B.filter(b=>b.t!=='garage').map(b=>({b,p:au(b,44)})).filter(({p})=>!G.some(g=>voit(p,g))).sort((a,b)=>(a.b.l>60)-(b.b.l>60)||a.p[1]-b.p[1])[0]?.p}
-function visiter(k=etat.niv){const M=monde(),v=k==='dehors'?Visite.arriver(M):Visite.entrer(M,k,seuil(M,k)||[bati.infos[9+6*k],bati.infos[10+6*k]]);visite={...v,cle:bati.cle};etat.tour=v.tour;regard=k==='dehors'?-.06:.06;but=null;elan=0;gain_=jourDe();sale=true;if(k!=='dehors')aller(k);else if(etat.niv)aller(0);lieux()}
+function visiter(k=etat.niv){const M=monde(),v=k==='dehors'?Visite.arriver(M):Visite.entrer(M,k,seuil(M,k)||M.niv[k].coeur||[bati.infos[9+6*k],bati.infos[10+6*k]]);visite={...v,cle:bati.cle};etat.tour=v.tour;regard=k==='dehors'?-.06:.06;but=null;elan=0;gain_=jourDe();sale=true;if(k!=='dehors')aller(k===GR?bati.der:k);else if(etat.niv)aller(0);lieux()}
 // Dans un cadre tout en hauteur, l'angle se resserre : sans cela, le plafond et le plancher s'étirent.
 const loupeVisite=()=>{const r=scene.clientWidth/Math.max(1,scene.clientHeight);return Math.max(1,Math.sqrt(Math.min(r>1?.74:.74/r,1.15/r)/.85))};
 // Place l'œil avant chaque image.
 function placer(){
- if(!visite)visiter();else if(visite.cle!==bati.cle){const M=monde(),k=niveauVisite();if(M.niv[k])visite={...Visite.poser(M,k,visite.x,visite.y),cle:bati.cle};else visiter(0)}
+ if(!visite)visiter();else if(visite.cle!==bati.cle){const M=monde(),k=niveauVisite();if(M.niv[k]&&(k!==GR||Visite.dedans(M.niv[k].contour,visite.x,visite.y)))visite={...Visite.poser(M,k,visite.x,visite.y),cle:bati.cle};else visiter(M.niv[k]?k:0)}
  const o=camera().o;pas=[visite.x-o[0],visite.y-o[1],visite.z+Visite.YEUX-o[2]]}
 // Sous un autre étage, l'œil s'ouvre ; dehors et la nuit, non. Dans la maison finie, aux murs fermés, il s'ouvre bien plus, à tous les niveaux et à
 // toute heure : le module en retranche ce que donnent les lampes. Entre les deux, le jour, il s'ouvre à mesure que la maison se ferme.
@@ -987,8 +989,8 @@ function flaner(dt){
 function viserSol(e){const b=scene.getBoundingClientRect(),c=camera(),z=loupeVisite(),u=((e.clientX-b.left)/b.width*2-1)/z,v=(1-(e.clientY-b.top)/b.height*2)/z,r=c.a.map((a,i)=>a+c.d[i]*u+c.h[i]*v),n=Math.hypot(r[0],r[1])||1,d=r[2]<-.02?Visite.YEUX/-r[2]*n:1e9,l=d<(auDehors()?1400:620)?d:110;
  but=[visite.x+r[0]/n*l,visite.y+r[1]/n*l];elan=0;const m=$('v-but');m.style.left=e.clientX-b.left+'px';m.style.top=e.clientY-b.top+'px';m.classList.remove('vu');void m.offsetWidth;m.classList.add('vu')}
 // Les lieux où se rendre d'un coup, et la petite carte.
-function lieux(){const h=$('n-vue');h.hidden=etat.cad!==1;$('v-carte').toggleAttribute('hidden',h.hidden);$('manche').hidden=h.hidden;if(h.hidden||!bati)return;const l=['dehors',...bati.ordre],d=auDehors();h.style.setProperty('--n',l.length);if(h.dataset.l!==l.join()){h.dataset.l=l.join();h.innerHTML=l.map(k=>`<button data-n="${k}">${k==='dehors'?'Dehors':plusieurs()?COURT[k]:'Dedans'}</button>`).join('')}
- for(const b of h.children)b.setAttribute('aria-pressed',b.dataset.n==='dehors'?d:!d&&+b.dataset.n===etat.niv);dessinerCarte()}
+function lieux(){const h=$('n-vue');h.hidden=etat.cad!==1;$('v-carte').toggleAttribute('hidden',h.hidden);$('manche').hidden=h.hidden;if(h.hidden||!bati)return;const l=['dehors',...bati.ordre,...(bati.grenier.fait?[GR]:[])],d=auDehors(),ici_=visite&&niveauVisite()===GR?GR:etat.niv;h.style.setProperty('--n',l.length);if(h.dataset.l!==l.join()){h.dataset.l=l.join();h.innerHTML=l.map(k=>`<button data-n="${k}">${k==='dehors'?'Dehors':k===GR||plusieurs()?COURT[k]:'Dedans'}</button>`).join('')}
+ for(const b of h.children)b.setAttribute('aria-pressed',b.dataset.n==='dehors'?d:!d&&+b.dataset.n===ici_);dessinerCarte()}
 $('n-vue').onclick=e=>{const b=e.target.closest('button');if(b)visiter(b.dataset.n==='dehors'?'dehors':+b.dataset.n)};
 let carte_=null;
 function dessinerCarte(){if(etat.cad!==1||!bati||!visite||visite.cle!==bati.cle)return;const k=niveauVisite(),N=monde().niv[k],s=$('v-carte');if(carte_?.cle!==bati.cle||carte_.k!==k){
@@ -3002,7 +3004,7 @@ function demander(apercu){
  const w=Math.max(8,Math.round(b.width*z)),h=Math.max(8,Math.round(b.height*z));
  // À l'intérieur, on se tient au niveau affiché. Dehors, la nuit, la lampe brille à un niveau hors sol. Au sous-sol, elle reste allumée le jour.
  if(etat.cad===1)placer();const dedans=etat.cad===1,niveau=niveauVu();
- const msg={apercu,w,h,av:etat.av/100,niveau,lampe:ciel[0]<3.5||dedans&&niveau===SS?niveau+1:0,j:etat.j,heure:etat.h,loupe:dedans?{k:loupeVisite(),x:0,y:0}:loupes.vue,pas,gain:dedans?gain_:0,cad:etat.cad,tour:etat.tour,site:siteVu(),max:ECH};
+ const msg={apercu,w,h,av:etat.av/100,niveau,lampe:ciel[0]<3.5||dedans&&niveau===SS?niveau+1:0,ampoule:niveau===GR?monde().niv[GR].lampe:null,j:etat.j,heure:etat.h,loupe:dedans?{k:loupeVisite(),x:0,y:0}:loupes.vue,pas,gain:dedans?gain_:0,cad:etat.cad,tour:etat.tour,site:siteVu(),max:ECH};
  if(apercu)scene.removeAttribute('data-net');lancer(msg)}
 // Confie une image aux ouvriers, avec la maison telle qu'elle est calculée. La précédente s'arrête.
 function lancer(m,suite){

@@ -71,6 +71,16 @@ function couvre(R,[x,y]){if(!R?.fait)return false;const a=x-R.x,b=y-R.y,u=a*R.ux
 // Vrai si un mur de direction `u` porte ses fermes : il est parallèle au faîte. Celles d'un pignon ne portent pas de plancher.
 const porte=(R,p,[ux,uy])=>Math.abs(ux*R.ux+uy*R.uy)>.98&&couvre(R,p);
 
+// Où l'on y marche, pendant la visite à pied : son contour et ses quatre murs, à même le bois ; puis `bas`, de chaque côté, la bande où la tête de qui a les yeux à
+// `yeux` du plancher toucherait le rampant fini. Chaque rectangle part de `o`, va sur `l` dans la direction `u`, et s'épaissit de `e` à sa gauche. `z` : son plancher ; `lampe` :
+// où pend la lampe de chantier, le soir, au quart de la pièce.
+function visite(R,z,yeux){
+  const s=R.ux+R.uy>0?R.sortes:[R.sortes[1],R.sortes[0]],n=s.filter(t=>t!==1).length,a=s[0]===1?0:(longueur(R)-R.dedans)/n,b=a+R.dedans,g=R.genouA,d=R.portee-g,u=[R.ux,R.uy],v=[-R.uy,R.ux],moins=([x,y])=>[-x,-y],
+    haut=(yeux+7+pris(R)+1.25*Math.hypot(1,R.toit/12))*12/R.toit,e=Math.min(haut,R.portee/2-16)-g,mur=(o,u,l,e)=>({o,u,l,e,portes:[],contour:true});
+  return{z,coeur:R.point((a+b)/2,R.portee/2),lampe:[...R.point(a+R.dedans/4,R.portee/2),z+Math.min(82,R.haut-8)],contour:[R.point(a,g),R.point(b,g),R.point(b,d),R.point(a,d)],escs:[],venus:[],
+    murs:[mur(R.point(b,g),moins(u),b-a,3.5),mur(R.point(b,d),moins(v),d-g,5.5),mur(R.point(a,d),u,b-a,3.5),mur(R.point(a,g),v,d-g,5.5)],
+    bas:e>0?[g,d-e].map(t=>({o:R.point(a,t),u,l:b-a,e})):[]}}
+
 const nombre=v=>Math.abs(v-Math.round(v))<.005?String(Math.round(v)):v.toFixed(2).replace(/0$/,'').replace('.',',');
 const long=v=>D.pieds(seizieme(v)),pente=p=>`${nombre(p)}/12`;
 // Une mesure ne se coupe pas au bout d'une ligne.
@@ -124,6 +134,6 @@ const mesures=R=>{const S=surfaces(R);return{plancher:S.piece,plafond:S.rampants
 function surfaces(R){if(!R?.fait)return null;const A=R.aires,f=R.fenetres.reduce((s,f)=>s+(f?f[0]*f[1]/144:0),0),n=R.sortes.filter(t=>t!==1).length;
   return{plancher:A.plancher,piece:A.piece,genoux:A.genoux,rampants:A.rampants,plafond:A.plafond,bouts:n*A.bout-f,traits:(2-n)*A.bout,fenetres:f}}
 
-const api={NUMERO,NB,MURS,PLANCHER,BORNES,ENTRAITS,FENETRE,FENETRE_D_OFFICE,lire,options,ouvertures,voulue,resultat,libre,largeurA,aireA,aireDebout,debout,admet,fenetres,longueur,plancher,couvre,porte,refus,titre,hauteurs,decrire,etendue,bout,bouts,du,a_,ditFenetre,ditBouts,aRegler,notes,mesures,surfaces,long,pente,lier};
+const api={NUMERO,NB,MURS,PLANCHER,BORNES,ENTRAITS,FENETRE,FENETRE_D_OFFICE,lire,options,ouvertures,voulue,resultat,libre,largeurA,aireA,aireDebout,debout,admet,fenetres,longueur,plancher,couvre,porte,visite,refus,titre,hauteurs,decrire,etendue,bout,bouts,du,a_,ditFenetre,ditBouts,aRegler,notes,mesures,surfaces,long,pente,lier};
 if(typeof module!=='undefined')module.exports=api;else racine.Grenier=api;
 })(typeof window!=='undefined'?window:globalThis);

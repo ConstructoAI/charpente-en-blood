@@ -160,7 +160,7 @@ html.plein{overflow:hidden}html.plein .scene{position:fixed;inset:0;height:100vh
 #co-corps{transition:opacity .15s}#co-corps.vieux{opacity:.45}#comparer .gain{margin:0 0 12px;line-height:1.4}#comparer .gain.faux,#comparer .non{color:var(--rouge)}#comparer .confirmer{color:var(--C,#8f4300) var(--S,#ffb27a)}#comparer small{font-size:14px;color:var(--doux)}#comparer th small,#comparer td small{display:block;font-weight:400;line-height:1.3}#comparer table{margin:0 0 14px}#comparer thead th{vertical-align:bottom}#comparer thead th,#comparer td{white-space:nowrap}#comparer .groupe th{border:0;padding-top:20px;font:600 19px/1.15 var(--titre)}#comparer .groupe small{font-family:Inter,"Segoe UI",Roboto,sans-serif;margin-top:3px}@media(max-width:350px){#comparer table{font-size:14.5px}#comparer td,#comparer th+th{padding-left:7px}#comparer td small,#comparer thead small{font-size:12.5px}}
 /* Sur un téléphone, les choix forment une colonne de même largeur, rangée après rangée. */
 @media(max-width:560px){.ligne:has(>.choix),.ligne:has(>.pas){grid-template-columns:minmax(0,1fr) minmax(0,61%)}.ligne>.pas{grid-template-columns:46px minmax(0,1fr) 46px}.ligne>.choix{display:flex;width:100%}.ligne>.choix button{flex:1 1 auto;padding-inline:3px}.ligne.compter,.ligne:has(>.teintes){grid-template-columns:minmax(0,1fr)}.ligne>.teintes{max-width:none}}
-@media(max-width:350px){.ligne>.choix button{font-size:12.5px}}@media(max-width:350px){.ligne>#po-c button{font-size:12px;letter-spacing:-.04em;padding-inline:1px}}@media(max-width:375px){.ligne>#dessus button{font-size:12px;letter-spacing:-.03em;padding-inline:2px}}
+@media(max-width:350px){.ligne>.choix button{font-size:12.5px}}@media(max-width:350px){.ligne>#po-c button{font-size:12px;letter-spacing:-.04em;padding-inline:1px}}@media(max-width:375px){.ligne>#dessus button{font-size:12px;letter-spacing:-.03em;padding-inline:2px}.ligne:has(>#b-entrait){grid-template-columns:minmax(0,1fr)}}
 .ruban{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:2px 12px}
 .ruban label{font-weight:600}.ruban output{font:600 22px/1.1 var(--titre);font-variant-numeric:tabular-nums}
 .piste{grid-column:1/-1;position:relative;height:48px}
@@ -401,6 +401,7 @@ summary::after{content:"+";font:600 26px/1 var(--titre)}details[open]>summary::a
   <li><b>Recul de la charpente</b> sur la face du béton, 1 1/8 po au départ ; vos cotes se lisent à la face de la charpente ou à celle du béton.</li>
   <li><b>Toit à deux pentes</b> : chaque versant a la sienne, le faîte se déplace, et les fermes, les pignons, la commande et la coupe suivent.</li>
   <li><b>Plafonds en ciseaux, cathédrale ou à plateau</b> au dernier étage, sur toute l’aile ou une partie : les fermes, le gypse, l’isolant et la coupe suivent.</li>
+  <li><b>Grenier aménagé</b> sous un toit à deux versants : une pièce dans les fermes, avec son plancher, son gypse, son isolant et ses fenêtres de pignon. La page dit ce que la pente permet, et ce qui reste à régler, comme l’escalier qui y monte.</li>
   <li><b>Garage attaché plus bas</b> que la maison : dites de combien sa dalle descend ; ses murs, son béton, la commande et les avis du Code suivent.</li>
   <li><b>Conformité au Code</b>, point par point : respecté, à corriger ou à confirmer.</li>
   <li><b>Pièces nommées</b>, garage non chauffé, ouverture des poutrelles pour les conduits, semelles en mètres cubes, neige à saisir hors des municipalités du Code.</li>
@@ -543,6 +544,8 @@ function ouvrier(port){
     // Une visite à pied déplace l'œil, à l'octet 16 de la vue, et règle la pose, à l'octet 124. Le filtre reçoit la vue ainsi corrigée.
     if(m.pas){const o=new Float32Array(x.memory.buffer,pv+16,3);for(let i=0;i<3;i++)o[i]+=m.pas[i]}
     if(m.gain)new Float32Array(x.memory.buffer,pv+124,1)[0]=m.gain;
+    // Le grenier n'est pas un des quatre niveaux du module : la page dit où y pend la lampe de chantier (octet 88).
+    if(m.ampoule)new Float32Array(x.memory.buffer,pv+88,3).set(m.ampoule);
     // À mesure que la maison se finit, l'herbe reprend la place de la terre du chantier (octet 136).
     if(m.av>1)new Float32Array(x.memory.buffer,pv+136,1)[0]=Math.min(1,(m.av-1)*4);
     // La lumière du ciel et des pièces ne change pas quand on tourne. Un aperçu la mesure vite ; l'image qui suit, avec plus de soin.
