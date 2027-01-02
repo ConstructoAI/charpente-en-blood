@@ -228,7 +228,8 @@ const partiel=(niv=bati?.niv)=>!!etat.bat.ss&&!!niv?.[SS]&&!niv[SS].r.aligne,sou
  // Un point du rez-de-chaussée dans le garage plus bas ; de combien un mur y descend, à `s` pouces de son coin gauche.
  auGarage=p=>!!bati?.niv[0].logis&&!D.dansPoly(bati.niv[0].logis.pts,p),creux=(N,i,s)=>N.bas?.[i]?.find(q=>s==null||s>=q.a&&s<q.b)?.d||0;
 // Ce qui tient la dalle de la maison au-dessus de celle du garage, en pieds : la limite entre les deux, sauf là où la maison est sur un sous-sol ou sur des poutrelles.
-const entreDalles=()=>{const g=bati.garage,M=bati.niv[0].logis;if(!g?.maison||sorteDe(0)&&!partiel())return 0;return partiel()?M.pts.reduce((s,p,i,Q)=>M.c.noms[i]==null?s+long_(morceaux(p,Q[(i+1)%Q.length],polyDe(SS))):s,0)/12:g.limite},
+// La limite est ce que le contour de la maison seule a hors de celui du rez-de-chaussée ; elle peut finir dans l'alignement d'un mur.
+const entreDalles=()=>{const g=bati.garage,M=bati.niv[0].logis;if(!g?.maison||sorteDe(0)&&!partiel())return 0;return partiel()?long_(M.pts.flatMap((p,i,Q)=>morceaux(p,Q[(i+1)%Q.length],polyDe(0))).flatMap(([a,b])=>morceaux(a,b,polyDe(SS))))/12:g.limite},
  ditEntre=()=>`haut de ${D.pouces(etat.bat.dg)} au-dessus de la dalle du garage ; épaisseur, appui, armature et isolant à confirmer`;
 // La dalle à côté d'un plancher sur poutrelles, en pieds carrés : l'emprise du béton, moins celle du sous-sol ; sans sous-sol, la dalle du garage.
 const dalleHors=()=>partiel()?bati.emprise.aire-bati.niv[SS].aire:bati.garage.beton;
