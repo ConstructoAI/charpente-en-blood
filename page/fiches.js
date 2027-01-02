@@ -47,7 +47,7 @@ function plan(d,p,N,premier){
   for(const o of g.ouvertures){p.poly([o.q.map(P)],{f:'#ffffff',c:null});if(o.vitre){const a=P(o.q[0]),b=P(o.q[1]),c=P(o.q[2]),e=P(o.q[3]);p.trait((a[0]+e[0])/2,(a[1]+e[1])/2,(b[0]+c[0])/2,(b[1]+c[1])/2,{c:BLEU,e:1.2})}
     for(const l of o.traits||[])l.p.slice(1).forEach((q,i)=>p.trait(...P(l.p[i]),...P(q),{c:MARINE,e:l.v?1.3:.5,...(l.d?{d:[2,2]}:{})}))}
   for(const[x0,y0,x1,y1,s]of g.lignes)p.trait(X(x0),Y(y0),X(x1),Y(y1),{c:'#5b9bd0',e:.7,d:s===2?[1.5,3]:[5,3]});
-  for(const c of g.cloisons||[]){const[x,y]=P(c.c);carre(p,x,y,8,{f:BLEU,c:null}).texte(x,y+3.4,c.nom,{t:9.5,g:true,a:'c',c:'#ffffff'})}
+  const[r,t,v]=g.serre?[6.5,8,2.9]:[8,9.5,3.4];for(const c of g.cloisons||[]){const[x,y]=P(c.c);carre(p,x,y,r,{f:BLEU,c:null}).texte(x,y+v,c.nom,{t,g:true,a:'c',c:'#ffffff'})}
   for(const m of g.noms||[]){p.rect(M+m.x-m.w/2-1.5,y+m.y-m.h/2,m.w+3,m.h+1,{f:'#ffffff',c:null});for(const l of m.lignes)p.texte(M+m.x,y+l.y,l.t,{t:l.s,g:l.c==='nom',a:'c',c:l.c==='nom'?MARINE:GRIS})}
   lettres(p,g,y);
   const monte=g.escaliers.some(e=>!e.vide),vide=g.escaliers.some(e=>e.vide);
@@ -390,17 +390,20 @@ function deFace(p,t,y,large,prof){
 // Plan de montage d'un toit : une ligne par ferme, les maîtresses en orange et plus larges, chaque modèle sous son repère.
 const rectDe=(x,y,t,s,g)=>{const w=Pdf.largeur(t,s,g);return[x-w/2,y-s,x+w/2,y+2]};
 function montage(d,p,N,T){
-  let y=entete(d,p,T.titre,T.sous);const h=430,g=N.mettre(W,h,{mb:46}),X=v=>M+g.X(v),Y=v=>y+g.Y(v),P=q=>[X(q[0]),Y(q[1])];
+  const fleches=[];let y=entete(d,p,T.titre,T.sous);const h=430,g=N.mettre(W,h,{mb:46}),X=v=>M+g.X(v),Y=v=>y+g.Y(v),P=q=>[X(q[0]),Y(q[1])];
   p.poly([g.pts.map(P),g.dedans.map(P).reverse()],{f:'#c3d3e5',c:null});
   if(T.grenier){p.poly([T.grenier.map(P)],{f:'#e3effb',c:null});T.grenier.forEach((q,i,L)=>p.trait(...P(q),...P(L[(i+1)%L.length]),{c:BLEU,e:.9,d:[4,2.5]}))}
   for(const[x0,y0,x1,y1,s]of g.lignes)p.trait(X(x0),Y(y0),X(x1),Y(y1),{c:'#9dbddb',e:.7,d:s===2?[1.5,3]:[5,3]});
   for(const c of T.chevrons||[])p.trait(...P(c.a),...P(c.b),{c:MARINE,e:.95});
-  if(T.fleche){const a=P(T.fleche.de),b=P(T.fleche.a),l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,e=[(b[0]-a[0])/l,(b[1]-a[1])/l],o=Math.abs(e[0])>.7?[a[0]+e[0]*l/2,a[1]-7]:[a[0]+18,(a[1]+b[1])/2+3],w=Pdf.largeur(T.pente,10.5,true)+8;
-   p.trait(...a,...b,{c:ORANGE,e:2.2}).poly([[b,[b[0]-e[0]*10-e[1]*4.5,b[1]-e[1]*10+e[0]*4.5],[b[0]-e[0]*10+e[1]*4.5,b[1]-e[1]*10-e[0]*4.5]]],{f:ORANGE,c:null}).rect(o[0]-w/2,o[1]-10.5,w,14,{f:'#ffffff',c:'#9dbddb',e:.4}).texte(o[0],o[1],T.pente,{t:10.5,g:true,a:'c',c:ORANGE})}
+  for(const F of T.fleches){const a=P(F.de),b=P(F.a),l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,e=[(b[0]-a[0])/l,(b[1]-a[1])/l],o=Math.abs(e[0])>.7?[a[0]+e[0]*l/2,a[1]-7]:[a[0]+18,(a[1]+b[1])/2+3],w=Pdf.largeur(F.pente,10.5,true)+8;fleches.push({a,b,e,o,w,t:F.pente})}
+  const tirer=()=>{for(const{a,b,e,o,w,t}of fleches)p.trait(...a,...b,{c:ORANGE,e:2.2}).poly([[b,[b[0]-e[0]*10-e[1]*4.5,b[1]-e[1]*10+e[0]*4.5],[b[0]-e[0]*10+e[1]*4.5,b[1]-e[1]*10-e[0]*4.5]]],{f:ORANGE,c:null}).rect(o[0]-w/2,o[1]-10.5,w,14,{f:'#ffffff',c:'#9dbddb',e:.4}).texte(o[0],o[1],t,{t:10.5,g:true,a:'c',c:ORANGE})};
+  // Sous des fermes, les flèches se posent par-dessus ; les repères leur laissent la place.
+  if(!T.fermes.length)tirer();
   const gros=f=>Fe.maitresse(f),fine=f=>f.sorte===Fe.EMPANNON||f.sorte===Fe.NOUE||f.sorte===Fe.DEMI;
   for(const f of T.fermes)if(!gros(f))p.trait(...P(f.a),...P(f.b),{c:f.sorte>=Fe.EMPANNON?BLEU:MARINE,e:f.sorte===Fe.FAITIER||f.sorte===Fe.PIGNON?1.6:fine(f)?.8:.95,...(f.sorte===Fe.NOUE?{d:[5,2]}:{})});
   for(const f of T.fermes)if(gros(f))p.trait(...P(f.a),...P(f.b),{c:ORANGE,e:Math.max(2.6,f.plis*1.5*g.z)});
   const pris=g.places.flatMap(m=>{const x=M+m.gx,v=y+m.gy,r=[[x-g.R,v-g.R,x+g.R,v+g.R]];if(m.texte){const w=Pdf.largeur(m.texte,10.5,true),tx=M+m.tx-(m.col?w/2:0);r.push([tx,y+m.ty-10,tx+w,y+m.ty+3])}return r});
+  if(T.fermes.length){tirer();for(const{a,b,o,w}of fleches)pris.push([o[0]-w/2,o[1]-10.5,o[0]+w/2,o[1]+3.5],[Math.min(a[0],b[0])-5,Math.min(a[1],b[1])-5,Math.max(a[0],b[0])+5,Math.max(a[1],b[1])+5])}
   for(const e of Fe.etiqueter(T.suites,P,t=>[Pdf.largeur(t,8,true)+4,10.5],pris,5)){const m=Fe.SORTES[e.sorte].lettre==='FM';p.rect(e.x-e.w/2,e.y-e.h/2,e.w,e.h,{f:m?ORANGE:'#ffffff',c:m?null:'#9dbddb',e:.4}).texte(e.x,e.y+2.8,e.texte,{t:8,g:true,a:'c',c:m?'#ffffff':MARINE})}
   lettres(p,g,y);y+=h+18;
   for(const[t,s={}]of T.notes)for(const l of couper(t,W,9.5,!!s.g)){if(y>744)y=entete(d,p,T.titre+' (suite)',T.sous)+4;p.texte(M,y,l,{t:9.5,c:GRIS,...s});y+=12.5}
@@ -408,13 +411,13 @@ function montage(d,p,N,T){
 
 // Les modèles à faire fabriquer : profil, portée, hauteur, pente et débords, deux par rangée.
 function modelesFermes(d,p,T){
-  const nom=T.titre.replace('Plan de montage des fermes','Fermes à fabriquer');let y=entete(d,p,nom,T.sous);// Ce qu'on dit d'un plafond en pente ou d'un grenier : une ligne, ou deux.
-  const larg=(W-22)/2,dites=m=>m.plafond||m.grenier?couper(Plaf.lier((m.plafond?Fe.ditPlafond(m.plafond):Fe.ditGrenier(m.grenier)).replace(/^p/,'P')),larg,8.5):[],haut=128+Math.max(0,...T.modeles.map(m=>dites(m).length-1))*10.5,haute=v=>v<24?D.pouces(v):D.pieds(v),libre=larg-82,tout=m=>m.portee+m.debord[0]+m.debord[1],base=Math.min(...T.modeles.map(m=>libre/tout(m)));
+  const nom=T.titre.replace('Plan de montage des fermes','Fermes à fabriquer');let y=entete(d,p,nom,T.sous);// Ce qu'on dit d'un plafond en pente ou d'un grenier : une ligne, ou deux. Sous deux pentes : où tombe le faîte.
+  const larg=(W-22)/2,dites=m=>m.plafond||m.grenier||Fe.autrePente(m)?couper(Plaf.lier((m.plafond?Fe.ditPlafond(m.plafond):m.grenier?Fe.ditGrenier(m.grenier):Fe.ditFaite(m,'du bout gauche')).replace(/^./,c=>c.toUpperCase())),larg,8.5):[],haut=128+Math.max(0,...T.modeles.map(m=>dites(m).length-1))*10.5,haute=v=>v<24?D.pouces(v):D.pieds(v),libre=larg-82,tout=m=>m.portee+m.debord[0]+m.debord[1],base=Math.min(...T.modeles.map(m=>libre/tout(m)));
   T.modeles.forEach((m,i)=>{const col=i%2;if(!col&&i&&(y+=haut)>758-haut)y=entete(d,p,nom+' (suite)',T.sous);
     const x=M+col*(larg+22),w=Pdf.largeur(m.repere,10.5,true)+10,fm=Fe.maitresse(m);p.trait(x,y+4,x+larg,y+4,{e:.5,c:'#b4cbe2'}).rect(x,y+10,w,15,{f:fm?ORANGE:MARINE,c:null}).texte(x+w/2,y+21.2,m.repere,{t:10.5,g:true,a:'c',c:'#ffffff'}).texte(x+w+7,y+21,Fe.SORTES[m.sorte].nom,{t:11,g:true}).texte(x+larg,y+21,`× ${m.n}`,{t:13,g:true,a:'d'});
     const q=Fe.profil(m),lo=Math.min(0,...q.dessus.map(o=>o[1])),z=Math.min(base*2.6,libre/tout(m),52/(m.haut-lo)),long=m.portee*z,gx=x+(larg-72-tout(m)*z)/2+m.debord[0]*z,sol=y+34+52-(52-(m.haut-lo)*z)*.5+lo*z,G=([a,b])=>[gx+a*z,sol-b*z];
     // Membrures de 2 × 4 : le dessus, puis l'entrait.
-    const e=3.5*z,D1=q.dessus.map(G),bas=q.dessus.map(([a,b])=>G([a,b-q.epais]));
+    const e=3.5*z,D1=q.dessus.map(G),bas=q.dessous.map(G);
     p.poly([[...D1,...bas.reverse()]],{f:'#f3e2c2',c:'#5d4320',e:.5}).poly([q.entrait.map(G)],{f:'#f3e2c2',c:'#5d4320',e:.5});
     // Une ferme de grenier : le reste de ses membrures, puis la pièce, en bleu.
     if(q.chambre){for(const c of q.chambre.membrures)p.poly([c.map(G)],{f:'#f3e2c2',c:'#5d4320',e:.4});p.poly([q.chambre.piece.map(G)],{f:'#e3effb',c:BLEU,e:.7})}
@@ -423,8 +426,8 @@ function modelesFermes(d,p,T){
     if(q.droite){const xd=D1[D1.length-1][0];p.rect(xd-e*.45,sol-m.talon[1]*z,e*.45,m.talon[1]*z-e*.9,{f:'#f3e2c2',c:'#5d4320',e:.5})}
     const yc=sol+9;p.trait(gx,yc,gx+long,yc,{e:.5,c:GRIS}).trait(gx,yc-3,gx,yc+3,{e:.7,c:GRIS}).trait(gx+long,yc-3,gx+long,yc+3,{e:.7,c:GRIS}).texte(gx+long/2,yc+10.5,D.pieds(m.portee),{t:9.5,g:true,a:'c'});
     const xh=gx+Math.max(long+m.debord[1]*z,0)+9;p.trait(xh,sol,xh,sol-m.haut*z,{e:.5,c:GRIS}).trait(xh-3,sol,xh+3,sol,{e:.7,c:GRIS}).trait(xh-3,sol-m.haut*z,xh+3,sol-m.haut*z,{e:.7,c:GRIS}).texte(xh+5,sol-m.haut*z/2+3,haute(m.haut),{t:8.5});
-    p.texte(x,y+114,tenir([`Pente ${Fe.pente(m)}`,m.plat>1?`plat de ${D.pieds(m.plat)}`:'',m.debord.some(v=>v>.5)?`${m.debord.every(v=>v>.5)?'débords':'débord'} de ${D.pouces(Math.max(...m.debord))}`:'sans débord',m.portee-m.cime>1&&m.sorte===Fe.EMPANNON?`membrure du haut de ${D.pieds(m.cime)}`:''].filter(Boolean).join(', '),larg,8.5),{t:8.5,c:GRIS});
-    dites(m).forEach((t,i)=>p.texte(x,y+124.5+i*10.5,t,{t:8.5,c:BLEU}));
+    p.texte(x,y+114,tenir([Fe.ditPentes(m).replace(/^p/,'P'),m.plat>1?`plat de ${D.pieds(m.plat)}`:'',m.debord.some(v=>v>.5)?`${m.debord.every(v=>v>.5)?'débords':'débord'} de ${D.pouces(Math.max(...m.debord))}`:'sans débord',m.portee-m.cime>1&&m.sorte===Fe.EMPANNON?`membrure du haut de ${D.pieds(m.cime)}`:''].filter(Boolean).join(', '),larg,8.5),{t:8.5,c:GRIS});
+    dites(m).forEach((t,i)=>p.texte(x,y+124.5+i*10.5,t,{t:8.5,c:m.plafond?BLEU:GRIS}));
     if(m.plis>1)p.texte(x,y+124.5,`${m.plis} plis, à confirmer par le fabricant`,{t:8.5,c:ROUGE})});
   y+=haut+14;if(y>740)y=entete(d,p,nom+' (suite)',T.sous)+4;p.texte(M,y,'Profils à titre d’information : hauteur au talon, membrures, connecteurs et plis viennent des dessins du fabricant.',{t:9,g:true,c:ROUGE})}
 

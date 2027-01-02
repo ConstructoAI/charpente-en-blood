@@ -22,8 +22,10 @@ pub struct Toit {
     pub ep: f32
     /// Le plafond en pente que suivent ses fermes, s'il y a lieu.
     pub voute: Voute = Voute {}
-    /// La pièce que ses fermes laissent libre, s'il y a lieu.
+    /// Son profil, quand ses pentes ne sont pas toutes pareilles : voir `pentes.blood`.
     pub comble: Comble = Comble {}
+    /// La pièce que ses fermes laissent libre, s'il y a lieu.
+    pub chambre: Chambre = Chambre {}
 }
 
 pub fn toit(p: Plan, c: Vec<Cote>) -> Toit {
@@ -245,7 +247,7 @@ fn poser_ferme(mut out: Vec<Piece>, t: Toit, p: Plan2, w: f32, e0: f32, e1: f32,
     let petite = w < 120.0 || s * w * 0.5 < 30.0
     if pignon || petite {
         // Ferme de pignon : des montants aux 24 po. Petite portée : un seul poinçon.
-        let jour: Option<[f32; 4]> = if pignon { t.comble.jour(p.o.x, p.o.y) } else { .None }
+        let jour: Option<[f32; 4]> = if pignon { t.chambre.jour(p.o.x, p.o.y) } else { .None }
         let y = if pignon { ENTRAXE_FERMES } else { w * 0.5 }
         while y < w {
             let g = y - o
@@ -461,7 +463,7 @@ pub fn poser_toit(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, rang0:
             let (x, y) = q.point(f.u, 0.0)
             let p = Plan2 { o: v3(x, y, 0.0), u: v3(-q.uy, q.ux, 0.0), e: v3(-q.ux, -q.uy, 0.0) }
             let (gauche, droite) = (t.queue(q, f.u), t.queue(c[f.j], f.v))
-            if t.voute.porte(f.u) { poser_en_pente(mut out, t, p, -EP * 0.5, EP * 0.5, gauche, droite, rang) } else if t.comble.porte(f.u) { poser_de_grenier(mut out, t, p, -EP * 0.5, EP * 0.5, gauche, droite, rang) } else { poser_ferme(mut out, t, p, f.portee, -EP * 0.5, EP * 0.5, gauche, droite, rang, false) }
+            if t.voute.porte(f.u) { poser_en_pente(mut out, t, p, -EP * 0.5, EP * 0.5, gauche, droite, rang) } else if t.chambre.porte(f.u) { poser_de_grenier(mut out, t, p, -EP * 0.5, EP * 0.5, gauche, droite, rang) } else { poser_ferme(mut out, t, p, f.portee, -EP * 0.5, EP * 0.5, gauche, droite, rang, false) }
         }
         rang += 1
     }
@@ -910,7 +912,7 @@ pub fn revetir_pignon(mut out: Vec<Piece>, t: Toit, q: Cote, no: u32, rang0: u32
     let haut = t.base - t.baisse()
     let w = q.long
     // Une fenêtre du grenier : les feuilles qu'elle touche se découpent autour d'elle.
-    if t.comble.jour(q.x, q.y) is .Some(j) {
+    if t.chambre.jour(q.x, q.y) is .Some(j) {
         while y < demi - 0.5 {
             let (a, b) = (y + 0.06, std.f32.min(y + 48.0, demi) - 0.06)
             for (g, d, bord) in [(a, b, Droite { z: haut, m: t.s }), (w - b, w - a, Droite { z: haut + t.s * w, m: -t.s })] {

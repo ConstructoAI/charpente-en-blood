@@ -148,10 +148,11 @@ pub fn Couvert.aile_droite(o: Couvert, propre: bool) -> AileDroite {
 pub fn Couvert.vouter(o: Couvert, d: Plafond, propre: bool) -> Voute {
     let v = Voute { p: d.pente, ep: o.t.ep }
     if d.forme == 0 { return v }
+    if o.t.comble.forme > 0 { return Voute { raison: 11, ..v } }
+    if o.plat.actif { return Voute { raison: 12, ..v } }
     let r = o.aile_droite(propre)
     if r.raison > 0 { return Voute { raison: r.raison, ..v } }
     let q = o.c[r.egout]
-    v.w = r.portee
     v.x = q.x
     v.y = q.y
     v.ux = q.ux

@@ -74,7 +74,7 @@ pub enum BoutDePiece { Pignon, Garni, Aile }
 /// La pièce que le toit permet. « En travers » se mesure de la face extérieure du mur d'égout ; « le long », du départ de l'égout qui compte les
 /// fermes ; une hauteur, du dessus du sous-plancher de la pièce, sauf `zp`.
 @derive(Copy)
-pub struct Comble {
+pub struct Chambre {
     pub actif: bool = false
     /// Ce qui l'empêche, s'il y a lieu : voir `c_grenier`.
     pub raison: u32 = 0
@@ -118,24 +118,24 @@ pub struct Comble {
     pub pente_voulue: f32 = 0.0
 }
 
-@inline pub fn Comble.mesurer(g: Comble, x: f32, y: f32) -> (f32, f32) { ((x - g.x) * g.ux + (y - g.y) * g.uy, (y - g.y) * g.ux - (x - g.x) * g.uy) }
-@inline pub fn Comble.point(g: Comble, u: f32, b: f32) -> (f32, f32) { (g.x + g.ux * u - g.uy * b, g.y + g.uy * u + g.ux * b) }
+@inline pub fn Chambre.mesurer(g: Chambre, x: f32, y: f32) -> (f32, f32) { ((x - g.x) * g.ux + (y - g.y) * g.uy, (y - g.y) * g.ux - (x - g.x) * g.uy) }
+@inline pub fn Chambre.point(g: Chambre, u: f32, b: f32) -> (f32, f32) { (g.x + g.ux * u - g.uy * b, g.y + g.uy * u + g.ux * b) }
 /// Vrai si la ferme placée à `u` est une ferme de grenier.
-@inline pub fn Comble.porte(g: Comble, u: f32) -> bool { g.actif && u > g.de - 0.02 && u < g.a + 0.02 }
+@inline pub fn Chambre.porte(g: Chambre, u: f32) -> bool { g.actif && u > g.de - 0.02 && u < g.a + 0.02 }
 /// La hauteur libre à `b` en travers : sous l'arbalétrier, ou sous le plafond.
-@inline pub fn Comble.libre(g: Comble, b: f32) -> f32 { std.f32.min(g.haut, g.s * std.f32.min(b, g.w - b) - g.perte) }
+@inline pub fn Chambre.libre(g: Chambre, b: f32) -> f32 { std.f32.min(g.haut, g.s * std.f32.min(b, g.w - b) - g.perte) }
 /// Ce que couvre un rampant, en plan.
-@inline pub fn Comble.course(g: Comble) -> f32 { g.bh - g.bk }
+@inline pub fn Chambre.course(g: Chambre) -> f32 { g.bh - g.bk }
 /// Les faces intérieures des murs de bout.
-pub fn Comble.dedans(g: Comble) -> (f32, f32) {
+pub fn Chambre.dedans(g: Chambre) -> (f32, f32) {
     (g.p0 + (if g.bouts[0] == .Garni { 0.0 } else { g.ep }), g.p1 - (if g.bouts[1] == .Garni { 0.0 } else { g.ep }))
 }
 /// L'aire d'un mur de bout, sans sa fenêtre.
-pub fn Comble.aire_du_bout(g: Comble) -> f32 { g.large * g.haut - g.course() * (g.haut - g.genou) }
+pub fn Chambre.aire_du_bout(g: Chambre) -> f32 { g.large * g.haut - g.course() * (g.haut - g.genou) }
 
 /// Le jour d'une fenêtre dans le pignon dont `(x, y)` est un coin : où il commence et où il finit le long du mur, puis son bas et son haut, comptés du
 /// plancher du niveau.
-pub fn Comble.jour(g: Comble, x: f32, y: f32) -> Option<[f32; 4]> {
+pub fn Chambre.jour(g: Chambre, x: f32, y: f32) -> Option<[f32; 4]> {
     if !g.actif { return .None }
     let f = g.fenetres[if g.mesurer(x, y).0 > g.long * 0.5 { 1 } else { 0 }]
     if f[0] <= 0.0 { return .None }
@@ -153,11 +153,13 @@ pub fn Comble.jour(g: Comble, x: f32, y: f32) -> Option<[f32; 4]> {
 fn plafond_au_plus(s: f32, w: f32, perte: f32) -> f32 { s * (w - std.f32.max(PLAT_MIN, 2.0 * (L6 + 0.5) / s)) * 0.5 - perte }
 
 /// La pièce demandée sous ce toit. `propre` : vrai si le contour du toit n'est pas celui des murs qui le portent.
-pub fn Couvert.amenager(o: Couvert, d: Grenier, propre: bool) -> Comble {
-    let g = Comble { ep: o.t.ep, s: o.t.s }
+pub fn Couvert.amenager(o: Couvert, d: Grenier, propre: bool) -> Chambre {
+    let g = Chambre { ep: o.t.ep, s: o.t.s }
     if !d.actif { return g }
+    if o.t.comble.forme > 0 { return Chambre { raison: 12, ..g } }
+    if o.plat.actif { return Chambre { raison: 13, ..g } }
     let r = o.aile_droite(propre)
-    if r.raison > 0 { return Comble { raison: r.raison, ..g } }
+    if r.raison > 0 { return Chambre { raison: r.raison, ..g } }
     let (q, s) = (o.c[r.egout], g.s)
     g.x = q.x
     g.y = q.y
@@ -181,7 +183,7 @@ pub fn Couvert.amenager(o: Couvert, d: Grenier, propre: bool) -> Comble {
             let k = i.to_f32() / 24.0
             if g.pente_voulue == 0.0 && k > s && plafond_au_plus(k, g.w, perte_de(k, g.e, g.c)) >= h { g.pente_voulue = k }
         }
-        return Comble { raison: if d.haut > 0.0 { 8 } else { 7 }, ..g }
+        return Chambre { raison: if d.haut > 0.0 { 8 } else { 7 }, ..g }
     }
 
     // Sa largeur, et les genoux qui en restent.
@@ -194,7 +196,7 @@ pub fn Couvert.amenager(o: Couvert, d: Grenier, propre: bool) -> Comble {
     g.bk = (g.w - g.large) * 0.5
     g.bh = std.f32.max(g.bk, (g.haut + g.perte) / s)
     g.genou = g.libre(g.bk)
-    if g.large > g.large_max + 0.01 || g.large < LARGE_MIN { return Comble { raison: 9, ..g } }
+    if g.large > g.large_max + 0.01 || g.large < LARGE_MIN { return Chambre { raison: 9, ..g } }
 
     // L'étendue se compte de l'ouest, ou du sud, quel que soit le sens de l'égout.
     let (x0, x1): (f32, f32) = if d.a <= d.de { (0.0, q.long) } else { (d.de, d.a) }
@@ -211,7 +213,7 @@ pub fn Couvert.amenager(o: Couvert, d: Grenier, propre: bool) -> Comble {
             g.nombre += 1
         }
     }
-    if heurte { return Comble { raison: 11, ..g } }
+    if heurte { return Chambre { raison: 11, ..g } }
     for f in o.c {
         let k: u64 = if g.mesurer(f.x, f.y).0 > g.long * 0.5 { 1 } else { 0 }
         if f.fixe() && f.pignon && !plates[k] { g.bouts[k] = if f.garni { .Garni } else { .Pignon } }
@@ -219,7 +221,7 @@ pub fn Couvert.amenager(o: Couvert, d: Grenier, propre: bool) -> Comble {
     g.p0 = match g.bouts[0] { .Pignon => EP + ENTRE, .Garni => g.ep, .Aile => premiere - EP * 0.5 }
     g.p1 = match g.bouts[1] { .Pignon => q.long - EP - ENTRE, .Garni => q.long - g.ep, .Aile => derniere + EP * 0.5 }
     let (r0, r1) = g.dedans()
-    if g.nombre < 2 || r1 - r0 < LONG_MIN { return Comble { raison: 10, ..g } }
+    if g.nombre < 2 || r1 - r0 < LONG_MIN { return Chambre { raison: 10, ..g } }
 
     // Une fenêtre dans chaque pignon qui a sa ferme, si elle y tient avec son cadre.
     for k in 0..2u64 {
@@ -232,7 +234,7 @@ pub fn Couvert.amenager(o: Couvert, d: Grenier, propre: bool) -> Comble {
 }
 
 /// Vrai si une fenêtre tient dans un mur de bout, avec ses poteaux, son linteau de deux pièces à plat et la sablière.
-fn Comble.admet(g: Comble, f: [f32; 3]) -> bool {
+fn Chambre.admet(g: Chambre, f: [f32; 3]) -> bool {
     f[0] >= 12.0 && f[1] >= 12.0 && f[2] >= 2.0 * EP && f[0] + 6.0 * EP <= g.large && g.libre((g.w - f[0]) * 0.5 - EP) - f[2] - f[1] - 2.0 * EP >= EP * std.f32.sqrt(1.0 + g.s * g.s)
 }
 
@@ -256,7 +258,7 @@ fn contreficher(debut: f32, pied: f32, bas: Droite, haut: Droite) -> Option<([f3
 /// Pose une ferme de grenier, à sa place : `p` la dresse, du bord extérieur d'un appui à l'autre, de `e0` à `e1` dans l'épaisseur. `gauche` et
 /// `droite` : ses avant-toits.
 pub fn poser_de_grenier(mut out: Vec<Piece>, t: Toit, p: Plan2, e0: f32, e1: f32, gauche: f32, droite: f32, rang: u32) {
-    let (g, s, zt, c4) = (t.comble, t.s, t.zt, L4 * t.biais)
+    let (g, s, zt, c4) = (t.chambre, t.s, t.zt, L4 * t.biais)
     let (w, m, o) = (g.w, g.w * 0.5, L4 * 0.5)
     // L'entrait, taillé au ras de l'arbalétrier de la ferme plate ; `a` : où il atteint toute sa hauteur.
     let (ze, a) = (zt + g.e, g.e / s)
@@ -323,10 +325,10 @@ fn percer_la_feuille(a: f32, b: f32, zb: f32, haut: Droite, j: [f32; 4]) -> Vec<
 // ── Le plancher et les murs de bout ─────────────────────────────────────────────────────────
 
 /// Un rectangle vu de dessus, de `u0` à `u1` le long du faîte et de `b0` à `b1` en travers.
-fn Comble.rectangle(g: Comble, u0: f32, u1: f32, b0: f32, b1: f32) -> [(f32, f32); 4] { [g.point(u0, b0), g.point(u1, b0), g.point(u1, b1), g.point(u0, b1)] }
+fn Chambre.rectangle(g: Chambre, u0: f32, u1: f32, b0: f32, b1: f32) -> [(f32, f32); 4] { [g.point(u0, b0), g.point(u1, b0), g.point(u1, b1), g.point(u0, b1)] }
 
 /// Un mur de bout, vu du dehors : il commence à gauche. Son pied est à zéro.
-pub fn Comble.mur_de_bout(g: Comble, k: u64) -> Mur {
+pub fn Chambre.mur_de_bout(g: Chambre, k: u64) -> Mur {
     let (x, y) = if k == 0 { g.point(g.p0, g.w - g.bk) } else { g.point(g.p1, g.bk) }
     let (ux, uy) = if k == 0 { (g.uy, -g.ux) } else { (-g.uy, g.ux) }
     let c = Cote { x, y, ux, uy, long: g.large, rentrant0: false, rentrant1: false, biais0: 0.0, biais1: 0.0, pignon: false }
@@ -336,7 +338,7 @@ pub fn Comble.mur_de_bout(g: Comble, k: u64) -> Mur {
 /// Ce qu'il faut à la pièce, une fois ses fermes debout : une solive contre chaque pignon, des blocages sous les genoux, le sous-plancher, puis les murs
 /// de bout. Rend le rang suivant.
 pub fn Couvert.amenager_la_piece(o: Couvert, mut out: Vec<Piece>, p: Plan, rang0: u32) -> u32 {
-    let g = o.t.comble
+    let g = o.t.chambre
     if !g.actif { return rang0 }
     let debut = out.len()
     let places: Vec<f32> = []
@@ -397,7 +399,7 @@ pub fn Couvert.amenager_la_piece(o: Couvert, mut out: Vec<Piece>, p: Plan, rang0
 }
 
 /// Lève un mur de bout : une lisse, ses poteaux coupés sous les rampants, la fenêtre `f`, et une sablière d'un rang, puisqu'il ne porte rien.
-fn Comble.lever_le_bout(g: Comble, mut out: Vec<Piece>, m: Mur, p: Plan, f: [f32; 3]) {
+fn Chambre.lever_le_bout(g: Chambre, mut out: Vec<Piece>, m: Mur, p: Plan, f: [f32; 3]) {
     let (l, course, e) = (g.large, g.course(), ETAPE_TOIT)
     let (rien, trous): (Vec<f32>, Vec<Baie>) = ([], [])
     if f[0] > 0.0 { trous.push(Baie { mur: m.no, a: (l - f[0]) * 0.5, b: (l + f[0]) * 0.5, bas: f[2], haut: f[2] + f[1] }) }
@@ -441,7 +443,7 @@ fn Comble.lever_le_bout(g: Comble, mut out: Vec<Piece>, m: Mur, p: Plan, f: [f32
 }
 
 /// Une pièce debout d'un mur de bout, du pied `z0` au dessous de la sablière, coupée selon les rampants. Rien sous 3 po.
-fn Comble.dresser(g: Comble, mut out: Vec<Piece>, m: Mur, a: f32, b: f32, z0: f32, genre: Genre) {
+fn Chambre.dresser(g: Chambre, mut out: Vec<Piece>, m: Mur, a: f32, b: f32, z0: f32, genre: Genre) {
     let (z, l) = (g.haut - EP, g.large)
     let pied = if g.course() > 0.05 { g.genou - EP * std.f32.sqrt(1.0 + g.s * g.s) } else { z }
     let (za, zb) = (std.f32.min(z, pied + g.s * std.f32.min(a, l - a)), std.f32.min(z, pied + g.s * std.f32.min(b, l - b)))
@@ -468,7 +470,7 @@ pub const PAR_GRENIER: u64 = 48
 /// Les mesures de la pièce, décrites dans MOTEUR.md. `o` : le toit principal, avec les pignons que leurs murs remplacent. Ce qui va par bout commence par
 /// l'ouest, ou le sud.
 pub fn Couvert.grenier(o: Couvert, d: Grenier) -> [f32; 48] {
-    let (g, t) = (o.t.comble, o.t)
+    let (g, t) = (o.t.chambre, o.t)
     let plates: u32 = 0
     for f in o.fermes() { if f.role == .Reguliere && f.voute == 0 { plates += 1 } }
     let (r0, r1) = g.dedans()
