@@ -1991,7 +1991,7 @@ $('b-recul').onclick=()=>clavier({recul:etat.mur});
 // `T` : la charpente d'un toit plat, que porte le dernier étage lui-même.
 function porterPlancher(k,poutre,T){const b=T?k:dessous(k),N=T||bati.niv[k],ep=T?T.entraxe:etat.sol.ep,B=bati.niv[b],C=etat.niveaux[b].cloisons||[],O=lignesAppui(N,ep),loin=z=>Math.min(...O.map(([a])=>Math.abs(z.P[N.sens?1:0]-a))),
   // Un mur à hauteur propre, comme un muret, ne se change pas de lui-même.
-  Z=B.Z.filter(z=>z.ok&&!z.porteur&&!z.poutre&&!z.src.haut).sort((p,q)=>soutenu(q,b)-soutenu(p,b)||loin(p)-loin(q)),
+  Z=B.Z.filter(z=>z.ok&&!z.porteur&&!z.poutre&&!z.src.haut).map(z=>({z,s:soutenu(z,b),l:loin(z)})).sort((p,q)=>q.s-p.s||p.l-q.l).map(o=>o.z),
   R=Planchers.porter({rangs:N.poutrelles,appuis:N.appuis,sens:N.sens,permise:T?T.permise:etat.sol.portee*12,ep,murs:Z.map(z=>({a:[z.x0,z.y0],b:[z.x1,z.y1]}))}),pris=R.murs.map(i=>Z[i].k).sort((p,q)=>p-q),
   neufs=R.lignes.flatMap(([s,q0,q1])=>D.tracerCloisons(B.r,B.Z.filter(z=>z.ok),N.sens?[[q0,s],[q1,s]]:[[s,q0],[s,q1]],ep+6,epDe(b))).map(c=>({...c,...(poutre?{e:4.5,p:2,pt:Poutres.lire({})}:{e:5.5,p:1})})),n=neufs.length,ou=` au ${NIVEAU[b]}`;
  if(C.length+n>maxMurs())return ajouterMurs(b,neufs);if(!n&&!pris.length)return annoncer('Il n’y a pas la place d’un mur à cet endroit. Tournez la charpente, ou tracez-le vous-même dans « Murs intérieurs ».');
