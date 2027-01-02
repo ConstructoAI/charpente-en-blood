@@ -22,6 +22,8 @@ pub struct Toit {
     pub ep: f32
     /// Le plafond en pente que suivent ses fermes, s'il y a lieu.
     pub voute: Voute = Voute {}
+    /// Son profil, quand ses pentes ne sont pas toutes pareilles : voir `pentes.blood`.
+    pub comble: Comble = Comble {}
 }
 
 pub fn toit(p: Plan, c: Vec<Cote>) -> Toit {

@@ -541,6 +541,7 @@ fn repere_fini(c: Cote, z: f32) -> Plan2 { Plan2 { o: v3(c.x, c.y, z), u: v3(c.u
 /// Le revêtement : chaque panneau mural est repris au dehors. Les morceaux droits qui se suivent n'en font qu'un.
 fn finir_murs(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, r: Reglages, seuls: Vec<SeulVersant>) {
     let matiere = f.choix.mur + 256 * f.choix.pose + 512 * f.choix.base
+    let comble = comble_de(niv, r)
     let l: Vec<Carreau> = []
     for i in 0..pieces.len() {
         let q = pieces[i]
@@ -563,7 +564,7 @@ fn finir_murs(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, r: Reglages, se
             // d'un seul versant, où le soffite monte, il va un peu plus haut.
             let haut = t.z1 - r.cote(k)
             if haut > r.plan_de(k).haut_murs() + 0.5 && (k + 1 >= r.niveaux || haut < r.montee(k) - 0.2) {
-                let ecart = -1.4 * std.f32.max(r.plan.pente, r.pente_basse)
+                let ecart = -1.4 * (if comble.forme > 0 && k + 1 >= r.niveaux { comble.raideur(c.ux, c.uy) } else { std.f32.max(r.plan.pente, r.pente_basse) })
                 for o in seuls { if o.niveau == k && o.deborde && o.dessus.vers_dehors(c.ux, c.uy) > 0.02 { ecart = 1.4 * o.dessus.raideur() } }
                 t.z1 += ecart
             }

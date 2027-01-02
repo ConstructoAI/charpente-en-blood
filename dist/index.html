@@ -227,7 +227,8 @@ html.plein{overflow:hidden}html.plein .scene{position:fixed;inset:0;height:100vh
   <div class="ligne" id="l-H"><span id="t-H">Hauteur des murs</span><div class="choix" id="H" role="group" aria-label="Hauteur des murs"><button data-x="8">8 pi</button><button data-x="9">9 pi</button><button data-x="10">10 pi</button><button data-x="0">Autre</button></div></div>
   <div class="distances" id="m-H" hidden><button id="b-H"><small>du plancher au dessus de la sablière</small><span id="v-H"></span></button></div>
   <div class="ligne" id="l-toit" hidden><span>Versants du toit</span><div class="choix" id="b-toit" role="group" aria-label="Nombre de versants du toit"><button data-x="1">1</button><button data-x="2">2</button><button data-x="3">3</button><button data-x="4">4</button></div></div><p class="note" id="n-toit" hidden></p>
-  <div id="r-S"></div><div id="r-Sb" hidden></div>
+  <div class="ligne seule" id="l-pentes" hidden><span>Pentes des versants</span><div class="choix" id="b-pentes" role="group" aria-label="Pentes des deux versants"><button data-x="0">Égales</button><button data-x="1">Deux pentes</button></div></div>
+  <div id="r-S"></div><div id="r-S2" hidden></div><p class="note" id="n-pentes" role="status" hidden></p><div id="r-Sb" hidden></div>
   <div class="bloc" id="d-croupe" hidden><div class="ligne"><span id="t-croupe">Croupes et noues en</span><div class="choix" id="r-croupe" role="group" aria-label="Croupes et noues"><button data-x="0">Fermes</button><button data-x="-1">Chevrons</button></div></div>
    <div class="ligne" id="l-recul"><span>Ferme maîtresse à</span><div class="choix" id="r-recul" role="group" aria-label="Distance de la ferme maîtresse au mur d'about"><button data-x="0">Auto</button><button data-x="48">4 pi</button><button data-x="72">6 pi</button><button data-x="96">8 pi</button></div></div><p class="note">Disposition proposée, à la manière d’un fabricant de fermes. Son ingénieur la confirme, avec les plis et les connecteurs.</p></div>
   <div id="r-egout"></div><div id="r-rive"></div><p class="note">Aux pignons, la corniche est en porte-à-faux : des 2 × 4 à plat, aux 24 po, passent par-dessus la ferme de pignon et portent le chevron de rive.</p>
@@ -387,6 +388,7 @@ summary::after{content:"+";font:600 26px/1 var(--titre)}details[open]>summary::a
   <li><b>Poteaux aux 16 ou aux 24 po</b>, comparés d’un toucher : poteaux, bois, et ce que le Code permet à cette maison.</li>
   <li><b>Plan de coupe</b> : dans quelle planche se coupe chaque pièce de bois, et où va chaque feuille de 4 × 8 des murs, des planchers et du toit.</li>
   <li><b>Recul de la charpente</b> sur la face du béton, 1 1/8 po au départ ; vos cotes se lisent à la face de la charpente ou à celle du béton.</li>
+  <li><b>Toit à deux pentes</b> : chaque versant a la sienne, le faîte se déplace, et les fermes, les pignons, la commande et la coupe suivent.</li>
   <li><b>Plafonds en ciseaux, cathédrale ou à plateau</b> au dernier étage, sur toute l’aile ou une partie : les fermes, le gypse, l’isolant et la coupe suivent.</li>
   <li><b>Garage attaché plus bas</b> que la maison : dites de combien sa dalle descend ; ses murs, son béton, la commande et les avis du Code suivent.</li>
   <li><b>Conformité au Code</b>, point par point : respecté, à corriger ou à confirmer.</li>
@@ -594,7 +596,7 @@ function ouvrier(port){
 }
 </script>
 <script src="dessin.js"></script><script src="etirer.js"></script><script src="ruban.js"></script>
-<script src="pdf.js"></script><script src="implantation.js"></script><script src="fermes.js"></script><script src="plafond.js"></script><script src="visite.js"></script><script src="normes.js"></script><script src="poutres.js"></script><script src="charges.js"></script><script src="hauteurs.js"></script><script src="sections.js"></script><script src="calque.js"></script><script src="modeles.js"></script><script src="pieces.js"></script><script src="garage.js"></script><script src="terrasses.js"></script>
+<script src="pdf.js"></script><script src="implantation.js"></script><script src="fermes.js"></script><script src="plafond.js"></script><script src="pentes.js"></script><script src="visite.js"></script><script src="normes.js"></script><script src="poutres.js"></script><script src="charges.js"></script><script src="hauteurs.js"></script><script src="sections.js"></script><script src="calque.js"></script><script src="modeles.js"></script><script src="pieces.js"></script><script src="garage.js"></script><script src="terrasses.js"></script>
 <script src="coupe.js"></script><script src="debit.js"></script><script src="panneaux.js"></script><script src="planchers.js"></script><script src="fiches.js"></script><script src="formules.js"></script><script src="unites.js"></script>
 <script src="projets.js"></script><script src="partage.js"></script><script src="xlsx.js"></script><script src="dxf.js"></script>
 <script src="barre.js"></script><script src="conformite.js"></script><script src="comparer.js"></script><script src="page.js"></script>

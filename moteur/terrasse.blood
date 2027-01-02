@@ -1227,6 +1227,7 @@ const BARDEAU: f32 = 1.5
 /// Le dessous et le dessus d'un toit à l'aplomb d'un point, s'il y passe : au-dedans des murs, du plafond au versant ; sous l'avant-toit, son
 /// épaisseur. Pour un toit d'un seul versant, le versant peut monter partout : on en retient le haut.
 fn Couvert.passe_en(o: Couvert, x: f32, y: f32) -> Option<(f32, f32)> {
+    if o.t.comble.forme > 0 { return o.pans_en(x, y) }
     if dedans(o.brut, x, y) {
         let d: f32 = 1.0e9
         for q in o.brut {

@@ -1,0 +1,547 @@
+/// Les pentes d'un toit à deux versants entre deux pignons, quand elles ne sont pas pareilles. Sous deux pentes, le faîte n'est plus au milieu de
+/// la portée. Tout le toit se lit alors sur un profil, en travers du faîte : une ligne brisée, d'un égout à l'autre, dont chaque pan porte une
+/// membrure des fermes, ses traverses de rive, ses panneaux et ses bardeaux.
+/// C'est une proposition : membrures, portée et attaches restent à confirmer par le fabricant des fermes et son ingénieur.
+namespace charpente
+
+/// Premier nombre de l'enregistrement qui les règle, à la suite des options.
+const NUMERO_PENTES: f32 = 655360.0
+/// Deux pentes plus proches que cela n'en font qu'une.
+const MEME_PENTE: f32 = 0.002
+/// Un faîte plus près d'un mur que cela ne laisse pas la place d'une ferme.
+const PRES_DU_MUR: f32 = 24.0
+
+/// Les pentes demandées. `forme` : 0 rien, 1 deux pentes.
+@derive(Copy)
+pub struct Pentes {
+    pub forme: u32 = 0
+    /// Celle du versant dont le côté vient en second dans le contour du toit ; l'autre garde la pente des options.
+    pub p: f32 = 0.0
+}
+
+/// Un enregistrement : le numéro, la forme, la pente, puis deux zéros. Un nombre absurde le fait ignorer.
+pub fn lire_pentes(o: [f32]) -> Pentes {
+    let p = Pentes {}
+    let i = SUITE_OPTIONS
+    while i + 5 <= o.len() {
+        if o[i] == NUMERO_PENTES && o[i + 1] == 1.0 && o[i + 2] >= 0.08 && o[i + 2] <= 4.0 { p = Pentes { forme: o[i + 1].to_u32(), p: o[i + 2] } }
+        i += 5
+    }
+    p
+}
+
+/// Un pan, d'un bout à l'autre en travers du toit, avec sa hauteur au-dessus de l'égout à chacun ; `m` : sa pente, négative passé le faîte.
+@derive(Copy)
+struct PanDeToit { b0: f32, h0: f32, b1: f32, h1: f32, m: f32 }
+/// Longueur en pente pour un pouce en plan.
+@inline fn PanDeToit.biais(p: PanDeToit) -> f32 { std.f32.sqrt(1.0 + p.m * p.m) }
+/// Hauteur de ce pan à `b`, prolongé au besoin, et abaissé de `e` d'équerre à sa pente.
+@inline fn PanDeToit.en(p: PanDeToit, b: f32, e: f32) -> f32 { p.h0 + p.m * (b - p.b0) - e * p.biais() }
+
+/// Le profil du toit. Une distance « en travers » se mesure de la face extérieure du mur d'où il part ; une distance « le long », depuis le départ
+/// de ce mur.
+@derive(Copy)
+pub struct Comble {
+    /// Ce qui est bâti : rien, ou la forme demandée.
+    pub forme: u32 = 0
+    /// Ce qui l'empêche, s'il y a lieu : voir `c_pentes`.
+    pub raison: u32 = 0
+    /// Le rang, dans le contour du toit, de l'égout d'où il part et de celui d'en face.
+    pub i: u32 = 0
+    pub j: u32 = 0
+    /// Le départ du premier, sa direction et sa longueur ; la portée des fermes, hors tout.
+    pub x: f32 = 0.0
+    pub y: f32 = 0.0
+    pub ux: f32 = 1.0
+    pub uy: f32 = 0.0
+    pub long: f32 = 0.0
+    pub w: f32 = 0.0
+    /// Combien de pans, et combien avant le faîte.
+    pub n: u32 = 0
+    pub cime: u32 = 0
+    /// Leurs bouts, en travers et en hauteur au-dessus de l'égout ; puis leurs pentes.
+    pub b: [f32; 5] = [0.0; 5]
+    pub h: [f32; 5] = [0.0; 5]
+    pub m: [f32; 4] = [0.0; 4]
+}
+
+@inline fn Comble.mesurer(v: Comble, x: f32, y: f32) -> (f32, f32) { ((x - v.x) * v.ux + (y - v.y) * v.uy, (y - v.y) * v.ux - (x - v.x) * v.uy) }
+@inline fn Comble.point(v: Comble, u: f32, b: f32) -> (f32, f32) { (v.x + v.ux * u - v.uy * b, v.y + v.uy * u + v.ux * b) }
+@inline fn Comble.pan(v: Comble, k: u64) -> PanDeToit { PanDeToit { b0: v.b[k], h0: v.h[k], b1: v.b[k + 1], h1: v.h[k + 1], m: v.m[k] } }
+
+/// Où deux pans qui se suivent se joignent quand le toit s'abaisse de `e`, d'équerre à chacun : dans leur bissectrice. Aux deux bouts, à l'aplomb
+/// de la face du mur.
+fn Comble.joint(v: Comble, k: u64, e: f32) -> (f32, f32) {
+    if k == 0 { return (0.0, v.pan(0).en(0.0, e)) }
+    if k == v.n.to_u64() { return (v.w, v.pan(k - 1).en(v.w, e)) }
+    let (p, q) = (v.pan(k - 1), v.pan(k))
+    let b = v.b[k] + e * (p.biais() - q.biais()) / (p.m - q.m)
+    (b, p.en(b, e))
+}
+
+/// Hauteur du toit à `b` en travers, abaissé de `e` : le plus bas de ses pans, prolongés. Au-delà des murs, celle de l'avant-toit.
+fn Comble.haut(v: Comble, b: f32, e: f32) -> f32 {
+    let r: f32 = 1.0e9
+    for k in 0..v.n.to_u64() { r = std.f32.min(r, v.pan(k).en(b, e)) }
+    r
+}
+
+/// La hauteur du faîte au-dessus de l'égout.
+@inline fn Comble.sommet(v: Comble) -> f32 { v.h[v.cime.to_u64()] }
+
+/// La part d'un polygone (b, z) qui reste sous le toit abaissé de `e` ; `base` : la hauteur de l'égout.
+fn Comble.sous(v: Comble, l: Vec<(f32, f32)>, base: f32, e: f32) -> Vec<(f32, f32)> {
+    let q = l.clone()
+    for k in 0..v.n.to_u64() { q = rogner(q, -v.m[k], 1.0, base + v.pan(k).en(0.0, e)) }
+    sommets(q)
+}
+
+/// Le même profil, mesuré de l'autre égout.
+fn Comble.renverser(v: Comble) -> Comble {
+    let (x, y) = v.point(v.long, v.w)
+    let r = Comble { i: v.j, j: v.i, x, y, ux: -v.ux, uy: -v.uy, cime: v.n - v.cime, ..v }
+    let n = v.n.to_u64()
+    for k in 0..(n + 1) {
+        r.b[k] = v.w - v.b[n - k]
+        r.h[k] = v.h[n - k]
+    }
+    for k in 0..n { r.m[k] = -v.m[n - 1 - k] }
+    r
+}
+
+/// Ce que mesure le toit en travers, selon ses pentes, avec ses deux avant-toits de `d`.
+fn Comble.developpe(v: Comble, d: f32) -> f32 {
+    let r: f32 = 0.0
+    let n = v.n.to_u64()
+    for k in 0..n { r += (v.b[k + 1] - v.b[k] + (if k == 0 { d } else { 0.0 }) + (if k + 1 == n { d } else { 0.0 })) * v.pan(k).biais() }
+    r
+}
+
+/// L'aire du pignon, de la hauteur de l'égout au toit.
+fn Comble.aire_du_pignon(v: Comble) -> f32 {
+    let r: f32 = 0.0
+    for k in 0..v.n.to_u64() { r += (v.b[k + 1] - v.b[k]) * (v.h[k] + v.h[k + 1]) * 0.5 }
+    r
+}
+
+// ── Ce que le toit permet ───────────────────────────────────────────────────────────────────
+
+/// Les pentes demandées pour le toit principal ; les toits bas gardent les leurs.
+pub fn mettre_les_pentes(mut toits: Vec<Couvert>, r: Reglages) {
+    if r.pentes.forme == 0 { return }
+    for o in mut toits { if o.niveau + 1 == r.niveaux { o.pencher(r.pentes) } }
+}
+
+/// Le profil que ce toit peut recevoir, avant d'y toucher.
+fn Couvert.profiler(o: Couvert, d: Pentes, fermes: Vec<Ferme>) -> Comble {
+    let v = Comble {}
+    if o.seul { return Comble { raison: 1, ..v } }
+    let (croupe, noue) = (false, false)
+    for a in aretes(o.c, o.h) { match a.sorte { .Aretier => { croupe = true }, .Noue => { noue = true }, _ => {} } }
+    for q in o.c { if q.butee != .Aucune { return Comble { raison: 6, ..v } } }
+    if croupe || noue { return Comble { raison: if !noue { 2 } else if !croupe { 3 } else { 4 }, ..v } }
+    if o.t.mixte || o.d.len() > 0 || o.c.len() != 4 { return Comble { raison: 5, ..v } }
+    // L'égout qui compte les fermes, et celui d'en face.
+    let n = o.c.len()
+    for f in fermes {
+        if f.pignon { continue }
+        n = f.i
+        v.i = f.i.to_u32()
+        v.j = f.j.to_u32()
+        v.w = f.portee
+    }
+    if n == o.c.len() { return Comble { raison: 5, ..v } }
+    let (q, g) = (o.c[n], o.c[v.j.to_u64()])
+    v.x = q.x
+    v.y = q.y
+    v.ux = q.ux
+    v.uy = q.uy
+    v.long = q.long
+    // La pente des options va au premier des deux côtés du contour, l'autre pente au second.
+    let (s0, s1) = if q.origine < g.origine { (o.t.s, d.p) } else { (d.p, o.t.s) }
+    if std.f32.abs(s0 - s1) < MEME_PENTE { return Comble { raison: 7, ..v } }
+    let x = v.w * s1 / (s0 + s1)
+    if std.f32.min(x, v.w - x) < PRES_DU_MUR { return Comble { raison: 8, ..v } }
+    v.n = 2
+    v.cime = 1
+    v.b = [0.0, x, v.w, v.w, v.w]
+    v.h = [0.0, s0 * x, 0.0, 0.0, 0.0]
+    v.m = [s0, -s1, 0.0, 0.0]
+    v.forme = d.forme
+    v
+}
+
+/// Donne au toit les pentes demandées s'il le permet ; sinon, il reste comme il est, et sa raison se lit dans `comble`.
+pub fn Couvert.pencher(mut o: Couvert, d: Pentes) {
+    let fermes = trouver_fermes(o.c, o.h, o.t.ep)
+    let v = o.profiler(d, fermes)
+    o.t.comble = v
+    if v.forme == 0 { return }
+    // Les deux égouts sont à la même hauteur : le talon des fermes est celui du versant le plus raide.
+    let n = v.n.to_u64()
+    o.t.base = o.t.zt + L4 * std.f32.max(v.pan(0).biais(), v.pan(n - 1).biais())
+    // Les fermes gardent leurs places ; toutes se lisent depuis le même égout, celles des deux pignons comprises.
+    for f in fermes {
+        let au_bout = f.pignon && v.mesurer(o.c[f.i].x, o.c[f.i].y).0 > v.long * 0.5
+        let u = if !f.pignon { f.u } else if au_bout { v.long } else { 0.0f32 }
+        let (x, y) = v.point(u, 0.0)
+        let sens: f32 = if f.pignon && !au_bout { 1.0 } else { -1.0 }
+        o.d.push(Assemblage {
+            role: if f.pignon { .Pignon } else { .Reguliere }, x, y, ux: -v.uy, uy: v.ux, ex: v.ux * sens, ey: v.uy * sens, e: if f.pignon { 0.0 } else { -EP * 0.5 },
+            portee: v.w, plat: v.w * 0.5, queues: [o.t.egout, o.t.egout],
+        })
+    }
+    o.h = o.lignes_de_profil()
+}
+
+/// Les lignes de ce toit. L'avancée d'une ligne n'y donne plus que sa hauteur, comptée à la pente des options ; celle d'un versant reste sa distance
+/// au mur.
+fn Couvert.lignes_de_profil(o: Couvert) -> Toiture {
+    let (v, s) = (o.t.comble, o.t.s)
+    let (i, j) = (v.i, v.j)
+    let versants: Vec<Versant> = []
+    for k in 0..o.c.len() {
+        let haut: Vec<Trait> = []
+        let t = if k == i.to_u64() { v.b[v.cime.to_u64()] } else { v.w - v.b[v.cime.to_u64()] }
+        if !o.c[k].fixe() { haut.push(Trait { u0: 0.0, t0: t, u1: v.long, t1: t }) }
+        versants.push(Versant { haut, bas: [], u0: 0.0, u1: o.c[k].long, parois: [] })
+    }
+    let traces: Vec<Trace> = []
+    for bout in [false, true] {
+        let u = if bout { v.long } else { 0.0f32 }
+        // Le pignon de ce bout.
+        let g = i
+        for k in 0..o.c.len() { if o.c[k].pignon && (v.mesurer(o.c[k].x, o.c[k].y).0 > v.long * 0.5) == bout { g = k.to_u32() } }
+        for k in 0..v.n.to_u64() {
+            let (a, b) = if k < v.cime.to_u64() { (k, k + 1) } else { (k + 1, k) }
+            let ((x0, y0), (x1, y1)) = (v.point(u, v.b[a]), v.point(u, v.b[b]))
+            traces.push(Trace { x0, y0, t0: v.h[a] / s, x1, y1, t1: v.h[b] / s, a: if k < v.cime.to_u64() { i } else { j }, b: g, rentrant: false })
+        }
+    }
+    let b = v.b[v.cime.to_u64()]
+    let ((x0, y0), (x1, y1)) = (v.point(0.0, b), v.point(v.long, b))
+    traces.push(Trace { x0, y0, t0: v.sommet() / s, x1, y1, t1: v.sommet() / s, a: i, b: j, rentrant: false })
+    Toiture { traces, versants }
+}
+
+/// La pente du toit au-dessus d'un mur d'égout de direction (ux, uy).
+pub fn Comble.raideur(v: Comble, ux: f32, uy: f32) -> f32 { if ux * v.ux + uy * v.uy > 0.0 { v.m[0] } else { -v.m[v.n.to_u64() - 1] } }
+
+/// La pente du toit au-dessus d'un de ses égouts.
+pub fn Couvert.raideur(o: Couvert, q: Cote) -> f32 { if o.t.comble.forme == 0 { o.t.s } else { o.t.comble.raideur(q.ux, q.uy) } }
+
+/// Le profil du toit principal d'une maison, pour l'image : `forme` y est 0 si rien n'est demandé, ou si le toit ne le permet pas.
+pub fn comble_de(niv: Vec<Niveau>, r: Reglages) -> Comble {
+    let v = Comble {}
+    if r.pentes.forme > 0 { for o in couverts(niv, r) { if o.t.comble.forme > 0 { v = o.t.comble } } }
+    v
+}
+
+/// Le dessous et le dessus du toit à l'aplomb d'un point, s'il y passe, comme `passe_en` : au-dedans des murs, du plafond au versant ; sous l'avant-toit,
+/// son épaisseur.
+fn Couvert.pans_en(o: Couvert, x: f32, y: f32) -> Option<(f32, f32)> {
+    let (v, t) = (o.t.comble, o.t)
+    let (u, b) = v.mesurer(x, y)
+    let (s, e) = (std.f32.max(-u, u - v.long), std.f32.max(-b, b - v.w))
+    if s > t.rive + CORNICHE || e > t.egout + CORNICHE { return .None }
+    let z = t.base + v.haut(b, 0.0)
+    .Some((if s < 0.0 && e < 0.0 { t.zt - 1.0 } else { z - 12.0 }, z + BARDEAU))
+}
+
+/// L'aire du toit selon ses pentes, avant-toits compris ; puis ce qu'en prennent les débords de ses deux pignons.
+pub fn Couvert.aires_des_pans(o: Couvert) -> (f32, f32) {
+    let l = o.t.comble.developpe(o.t.egout)
+    (l * (o.t.comble.long + 2.0 * o.t.rive), l * 2.0 * o.t.rive)
+}
+
+// ── Ses fermes ──────────────────────────────────────────────────────────────────────────────
+
+/// De combien la charpente des pignons s'abaisse, d'équerre à chaque pan, pour laisser passer les traverses de rive.
+@inline fn Toit.sous_les_traverses(t: Toit) -> f32 { if t.rive > 0.0 { EP } else { 0.0 } }
+
+/// Les vingt nombres de l'une d'elles, comme `mesures` : sa pente est celle du départ, et le dernier nombre, celle de l'arrivée.
+fn Assemblage.mesures_des_pans(f: Assemblage, t: Toit) -> [f32; 20] {
+    let v = t.comble
+    let (n, e, talon) = (v.n.to_u64(), if f.role == .Pignon { t.sous_les_traverses() } else { 0.0f32 }, t.base - t.zt)
+    let (b, z) = v.joint(v.cime.to_u64(), e)
+    let (x0, y0) = f.bout(0)
+    let (x1, y1) = f.bout(1)
+    [
+        0.0, if f.role == .Pignon { 1.0 } else { 0.0 }, 1.0, v.w, talon + z, 0.0, talon + v.joint(0, e).1, talon + v.joint(n, e).1, v.m[0],
+        f.queues[0], f.queues[1], x0, y0, x1, y1, -1.0, -1.0, 0.0, b, -v.m[n - 1],
+    ]
+}
+
+/// Dresse une de ces fermes : deux arbalétriers par versant s'il se brise, un entrait de niveau, puis ses montants et ses diagonales.
+fn poser_ferme_brisee(mut out: Vec<Piece>, t: Toit, f: Assemblage, rang: u32) {
+    let (v, zt, base, p, o) = (t.comble, t.zt, t.base, f.repere(), L4 * 0.5)
+    let (e0, e1, zb) = (f.e, f.e + EP, t.zt + L4)
+    let pignon = f.role == .Pignon
+    let e = if pignon { t.sous_les_traverses() } else { 0.0f32 }
+    let debout = v3(0.0, 0.0, 1.0)
+    out.push(profil(p, v.sous([(0.0, zt), (v.w, zt), (v.w, zb), (0.0, zb)], base, e + L4), e0, e1, .Ferme, p.u, 4, ETAPE_TOIT, rang))
+    for cote in 0..2u64 {
+        // Un versant après l'autre, chacun mesuré de son égout : le second se dresse en miroir.
+        let u = if cote == 0 { v } else { v.renverser() }
+        let q = if cote == 0 { p } else { Plan2 { o: p.en(v.w, 0.0, 0.0), u: p.u.fois(-1.0), e: p.e } }
+        let g = f.queues[cote]
+        for k in 0..u.cime.to_u64() {
+            let m = u.m[k]
+            let (b1, z1) = u.joint(k + 1, e + L4)
+            let (b2, z2) = u.joint(k + 1, e)
+            let (a1, y1) = u.joint(k, e + L4)
+            let (a2, y2) = u.joint(k, e)
+            if k > 0 {
+                out.push(planche(q, [a1, b1, b2, a2], [base + y1, base + z1, base + z2, base + y2], e0, e1, .Ferme, 4, ETAPE_TOIT, rang))
+                continue
+            }
+            if base + y1 >= zt - 0.001 {
+                out.push(planche(q, [-g, b1, b2, -g], [base + y1 - m * g, base + z1, base + z2, base + y2 - m * g], e0, e1, .Ferme, 4, ETAPE_TOIT, rang))
+                continue
+            }
+            // Ferme abaissée : au-dessus du mur, l'arbalétrier est taillé au niveau de la sablière ; le débord repart devant le panneau du mur d'à côté.
+            let coins: Vec<(f32, f32)> = [(0.0, base + y1), (b1, base + z1), (b2, base + z2), (0.0, base + y2)]
+            out.push(profil(q, sommets(rogner(coins, 0.0, -1.0, -zt)), e0, e1, .Ferme, q.u.plus(v3(0.0, 0.0, m)), 4, ETAPE_TOIT, rang))
+            let j = EP_MUR + 0.06
+            if g > 2.0 { out.push(planche(q, [-g, -j, -j, -g], [base + y1 - m * g, base + y1 - m * j, base + y2 - m * j, base + y2 - m * g], e0, e1, .Ferme, 4, ETAPE_TOIT, rang)) }
+        }
+        if pignon { continue }
+
+        // Les montants, de l'égout au poinçon : un sous chaque bris, puis de quoi ne pas laisser de panneau de plus de 8 pi.
+        let montants: Vec<f32> = []
+        let avant: f32 = 0.0
+        for k in 1..(u.cime.to_u64() + 1) {
+            let g = u.joint(k, L4).0 - o
+            let n = std.f32.ceil((g - avant - 4.0) / 96.0).to_u32()
+            for j in 1..std.num.max(n, 1) {
+                let x = avant + (g - avant) * j.to_f32() / n.to_f32() - o
+                if x > avant + 12.0 && x + L4 < g - 12.0 && base + u.haut(x, L4) - zb > POTEAU_DE_FERME { montants.push(x) }
+            }
+            if k == u.cime.to_u64() || base + std.f32.min(u.haut(g, L4), u.haut(g + L4, L4)) - zb > POTEAU_DE_FERME { montants.push(g) }
+            avant = g + L4
+        }
+        for i in 1..montants.len() {
+            let g = montants[i - 1]
+            out.push(profil(q, u.sous([(g, zb), (g + L4, zb), (g + L4, zb + 2000.0), (g, zb + 2000.0)], base, L4), e0, e1, .Ferme, debout, 4, ETAPE_TOIT, rang))
+            // La diagonale monte vers le milieu, du pied de ce montant à la tête du suivant.
+            let (d0, g1) = (g + L4, montants[i])
+            let k: u64 = 0
+            while k + 1 < u.cime.to_u64() && u.b[k + 1] < (d0 + g1) * 0.5 { k += 1 }
+            let (bas, haut) = (Droite { z: zb, m: 0.0 }, Droite { z: base + u.pan(k).en(0.0, L4), m: u.m[k] })
+            let (a, b): (f32, f32) = (1.0, 1.0)
+            for _n in 0..600u32 {
+                let (x0, x1) = (d0 + a, g1 - b)
+                if x1 - x0 < 6.0 { break }
+                let l = lien(x0, x1, bas, haut)
+                let bon_pied = std.f32.min(l.0[0], l.0[3]) >= d0 + 0.03
+                let bonne_tete = std.f32.max(l.0[1], l.0[2]) <= g1 - 0.03
+                if bon_pied && bonne_tete {
+                    out.push(planche(q, l.0, l.1, e0, e1, .Ferme, 4, ETAPE_TOIT, rang))
+                    break
+                }
+                if !bon_pied { a += 0.125 }
+                if !bonne_tete { b += 0.125 }
+            }
+        }
+    }
+    // Ferme de pignon : des montants aux 24 po, pour le panneau. Les autres ont leur poinçon, sous le faîte.
+    let x = if pignon { ENTRAXE_FERMES } else { v.joint(v.cime.to_u64(), L4).0 }
+    while x < v.w {
+        if base + std.f32.min(v.haut(x - o, e + L4), v.haut(x + o, e + L4)) > zb + 2.0 {
+            out.push(profil(p, v.sous([(x - o, zb), (x + o, zb), (x + o, zb + 2000.0), (x - o, zb + 2000.0)], base, e + L4), e0, e1, .Ferme, debout, 4, ETAPE_TOIT, rang))
+        }
+        x += if pignon { ENTRAXE_FERMES } else { v.w }
+    }
+}
+
+/// Pose la charpente de ce toit : ses fermes, puis les corniches de ses pignons. Rend le rang suivant.
+pub fn Couvert.charpenter_les_pans(o: Couvert, mut out: Vec<Piece>, rang0: u32) -> u32 {
+    let rang = rang0
+    for f in o.d {
+        poser_ferme_brisee(mut out, o.t, f, rang)
+        rang += 1
+    }
+    if o.t.rive > 0.0 { for arrivee in [false, true] { rang = o.poser_rives_des_pans(mut out, arrivee, rang) } }
+    rang
+}
+
+/// La corniche d'un pignon, en porte-à-faux, comme `poser_rive`, un pan après l'autre : des 2 × 4 à plat, aux 24 po le long de la pente, partent de la
+/// ferme voisine, passent par-dessus la ferme de pignon, abaissée de leur épaisseur, et portent un chevron de rive.
+fn Couvert.poser_rives_des_pans(o: Couvert, mut out: Vec<Piece>, arrivee: bool, rang0: u32) -> u32 {
+    let (t, v, rang) = (o.t, o.t.comble, rang0)
+    let appui = ENTRAXE_FERMES - EP * 0.5
+    for f in o.d {
+        let s = v.mesurer(f.x, f.y).0
+        if f.role != .Pignon { appui = std.f32.min(appui, (if arrivee { v.long - s } else { s }) - EP * 0.5) }
+    }
+    let dehors = if arrivee { v3(v.ux, v.uy, 0.0) } else { v3(-v.ux, -v.uy, 0.0) }
+    for cote in 0..2u32 {
+        let u = if cote == 0 { v } else { v.renverser() }
+        let (x, y) = v.point(if arrivee { v.long } else { 0.0 }, if cote == 0 { 0.0 } else { v.w })
+        let p = Plan2 { o: v3(x, y, 0.0), u: v3(-u.uy, u.ux, 0.0), e: dehors }
+        for k in 0..u.cime.to_u64() {
+            let pan = u.pan(k)
+            let (m, biais) = (pan.m, pan.biais())
+            let b0 = if k == 0 { -t.egout } else { pan.b0 }
+            let z0 = t.base + pan.en(b0, 0.0)
+            // La dernière s'arrête au bout du pan ; au faîte, elle laisse la place d'un blocage.
+            let dernier = (pan.b1 - b0) * biais - L4 - EP * m - (if k + 1 == u.cime.to_u64() { EP * 0.5 * biais } else { 0.0 }) - 0.1
+            let (db, dz) = (L4 / biais, L4 * m / biais)
+            let (nb, nz) = (EP * m / biais, -EP / biais)
+            let l: f32 = 0.0
+            while dernier >= 0.0 {
+                let (b, z) = (b0 + l / biais, z0 + l * m / biais)
+                let coins: Vec<(f32, f32)> = [(b + nb, z + nz), (b + db + nb, z + dz + nz), (b + db, z + dz), (b, z)]
+                let r = profil(p, coins, -appui, t.rive - EP, .Traverse, p.e, 4, ETAPE_TOIT, rang)
+                r.longueur = t.rive - EP + appui
+                out.push(r)
+                rang += 1
+                if l >= dernier - 0.01 { break }
+                // Jamais plus de 24 po entre les deux dernières, et jamais l'une sur l'autre.
+                l = if l + ENTRAXE_FERMES >= dernier { dernier } else { std.f32.min(l + ENTRAXE_FERMES, std.f32.max(dernier - L4 - 0.1, l + L4 + 0.1)) }
+            }
+            let ((b1, z1), (b2, z2)) = (u.joint(k + 1, L4), u.joint(k + 1, 0.0))
+            let ((a1, y1), (a2, y2)) = if k == 0 { ((b0, pan.en(b0, L4)), (b0, pan.en(b0, 0.0))) } else { (u.joint(k, L4), u.joint(k, 0.0)) }
+            out.push(planche(p, [a1, b1, b2, a2], [t.base + y1, t.base + z1, t.base + z2, t.base + y2], t.rive - EP, t.rive, .Bordure, 4, ETAPE_TOIT, rang))
+            rang += 1
+        }
+    }
+    rang
+}
+
+// ── Ses panneaux ────────────────────────────────────────────────────────────────────────────
+
+/// Couvre le versant du côté `i` de feuilles de 4 × 8 en travers des fermes, un pan après l'autre, de bas en haut : leurs joints d'about tombent sur
+/// une ferme et se décalent de 4 pi d'un rang à l'autre. Rend le rang suivant.
+pub fn Couvert.couvrir_les_pans(o: Couvert, mut out: Vec<Piece>, i: u64, rang0: u32) -> u32 {
+    let (q, t, rang) = (o.c[i], o.t, rang0)
+    let v = if i == t.comble.i.to_u64() { t.comble } else { t.comble.renverser() }
+    let (g0, sens) = q.repere()
+    let (debut, fin) = (-t.rive, q.long + t.rive)
+    let (g_min, g_max) = (std.f32.min(g0 + sens * debut, g0 + sens * fin), std.f32.max(g0 + sens * debut, g0 + sens * fin))
+    let impair = false
+    for k in 0..v.cime.to_u64() {
+        let pan = v.pan(k)
+        let biais = pan.biais()
+        // D'un pan à l'autre, c'est le dessus des panneaux qui se joint.
+        let bas = if k == 0 { -t.egout } else { v.joint(k, -EP_TOIT).0 }
+        let haut = v.joint(k + 1, -EP_TOIT).0
+        let (px, py) = (-pan.m * q.uy, pan.m * q.ux)
+        let dessus = Pente { z0: t.base + pan.en(0.0, -EP_TOIT) - px * q.x - py * q.y, px, py }
+        let r0 = bas
+        while r0 < haut - 0.3 {
+            let (ta, tb) = (r0 + 0.05, std.f32.min(r0 + 48.0 / biais - 0.05, haut))
+            let decale: f32 = if impair { 48.0 } else { 0.0 }
+            let g = std.f32.floor((g_min - decale) / 96.0) * 96.0 + decale
+            while g < g_max {
+                let u0 = std.f32.min((g - g0) * sens, (g + 96.0 - g0) * sens)
+                let (a, b) = (std.f32.max(debut, u0 + 0.06), std.f32.min(fin, u0 + 96.0 - 0.06))
+                g += 96.0
+                if b - a < 0.05 || (b - a) * (tb - ta) < 3.0 { continue }
+                out.push(tranche([q.point(a, ta), q.point(b, ta), q.point(b, tb), q.point(a, tb)], dessus, EP_TOIT * biais, .PanneauToit, v3(q.ux, q.uy, 0.0), 0, ETAPE_PANNEAUX, rang))
+                rang += 1
+            }
+            r0 += 48.0 / biais
+            impair = !impair
+        }
+    }
+    rang
+}
+
+/// Le profil, mesuré dans le sens d'un pignon, de son départ à son arrivée.
+fn Couvert.profil_vers(o: Couvert, q: Cote) -> Comble { if o.t.comble.mesurer(q.x, q.y).1 < o.t.comble.w * 0.5 { o.t.comble } else { o.t.comble.renverser() } }
+
+/// Revêtement du pignon `k`, de la sablière jusqu'au toit : des feuilles de 48 po de large, des deux coins vers le faîte.
+pub fn Couvert.revetir_le_pignon(o: Couvert, mut out: Vec<Piece>, k: u64, no: u32, rang0: u32) -> u32 {
+    let (q, t, rang) = (o.brut[k], o.t, rang0)
+    let (v, e, zb) = (o.profil_vers(q), t.sous_les_traverses(), t.zt + 0.06)
+    for cote in 0..2u32 {
+        let u = if cote == 0 { v } else { v.renverser() }
+        let y: f32 = 0.0
+        for j in 1..(u.cime.to_u64() + 1) {
+            let fin = u.joint(j, e).0
+            while y < fin - 0.5 {
+                let d = std.f32.min((std.f32.floor(y / 48.0 + 0.001) + 1.0) * 48.0, fin)
+                let (a, b) = (y + 0.06, d - 0.06)
+                y = d
+                if b - a < 0.2 { continue }
+                let (ha, hb) = (t.base + u.haut(a, e), t.base + u.haut(b, e))
+                out.push(if cote == 0 { pan_de_mur(q, no, a, b, zb, zb, ha, hb, rang) } else { pan_de_mur(q, no, v.w - b, v.w - a, zb, zb, hb, ha, rang) })
+                rang += 1
+            }
+        }
+    }
+    rang
+}
+
+// ── Les murs de pignon ──────────────────────────────────────────────────────────────────────
+
+/// Le profil du mur qui monterait d'un trait jusque sous ce toit, au pignon `k`.
+fn Couvert.profil_du_pignon(o: Couvert, k: u64) -> Option<Profil> {
+    let (q, t) = (o.brut[k], o.t)
+    let (v, e) = (o.profil_vers(q), t.sous_les_traverses())
+    if v.n != 2 { return .None }
+    let (s, hs) = v.joint(1, e)
+    .Some(Profil { actif: true, h0: t.base + v.joint(0, e).1, h1: t.base + v.joint(2, e).1, s, hs: t.base + hs, long: q.long })
+}
+
+/// Les lignes du toit au-dessus du pignon `k`, comme `lignes_sur`. `egout` : la hauteur d'où elles se comptent, celle du niveau pour une aire, ou
+/// celle où s'arrêtent les panneaux, juste sous les traverses de rive.
+fn Couvert.lignes_au_pignon(o: Couvert, k: u64, egout: f32) -> Vec<(Trait, u64)> {
+    let (q, t) = (o.brut[k], o.t)
+    let v = o.profil_vers(q)
+    let (base, e) = if egout == t.zt { (t.zt, 0.0f32) } else { (t.base, t.sous_les_traverses()) }
+    let out: Vec<(Trait, u64)> = []
+    for j in 0..v.n.to_u64() {
+        let ((a, za), (b, zb)) = (v.joint(j, e), v.joint(j + 1, e))
+        out.push((Trait { u0: a, t0: (base + za - egout) / t.s, u1: b, t1: (base + zb - egout) / t.s }, (if j < v.cime.to_u64() { v.i } else { v.j }).to_u64()))
+    }
+    out
+}
+
+/// Aux deux coins d'un pignon dont le mur monte jusqu'au toit, le bout de 2 × 4 qui porte l'avant-toit, comme dans `poser_queues`.
+fn Couvert.poser_queues_des_pans(o: Couvert, mut out: Vec<Piece>, rang0: u32) -> u32 {
+    let (t, rang) = (o.t, rang0)
+    let (j, g, e) = (EP_MUR + 0.06, t.egout, t.sous_les_traverses())
+    for q in o.c {
+        if !q.garni || !q.pignon || g <= 2.0 { continue }
+        let v = o.profil_vers(q)
+        for cote in 0..2u32 {
+            let u = if cote == 0 { v } else { v.renverser() }
+            let (x, y) = q.point(if cote == 0 { 0.0 } else { q.long }, 0.0)
+            let sens: f32 = if cote == 0 { 1.0 } else { -1.0 }
+            let p = Plan2 { o: v3(x, y, 0.0), u: v3(q.ux * sens, q.uy * sens, 0.0), e: v3(-q.uy, q.ux, 0.0) }
+            let (bas, haut) = (t.base + u.pan(0).en(0.0, e + L4), t.base + u.pan(0).en(0.0, e))
+            out.push(planche(p, [-g, -j, -j, -g], [bas - u.m[0] * g, bas - u.m[0] * j, haut - u.m[0] * j, haut - u.m[0] * g], 0.0, EP, .Bordure, 4, ETAPE_TOIT, rang))
+            rang += 1
+        }
+    }
+    rang
+}
+
+// ── Ce qu'on en dit à la page ───────────────────────────────────────────────────────────────
+
+/// Nombres rendus par `c_pentes`.
+pub const PAR_PENTES: u64 = 32
+
+/// Le profil du toit principal, décrit dans MOTEUR.md.
+pub fn Couvert.pentes(o: Couvert, d: Pentes) -> [f32; 32] {
+    let (v, t) = (o.t.comble, o.t)
+    let r: [f32; 32] = [0.0; 32]
+    r[0] = v.raison.to_f32()
+    r[1] = v.forme.to_f32()
+    r[2] = d.forme.to_f32()
+    // Même refusée, une forme dont la portée est connue dit quels murs portent ses deux versants.
+    if v.w == 0.0 { return r }
+    let n = v.n.to_u64()
+    let w: [f32; 11] = [o.c[v.i.to_u64()].origine.to_f32(), o.c[v.j.to_u64()].origine.to_f32(), v.long, v.w, v.x, v.y, v.ux, v.uy, t.base - t.zt, v.n.to_f32(), v.cime.to_f32()]
+    for k in 0..11u64 { r[3 + k] = w[k] }
+    for k in 0..(n + 1) {
+        r[14 + k] = v.b[k]
+        r[19 + k] = v.h[k]
+    }
+    // L'aire de chaque pan, avant-toits compris.
+    for k in 0..n { r[24 + k] = v.m[k] }
+    for k in 0..n { r[28 + k] = (v.b[k + 1] - v.b[k] + (if k == 0 { t.egout } else { 0.0 }) + (if k + 1 == n { t.egout } else { 0.0 })) * v.pan(k).biais() * (v.long + 2.0 * t.rive) / 144.0 }
+    r
+}

@@ -512,6 +512,7 @@ pub fn ebauches(niv: Vec<Niveau>, r: Reglages) -> Vec<Ebauche> {
 pub fn couverts(niv: Vec<Niveau>, r: Reglages) -> Vec<Couvert> {
     let out: Vec<Couvert> = []
     for e in ebauches(niv, r) { out.push(mettre_en_fermes(couvrir_ebauche(e, niv[e.source.to_u64()].drapeaux), r.recul)) }
+    mettre_les_pentes(mut out, r)
     mettre_les_plafonds(mut out, niv, r)
     out
 }

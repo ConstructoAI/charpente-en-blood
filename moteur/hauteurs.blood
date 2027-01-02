@@ -538,6 +538,7 @@ fn Couvert.profil_de(o: Couvert, k: u64) -> Option<Profil> {
         let h = t.base - t.baisse()
         // Une pointe rasée par la croupe d'en face n'en est plus une.
         for f in o.d { if f.role == .Pignon && f.plat < f.portee * 0.5 - 0.01 && std.f32.abs(f.x - q.x) < 1.0 && std.f32.abs(f.y - q.y) < 1.0 { return .None } }
+        if t.comble.forme > 0 { return o.profil_du_pignon(k) }
         return .Some(Profil { actif: true, h0: h, h1: h, s: q.long * 0.5, hs: h + t.s * q.long * 0.5, long: q.long })
     }
     let l = o.lignes_sur(k)
@@ -668,6 +669,7 @@ pub fn Arete.au_mur(r: Arete, q: Cote, l: f32, ep: f32) -> Option<f32> {
 /// Aux deux coins d'un pignon dont le mur monte jusqu'au toit, un bout de 2 × 4 porte l'avant-toit, comme la queue d'une ferme : il continue la
 /// sablière en pente devant le panneau du mur voisin. Rend le rang suivant.
 pub fn Couvert.poser_queues(o: Couvert, mut out: Vec<Piece>, rang0: u32) -> u32 {
+    if o.t.comble.forme > 0 { return o.poser_queues_des_pans(mut out, rang0) }
     let t = o.t
     let rang = rang0
     let (j, g) = (EP_MUR + 0.06, t.egout)
@@ -697,7 +699,7 @@ fn Couvert.bandes(o: Couvert, k: u64, m: Mur, egout: f32) -> Vec<Bande> {
     let (q, t) = (o.brut[k], o.t)
     let depart = m.c.mesurer(q.x, q.y).0
     let out: Vec<Bande> = []
-    for l in o.lignes_sur(k) {
+    for l in if t.comble.forme > 0 && q.pignon { o.lignes_au_pignon(k, egout) } else { o.lignes_sur(k) } {
         let v = l.0
         let (g, d) = (std.f32.max(v.u0, 0.0), std.f32.min(v.u1, q.long))
         let coupes: Vec<f32> = [g, d]
