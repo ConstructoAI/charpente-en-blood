@@ -60,7 +60,7 @@ const N=+process.argv[2]||100,DE=+process.argv[3]||0;
 for(let k=DE;k<DE+N&&ratees<12;k++){
  const g=avecGarage.auHasard(k),dit=`maison ${k}, ${g.dit}`,sans=avecGarage({...g,d:0}),avec=avecGarage(g);
  // Le même plan, avec le contour de la maison et un abaissement nul : rien ne change, à l'octet près.
- const nu={...sans,contour:sans.contour.slice(0,sans.contour.length-2*sans.n),pignons:undefined,options:sans.options.slice(0,28).concat(sans.options.slice(33))};
+ const nu={...sans,contour:sans.contour.slice(0,sans.contour.length-2*sans.n),pignons:undefined,options:sans.options.filter((_,i,o)=>{const g=o.indexOf(327680,28);return i<g||i>g+4})};
  vider();const a=maison(nu),oa=octets(a.n);const pig=a.pignons;vider();const a0=maison({...sans,pignons:[...pig,...Array(sans.n).fill(0)]}),ob=octets(a0.n);verifier("sans abaissement, rien ne change",a.n===a0.n&&oa.equals(ob),`${dit} : ${a.n} et ${a0.n} pièces`);
  const m=maison({...avec,pignons:[...pig,...Array(avec.n).fill(0)]}),d=descendus({...avec,pignons:m.pignons});
  verifier("aucune mesure perdue",!m.P.some(q=>[...q.bas,...q.haut,q.longueur,q.surface].some(v=>!isFinite(v))),dit);
