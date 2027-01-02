@@ -599,7 +599,12 @@ function dessiner(){
  if(pret&&!etire?.garde)tracerCharges(m,pt);
  if(pret&&!petit&&m==='escalier'&&bati.ici.esc)jaugesEsc(escIci(),X,Y,w,h-bas);
  if(pret&&m!=='poutrelles'&&m!=='escalier'&&m!=='toit'){
-  let place;for(const z of bati.Z)if(z.ok&&!(petit&&etat.mur!==bati.n+z.k)){const c=(place??=placesNumeros())(z),p=pt(c),g=el('g',{class:'numero','data-cl':z.k,style:surContour(c)?'pointer-events:none':'cursor:pointer'});g.append(el('rect',{x:p[0]-11,y:p[1]-11,width:22,height:22}),el('text',{x:p[0],y:p[1]+4.8,'text-anchor':'middle'},z.k+1));svg.append(g)}
+  const O=bati.Z.filter(z=>z.ok&&!(petit&&etat.mur!==bati.n+z.k)),place=O.length&&placesNumeros(),caches=new Set();
+  // Sur un étage de plus de 40 murs, un numéro qui en couvrirait un autre, ou la lettre ou la cote d'un mur du contour, attend qu'on s'approche. Les murs les
+  // plus longs passent d'abord ; celui du mur choisi se montre toujours.
+  if(O.length>40){const elu_=z=>etat.mur===bati.n+z.k,pris=etiquettesMurs();for(const z of[...O].sort((a,b)=>elu_(b)-elu_(a)||b.L-a.L)){const[x,y]=pt(place(z)),B=[x-11.5,y-11.5,x+11.5,y+11.5];
+   if(elu_(z)||pris.every(q=>B[0]>=q[2]||B[2]<=q[0]||B[1]>=q[3]||B[3]<=q[1]))pris.push(B);else caches.add(z)}}
+  for(const z of O)if(!caches.has(z)){const c=place(z),p=pt(c),g=el('g',{class:'numero','data-cl':z.k,style:surContour(c)?'pointer-events:none':'cursor:pointer'});g.append(el('rect',{x:p[0]-11,y:p[1]-11,width:22,height:22}),el('text',{x:p[0],y:p[1]+4.8,'text-anchor':'middle'},z.k+1));svg.append(g)}
   // Distances libres du mur choisi, par-dessus les numéros. Quand leurs étiquettes se toucheraient, elles s'écartent le long du mur.
   const z=bati.Z[etat.mur-bati.n],J=z?.ok&&m==='cloisons'&&!petit&&!elue()&&!pieceElue()?z.dist.filter(o=>o.nom&&o.v>=1).map(o=>{const a=[z.P[0]+z.m[0]*o.s*z.e/2,z.P[1]+z.m[1]*o.s*z.e/2],p=pt(a),q=pt([a[0]+z.m[0]*o.s*o.v,a[1]+z.m[1]*o.s*o.v]),vu=cible?.cl===z.k&&cible.s===o.s,t=D.plan(vu&&k.touche?saisie():o.v),l=t.length*7.7+12;return{o,p,q,vu,t,l,x:borne((p[0]+q[0])/2,l/2+3,w-l/2-3),y:(p[1]+q[1])/2}}):[];
   if(J.length===2&&Math.abs(J[0].x-J[1].x)<(J[0].l+J[1].l)/2+4&&Math.abs(J[0].y-J[1].y)<30)J.forEach((j,i)=>{const c=i?1:-1;if(Math.abs(z.u[0])>.5)j.x+=c*(j.l/2+3);else j.y+=c*15});
@@ -1891,10 +1896,12 @@ function tracerTer(m,pt){
   else{const pas=T.prof/T.rangs;if(pas*G.z>=2.4)for(let i=1;i<T.rangs;i++)ligne('planche',T.a,i*pas,T.b,i*pas)}
   if(T.esc){g.append(el('path',{class:'plate',d:chemin([T.esc.coins[0],T.esc.coins[1],T.esc.coins[2],T.esc.coins[3]].map(pt),true)}));for(const e of E[Terrasses.NEZ]||[])ligne('nez',e.s0,e.d0,e.s1,e.d1)}
   svg.append(g)}}
+// Ce que couvrent les lettres et les cotes des murs du contour.
+const etiquettesMurs=()=>G.places.flatMap(m=>{const R=G.R,l=m.texte?m.texte.length*7.7+4:0;return[[m.gx-R,m.gy-R,m.gx+R,m.gy+R],...(l?[m.col?[m.tx-l/2,m.ty-15,m.tx+l/2,m.ty+4]:[m.tx,m.ty-15,m.tx+l,m.ty+4]]:[])]});
 // Le numéro de chaque terrasse, dans sa plate-forme, et les mesures de celle qu'on a choisie : elles évitent les lettres et les cotes des murs.
 function numerosTer(pt,w,h,petit,cotes_,bas){
  // Au téléphone, les boutons des niveaux et du zoom couvrent les deux coins du haut.
- const pris=(bas?[[w-140,0,w,54],...(plusieurs()?[[0,0,$('n-plan').offsetWidth+12,54]]:[])]:[]).concat(G.places.flatMap(m=>{const R=G.R,l=m.texte?m.texte.length*7.7+4:0;return[[m.gx-R,m.gy-R,m.gx+R,m.gy+R],...(l?[m.col?[m.tx-l/2,m.ty-15,m.tx+l/2,m.ty+4]:[m.tx,m.ty-15,m.tx+l,m.ty+4]]:[])]})),
+ const pris=(bas?[[w-140,0,w,54],...(plusieurs()?[[0,0,$('n-plan').offsetWidth+12,54]]:[])]:[]).concat(etiquettesMurs()),
   commun=B=>pris.reduce((s,q)=>s+Math.max(0,Math.min(B[2],q[2])-Math.max(B[0],q[0])+3)*Math.max(0,Math.min(B[3],q[3])-Math.max(B[1],q[1])+3),0),
   // La place la moins encombrée d'une étiquette de `l` par `t`, parmi des points donnés dans l'ordre où on les préfère.
   placer=(L,l,t)=>{let m=null;L.forEach((p,i)=>{const c=[borne(p[0],l/2+3,w-l/2-3),borne(p[1],t/2+3,h-t/2-3)],B=[c[0]-l/2,c[1]-t/2,c[0]+l/2,c[1]+t/2],n=commun(B)+i*6;if(!m||n<m.n)m={n,c,B}});pris.push(m.B);return m.c},
@@ -2161,7 +2168,8 @@ const ditSemelle=s=>s?`au moins ${s.l} po de large et ${s.ep} po d’épais selo
 const metre=(...P)=>{const s=new Float64Array(180);for(const[de,a]of P){x.c_metre(mem.p,pieces,de,a,mem.t,180);const t=F(mem.t,180);for(let i=0;i<180;i++)s[i]+=t[i]}return i=>[...s.slice(i*4,i*4+4)]};
 const contourDe=k=>[256*k,256*k+bati.niv[k].n],dedansDe=k=>[256*k+bati.niv[k].n,256*k+256],plancherDe=k=>[P_+k,P_+k+1],escalierDe=k=>[E_+k,E_+k+1],TOIT=[TOUT,TOUT];
 // Les murs intérieurs d'un niveau sans ses poutres, par numéros qui se suivent ; puis les poutres de quelques niveaux.
-const mursDe=k=>{const r=[];for(const z of bati.niv[k].Z)if(z.ok&&!z.poutre){const a=256*k+z.i,d=r.at(-1);if(d?.[1]===a)d[1]++;else r.push([a,a+1])}return r},poutresDe=K=>K.flatMap(k=>bati.niv[k].Z.filter(z=>z.ok&&z.poutre).map(z=>({k,z})));
+// Des numéros qui se suivent ne font qu'une plage : le moteur parcourt toutes les pièces à chaque plage qu'on lui demande.
+const plages=I=>I.reduce((r,i)=>{const d=r.at(-1);if(d?.[1]===i)d[1]++;else r.push([i,i+1]);return r},[]),mursDe=k=>plages(bati.niv[k].Z.filter(z=>z.ok&&!z.poutre).map(z=>256*k+z.i)),poutresDe=K=>K.flatMap(k=>bati.niv[k].Z.filter(z=>z.ok&&z.poutre).map(z=>({k,z})));
 // Ce que la commande dit de l'ouverture pour les conduits : toutes les poutrelles de cette longueur l'ont, quelques-unes, ou aucune.
 const ditConduit=({k,n,w})=>{const c=etat.sol.conduit;return!c||sorteDe(k)!==1?'':!w?' ; sans ouverture pour les conduits':` ; ${w<n?`${w} avec `:''}ouverture de ${c} × ${D.pouces(etat.sol.prof-3)} pour les conduits, placée selon la fiche du plancher`};
 const nomPoutrelle=k=>sorteDe(k)===1?`Poutrelle ajourée de ${FR_PROF[etat.sol.prof]} po, en 2 × 4`:`Poutrelle en I de ${FR_PROF[etat.sol.prof]} po`,
@@ -2334,12 +2342,12 @@ function commande(quoi=partie(),releve){
  // Des linteaux de 2 × 10 plus longs que ne le permet le Code : leur section est à confirmer.
  const larges=dedans=>{const n=K.reduce((s,k)=>s+linteauxDe(k,dedans).filter(o=>o.b.l<=96.01).length,0);return m=>m===10&&n?{note:`dont ${n} linteau${n>1?'x':''} à confirmer selon le Code`,doute:1}:{}};
  // Un poteau d'une longueur à part tient dans un mur à hauteur propre, ou à la poutre qui entre dans son mur.
- const aPart=L=>({note:'poteaux '+liste(['des murs à hauteur propre','sous une poutre','du garage, jusqu’à sa dalle'].filter((_,j)=>L.some(([k,i])=>(bati.niv[k].profils[i]?0:bati.niv[k].bas?.[i]?2:1)===j&&tailles([256*k+i,256*k+i+1]))))});
+ const aPart=L=>({note:'poteaux '+liste(['des murs à hauteur propre','sous une poutre','du garage, jusqu’à sa dalle'].filter((_,j)=>plages(L.filter(([k,i])=>(bati.niv[k].profils[i]?0:bati.niv[k].bas?.[i]?2:1)===j).map(([k,i])=>256*k+i)).some(tailles)))});
  // Les semelles des colonnes, par grandeur, et leur béton.
  const pieds_=k=>{const S=bati.semelles.filter(s=>s.k===k),m=somme(S,s=>[s.c?`${s.c}|${s.ep}`:'',1]),v=S.reduce((t,s)=>t+(s.c?s.c*s.c*s.ep:0),0)/61023.744;return[...[...m].sort().map(([c,n])=>{const[a,b]=c.split('|');return c?tel(`Semelle de colonne, ${a} × ${a} × ${b} po`,n,'',{hf:1,note:'sur un sol ordinaire, à confirmer',doute:1}):tel('Semelle de colonne',n,'',{hf:1,note:'dimensions à faire calculer',doute:1})}),...(v?[mesure('Béton des semelles de colonne',v,'m³',{hf:1},1)]:[])]};
  if(hors.length)groupe('Murs du contour',0,[...[...somme(hors,k=>[nomPoteau(k,gros()),metre(contourDe(k))(2)[0]-tailles(contourDe(k))])].filter(([,v])=>v).map(([c,v])=>piece(c,v,P.bois,notePoteau(hors.find(k=>nomPoteau(k,gros())===c)))),...bois(4,hors.map(contourDe),aPart(hors.flatMap(k=>Array.from({length:bati.niv[k].n},(_,i)=>[k,i])))),...bois(0,hors.map(contourDe),larges(false)),...composite(hors.map(contourDe))]);
  const cl=K.flatMap(k=>bati.niv[k].Z.filter(z=>z.ok&&!z.poutre).map(z=>({k,z}))),PO=poutresDe(K);
- if(cl.length){const m_=z=>z.e===3.5?4:6,s=somme(cl,({k,z})=>[nomPoteau(k,m_(z)),metre([256*k+z.i,256*k+z.i+1])(2)[0]-tailles([256*k+z.i,256*k+z.i+1])]);groupe('Murs intérieurs',0,[...[...s].sort().filter(([,v])=>v).map(([c,v])=>piece(c,v,P.bois,notePoteau(cl.find(({k,z})=>nomPoteau(k,m_(z))===c).k))),...bois(4,K.flatMap(mursDe),aPart(cl.map(({k,z})=>[k,z.i]))),...bois(0,K.flatMap(mursDe),larges(true)),...composite(K.flatMap(mursDe))])}
+ if(cl.length){const m_=z=>z.e===3.5?4:6,par=new Map();for(const{k,z}of cl){const c=nomPoteau(k,m_(z));par.set(c,[...(par.get(c)||[]),256*k+z.i])}const s=new Map([...par].map(([c,I])=>[c,plages(I).reduce((n,p)=>n+metre(p)(2)[0]-tailles(p),0)]));groupe('Murs intérieurs',0,[...[...s].sort().filter(([,v])=>v).map(([c,v])=>piece(c,v,P.bois,notePoteau(cl.find(({k,z})=>nomPoteau(k,m_(z))===c).k))),...bois(4,K.flatMap(mursDe),aPart(cl.map(({k,z})=>[k,z.i]))),...bois(0,K.flatMap(mursDe),larges(true)),...composite(K.flatMap(mursDe))])}
  // Les poutres sur colonnes : chaque pli se coupe au-dessus d'un appui.
  if(PO.length){let attaches=0;const plis=new Map(),col=new Map(),ajouter=(m,c,n)=>m.set(c,(m.get(c)||0)+n);
   for(const{k,z}of PO){const h=Poutres.hauteur(z.pt),[a,b]=z.va;if(z.pt.m)ajouter(plis,`1|${h}`,(b-a)/12*z.pt.n);else for(const[l,n]of Poutres.longueurs(b-a,z.colonnes.map(c=>c.s-a),z.pt.n).pieces)ajouter(plis,`0|${h}|${l}`,n);

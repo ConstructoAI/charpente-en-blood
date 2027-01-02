@@ -13,7 +13,8 @@ const ATTENDU=[["Bungalow",/^1 120 pi² par niveau, un étage et sous-sol/,3],["
  ["Bureaux",/^1 008 pi² au sol, 128,0 pi/,0],["Local commercial",/^1 344 pi² au sol, 152,0 pi/,0],["Garage de mécanique",/^1 408 pi² au sol, 152,0 pi/,0],
  ["Camp de chasse",/^640 pi² au sol, 104,0 pi/,0],["Cabane à sucre",/^640 pi² au sol, 104,0 pi/,0],["Garage et rangement",/^528 pi² au sol, 92,0 pi/,0],["Remise à machinerie",/^1 440 pi² au sol, 156,0 pi/,0],["Pavillon de cour",/^624 pi² au sol, 100,0 pi/,1],["Plain-pied sans marche",/^1 232 pi² au sol, 144,0 pi/,2],["Bungalow en T",/^1 272 pi² au sol, 156,0 pi/,3],
  ["Bungalow surélevé",/^1 144 pi² par niveau, un étage et sous-sol/,5],["Bungalow et logement",/^1 232 pi² par niveau, un étage et sous-sol/,5],["Maison de campagne",/^936 pi² par niveau, 2 étages et sous-sol/,3],["Maison sur garage",/^864 pi² par niveau, 3 étages,/,3],
- ["Triplex",/^1 152 pi² par niveau, 3 étages et sous-sol/,9],["Cottage carré",/^676 pi² par niveau, 2 étages et sous-sol/,3],["Quatre logements",/^1 664 pi² par niveau, 2 étages et sous-sol/,8],["Six logements",/^1 664 pi² par niveau, 3 étages et sous-sol/,12]];
+ ["Triplex",/^1 152 pi² par niveau, 3 étages et sous-sol/,9],["Cottage carré",/^676 pi² par niveau, 2 étages et sous-sol/,3],["Quatre logements",/^1 664 pi² par niveau, 2 étages et sous-sol/,8],["Six logements",/^1 664 pi² par niveau, 3 étages et sous-sol/,12],
+ ["Huit logements",/^3 596 pi² par niveau, 2 étages,/,16],["Douze logements",/^3 248 pi² par niveau, 3 étages,/,18]];
 // Les six premiers ne changent plus : des plans enregistrés en partent, et d'autres essais en ont les quantités.
 // Les deux maisons à étage ont changé deux fois, le 1er janvier 2027 : la porte de la salle de bain, de 28 à 30 po (9.5.5.3.), puis celle de la
 // buanderie, de 30 à 32 po (9.5.5.1.). Rien d'autre.
@@ -23,6 +24,8 @@ const FIGES=["16088fb7f9","a333b31c5b","9b48b0d2b4","86e245e3a5","8833dcbb1f","8
 const ETROIT=35;
 // Ce qu'on n'atteint pas de la porte d'entrée, et c'est voulu : un local technique qui a sa porte, l'étage d'une rallonge, ouvert sur celui de la maison.
 const AILLEURS={"Cabanon de piscine":/^0 Rangement et filtration$/,"Rallonge à deux étages":/^1 /};
+// Les immeubles à corridor : combien de logements. Le numéro de chacun est dans le nom de ses pièces.
+const LOGIS={"Huit logements":8,"Douze logements":12};
 // Les pièces des six premiers, quand le modèle ne les nomme pas lui-même : [nom, x, y], en pieds, par niveau.
 const ETAGE=d=>[["Chambre",6.4,4.9+d],["Salle de bain",15.9,4.9+d],["Chambre 2",25.5,4.9+d],["Garde-robe",3.7,12.9+d],["Corridor",16,12.9+d],["Garde-robe 2",28.3,12.9+d],["Chambre 3",8.2,21.1+d],["Chambre 4",23.8,21.1+d]],
  NOMS={"Bungalow":{0:[["Cuisine et salon",10.2,7.2],["Chambre",23.7,7.2],["Garde-robe",28.5,10.8],["Chambre 2",35.9,7.2],["Garde-robe 2",30.9,3.5],["Salle de bain",23.8,22.7],["Chambre 3",33.6,22.7],["Garde-robe 3",36.6,15.8]]},
@@ -73,10 +76,10 @@ for(let i=0;i<n;i++){if(seuls.length&&!seuls.includes(i))continue;await tiroir()
  dire(`${pieds(dit)} pi² annoncés, ${aire} au rez-de-chaussée`,Math.abs(pieds(dit)-aire)<1);
  for(const v of V){const S=P.filter(r=>r.k===v.k),X=S.map(r=>r.nom).filter(Boolean);dire(`niveau ${v.k}, un nom sert deux fois`,new Set(X).size===X.length);for(const r of S){if(!r.nom)dire(`niveau ${v.k}, une pièce de ${r.aire.toFixed(0)} pi² sans nom`,!neuf&&v.k===3||r.garage);dire(`« ${r.nom} » est trop long`,r.nom.length<=28);dire(`${mesures(r)} n'a pas de porte`,r.portes.length||r.part||r.arrive||r.existant)}
   // De la lumière à chaque étage où l'on vit : 5 % de verre, soit 8 % d'ouverture brute. Le garage n'en demande pas ; au sous-sol d'une maison, chaque chambre a la sienne ; un logement au sous-sol en veut pour toutes ses pièces.
-  const jour=(Q,a,quoi)=>{const w=Q.flatMap(r=>r.fen).reduce((s,f)=>s+f.l*f.h/144,0);dire(`niveau ${v.k}, ${(w/a*100).toFixed(1)} % de fenêtres${quoi}`,w>.08*a)},somme=Q=>Q.reduce((s,r)=>s+r.aire,0),H=S.filter(r=>!r.garage&&!est(r,/mécanique|^Palier/));
+  const jour=(Q,a,quoi)=>{const w=Q.flatMap(r=>r.fen).reduce((s,f)=>s+f.l*f.h/144,0);dire(`niveau ${v.k}, ${(w/a*100).toFixed(1)} % de fenêtres${quoi}`,w>.08*a)},somme=Q=>Q.reduce((s,r)=>s+r.aire,0),commun=S.filter(r=>LOGIS[nom]&&!/\d{3}/.test(r.nom)),H=S.filter(r=>!r.garage&&!est(r,/mécanique|^Palier/));
   if(v.k===3&&!S.some(r=>est(r,/^Cuisine/)))for(const r of S.filter(r=>est(r,/^Chambre/)))jour([r],r.aire," dans « "+r.nom+" »");
-  else if(S.some(r=>est(r,/^(Cuisine|Salle familiale|Chambre|Bureau)/)))v.k===3?jour(H,somme(H)," au logement"):jour(S.filter(r=>!r.garage),v.aire-somme(S.filter(r=>r.garage)),"")}
- const ch=P.filter(r=>est(r,/^Chambre/)),annonce=[...dit.matchAll(/(une|deux|trois|quatre) chambres?/g)].map(m=>m[1]);dire(`${ch.length} chambres, ${chambres} attendues`,ch.length===chambres);if(annonce.length)dire(`« ${annonce.join(" et ")} » chambre(s) annoncée(s), ${ch.length} au plan`,annonce.reduce((s,a)=>s+nombre[a],0)*(/chambres? par étage/.test(dit)?M.L[i].n*nombre[dit.match(/(un|deux) logements? de/)[1]]:1)===ch.length);
+  else if(S.some(r=>est(r,/^(Cuisine|Salle familiale|Chambre|Bureau)/)))v.k===3?jour(H,somme(H)," au logement"):jour(S.filter(r=>!r.garage),v.aire-somme(S.filter(r=>r.garage||commun.includes(r))),"")}
+ const ch=P.filter(r=>est(r,/^Chambre/)),annonce=[...dit.matchAll(/(une|deux|trois|quatre) chambres?/g)].map(m=>m[1]);dire(`${ch.length} chambres, ${chambres} attendues`,ch.length===chambres);if(annonce.length&&!LOGIS[nom])dire(`« ${annonce.join(" et ")} » chambre(s) annoncée(s), ${ch.length} au plan`,annonce.reduce((s,a)=>s+nombre[a],0)*(/chambres? par étage/.test(dit)?M.L[i].n*nombre[dit.match(/(un|deux) logements? de/)[1]]:1)===ch.length);
  for(const r of P.filter(r=>est(r,/^(Chambre|Dortoir)/))){dire(`${mesures(r)}, ${r.aire.toFixed(0)} pi² : trop petite`,neuf?r.libre[0]>=8.75&&r.libre[1]>=10:r.aire>=100);dire(r.nom+" : pas de porte de 30 po",r.portes.some(d=>d.t==="battante"&&d.n>=30&&d.autre?.portes&&!placard(d.autre)));
   // Une fenêtre qui coulisse n'ouvre que de moitié : il faut 0,35 m² (542 po²) et 380 mm (15 po) de jour.
   dire(r.nom+" : pas de fenêtre par où sortir",r.fen.some(f=>f.l/2-3>=15&&(f.l/2-3)*(f.h-6)>=542));if(neuf&&est(r,/^Chambre/))dire(r.nom+" : pas de garde-robe",r.portes.some(d=>/^Garde-robe/.test(d.autre?.nom)))}
@@ -85,7 +88,17 @@ for(let i=0;i<n;i++){if(seuls.length&&!seuls.includes(i))continue;await tiroir()
  if(neuf)for(const r of P){const eau=d=>/^Salle (de bain|d’eau)/.test(d.autre.nom),L=r.portes.filter(d=>["battante","pliante","double"].includes(d.t)&&d.autre?.portes);
   if(est(r,/mécanique|buanderie|lavage|^Salle de toilettes/i))for(const d of L)dire(`« ${r.nom} » : une porte de ${d.n} po, il en faut 32`,d.n>=32||placard(d.autre)||eau(d));
   if(est(r,/^(Corridor|Palier|Entrée|Vestibule)/)&&r.libre[0]*304.8>=850){const l=L.filter(eau);dire(`« ${r.nom} » : pas de porte de 30 po vers une salle d'eau`,!l.length||l.some(d=>d.n>=30))}}
- if(chambres){dire("pas de salle de bain",P.some(r=>est(r,/^Salle de bain/)));if(!V[0].A.some(r=>r.existant))dire("pas de cuisine",P.some(r=>est(r,/^Cuisine/)));if(neuf&&!N.some((k,j)=>j===3&&k.esc)&&!P.some(r=>r.existant))dire("ni sous-sol, ni place pour la mécanique",P.some(r=>est(r,/mécanique|rangement/i)))}
+ if(chambres){dire("pas de salle de bain",P.some(r=>est(r,/^Salle de bain/)));if(!V[0].A.some(r=>r.existant))dire("pas de cuisine",P.some(r=>est(r,/^Cuisine/)));if(neuf&&!N.some((k,j)=>j===3&&k.esc)&&!P.some(r=>r.existant))dire("ni sous-sol, ni place pour la mécanique",P.some(r=>est(r,LOGIS[nom]?/mécanique|lavage/i:/mécanique|rangement/i)))}
+ // Dans un immeuble, chaque logement a toutes ses pièces, une seule porte d'entrée, sur le corridor, et rien ne mène chez le voisin.
+ if(LOGIS[nom]){const no=r=>r?.nom?.match(/\d{3}/)?.[0],G=new Map();for(const r of P)if(no(r))(G.get(no(r))||G.set(no(r),[]).get(no(r))).push(r);dire(`${G.size} logements, ${LOGIS[nom]} attendus`,G.size===LOGIS[nom]);
+  for(const[n,Q]of G){const manque=[/^Salon/,/^Cuisine/,/^Salle de bain/,/^Chambre/,/^Vestiaire/,/lavage/i].filter(s=>!Q.some(r=>est(r,s)));dire(`logement ${n}, il manque ${manque.join(" ")}`,!manque.length);
+   const d=Q.flatMap(r=>r.portes.filter(q=>q.autre!=="dehors"&&no(q.autre)!==n));dire(`logement ${n}, ${d.length} portes vers ${d.map(q=>q.autre?.nom).join(", ")}`,d.length===1&&/^Corridor commun/.test(d[0].autre?.nom)&&d[0].n>=34)}}
+ // Au téléphone, un étage de plus de 40 murs ne montre que les numéros qui ont leur place. Celui du mur choisi est toujours là, et les autres viennent quand on s'approche.
+ if(LOGIS[nom]){await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(250);const numeros=()=>p.evaluate(()=>[...document.querySelectorAll("#plan g.numero[data-cl]")].map(g=>{const r=g.querySelector("rect");return[+g.dataset.cl,+r.getAttribute("x"),+r.getAttribute("y")]})),
+   separes_=L=>L.every(([,x,y],i)=>L.every(([,u,v],j)=>i===j||Math.max(Math.abs(x-u),Math.abs(y-v))>=22)),murs=N[0].cloisons.length,A=await numeros(),cache=N[0].cloisons.findIndex((_,k)=>!A.some(q=>q[0]===k));
+  verifier(nom+" : ses numéros de murs se lisent, sans se couvrir",A.length>=20&&A.length<murs&&separes_(A),`${A.length} sur ${murs}`);
+  await p.locator("#lettres button",{hasText:new RegExp("^"+(cache+1)+"$")}).tap();await p.waitForTimeout(150);const B=await numeros();verifier(nom+" : le mur choisi montre toujours le sien",B.some(q=>q[0]===cache)&&separes_(B),`mur ${cache+1}`);
+  await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(250);for(let i=0;i<6;i++){await p.tap('#z-plan [data-z="+"]');await p.waitForTimeout(80)}const C=await numeros();verifier(nom+" : de près, ils reviennent",C.length>=murs*.98,`${C.length} sur ${murs}`);await p.tap('#z-plan [data-z="0"]')}
  // Dans un bâtiment chauffé, un garage se sépare du reste par un mur isolé et une porte de 34 po. Un atelier ouvert sur le garage en fait partie ; une pièce nommée où donne une grande porte n'en est pas un.
  if(M.L[i].chauffe)for(const r of P.filter(r=>r.garage&&/^(Garage|$)/.test(r.nom)))for(const d of r.portes)if(d.autre!=="dehors"&&!/^Garage/.test(d.autre?.nom))dire(`du garage à « ${d.autre?.nom} », ni mur isolé ni porte pleine`,d.iso&&d.t==="battante"&&d.n>=34);
  verifier(nom+" : son plan se vit",!dits.length,dits.join(" | "));

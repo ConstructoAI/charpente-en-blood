@@ -12,7 +12,7 @@ const dansP=(P,x,y)=>{let r=false;for(let i=0,n=P.length;i<n;i++){const a=P[i],b
 const loin=(f,n)=>{const d=new Float64Array(n),v=new Int32Array(n),z=new Float64Array(n+1);let k=0;z[0]=-1e20;z[1]=1e20;for(let q=1;q<n;q++){let s;do{const r=v[k];s=(f[q]+q*q-f[r]-r*r)/(2*q-2*r)}while(s<=z[k]&&--k>-1);k++;v[k]=q;z[k]=s;z[k+1]=1e20}k=0;for(let q=0;q<n;q++){while(z[k+1]<q)k++;d[q]=(q-v[k])**2+f[v[k]]}return d};
 // Un placard ne se traverse pas : sa porte ne compte pas dans le passage de la pièce où elle donne. Son nom le dit, ou ses portes, toutes pliantes ou coulissantes.
 // Un rangement qui a sa porte sur le dehors n'en est pas un.
-export const placard=r=>/^(Garde-robe|Garde-manger|Vestiaire|Lingerie|Rangement)( \d+)?$/.test(r.nom)&&!r.portes.some(q=>q.autre==="dehors")||r.portes.length>0&&r.portes.every(q=>q.t==="pliante"||q.t==="coulissante");
+export const placard=r=>/^(Garde-robe|Garde-manger|Vestiaire|Lingerie|Rangement)( \d+)?( [A-Z])?$/.test(r.nom)&&!r.portes.some(q=>q.autre==="dehors")||r.portes.length>0&&r.portes.every(q=>q.t==="pliante"||q.t==="coulissante");
 // `noms` : [nom, x, y] en pieds, un point dans chaque pièce. Rend les pièces et ce qui cloche.
 export function lire(N,noms=[]){
  const P=N.pts,n=P.length,ep=i=>N.nus[i]?0:N.ep,In=D.decaler(P,P.map((_,i)=>ep(i))),x0=Math.min(...P.map(p=>p[0]))-1.28,y0=Math.min(...P.map(p=>p[1]))-1.28,W=Math.ceil(Math.max(...P.map(p=>p[0]))-x0)+2,H=Math.ceil(Math.max(...P.map(p=>p[1]))-y0)+2,fautes=[],
@@ -21,7 +21,7 @@ export function lire(N,noms=[]){
  dans(In,i=>g[i]=0);for(const z of N.murs)if(z.ok&&!z.poutre)dans(z.coins,i=>g[i]=-1);
  const A=[];for(let s=0;s<W*H;s++)if(g[s]===0){const r={id:A.length+1,nom:"",aire:0,portes:[],fen:[],acces:[]},pile=[s];let a=1e9,b=-1,c=1e9,d=-1;g[s]=r.id;while(pile.length){const i=pile.pop(),x=i%W,y=(i-x)/W;r.aire++;a=Math.min(a,x);b=Math.max(b,x);c=Math.min(c,y);d=Math.max(d,y);for(const j of[i-1,i+1,i-W,i+W])if(g[j]===0){g[j]=r.id;pile.push(j)}}r.aire/=144;r.b=[a,c,b,d];A.push(r);
   // Son plus grand rectangle libre : ses mesures utiles, en pieds.
-  const h=new Int32Array(W+1);let m=[0,0,0];for(let q=c;q<=d;q++){for(let p=0;p<W;p++)h[p]=g[p+q*W]===r.id?h[p]+1:0;const l=[];for(let p=0;p<=W;p++){const v=p<W?h[p]:0;let t=p;while(l.length&&l.at(-1)[1]>=v){const[u,k]=l.pop();t=u;if((p-t)*k>m[0])m=[(p-t)*k,p-t,k]}l.push([t,v])}}r.libre=[m[1],m[2]].sort((a,b)=>a-b).map(v=>v/12)}
+  const h=new Int32Array(W+1);let m=[0,0,0];for(let q=c;q<=d;q++){for(let p=a;p<=b;p++)h[p]=g[p+q*W]===r.id?h[p]+1:0;const l=[];for(let p=a;p<=b+1;p++){const v=p<=b?h[p]:0;let t=p;while(l.length&&l.at(-1)[1]>=v){const[u,k]=l.pop();t=u;if((p-t)*k>m[0])m=[(p-t)*k,p-t,k]}l.push([t,v])}}r.libre=[m[1],m[2]].sort((a,b)=>a-b).map(v=>v/12)}
  const piece=(x,y)=>A[en(x,y)-1];
  for(const[nom,x,y]of noms){const r=piece(x*12,y*12);if(!r)fautes.push(`« ${nom} » tombe dans un mur`);else if(r.nom)fautes.push(`« ${r.nom} » et « ${nom} » sont la même pièce`);else r.nom=nom}
  for(const z of N.murs){if(!z.ok)fautes.push(`le mur ${z.k+1} ne tient pas`);if(z.conflit)fautes.push(`le mur ${z.k+1} finit dans une ouverture`)}
@@ -44,23 +44,24 @@ export function lire(N,noms=[]){
  const gene=(a,b)=>{let n=0;for(const i of a.s)if(b.s.has(i))n++;return n},V=vantaux.filter(v=>!v.choix);for(const v of vantaux)if(v.choix)V.push(v.choix.map(c=>[c.mur+c.bloc+V.reduce((s,f)=>s+gene(c,f),0),c]).sort((a,b)=>a[0]-b[0])[0][1]);
  V.forEach((v,i)=>{if(v.mur>4)fautes.push(`${v.q.ou} frappe un mur (${v.mur} po²)`);if(v.bloc>4)fautes.push(`${v.q.ou} frappe l'escalier ou une colonne (${v.bloc} po²)`);for(const f of V.slice(i+1)){const c=gene(v,f);if(c>4)fautes.push(`${v.q.ou} et ${f.q.ou} se frappent (${c} po²)`)}});
  montent.forEach((e,i)=>{if(e.defauts.length)fautes.push(`l'escalier${montent.length>1?" "+(i+1):""} : `+e.defauts.join(" "))});
- // Où l'escalier part, et où il arrive.
+ // Où chaque escalier part, et où il arrive : le premier d'un niveau mène au premier palier du niveau du dessus, le deuxième au deuxième.
  const bout=(e,bas)=>{const v=bas?e.volees[0]:e.volees.at(-1),s=bas?0:(v.n-1)*e.giron+.75,f=[0,1].map(i=>v.o[i]+v.u[i]*(s+(bas?-.5:1.5))+v.e[i]*e.large/2),n=v.u.map(c=>bas?-c:c);return{r:piece(f[0]+n[0]*4,f[1]+n[1]*4),face:f,vers:n}};
- for(const[e,bas]of[...montent.map(e=>[e,1]),...arrivent.map(e=>[e,0])]){const b={...bout(e,bas),part:bas};if(!b.r)fautes.push("l'escalier "+(bas?"part":"arrive")+" dans un mur");else{b.r.acces.push(b);b.r[bas?"part":"arrive"]=1}}
+ for(const[e,bas,esc]of[...montent.map((e,i)=>[e,1,i]),...arrivent.map((e,i)=>[e,0,i])]){const b={...bout(e,bas),part:bas,esc};if(!b.r)fautes.push("l'escalier "+(bas?"part":"arrive")+" dans un mur");else{b.r.acces.push(b);b.r[bas?"part":"arrive"]=1}}
  // Une pièce qui longe le mur existant s'ouvre de ce côté : le passage reste à percer.
  N.nus.forEach((v,i)=>{if(!v)return;const a=P[i],b=P[(i+1)%n],w=axe(i);for(let s=6;s<Math.hypot(b[0]-a[0],b[1]-a[1])-6;s+=6){const r=piece(...au(w,s,3));if(r)r.existant=1}});
  // De chaque endroit, la distance au plus proche obstacle : une personne qui fait ce rayon y passe.
  const d2=new Float64Array(W*H);for(let i=0;i<W*H;i++)d2[i]=g[i]<1||bloc[i]?0:1e12;for(let p=0;p<W;p++){const d=loin(Float64Array.from({length:H},(_,q)=>d2[p+q*W]),H);for(let q=0;q<H;q++)d2[p+q*W]=d[q]}for(let q=0;q<H;q++)d2.set(loin(d2.slice(q*W,q*W+W),W),q*W);
  // Ce qu'on relie, dans une pièce, sans passer à moins de `w` pouces : chaque groupe d'accès est à part des autres. On n'entre par une porte de garage que si c'est la seule.
+ const vu=new Int32Array(W*H);let k=0;
  for(const r of A){r.acces.push(...r.portes.filter(q=>q.t!=="guichet"&&(q.t!=="garage"||r.portes.length===1)&&!(q.autre?.portes&&placard(q.autre))));
-  r.groupes=w=>{const ray=w/2,vu=new Int32Array(W*H),ok=i=>g[i]===r.id&&Math.sqrt(d2[i])-.5>=ray-.05,G=[];let k=0;for(let q=r.b[1];q<=r.b[3];q++)for(let p=r.b[0];p<=r.b[2];p++){const s=p+q*W;if(vu[s]||!ok(s))continue;const pile=[s];vu[s]=++k;while(pile.length){const i=pile.pop();for(const j of[i-1,i+1,i-W,i+W])if(!vu[j]&&ok(j)){vu[j]=k;pile.push(j)}}}
-   for(const c of r.acces){const[x,y]=c.face,u=c.vers,m=ray+6;for(let b=y-m;b<=y+m;b++)for(let a=x-m;a<=x+m;a++){const i=C(a,b);if(vu[i]&&Math.hypot(a-x,b-y)<=m&&(a-x)*u[0]+(b-y)*u[1]>ray*.55)(G[vu[i]]??=new Set()).add(c)}}return G.filter(Boolean)}}
+  r.groupes=w=>{const ray=w/2,avant=k,ok=i=>g[i]===r.id&&Math.sqrt(d2[i])-.5>=ray-.05,G=[];for(let q=r.b[1];q<=r.b[3];q++)for(let p=r.b[0];p<=r.b[2];p++){const s=p+q*W;if(vu[s]>avant||!ok(s))continue;const pile=[s];vu[s]=++k;while(pile.length){const i=pile.pop();for(const j of[i-1,i+1,i-W,i+W])if(vu[j]<=avant&&ok(j)){vu[j]=k;pile.push(j)}}}
+   for(const c of r.acces){const[x,y]=c.face,u=c.vers,m=ray+6;for(let b=y-m;b<=y+m;b++)for(let a=x-m;a<=x+m;a++){const i=C(a,b);if(vu[i]>avant&&Math.hypot(a-x,b-y)<=m&&(a-x)*u[0]+(b-y)*u[1]>ray*.55)(G[vu[i]-avant]??=new Set()).add(c)}}return G.filter(Boolean)}}
  return{k:N.k,A,fautes,aire:N.aire}}
 // Les pièces où l'on arrive depuis dehors, d'une porte à l'autre et par les escaliers, sans passer à moins de `w` pouces. D'un balcon, on n'entre pas.
 // `entree` : par la porte d'entrée seulement, la première du rez-de-chaussée, s'il y en a une.
 export function atteintes(L,w,entree){const E=entree&&L.filter(n=>!n.k).flatMap(n=>n.A.flatMap(r=>r.portes)).filter(q=>q.autre==="dehors"&&q.t==="dehors"&&q.l<=60).sort((a,b)=>a.rang-b.rang)[0],G=new Map(),de=r=>G.get(r)||G.set(r,r.groupes(w)).get(r),vu=new Set(),pile=[],lie=new Set(),va=(r,ok)=>{if(!r)return;for(const s of de(r))if(!lie.has(s)&&[...s].some(ok)){lie.add(s);vu.add(r);pile.push([r,s])}},ordre=[...L].sort((a,b)=>(a.k+1)%4-(b.k+1)%4);
  for(const n of L)for(const r of n.A){if(r.existant&&!E){vu.add(r);va(r,()=>1)}va(r,c=>c.autre==="dehors"&&(E?c===E:n.k===0||n.k===3))}
- while(pile.length){const[r,s]=pile.pop(),i=ordre.findIndex(n=>n.A.includes(r));for(const c of s)if(c.b)va(c.autre,q=>q.b===c.b);else if(!c.autre)va(ordre[i+(c.part?1:-1)]?.A.find(a=>a[c.part?"arrive":"part"]),q=>!q.autre&&!q.b&&q.part!==c.part)}
+ while(pile.length){const[r,s]=pile.pop(),i=ordre.findIndex(n=>n.A.includes(r));for(const c of s)if(c.b)va(c.autre,q=>q.b===c.b);else if(!c.autre){const suite=q=>!q.autre&&!q.b&&q.part!==c.part&&q.esc===c.esc;va(ordre[i+(c.part?1:-1)]?.A.find(a=>a.acces.some(suite)),suite)}}
  for(const n of L)for(const r of n.A)if(placard(r)&&r.portes.some(q=>vu.has(q.autre)))vu.add(r);
  return vu}
 // Le passage le plus étroit de la maison : le plus large qui mène encore partout, et les pièces qu'on perd au-delà.

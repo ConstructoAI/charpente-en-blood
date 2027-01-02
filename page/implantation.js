@@ -61,6 +61,8 @@ function parLignes(C,S,sur){
 
 // Ce qu'un segment prend à l'intérieur d'une boîte [x0, y0, x1, y1] ; le bord ne compte pas.
 function dansBoite(p,q,B){
+  // Tout entier d'un côté de la boîte : rien à mesurer.
+  if(p[0]<=B[0]&&q[0]<=B[0]||p[0]>=B[2]&&q[0]>=B[2]||p[1]<=B[1]&&q[1]<=B[1]||p[1]>=B[3]&&q[1]>=B[3])return 0;
   let a=0,b=1;const d=[q[0]-p[0],q[1]-p[1]];
   for(const k of[0,1]){if(Math.abs(d[k])<1e-9){if(p[k]<=B[k]||p[k]>=B[k+2])return 0;continue}let u=(B[k]-p[k])/d[k],v=(B[k+2]-p[k])/d[k];if(u>v)[u,v]=[v,u];a=Math.max(a,u);b=Math.min(b,v)}
   return b>a?(b-a)*Math.hypot(...d):0}

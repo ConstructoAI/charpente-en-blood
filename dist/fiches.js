@@ -77,12 +77,14 @@ const coter=(v,sur=true)=>(sur?'':'≈\u00a0')+D.plan(v).replace(/'-(?=\d+\/)/,"
 function ecarter(x,e,lo,hi){
   const g=[],n=x.length;x.forEach((v,i)=>{g.push([v-i*e,1]);while(g.length>1&&g[g.length-2][0]/g[g.length-2][1]>g[g.length-1][0]/g[g.length-1][1]){const q=g.pop();g[g.length-1][0]+=q[0];g[g.length-1][1]+=q[1]}});
   const r=g.flatMap(([s,k])=>Array(k).fill(s/k));return r.map((v,i)=>Math.max(lo,Math.min(hi-(n-1)*e,v))+i*e)}
-// La place la moins gênante parmi des candidats { B : boîte, n : préférence }, selon `gene`, qui chiffre ce qu'une place recouvre.
-const meilleure=(L,gene)=>{let m=null,cout=1e9;for(const c of L)if(c.n<cout){const v=c.n+gene(c);if(v<cout){m=c;cout=v}}return m};
-// Place chaque chose à son tour, puis la replace en voyant toutes les autres, tant que quelque chose bouge. `seul(c)` : ce qu'une place recouvre de
-// fixe, calculé une seule fois ; `deux(j, c, autres)` : ce qu'elle recouvre des autres.
-function placer(L,seul,deux){
-  const K=[],choix=(j,autres)=>meilleure(j.places,c=>(c.seul??=seul(c))+deux(j,c,autres));for(const j of L)K.push({j,c:choix(j,K)});
+// La place la moins gênante parmi des candidats { B : boîte, n : préférence }, selon `gene`, qui chiffre ce qu'une place recouvre. Passé `cout`, il peut
+// s'arrêter de compter.
+const meilleure=(L,gene)=>{let m=null,cout=1e9;for(const c of L)if(c.n<cout){const v=c.n+gene(c,cout);if(v<cout){m=c;cout=v}}return m};
+// Place chaque chose à son tour, puis la replace en voyant toutes les autres, tant que quelque chose bouge. `seul(c, j)` : ce qu'une place recouvre de
+// fixe, calculé une seule fois ; `deux(j, c, autres, trop)` : ce qu'elle recouvre des autres, compté jusqu'à ce que `trop` en dise assez. `pres(j, autres)` :
+// les autres qui comptent, quand on sait d'avance lesquels sont trop loin.
+function placer(L,seul,deux,pres=(j,autres)=>autres){
+  const K=[],choix=(j,autres)=>{const A=pres(j,autres);return meilleure(j.places,(c,cout)=>{const trop=s=>c.n+(c.seul+s)>=cout;c.seul??=seul(c,j);return trop(0)?cout:c.seul+deux(j,c,A,trop)})};for(const j of L)K.push({j,c:choix(j,K)});
   for(let t=0,bouge=true;t<3&&bouge;t++){bouge=false;for(const k of K){const c=choix(k.j,K.filter(o=>o!==k));if(c!==k.c){k.c=c;bouge=true}}}
   return K}
 // Le bord du papier vers lequel un mur se cote : bas, haut, gauche ou droite. Un mur en biais se cote au tableau.
@@ -96,8 +98,9 @@ function marges(I,z,air=0){
   for(const c of I.cotes){const s=vers(c);if(!s)continue;const veut=(c.baies.length?22+Math.max(...marques(c).map(m=>m.w)):/[gd]/.test(s)?58:30)+(c.existant?I.ep*z+4:0);m[s]=Math.max(m[s],veut-z*(s==='b'?c.p[1]-y0:s==='h'?y1-c.p[1]:s==='g'?c.p[0]-x0:x1-c.p[0]))}
   m.b+=air;m.h+=air;return{...m,l:(x1-x0)*z+m.g+m.d,H:(y1-y0)*z+m.b+m.h}}
 
-// La place de chaque chose sur la feuille, à une échelle donnée, à partir de la hauteur `y`. Rien n'est encore dessiné.
-function disposer(I,[pi,echelle],y,air=0){
+// La place de chaque chose sur la feuille, à une échelle donnée, à partir de la hauteur `y`. Rien n'est encore dessiné. `seules` : les lettres seulement,
+// et ce qui va au tableau ; les cotes du dedans sont bien plus longues à placer.
+function disposer(I,[pi,echelle],y,air=0,seules=false){
   const C=I.cotes,z=pi/12,m=marges(I,z,air),[x0,,,y1]=etendue(I.pts),ox=M+m.g+(W-m.l)/2,X=v=>ox+(v-x0)*z,Y=v=>y+m.h+(y1-v)*z,P=q=>[X(q[0]),Y(q[1])],le=(c,s,t=0)=>P([c.p[0]+c.u[0]*s-c.n[0]*t,c.p[1]+c.u[1]*s-c.n[1]*t]);
   // Ce que les étiquettes évitent : les murs, les marches, les lignes de cotes, puis les étiquettes déjà posées.
   const dedans=D.decaler(I.pts,C.map(c=>c.existant?0:I.ep)),bords=C.flatMap((c,i)=>[[P(c.p),P(c.q)],[P(dedans[i]),P(dedans[(i+1)%C.length])]]),pris=[],fils=[];
@@ -123,7 +126,8 @@ function disposer(I,[pi,echelle],y,air=0){
   const lettres=placer(noms,({B})=>hors(B)*40+(coupe(bords,B)+coupe(inter,B))*12+sur([...pris,...fils],gros(B))*4,(j,{B},autres)=>sur(autres.map(o=>o.c.B),gros(B))*4)
     .map(({j,c},i,K)=>({...c,t:j.t,nom:j.nom,mal:hors(c.B)>0||c.dedans&&!j.chaine||sur([...pris,...K.filter(k=>k.j!==j).map(k=>k.c.B)],c.B)>.3}));
   // Une lettre est coincée : un peu d'air autour du plan, si cela aide à la dégager.
-  const coincees=L=>L.filter(l=>l.mal).length;if(air<24&&coincees(lettres)){const G=disposer(I,[pi,echelle],y,air+12);if(coincees(G.lettres)<coincees(lettres))return G}
+  const coincees=L=>L.filter(l=>l.mal).length;if(air<24&&coincees(lettres)){const G=disposer(I,[pi,echelle],y,air+12,true);if(coincees(G.lettres)<coincees(lettres))return seules?G:disposer(I,[pi,echelle],y,G.air)}
+  if(seules)return{lettres,air,echelle,H:m.H,tableau,chaines:[...chaines.values()]};
   pris.push(...lettres.map(l=>l.B));
   // Les numéros des murs intérieurs, sur leur mur, ou juste à côté faute de place. Les plus courts choisissent d'abord.
   const numeros=[...I.murs].sort((a,b)=>a.L-b.L).map(w=>{const[a,,,d]=w.coins,b=meilleure([0,-1,1].flatMap(cote=>[.22,.35,.65,.78,.5,.12,.88].map((f,n)=>{const t=.5+cote*(.5+8.5/z/w.e),[x,y]=P([0,1].map(k=>a[k]+(d[k]-a[k])*t+w.u[k]*w.L*f));return{x,y,cote,n:n+(cote?8:0),B:[x-6.5,y-6.5,x+6.5,y+6.5]}})),({B,cote})=>sur(pris,B)*3+sur(marches,B)*.4+(cote?coupe([...bords,...inter],B)*3:0));pris.push(b.B);return{...b,no:w.no}});
@@ -133,7 +137,7 @@ function disposer(I,[pi,echelle],y,air=0){
   // Les cotes du dedans : de la face extérieure à la face la plus proche de chaque mur, de chaque trémie, et de l'escalier qui n'est pas dessous.
   const boite=t=>[t.x0,t.y0,t.x1,t.y1],poses=[...I.tremies,...I.escaliers.filter(e=>!I.tremies.some(t=>commun(boite(t),boite(e))>1))].flatMap(t=>t.mesures).filter((m,i,L)=>!L.slice(0,i).some(o=>o.i===m.i&&Math.abs(o.v-m.v)<.05));
   const aPlacer=[...I.murs.filter(w=>w.pres).map(w=>({...w.pres,e:w.e*z})),...poses].map(j=>{const t=coter(j.v,j.fixe),w=Pdf.largeur(t,7.5,true)+4,cou=Math.abs(j.u[0])>.5,pas=Math.max(1,Math.ceil(j.ou.length/13)),sens=[j.u[0],-j.u[1]],l=j.v*z,face=Math.hypot(j.b[0]-j.a[0],j.b[1]-j.a[1]),mur=C[j.i],places=[];
-    const ligne=f=>{const a=[0,1].map(k=>j.a[k]+(j.b[k]-j.a[k])*f);return[P(a),P([a[0]+j.u[0]*j.v,a[1]+j.u[1]*j.v])]},poser=(S,x,y,plat,n,rappel)=>{const[a,b]=plat?[w/2,4.6]:[4.6,w/2];places.push({S,x,y,plat,rappel,B:[x-a,y-b,x+a,y+b],n:n+(plat?0:cou?6:2)})};
+    const ligne=f=>{const a=[0,1].map(k=>j.a[k]+(j.b[k]-j.a[k])*f);return[P(a),P([a[0]+j.u[0]*j.v,a[1]+j.u[1]*j.v])]},poser=(S,x,y,plat,n,rappel)=>{const[a,b]=plat?[w/2,4.6]:[4.6,w/2];places.push({S,x,y,plat,rappel,B:[x-a,y-b,x+a,y+b],n:n+(plat?0:cou?6:2),seul:null,tour:null})};
     // Le texte au-delà du bout de la cote, à `e` points, quand il n'entre pas entre les deux.
     const dehors=(S,e,n,rappel)=>{for(const plat of[true,false]){const r=e+3+(plat===cou?w/2:4.6);poser(S,S[0][0]-sens[0]*r,S[0][1]-sens[1]*r,plat,n,rappel)}};
     for(let i=pas>>1;i<j.ou.length;i+=pas){const S=ligne(j.ou[i]),n=Math.abs(j.ou[i]-.5)*5;if(j.e!=null&&l<w+9)dehors(S,j.e,n+4);
@@ -141,10 +145,19 @@ function disposer(I,[pi,echelle],y,air=0){
     // Une trémie près d'un mur se cote à côté d'elle, au bout d'une ligne de rappel.
     if(j.e==null&&l<w+9)for(const k of[8,13,19,26])for(const f of[-k/z/face,1+k/z/face]){const S=ligne(f),q=[0,1].map(i=>j.a[i]+(j.b[i]-j.a[i])*f),s=(q[0]-mur.p[0])*mur.u[0]+(q[1]-mur.p[1])*mur.u[1];if(s>I.ep&&s<mur.l-I.ep)dehors(S,0,4+k*.2,[ligne(f<0?0:1)[0],S[0]])}
     return{t,v:j.v,cou,places:places.sort((a,b)=>a.n-b.n)}});
+  // À plus de 7 points l'une de l'autre, deux places ne se gênent pas. `tour` : la boîte d'une place, cote et étiquette ; `champ` : celle de toutes les
+  // étiquettes d'une même cote ; `autour` : ce qui passe dans ce champ, dans le même ordre, trouvé une fois par cote.
+  const boiteDe=P=>{const B=[1/0,1/0,-1/0,-1/0];for(const[x,y]of P){if(x<B[0])B[0]=x;if(y<B[1])B[1]=y;if(x>B[2])B[2]=x;if(y>B[3])B[3]=y}return B},coinsDe=B=>[[B[0],B[1]],[B[2],B[3]]],
+    tour=c=>c.tour??=boiteDe([...coinsDe(c.B),...c.S]),loin=(a,b)=>b[0]>a[2]+7||b[2]<a[0]-7||b[1]>a[3]+7||b[3]<a[1]-7,
+    champ=(j,c)=>{if(!j.champs){j.champs=new Map();for(const p of j.places)j.champs.set(p.S,boiteDe([...coinsDe(tour(p)),...(j.champs.has(p.S)?coinsDe(j.champs.get(p.S)):[])]))}return j.champs.get(c.S)},
+    autour=(j,L,boite)=>{const m=new Map();return c=>{let l=m.get(c.S);if(!l)m.set(c.S,l=L.filter(q=>!loin(champ(j,c),boite(q))));return l}};
   // Les plus courtes d'abord. Une cote qui en couvrirait une autre ne se dessine pas : le tableau la donne.
-  const K=placer(aPlacer.sort((a,b)=>a.v-b.v),c=>hors(c.B)*40+coupe(bords,c.B)*14+coupe(inter,c.B)*14+sur(marches,c.B)*1.2+pris.reduce((s,q)=>s+commun(q,c.B)*5+dansBoite(...c.S,q)*3,0),
-    (j,c,autres)=>{const k=j.cou?0:1,portee=S=>[Math.min(S[0][k],S[1][k]),Math.max(S[0][k],S[1][k])],[a,b]=portee(c.S);
-      return autres.reduce((s,{j:o,c:q})=>{const[u,v]=portee(q.S),suit=o.cou===j.cou&&Math.abs(q.S[0][1-k]-c.S[0][1-k])<7;return s+commun(q.B,c.B)*5+dansBoite(...q.S,c.B)*6+dansBoite(...c.S,q.B)*6+(suit?Math.max(0,Math.min(b,v)-Math.max(a,u))*2:0)},0)});
+  const K=placer(aPlacer.sort((a,b)=>a.v-b.v),(c,j)=>{j.murs??=autour(j,inter,([a,b])=>boiteDe([a,b]));j.pris??=autour(j,pris,q=>q);
+      return hors(c.B)*40+coupe(bords,c.B)*14+coupe(j.murs(c),c.B)*14+sur(marches,c.B)*1.2+j.pris(c).reduce((s,q)=>s+commun(q,c.B)*5+dansBoite(...c.S,q)*3,0)},
+    (j,c,autres,trop)=>{const k=j.cou?0:1,portee=S=>[Math.min(S[0][k],S[1][k]),Math.max(S[0][k],S[1][k])],[a,b]=portee(c.S);let s=0;
+      for(const{j:o,c:q}of autres(c)){if(loin(tour(c),tour(q)))continue;const[u,v]=portee(q.S),suit=o.cou===j.cou&&Math.abs(q.S[0][1-k]-c.S[0][1-k])<7;
+        s=s+commun(q.B,c.B)*5+dansBoite(...q.S,c.B)*6+dansBoite(...c.S,q.B)*6+(suit?Math.max(0,Math.min(b,v)-Math.max(a,u))*2:0);if(trop(s))break}
+      return s},(j,autres)=>autour(j,autres,o=>tour(o.c)));
   const vues=[];for(const{j,c}of K)if(!hors(c.B)&&coupe(bords,c.B)+coupe(inter,c.B)<1.5&&![...pris,...vues.map(v=>v.B)].some(q=>commun(q,c.B)>3))vues.push({...c,t:j.t,cou:j.cou});
   return{z,echelle,H:m.H,X,Y,P,le,dedans,chaines:[...chaines.values()],tableau,lettres,numeros,dims,vues,perdues:K.length-vues.length}}
 
@@ -202,7 +215,7 @@ function implantation(d,p,N){
   const I=N.implantation,y=entete(d,p,'Implantation'+(N.titre?', '+N.titre:''),N.sous),n=ECHELLES.findIndex(([e])=>{const m=marges(I,e/12);return m.l<=W&&m.H<=500}),E=ECHELLES.slice(n<0?ECHELLES.length-1:n);
   // L'échelle : la plus grande qui entre sur la feuille, ou un cran de moins si les tableaux y tiennent alors aussi, sans qu'aucune cote perde sa place.
   const feuilles=G=>{const essai=new Pdf('');essai.page();return dessousDuPlan(d,essai,N,y+G.H+16,G)};let G=disposer(I,E[0],y);
-  if(E[1]&&feuilles(G)>1){const H=disposer(I,E[1],y);if(feuilles(H)===1&&H.perdues<=G.perdues&&H.tableau.length<=G.tableau.length)G=H}
+  if(E[1]&&feuilles(G)>1){const e=disposer(I,E[1],y,0,true);if(feuilles(e)===1&&e.tableau.length<=G.tableau.length){const H=disposer(I,E[1],y,e.air);if(H.perdues<=G.perdues)G=H}}
   dessinerImplantation(p,I,G,N.beton);dessousDuPlan(d,p,N,y+G.H+16,G)}
 
 // Un mur si long que les cotes de ses pièces se toucheraient à l'impression se dessine en bandes : sous 1,25 point par pouce, soit au-delà de
