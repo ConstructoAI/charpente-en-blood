@@ -418,7 +418,7 @@ function mettre(r,textes,w,h,{mt=46,mb=46,mg=0,marge=0,bas=0,obstacles=[],evite=
   const seg=i=>[pts[i],pts[(i+1)%n]],sens=r.direct?1:-1,dehors=i=>{const[p,q]=seg(i),l=Math.hypot(q[0]-p[0],q[1]-p[1])||1;return[(q[1]-p[1])/l*sens,-(q[0]-p[0])/l*sens]};
   // Marges : la place des étiquettes de chaque bord.
   const bord=(v,s)=>borne(Math.max(30,...textes.map((t,i)=>{const[p,q]=seg(i);return dehors(i)[0]*s>.3&&Math.abs((p[0]+q[0])/2-v)<mx*.12?large(t):0}))+14,44,124);
-  const ml=bord(xg,-1)+marge+mg,mr=bord(xd,1)+marge,{k:gros=1,x:lx=0,y:ly=0}=loupe||{},z1=Math.min((w-ml-mr)/mx,(h-mt-mb)/my),z=fixe?fixe.z:z1*gros,ox=w/2+(ml+(w-ml-mr-mx*z1)/2-w/2)*gros+lx,oy=h/2+(mt+(h-mt-mb-my*z1)/2-h/2)*gros+ly,X=fixe?fixe.X:v=>ox+(v-xg)*z,Y=fixe?fixe.Y:v=>oy+(yh-v)*z;
+  const ml=bord(xg,-1)+marge+mg,mr=bord(xd,1)+marge,{k:gros=1,x:lx=0,y:ly=0}=loupe||{},z1=Math.max(1e-4,Math.min((w-ml-mr)/mx,(h-mt-mb)/my)),z=fixe?fixe.z:z1*gros,ox=w/2+(ml+(w-ml-mr-mx*z1)/2-w/2)*gros+lx,oy=h/2+(mt+(h-mt-mb-my*z1)/2-h/2)*gros+ly,X=fixe?fixe.X:v=>ox+(v-xg)*z,Y=fixe?fixe.Y:v=>oy+(yh-v)*z;
   const ep=Math.max(mur*z,5),R=petit||Math.min(mx,my)*z<125?11:15,E=pts.map(p=>[X(p[0]),Y(p[1])]),es=i=>[E[i],E[(i+1)%n]];
   const commun=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0])+3)*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1])+3);
   const loin=[{c:0,B:[-999,-999,-998,-998],col:2,cx:-999,cy:-999}],plates=evite.map(([a,b,c,d])=>[X(a),Y(d),X(c),Y(b)]);
