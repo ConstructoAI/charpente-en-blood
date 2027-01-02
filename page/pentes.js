@@ -58,7 +58,7 @@ function note(R,lettres){const[a,b]=versants(R,lettres);return`Deux pentes : ${d
 // Une flèche par versant, pour le plan : de son point haut à son point bas, avec sa pente. `ou` : où la mettre le long du faîte, de 0 à 1.
 function fleches(R,ou=.3){if(!R?.forme)return[];const u=R.long*ou,f=R.b[R.cime];return[[f*.72,f*.3,R.m[0]],[f+(R.portee-f)*.28,f+(R.portee-f)*.7,R.m[R.m.length-1]]].map(([de,a,m])=>({de:R.point(u,de),a:R.point(u,a),pente:ditPente(arrondie(Math.abs(m)*12))}))}
 
-// Ce qui empêche la forme demandée, et ce qu'on peut y faire. Le toit garde alors la même pente des deux côtés.
+// Ce qui empêche la forme demandée, et ce qu'on peut y faire. Le toit garde alors la même pente partout.
 function refus(R,q,S){
   const dit={
     1:'Ce toit n’a qu’un versant : choisissez 2 versants.',
@@ -68,8 +68,9 @@ function refus(R,q,S){
     5:'Il faut une aile rectangulaire, à deux versants entre deux pignons.',
     6:'Ce toit s’appuie contre un bâtiment existant.',
     7:`Les deux versants sont à ${ditPente(S)} : c’est le toit ordinaire, avec le faîte au milieu.`,
-    8:'Le faîte tomberait à moins de 2 pi d’un mur : rapprochez les deux pentes l’une de l’autre.'}[R.raison]||'Ce toit ne le permet pas.';
-  return R.raison===7?dit:`Deux pentes impossibles ici : le toit garde ${ditPente(S)} des deux côtés. ${dit}`}
+    8:'Le faîte tomberait à moins de 2 pi d’un mur : rapprochez les deux pentes l’une de l’autre.',
+    9:'ce toit est plat. Choisissez 2 versants.'}[R.raison]||'Ce toit ne le permet pas.';
+  return R.raison===7?dit:`Deux pentes impossibles ici : ${R.raison===9?'':`le toit garde ${ditPente(S)} partout. `}${dit}`}
 
 const api={DEUX,NUMERO,NB,FORMES,BORNES,lire,offerte,options,resultat,pans,pentes,ditPente,phrase,rampants,versants,decrire,ou,parPente,note,fleches,refus};
 if(typeof module!=='undefined')module.exports=api;else racine.Pentes=api;

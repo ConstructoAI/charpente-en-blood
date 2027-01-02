@@ -109,7 +109,7 @@ function reglerPentes(){
  const q=etat.pentes,v=!!etat.forme&&!!bati&&!fautes.length,R=v&&q?bati.pentes:null,L=R?.portee?[...R.cotes].sort((a,b)=>a-b).map(murDe):null;
  $('l-pentes').hidden=!v||!q&&versants()===1;for(const b of $('b-pentes').children)b.setAttribute('aria-pressed',+b.dataset.x===(q?q.f:0));
  $('r-S').firstElementChild.textContent=L?`Pente du versant ${L[0]}`:rubans.S.nom;$('r-S2').hidden=!L;if(L)$('r-S2').firstElementChild.textContent=`Pente du versant ${L[1]}`;
- $('n-pentes').hidden=!R;if(R){$('n-pentes').classList.toggle('faux',!R.forme&&R.raison!==7);$('n-pentes').textContent=insecable(R.forme?`${Pentes.decrire(R,murDe)} Fermes à confirmer par leur fabricant et son ingénieur.`:Pentes.refus(R,q,etat.S))}}
+ $('n-pentes').hidden=!R;if(R){$('n-pentes').classList.toggle('faux',!R.forme&&R.raison!==7);$('n-pentes').textContent=insecable(Plafond.lier(R.forme?`${Pentes.decrire(R,murDe)} Fermes à confirmer par leur fabricant et son ingénieur.`:Pentes.refus(R,q,etat.S)))}}
 function montrer(){
  if(bati)rubans.av.g=marques();$('av').previousElementSibling.innerHTML=reperes(rubans.av);reglerPlafond();reglerPentes();
  for(const [id,r] of Object.entries(rubans)){const v=r.lire?r.lire():etat[id];$(id).value=v;$('o-'+id).textContent=r.dit(v);$(id).setAttribute('aria-valuetext',r.dit(v))}
