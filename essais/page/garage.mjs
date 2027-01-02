@@ -17,9 +17,9 @@ const baisser = async v => { await p.click("#b-dg"); await pause(150); for (cons
 const mur = (x0, y0, x1, y1, portes = [], o = {}) => ({ x0, y0, x1, y1, portes, ...o });
 
 // ── 1. Maison de 32 × 26 pi, garage de 14 × 24 pi à sa droite, sur dalle ; le mur mitoyen a une porte de 34 po. ──
-const maison = (bat = {}) => Maisons.plan({ cadre: [46, 26], d: [0, 1, 2, 1, 2, 3], cotes: [46, 24, 14, 2, 32, 26], v: [46, 24, 14, 2, 0, 0], bat: { n: 1, ss: 0, ...bat }, pig: [0, 1, 0, 0, 0, 1], niveaux: { 0: {
+const maison = (bat = {}, x = 32) => Maisons.plan({ cadre: [46, 26], d: [0, 1, 2, 1, 2, 3], cotes: [46, 24, 14, 2, 32, 26], v: [46, 24, 14, 2, 0, 0], bat: { n: 1, ss: 0, ...bat }, pig: [0, 1, 0, 0, 0, 1], niveaux: { 0: {
   baies: [{ m: 0, a: 48, l: 60, bas: 36 }, { m: 0, a: 180, l: 38.5, bas: 0 }, { m: 0, a: 414, l: 111, bas: 0, t: "garage" }, { m: 1, a: 100, l: 36, bas: 48 }, { m: 4, a: 60, l: 60, bas: 36 }, { m: 4, a: 240, l: 48, bas: 36 }, { m: 5, a: 100, l: 48, bas: 36 }],
-  murs: [mur(32 - 2.75 / 12, 0, 32 - 2.75 / 12, 24, [["battante", 34, 8, 0]], { p: 1, e: 5.5 })] } } });
+  murs: [mur(x - 2.75 / 12, 0, x - 2.75 / 12, 24, [["battante", 34, 8, 0]], { p: 1, e: 5.5 })] } } });
 await ecrire(maison());
 verifier("le réglage paraît avec un garage attaché, au même niveau", await p.isVisible("#m-dg") && /au même niveau/.test(await t("#b-dg")) && /18 à 24 po/.test(await t("#n-dg")), await t("#m-dg"));
 const A = await achat(), planA = JSON.stringify(await plan()), v = (L, nom, g) => L.find(l => l.nom === nom && (!g || g.test(l.g)))?.v;
@@ -96,7 +96,14 @@ verifier("la porte de garage a 85 1/2 po", B2.some(l => l.nom === "Porte de gara
 { const q = maison(); q.bat.dg = 1e9; await ecrire(q); const a = await t("#b-dg"); q.bat.dg = "x"; await ecrire(q); verifier("un plan reçu se remet dans les bornes", /48 po/.test(a) && /au même niveau/.test(await t("#b-dg")), a + " et " + await t("#b-dg")) }
 { const q = maison(); q.bat.dg = 8; await ecrire(q); await p.evaluate(() => scrollTo(0, 0)); await p.click('#outils [data-vue="contour"]').catch(() => {});
   // Une fenêtre poussée à cheval sur la limite n'est pas comptée, et on dit pourquoi. La façade fait 46 pi, et la limite est à 32.
-  const w = maison(); w.bat.dg = 8; w.niveaux[0].baies[0] = { m: 0, a: 360, l: 48, bas: 36 }; await ecrire(w); await p.locator("#lettres button", { hasText: /^A$/ }).first().click(); await pause(250); verifier("une fenêtre à cheval sur la limite se dit", /cheval sur la limite du garage/.test(await t("#s-murs")), (await t("#m-note")) + " | " + (await t("#baies"))) }
+  const w = maison(); w.bat.dg = 8; w.niveaux[0].baies[0] = { m: 0, a: 360, l: 48, bas: 36 }; await ecrire(w); await p.locator("#lettres button", { hasText: /^A$/ }).first().click(); await pause(250); verifier("une fenêtre à cheval sur la limite se dit", /cheval sur la limite du garage/.test(await t("#s-murs")), (await t("#m-note")) + " | " + (await t("#baies")))
+  // Le mur mitoyen à 35 pi 4 po : la grande porte, de 34 pi 6 po à 43 pi 9 po, est à cheval sur la limite. Elle ne compte plus, mais le garage en reste un : sa dalle se règle encore.
+  const y = maison({ dg: 20 }, 35 + 4 / 12); await ecrire(y); const Y = await code();
+  verifier("la grande porte à cheval sur la limite : le garage reste un garage, et sa dalle se règle encore", await p.isVisible("#m-dg") && /20 po/.test(await t("#b-dg")) && Y.some(l => /Du garage à la maison, il y a 20 po à monter/.test(l)) && Y.some(l => /Garage attaché|garage/.test(l)), (await t("#m-dg")) + " | " + Y.filter(l => /arage|cheval/.test(l)).join("\n")) }
+
+// Un mur qui va de la maison au garage, avec une poutre dans sa part de maison : ses poteaux à part sont des deux sortes.
+{ const q = Maisons.plan(Maisons.LISTE.find(m => m.nom === "Chambre au-dessus du garage")); q.bat.dg = 20; await ecrire(q); const L = (await achat()).filter(l => /^poteaux .*garage, jusqu/.test(l.note));
+  verifier("les poteaux sous une poutre ne passent pas pour ceux du garage", L.length > 0 && L.every(l => l.note === "poteaux sous une poutre et du garage, jusqu’à sa dalle"), L.map(l => l.nom + " : " + l.note).join(" ; ")) }
 
 // ── 4. Sans sous-sol, sur poutrelles : la dalle et la fondation du garage ont leur groupe, et le plancher s'arrête à la maison. ──
 { const q = maison(); q.sol = { t: 1, prof: 11.875, ep: 16, portee: 20 }; await ecrire(q); const A = await achat(); await baisser("10"); const B = await achat(), g = /^Dalle du garage/; verifier("la dalle du garage a son groupe", v(B, "Béton de la dalle de 4 po", g) > 0 && !A.some(l => g.test(l.g)) && pres(v(B, "Mur de fondation et sa semelle, sous la dalle", g), 52), JSON.stringify(B.filter(l => g.test(l.g))));
