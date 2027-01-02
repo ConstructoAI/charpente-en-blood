@@ -10,7 +10,8 @@ const local=(m,x,y)=>{const a=x-m.o[0],b=y-m.o[1];return[a*m.u[0]+b*m.u[1],-a*m.
 const boite=r=>({o:[r.x0,r.y0],u:[1,0],a:0,b:r.x1-r.x0,e:r.y1-r.y0});
 
 // Ce qu'il faut savoir de la maison pour y marcher.
-// `niveaux` : { k : {z, contour, murs, escs, venus} }, avec murs = [{o, u, l, e, portes:[[a, b]], contour}] ; les `escs` partent du niveau, les `venus` y arrivent.
+// `niveaux` : { k : {z, contour, murs, escs, venus, bas} }, avec murs = [{o, u, l, e, portes:[[a, b]], contour}] ; les `escs` partent du niveau, les `venus` y arrivent ;
+// `bas`, s'il y en a : là où le plafond est trop bas pour passer, mesuré comme un mur.
 // Un escalier : {k, K, z, r, giron, large, zPalier, palier, volees:[{o, u, e, base, n}], trous}. `sol` : la hauteur du terrain. `plates` : les terrasses du
 // rez-de-chaussée, {o, u, a, b, prof, z, esc:{cote, coins}}, mesurées le long du mur et vers le dehors.
 function monde(niveaux,sol,plates=[]){
@@ -18,6 +19,7 @@ function monde(niveaux,sol,plates=[]){
   M.cadre=[Math.min(...X),Math.min(...Y),Math.max(...X),Math.max(...Y)];
   for(const k of M.ordre){const N=niveaux[k];N.k=k;N.blocs=[];N.escs||=N.esc?[N.esc]:[];N.venus||=N.venu?[N.venu]:[];
     for(const m of N.murs){let s=0;for(const[a,b]of[...m.portes].sort((p,q)=>p[0]-q[0])){if(a>s)N.blocs.push({o:m.o,u:m.u,e:m.e,a:s,b:a});s=Math.max(s,b)}if(s<m.l)N.blocs.push({o:m.o,u:m.u,e:m.e,a:s,b:m.l})}
+    for(const m of N.bas||[])N.blocs.push({o:m.o,u:m.u,e:m.e,a:0,b:m.l});
     // Le dessous d'un escalier, là où la tête n'y passe pas ; et le vide d'une trémie, pour qui marche à l'étage.
     for(const E of N.escs){for(const v of E.volees){const a=v.base?0:E.giron,b=Math.min((v.n-1)*E.giron+.75,((76+12)/E.r-v.base-.5)*E.giron);if(b>a+1)N.blocs.push({...boite(volee(E,v,a,b,0)),esc:E})}if(E.palier&&E.zPalier<88)N.blocs.push({...boite(E.palier),esc:E})}
     for(const E of N.venus)for(const t of E.trous)N.blocs.push({...boite(t),esc:E,trou:true})}

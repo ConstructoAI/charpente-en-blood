@@ -125,12 +125,13 @@ const loin=(p,[x,y])=>Math.min(...p.faces.map(({s})=>{const a=s[2]-s[0],b=s[3]-s
 const gaine=p=>p.aire<GAINE||(p.etroit??=Math.min(rectangle(p).w,rectangle(p).h)<ETROIT);
 
 // Où écrire dans une pièce : au plus près de son cœur, sans toucher ses murs ni les boîtes `pris`. `X` et `Y` mènent du plan au dessin ; `T` : les textes à
-// essayer, du plus complet au plus court, [largeur, hauteur]. Rend {i: lequel, x, y: son centre}, ou rien quand aucun ne tient.
-function ecrire(p,X,Y,T,pris=[],jeu=3){
+// essayer, du plus complet au plus court, [largeur, hauteur] ; `pas` : de combien on se déplace pour trouver une place. Rend {i: lequel, x, y: son centre}, ou rien
+// quand aucun ne tient.
+function ecrire(p,X,Y,T,pris=[],jeu=3,pas=5){
   const S=p.faces.map(({s})=>[X(s[0]),Y(s[1]),X(s[2]),Y(s[3])]),c=rectangle(p).c,o=[X(c[0]),Y(c[1])],kx=X(1)-X(0),ky=Y(1)-Y(0),xs=S.flatMap(s=>[s[0],s[2]]),ys=S.flatMap(s=>[s[1],s[3]]),B=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
   const croise=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3],pres=pris.filter(q=>croise(q,B));
   for(let i=0;i<T.length;i++){const[w,h]=T[i],lx=B[2]-B[0]-w-2*jeu,ly=B[3]-B[1]-h-2*jeu;if(lx<0||ly<0)continue;
-    const nx=Math.min(24,Math.ceil(lx/5)),ny=Math.min(24,Math.ceil(ly/5)),L=[o];for(let a=0;a<=nx;a++)for(let b=0;b<=ny;b++)L.push([B[0]+jeu+w/2+(nx?lx*a/nx:lx/2),B[1]+jeu+h/2+(ny?ly*b/ny:ly/2)]);
+    const nx=Math.min(24,Math.ceil(lx/pas)),ny=Math.min(24,Math.ceil(ly/pas)),L=[o];for(let a=0;a<=nx;a++)for(let b=0;b<=ny;b++)L.push([B[0]+jeu+w/2+(nx?lx*a/nx:lx/2),B[1]+jeu+h/2+(ny?ly*b/ny:ly/2)]);
     L.forEach(q=>{q.d=Math.hypot(q[0]-o[0],q[1]-o[1])});
     for(const[x,y]of L.sort((a,b)=>a.d-b.d)){const K=[x-w/2-jeu,y-h/2-jeu,x+w/2+jeu,y+h/2+jeu];if(pres.some(q=>croise(K,q))||!dans(p,[(x-X(0))/kx,(y-Y(0))/ky])||S.some(s=>prise(...s,K)>0))continue;return{i,x,y}}}
   return null}
@@ -227,10 +228,10 @@ function plancher(sol,bas,haut,trous=[]){
   r.aire=(commun(A,autour(haut.N))+commun(B,autour(bas.N))-2*commun(A,B)-trous.reduce((s,t)=>{const c=[(t.x0+t.x1)/2,(t.y0+t.y1)/2];return dans({t:A},c)!==dans({t:B},c)?s+(t.x1-t.x0)*(t.y1-t.y0):s},0))/144;return r}
 // Ce que les pièces non chauffées d'un niveau changent à son enveloppe. `P` : ses pièces, qui disent `froid` et `garage` ; `h` : la hauteur des murs ; `ep` : leur épaisseur ;
 // `toits` : ceux que ce niveau porte ; `vides` : les trémies de son plafond ; `ss` : c'est le sous-sol ; `sous` : le sous-sol ou le plancher, quand le reste du niveau est sur dalle ;
-// `logis` : la maison sans son garage plus bas, qui a sa propre dalle : `creux` en est la part. `bas` : le niveau sur lequel il repose ; `haut` : voir `jusquau`, le plafond de `toits` est alors compté à plat. En pieds et en pieds carrés : `murs` du contour et leurs `vides`, `long` et `dedans` leur longueur au dehors et au dedans ;
+// `sur` : le plancher d'un grenier aménagé, en trapèzes ; `grenier` est ce qu'il a au-dessus de ces pièces. `logis` : la maison sans son garage plus bas, qui a sa propre dalle : `creux` en est la part. `bas` : le niveau sur lequel il repose ; `haut` : voir `jusquau`, le plafond de `toits` est alors compté à plat. En pieds et en pieds carrés : `murs` du contour et leurs `vides`, `long` et `dedans` leur longueur au dehors et au dedans ;
 // `comble`, le plafond sous le toit ; `dalle`, et `seche` celle qui garde son pare-vapeur, hors d'un garage ; `dehors`, en porte-à-faux ; `cloisons`, les murs intérieurs à
 // isoler, par épaisseur, et `separe` leur longueur. `gypse` : la part des garages, mesurée comme celle du niveau.
-function froidure({N,P,h,ep=5.5,toits=[],vides=[],ss,sous,logis,bas,haut}){
+function froidure({N,P,h,ep=5.5,toits=[],vides=[],ss,sous,logis,bas,haut,sur}){
   const g=p=>froide(p)&&!!p.garage,C=contourDe(N),F=zone(P,N,froide),G=zone(P,N,g),somme=(T,q)=>commun(T,q)/144,
     r={murs:0,vides:0,long:0,dedans:0,comble:0,dalle:0,seche:0,dehors:0,cloisons:{4:0,6:0},separe:0,gypse:{murs:0,cloisons:0,plafond:0,long:0,faces:0,comble:0}},y=r.gypse;
   if(!F.tout.length)return r;
@@ -245,6 +246,7 @@ function froidure({N,P,h,ep=5.5,toits=[],vides=[],ss,sous,logis,bas,haut}){
   const S=ss?F.dedans:F.tout,Sg=ss?G.dedans:G.tout,hors=q=>{const C=q?autour(q):[],d=aireDe(S)/144-somme(S,C);return{dalle:d,seche:d-(aireDe(Sg)/144-somme(Sg,C))}};Object.assign(r,hors(sous));if(logis)r.creux=hors(logis);
   if(bas)r.dehors=aireDe(F.tout)/144-somme(F.tout,autour(bas));
   y.plafond=aireDe(G.dedans)/144-vides.reduce((s,t)=>s+somme(G.dedans,boite(t)),0);
+  if(sur)r.grenier=somme(F.tout,sur);
   if(haut){const g=haut.pente(G.dedans)/144;r.comble+=haut.pente(F.dedans)/144;y.comble+=g;y.plafond+=g}
   return r}
 // Donne à chaque pièce ce qu'on en sait. `e` : son entrée dans `L`, s'il y en a une ; `nom` ; `froid` ; `garage` : on y entre par une porte de garage, ou elle en porte le nom ;
