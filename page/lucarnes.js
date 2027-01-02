@@ -7,7 +7,8 @@ const nb=Number.isFinite,borne=(v,a,b)=>Math.min(b,Math.max(a,v)),MAX=16,PREMIER
 // Ce qui se saisit. `m` : la lettre du mur ; `a` : du coin gauche ; `l` : la largeur ; `r` : de la face du mur à celle de la lucarne, à l'horizontale ; `h` : du toit
 // au-dessus des sablières, à la face ; `s` : la pente. Le reste ne s'enregistre que si on l'a choisi : `t`, le genre (0 à pignon, 1 à un versant) ; `f`, la fenêtre,
 // {l, h}, ou 0 pour aucune ; `d`, les débords ; `c`, le nominal des chevrons. `p: 1` : `r` et `h` sont encore ceux que la page propose, et changent si le toit change.
-const BORNES={a:[-480,4000],l:[24,480],r:[0,600],h:[12,240],s:[1,24]},FENETRE={l:[12,400],h:[12,200]},CHOIX={t:[0,1],d:[0,6,8,12],c:[4,6,8]};
+// Sous 2 pi 6 po de large, l'entrait du premier chevron n'aurait plus sa place sous la planche de faîte.
+const BORNES={a:[-480,4000],l:[30,480],r:[0,600],h:[12,240],s:[1,24]},FENETRE={l:[12,400],h:[12,200]},CHOIX={t:[0,1],d:[0,6,8,12],c:[4,6,8]};
 function lire(q){
   if(!Number.isInteger(q?.m)||q.m<0||![q.a,q.l].every(nb))return null;const r={m:q.m};
   for(const c in BORNES)if(nb(q[c]))r[c]=borne(q[c],...BORNES[c]);for(const c in CHOIX)if(CHOIX[c].includes(q[c]))r[c]=q[c];
@@ -64,7 +65,7 @@ function corriger(src,v,T,voir){
   if(T.place1>=T.place0&&!o('voisine')&&!o('terrasse')&&!o('basse')&&(v.a<T.place0-.01||v.a>T.place1+.01))chercher('a',[v.a<T.place0?Math.ceil(T.place0*16)/16:Math.floor(T.place1*16)/16]);
   if(o('voisine')||o('terrasse')){for(let k=3;k<=480&&!R.length;k+=3)for(const a of[v.a-k,v.a+k])if(!R.length&&essai({...q,a}))R.push({c:'a',v:a})}
   if(o('noue'))vers('r',v.r,v.r+120);if(o('basse'))vers('h',v.h,v.h+48);
-  if(o('faite')||o('aretier')||o('mur')||o('voisine')){if(v.r>0)vers('r',v.r,0);vers('h',v.h,12);vers('l',v.l,24)}else if(!R.length&&!o('basse'))vers('l',v.l,24);
+  if(o('faite')||o('aretier')||o('mur')||o('voisine')){if(v.r>0)vers('r',v.r,0);vers('h',v.h,BORNES.h[0]);vers('l',v.l,BORNES.l[0])}else if(!R.length&&!o('basse'))vers('l',v.l,BORNES.l[0]);
   if(!R.length){const n={...src,p:1},U=voir(n)?.T,a=U?.batie?src.a:U?.place1>=U?.place0?borne(src.a,Math.ceil(U.place0*16)/16,Math.floor(U.place1*16)/16):null;if(a!=null&&essai({...n,a}))R.push({c:'p',v:a})}
   return R.slice(0,3)}
 

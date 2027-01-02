@@ -4,10 +4,11 @@
 // rien ne passe sous le revêtement du toit, aucune pièce n'en traverse une autre, ni de la lucarne ni de la maison ; chacune en touche une autre, jusqu'au
 // toit ; les joues et le petit toit sont symétriques ; l'emprise tient sur un seul pan, à 6 po de ses bords, et une lucarne refusée n'y tient pas ; les
 // mesures de c_lucarnes, c_bois et c_achat_bois sont celles des pièces ; la maison reste la même à l'octet près. Enfin des nombres absurdes.
-import {M,OPT,maison,finition,sommets} from "./etages.mjs";import {recouvrements} from "./hauteurs.mjs";import {rect,toitsDe} from "./niveaux.mjs";import {hasard,maisonAuHasard,contoursDe,TER} from "./terrasse.mjs";import {pathToFileURL} from "node:url";
+import {M,OPT,maison,finition,sommets} from "./etages.mjs";import {recouvrements} from "./hauteurs.mjs";import {rect,toitsDe,auHasard,batir} from "./niveaux.mjs";import {hasard,maisonAuHasard,contoursDe,TER} from "./terrasse.mjs";import {pathToFileURL} from "node:url";
+import {avecGarage} from "./avec-garage.mjs";import {deuxPentes} from "./pentes.mjs";import {grenier} from "./grenier.mjs";import {plafond} from "./ciseaux.mjs";import {PLAT} from "./toit-plat.mjs";
 const{x,mettre,F,al}=M,so=al(400000),PREMIER=0xffff0400,PARTIES=4,EP=1.5,racine=(...v)=>Math.sqrt(v.reduce((s,a)=>s+a*a,0)),egal=(a,b,e=.02)=>Math.abs(a-b)<=e;
-export const SIGNES={donnees:1,versant:2,seul:4,faite:8,aretier:16,noue:32,rive:64,mur:128,voisine:256,pente:512,terrasse:1024,basse:2048,sansFenetre:4096};
-const REEL={4:3.5,6:5.5,8:7.25,10:9.25,12:11.25},PERDUE=1|2|4|512;
+export const SIGNES={donnees:1,versant:2,seul:4,faite:8,aretier:16,noue:32,rive:64,mur:128,voisine:256,pente:512,terrasse:1024,basse:2048,sansFenetre:4096,toit:8192};
+const REEL={4:3.5,6:5.5,8:7.25,10:9.25,12:11.25},PERDUE=1|2|4|512|8192;
 // Les seize nombres d'une lucarne, en quatre enregistrements de `options`.
 export const LUC=(rang,o={})=>{const d={mur:0,a:120,l:60,r:36,h:48,s:8/12,seul:0,dg:6,fl:30,fh:24,li:6,ch:4,dr:6,e:16,...o},v=[d.mur,d.a,d.l,d.r,d.h,d.s,d.seul,d.dg,d.fl,d.fh,d.li,d.ch,d.dr,d.e,0,0];return[0,1,2,3].flatMap(i=>[524288+16*rang+i,...v.slice(i*4,i*4+4)])};
 // Ce que `c_lucarnes` rend, mis en clair.
@@ -91,9 +92,10 @@ export function verifier(t,P,pres){const fautes=[],dire=(...m)=>{if(fautes.lengt
  return fautes}
 const appuiDe=t=>Math.max(1.5,Math.min(3.5,REEL[t.chevron]*racine(1,t.s)/(3*t.s)));
 
-// L'emprise, et 6 po tout autour, sur le revêtement de la maison : vrai si tout y est dans le plan du versant, sans rien qui dépasse.
+// L'emprise, et 6 po de chaque côté, devant et derrière, sur le revêtement de la maison : rien si tout y est dans le plan du versant, sans rien qui dépasse. Les 6 po se
+// mesurent d'équerre : en biais d'un coin, il y en a moins, et le module n'en demande pas plus.
 function surUnPan(t,pres,marge){const s=t.seul,r=s?[-t.dr,t.l+t.dr,-t.dg]:[-t.dg,t.l+t.dg,-t.dr],{talon}=alaMain(t),fin=d=>s?(t.h+talon)/(t.S-t.s):(t.h+talon+t.s*Math.min(d,t.l-d))/t.S,egout=t.egoutMaison;
- for(let i=0;i<=16;i++){const d=r[0]-marge+(r[1]-r[0]+2*marge)*i/16,fond=fin(Math.min(Math.max(d,r[0]),r[1]))+marge,de=Math.max(r[2]-marge,-t.r-egout+.3);for(let j=0;j<=12;j++){const y=de+(fond-de)*j/12,z=ecart(t,pres,d,y);if(Math.abs(z)>.05)return[d,y,z]}}return null}
+ for(let i=0;i<=16;i++){const d=r[0]-marge+(r[1]-r[0]+2*marge)*i/16,fond=fin(Math.min(Math.max(d,r[0]),r[1]))+marge,de=Math.max(r[2]-marge,-t.r-egout+.3);for(let j=0;j<=12;j++){const y=de+(fond-de)*j/12;if((d<r[0]||d>r[1])&&(y<r[2]||y>fond-marge))continue;const z=ecart(t,pres,d,y);if(Math.abs(z)>.05)return[d,y,z]}}return null}
 
 // Le débord du toit, passé un mur de pignon, ne porte pas de lucarne : elle reste à 6 po de ce mur, en dedans.
 function passeUnPignon(t,toits){const k=t.mur>>8,s=t.seul?t.dr:t.dg,dans=(c,[X,Y])=>{let r=false;for(let i=0,n=c.length/2;i<n;i++){const j=(i+1)%n,y1=c[i*2+1],y2=c[j*2+1];if((y1>Y)!==(y2>Y)&&X<c[i*2]+(Y-y1)/(y2-y1)*(c[j*2]-c[i*2]))r=!r}return r};
@@ -118,13 +120,34 @@ export function examiner(a,demandes,plus=[]){let toits;const fautes=[],b0={...a,
   const ka=x.c_achat_bois(M.pp,m.n,PREMIER,PREMIER+64,so,2000),A=Array.from({length:ka},(_,i)=>[...F(so+i*40,10)]),achete=A.reduce((s,w)=>s+w.slice(4,9).reduce((u,v,i)=>u+v*(8+2*i),0),0),besoin=A.reduce((s,w)=>s+w[2],0);if(Math.abs(besoin*12-W.reduce((s,w)=>s+w[3]*w[4],0))>W.reduce((s,w)=>s+w[4],0)/16+.1||A.some(w=>w[9])||achete<besoin-.01)fautes.push("c_achat_bois ne suit pas le relevé : "+[achete,besoin,...A.map(w=>w[9])].join(" "))}
  // La maison finie : rien de la lucarne sous le revêtement du toit, et rien ne bouche sa fenêtre.
  if(T.length){const f=finition({...b,pignons:m.pignons},m.n),f0=finition({...b0,pignons:m.pignons},maison(b0).n);if(f.length<=f0.length)fautes.push("la maison finie n'a rien de plus");
-  for(const t of luc){if(!t.batie)continue;const lo=[0,1].map(k=>Math.min(...t.contour.map(p=>p[k]))+3),hi=[0,1].map(k=>Math.max(...t.contour.map(p=>p[k]))-3),mien=f.filter(q=>["Bardeau","Faitage","Corniche","Revetement","Moulure","Ferrure","Cadre","Vitre","Vantail","Store"].includes(q.genre)&&q.haut[2]>t.z+4).map(q=>placer(q,t)).filter(b=>b.d0>-t.dg-9&&b.d1<t.l+t.dg+9&&b.y0>-t.dr-9&&b.y1<t.fond+9&&b.z1>6);
+  // Ce que la maison avait déjà n'est pas de la lucarne : le revêtement d'un pignon voisin, par exemple.
+  const cle=q=>[q.genre,...[...q.bas,...q.haut].map(v=>Math.round(v*50))].join(),avant=new Map;for(const q of f0)avant.set(cle(q),(avant.get(cle(q))??0)+1);const neuves=f.filter(q=>{const c=cle(q),n=avant.get(c);if(n)avant.set(c,n-1);return!n});
+  for(const t of luc){if(!t.batie)continue;const lo=[0,1].map(k=>Math.min(...t.contour.map(p=>p[k]))+3),hi=[0,1].map(k=>Math.max(...t.contour.map(p=>p[k]))-3),mien=neuves.filter(q=>["Bardeau","Faitage","Corniche","Revetement","Moulure","Ferrure","Cadre","Vitre","Vantail","Store"].includes(q.genre)&&q.haut[2]>t.z+4).map(q=>placer(q,t)).filter(b=>b.d0>-t.dg-9&&b.d1<t.l+t.dg+9&&b.y0>-t.dr-9&&b.y1<t.fond+9&&b.z1>6);
    for(const b of mien)if(Math.min(...b.S.map(p=>p[2]-t.S*p[1]))<-.02&&!["Bardeau","Faitage"].includes(b.g)){fautes.push(`${b.g} de la lucarne finie sous le toit`);break}if(t.fl&&!mien.some(b=>b.g==="Vitre"&&b.d0>t.fg-.1&&b.d1<t.fg+t.fl+.1))fautes.push("pas de vitre dans la lucarne finie");if(!lo||!hi)break}}
  return{fautes,luc,m,T,par,b}}
 
 // Une demande raisonnable sur un mur tiré au hasard ; une fois sur quatre, trop grande ou mal placée.
-export function demande(H,murs,pente){const[mur,L]=murs[H(murs.length)],seul=H(5)<2?1:0,l=24+6*H(20),h=H(4)?24+3*H(13):60+12*H(6),p=Math.max(1,Math.round(pente*12)),s=(seul?1+H(Math.max(1,p-(H(6)?2:0))):H(3)?p:3+H(16))/12,ch=[4,4,6,8][H(4)];
+export function demande(H,murs,pente){const[mur,L]=murs[H(murs.length)],seul=H(5)<2?1:0,l=30+6*H(19),h=H(4)?24+3*H(13):60+12*H(6),p=Math.max(1,Math.round(pente*12)),s=(seul?1+H(Math.max(1,p-(H(6)?2:0))):H(3)?p:3+H(16))/12,ch=[4,4,6,8][H(4)];
  return{mur,a:H(8)?Math.round(H(Math.max(1,Math.floor(L-l)))*16)/16+[0,0,.0625,.5][H(4)]:-24+H(Math.floor(L)+48),l,r:[0,12,24,36,48,72][H(6)],h,s,seul,dg:[0,6,6,8,12][H(5)],fl:H(6)?Math.max(12,Math.min(l-12,12+6*H(12))):0,fh:12+2*H(13),li:[6,6,8,10][H(4)],ch,dr:[0,6,6,8,12][H(5)]}}
+
+// ── Choisies pour tenir ── Posée au hasard, une lucarne tient rarement. Ici, sur des toits où la place est comptée, on cherche d'abord où elle tient ; une fois sur
+// cinq, elle reste où le hasard l'a mise. Une maison par famille : murs libres de tous les étages, ceux du toit le plus bas d'abord.
+const FAMILLES=[
+ ["toit à noues",H=>{const A=24*(18+H(10)),B=24*(12+H(5)),p=24*(8+H(4)),q=24*(6+H(6)),m=24*(1+H(Math.max(1,(A-p)/24-2))),c=[[0,0,A,0,A,B,p,B,p,B+q,0,B+q],[0,0,A,0,A,B,m+p,B,m+p,B+q,m,B+q,m,B,0,B],[0,0,A,0,A,B+q,A-p,B+q,A-p,B,p,B,p,B+q,0,B+q],[0,0,m,0,m,-q,m+p,-q,m+p,0,A,0,A,B,0,B]][H(4)],n=1+H(2);
+  return{contour:c,pignons:c.filter((_,i)=>i%2===0).map(()=>H(3)?0:1),options:OPT({niveaux:n,etages:1+H(2),sorte:H(3),pente:(5+H(8))/12,egout:4*H(7),rive:4*H(6),entraxe:[16,24][H(2)]})}}],
+ ["garage plus bas",(H,k)=>avecGarage(avecGarage.auHasard(k))],
+ ["étage en retrait",(H,k)=>{let c;for(let i=0;;i++){c=auHasard(k*40+i);if(!["garage","porte-à-faux"].includes(c.sorte)||i>20)break}const m=batir(c);return{contour:m.contour,pignons:m.pignons,baies:m.baies,options:m.options}}],
+ ["deux pentes",H=>{const S=(5+H(8))/12,Q=(4+H(9))/12,ns=H(2);return{contour:rect(0,0,...(ns?[24*(12+H(5)),24*(18+H(6))]:[24*(18+H(6)),24*(12+H(5))])),pignons:ns?[1,0,1,0]:[0,1,0,1],options:deuxPentes(OPT({niveaux:1+H(3),pente:S,sorte:H(3),egout:4*H(7),rive:4*H(6)}),Q),pentes:[S,Q]}}],
+ ["grenier",H=>({contour:rect(0,0,24*(18+H(6)),24*(12+H(5))),pignons:[0,1,0,1],options:grenier(OPT({niveaux:1+H(3),pente:(9+H(4))/12,sorte:H(3),egout:4*H(7),rive:4*H(6)}),{})})],
+ ["plafond en pente",H=>{const S=(7+H(6))/12;return{contour:rect(0,0,24*(18+H(6)),24*(12+H(5))),pignons:[0,1,0,1],options:plafond(OPT({niveaux:1+H(3),pente:S,sorte:H(3),egout:4*H(7),rive:4*H(6)}),{forme:1+H(3),p:S/2,cote:0,montee:24})}}]];
+export function maisonChoisie(k){const f=k%FAMILLES.length,H=hasard(k*92821+17),a={baies:[],cloisons:[],escaliers:[],...FAMILLES[f][1](H,k)};a.pignons=maison(a).pignons;
+ const C=contoursDe(a.contour,a.options),n=a.options.slice(20,24),murs=[];let d=0;for(let v=0;v<Math.min(a.options[10],3);v++){const c=C[v],base=v&&n[v]?d:0;for(let i=0;i<c.length/2;i++){const l=Math.hypot(c[(i*2+2)%c.length]-c[i*2],c[(i*2+3)%c.length]-c[i*2+1]);if(a.pignons[base+i]!==2&&l>=36)murs.push([256*v+i,l])}if(v===0)d=c.length/2;else if(n[v])d+=n[v]}
+ // Le toit le plus bas a d'ordinaire le moins de place : deux fois sur trois, on commence par lui.
+ const bas=murs.filter(([m])=>m<256&&a.options[10]>1);return{H,a,murs,bas,nom:FAMILLES[f][0]}}
+function choisir(H,{a,murs,bas},pris){const voir=d=>lucarnesDe({...a,options:[...a.options,...[...pris,d].flatMap((d,i)=>LUC(i,d))]}).at(-1);let d,t;
+ for(let i=0;i<60;i++){d=demande(H,bas.length&&H(3)?bas:murs,a.pentes?a.pentes[H(2)]:a.options[2]);t=voir(d);if(t.batie||!i&&!H(5))return d;
+  if(!(t.signes&PERDUE)&&t.place1>t.place0+1){const e={...d,a:t.place0+.1+H(9)/8*(t.place1-t.place0-.2)};if(voir(e).batie)return e}}
+ return d}
 
 if(import.meta.url===pathToFileURL(process.argv[1]??"").href){
  const N=+(process.argv[2]??240),K=+(process.argv[3]??0);let rates=0;const juste=(nom,ok,...plus)=>{if(!ok){rates++;console.log("FAUX",nom,...plus)}};
@@ -156,6 +179,8 @@ if(import.meta.url===pathToFileURL(process.argv[1]??"").href){
   const v=examiner({contour:C,pignons:deux,options:base()},[{a:100},{a:170}]),w=examiner({contour:C,pignons:deux,options:base()},[{a:100},{a:178.01}]);juste("voisines",v.luc[0].batie&&!v.luc[1].batie&&v.luc[1].refus.join()==="voisine"&&!v.fautes.length,v.luc[1].refus.join(),v.fautes.join(" ; "));juste("voisines à 6 po",w.luc[1].batie&&!w.fautes.length,w.luc[1].refus.join(),w.fautes.slice(0,3).join(" ; "));
   // Un toit d'un seul versant n'en reçoit pas.
   const s=un([1,3,1,0].map(v=>v),{mur:3},C);juste("toit d'un seul versant",!s.luc[0].batie&&(s.luc[0].refus.includes("seul")||s.luc[0].refus.includes("versant")),s.luc[0].refus.join());
+  // Un toit plat non plus : il le dit, et rien d'autre n'y change.
+  const p=un(quatre,{a:200},C,{},PLAT());juste("toit plat",!p.luc[0].batie&&p.luc[0].refus.join()==="toit"&&!p.fautes.length,p.luc[0].refus.join(),p.fautes.slice(0,3).join(" ; "));
   // Une terrasse à l'étage, devant elle : elle ne s'y mêle pas.
   for(const[c,p]of[[C,deux]]){const r=un(p,{a:0+120,r:0},c,{etages:2,niveaux:2},TER(0,{mur:256,a:96,large:144,prof:96,garde:42,esc:0}));juste("terrasse à l'étage",!r.fautes.length,r.fautes.slice(0,3).join(" ; "))}
   // La plage annoncée : elle tient à ses deux bouts, et plus au seizième suivant.
@@ -165,6 +190,11 @@ if(import.meta.url===pathToFileURL(process.argv[1]??"").href){
  for(let k=K;k<K+N&&rates<8;k++){const{H,a,murs}=maisonAuHasard(k);if(!murs.length)continue;const D=Array.from({length:1+H(3)},()=>demande(H,murs,a.options[2]));let r;try{r=examiner(a,D)}catch(e){rates++;console.log("maison",k,"arrêt :",e.message,JSON.stringify(D));continue}
   tot.maisons++;tot.demandes+=D.length;tot.pieces+=r.T.length;for(const t of r.luc){for(const s of t.refus)signes[s]=(signes[s]??0)+1;if(t.batie){tot.baties++;tot.seules+=t.seul}}
   if(r.fautes.length){rates++;console.log("maison",k,r.fautes.length,"fautes\n   "+r.fautes.slice(0,5).join("\n   ")+"\n   "+JSON.stringify(D.map((d,i)=>({...d,refus:r.luc[i]?.refus.join()}))))}}
+ // ── Choisies pour tenir ── Chaque famille en bâtit, et pas une seule fois.
+ const par={};for(let k=K;k<K+N&&rates<8;k++){const c=maisonChoisie(k);if(!c.murs.length)continue;const D=[];for(let n=1+c.H(3);n--;)D.push(choisir(c.H,c,D));let r;try{r=examiner(c.a,D)}catch(e){rates++;console.log(c.nom,k,"arrêt :",e.message,JSON.stringify(D));continue}
+  const q=par[c.nom]??={maisons:0,demandes:0,baties:0,bas:0,seules:0};q.maisons++;q.demandes+=D.length;for(const t of r.luc){for(const s of t.refus)signes[s]=(signes[s]??0)+1;if(t.batie){q.baties++;q.seules+=t.seul;if(t.mur<256&&c.a.options[10]>1)q.bas++}}
+  if(r.fautes.length){rates++;console.log(c.nom,k,r.fautes.length,"fautes\n   "+r.fautes.slice(0,5).join("\n   ")+"\n   "+JSON.stringify(D.map((d,i)=>({...d,refus:r.luc[i]?.refus.join()}))))}}
+ for(const[nom,q]of Object.entries(par)){console.log(`${nom} : ${q.maisons} maisons, ${q.demandes} demandées, ${q.baties} bâties, dont ${q.seules} à un seul versant et ${q.bas} sur un toit bas`);if(N>=60&&K===0)juste(nom+", trop peu de bâties",q.baties>=q.maisons/2)}
  // Des nombres absurdes : rien ne se bâtit, ou une lucarne de dimensions possibles, mais jamais d'arrêt.
  const H=hasard(77),fou=()=>[NaN,Infinity,-Infinity,1e30,-1e30,0,-1,1e-9,.5,3,255,256,1000,1e6][H(14)];let faux=0,finies=0;for(let k=0;k<N*3&&rates<8;k++){const o=LUC(H(16),H(2)?{seul:1,s:.25,l:96}:{});for(let j=0;j<1+H(6);j++)o[1+H(4)+5*H(4)]=fou();const options=[...base({sorte:H(3)}),...o];let m,t;try{m=maison({contour:C,pignons:H(2)?deux:quatre,options});[t]=lucarnesDe({contour:C,pignons:m.pignons,options});finition({contour:C,pignons:m.pignons,options},m.n)}catch(e){rates++;console.log("arrêt sur",o.join(),e.message);break}
   faux++;const T=m.P.filter(q=>q.mur>=PREMIER&&q.mur<PREMIER+64);finies+=t.batie;if(T.some(q=>[...q.bas,...q.haut,q.longueur].some(v=>!Number.isFinite(v)||Math.abs(v)>6000))||!t.batie&&T.length){rates++;console.log("pièces démesurées pour",o.join())}}
