@@ -54,7 +54,7 @@ dit("la pièce d'office : "+await note(),/^17 fermes de grenier sur toute l’ai
 dit(`ses genoux et son plat, à la main : ${M.genou.toFixed(2)} et ${M.plat.toFixed(2)} po`,pres(M.genou,48.5,.05)&&pres(M.plat,69.9375,.05));
 dit("où l'on y est debout, une fois finie",new RegExp(`Une fois finie, on y a 2,1 m de haut sur ${Math.round(M.debout)} pi²\\.`).test(await note()),M.debout.toFixed(1)+" | "+await note());
 dit("rien de choisi, rien de gardé",JSON.stringify((await garde()).grenier)==="{}"&&/, d’office/.test(await t("#b-glarge"))&&/, d’office/.test(await t("#b-ghaut")));
-dit("la page dit ce qu'elle ne règle pas : "+await t("#n-grenier-voir"),/l’escalier qui y monte et sa trémie.*charges d’un plancher habité.*isolant des genoux et des rampants.*si l’on y dort, une fenêtre par où sortir.*L’image 3D en montre la charpente, pas encore la pièce finie\.$/.test(await t("#n-grenier-voir")));
+dit("la page dit ce qu'elle ne règle pas : "+await t("#n-grenier-voir"),/l’escalier qui y monte et sa trémie.*charges d’un plancher habité.*isolant des genoux et des rampants.*si l’on y dort, une fenêtre par où sortir/.test(await t("#n-grenier-voir")));
 dit("le résumé le nomme : "+await t("#stat"),/, grenier de 534 pi²\.$/.test(await t("#stat")));
 await montrer("#d-grenier");await photo(p,"grenier-reglages.png");
 
@@ -108,7 +108,14 @@ const lien=await p.evaluate(()=>{const o=JSON.parse(localStorage.getItem("charpe
 {const c=await A.b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true,locale:"fr-CA",timezoneId:"America/Toronto"});c.setDefaultTimeout(120000);c.setDefaultNavigationTimeout(120000);const q=await c.newPage(),o=outils(q);q.on("pageerror",e=>dit("aucune erreur : "+e.message,false));await q.goto(lien);await q.waitForSelector("#plan .mur");await q.waitForTimeout(900);dit("reçu par un lien, il est pareil",await o.presse("#b-grenier")==="Grenier"&&await o.t("#n-grenier")===await note(),await o.t("#n-grenier"));
  // Un lien abîmé n'entre pas tel quel.
  const mauvais=await q.evaluate(()=>Promise.all([7,{large:1e9,haut:"x",e:5,f:[[1,2,3],"<b>"]},{large:150.03,de:50,a:20,f:[0,[36,48,36]]}].map(grenier=>Partage.lien({nom:"x",plan:{S:10,forme:{d:[0,1,2,3],l0:[432,336,432,336],v:[432,336,null,null]},grenier}}))));const lus=[];
- for(const u of mauvais){await q.goto(u);await q.reload();await q.waitForTimeout(900);lus.push(JSON.stringify((await o.plan()).grenier??null))}dit("un lien abîmé est assaini : "+lus.join(" ; "),lus.join()==='null,{},{"large":150,"f":[0,[36,48,36]]}');await c.close()}
+ for(const u of mauvais){await q.goto(u);await q.reload();await q.waitForTimeout(900);lus.push(JSON.stringify((await o.plan()).grenier??null))}dit("un lien abîmé est assaini : "+lus.join(" ; "),lus.join()==='null,{},{"large":150,"f":[0,[36,48,36]]}');
+ // Un plan ouvert après un autre n'hérite de rien quand la page se rouvre ; un nouveau plan reste vide, sans copie de celui d'avant.
+ const projets=()=>q.evaluate(()=>{const o=JSON.parse(localStorage.getItem("charpente-projets"));return{n:Object.keys(o.P).length,courant:o.P[o.courant]?.nom??null,grenier:o.P[o.courant]?.plan.grenier??null}});
+ await q.goto(lien);await q.reload();await q.waitForSelector("#plan .mur");await q.waitForTimeout(900);const avec=await projets();
+ await q.goto(await q.evaluate(()=>Partage.lien({nom:"Sans grenier",plan:{S:10,forme:{d:[0,1,2,3],l0:[432,336,432,336],v:[432,336,null,null]},pig:[0,1,0,1]}})));await q.waitForTimeout(900);await q.reload();await q.waitForSelector("#plan .mur");await q.waitForTimeout(900);const sans=await projets();
+ dit("ouvert après un plan à grenier puis rouvert, un plan sans grenier n'en prend pas : "+JSON.stringify([avec,sans]),avec.courant==="Maison au grenier"&&avec.grenier?.large===168&&sans.courant==="Sans grenier"&&sans.grenier===null&&sans.n===avec.n+1&&await o.presse("#b-grenier")!=="Grenier");
+ await q.evaluate(()=>document.getElementById("pr-nouveau").click());await q.waitForTimeout(400);await q.reload();await q.waitForTimeout(1500);const neuf=await projets();
+ dit("un nouveau plan, la page rouverte, est encore vide, et rien n'est copié : "+JSON.stringify(neuf),neuf.n===sans.n&&neuf.courant===null&&await q.locator("#plan .mur").count()===0);await c.close()}
 await saisir("#b-glarge","0");
 
 // ── Les documents ──
@@ -162,8 +169,8 @@ if(fait("visite")){const espion=()=>{let V;Object.defineProperty(window,"Visite"
  await q.evaluate(()=>document.querySelector('#etapes [data-av="125"]').click());await q.waitForTimeout(6000);await photo(q,"grenier-visite.png");
  await o.toucher('#b-grenier [data-x="0"]');await q.waitForFunction(()=>window.__v.k===0,null,{timeout:30000}).catch(()=>{});dit("sans lui, on se retrouve au rez-de-chaussée",(await ou()).k===0&&await lieux()==="Dehors,Dedans",await lieux()+" "+JSON.stringify(await ou()));
  // Trois étages, un sous-sol et le grenier : six boutons, et la carte, tiennent dans le cadre.
- {const m=globalThis.Maisons.plan(globalThis.Maisons.LISTE.find(m=>m.nom==="Deux étages"));m.pig=[0,1,0,1];m.S=10;m.bat.n=3;m.bat.ss=1;m.grenier={};await o.ecrire(m);for(const w of[320,360,390,412]){await q.setViewportSize({width:w,height:844});await q.waitForTimeout(400);
+ {const m=globalThis.Maisons.plan(globalThis.Maisons.LISTE.find(m=>m.nom==="Deux étages"));m.pig=[0,1,0,1];m.S=10;m.bat.n=3;m.bat.ss=1;m.grenier={};await o.ecrire(m);await o.toucher('[data-o="maison"]');await q.waitForFunction(()=>window.__n,null,{timeout:120000});await o.toucher('#vues [data-v="1"]');for(const w of[320,360,390,412]){await q.setViewportSize({width:w,height:844});await q.waitForTimeout(700);
   const B=await q.evaluate(()=>Object.fromEntries(["#scene","#n-vue","#z-vue","#v-carte","#manche","#vues"].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return[s,[r.left,r.top,r.right,r.bottom].map(Math.round)]}))),L=Object.entries(B).slice(1),S=B["#scene"],choc=L.flatMap(([n,a],i)=>L.slice(i+1).filter(([,b])=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1]).map(([m])=>n+" sur "+m));
-  dit(`${w} points, six endroits où se rendre : ${await lieux()}`,(await lieux()).split(",").length===6&&!choc.length&&L.every(([,b])=>b[0]>=S[0]&&b[2]<=S[2]&&b[1]>=S[1]&&b[3]<=S[3]),choc.join(" ; ")+" "+JSON.stringify(B));if(w===320)await photo(q,"grenier-visite-320.png")}}
+  dit(`${w} points, six endroits où se rendre : ${await lieux()}`,(await lieux()).split(",").length===6&&!choc.length&&S[2]-S[0]>.9*w&&L.every(([,b])=>b[2]-b[0]>30&&b[3]-b[1]>30&&b[0]>=S[0]&&b[2]<=S[2]&&b[1]>=S[1]&&b[3]<=S[3]),choc.join(" ; ")+" "+JSON.stringify(B));if(w===320)await photo(q,"grenier-visite-320.png")}}
  await fermer(N)}
 console.log(`${bon} justes, ${mal} faux`);process.exit(mal?1:0);

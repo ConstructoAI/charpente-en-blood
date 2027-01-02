@@ -112,7 +112,7 @@ function reglerGrenier(){
  for(const k of[0,1]){const f=R.fenetres[k]||q.f?.[k]||null,l=R.fait&&R.sortes[k]===0;$('l-gf'+k).hidden=!l;$('m-gf'+k).hidden=!l||!f;if(!l)continue;$('t-gf'+k).textContent=`Fenêtre du pignon ${Grenier.du(Grenier.bouts(R)[k])}`;presse('b-gf'+k,f?1:0);if(f)[...$('m-gf'+k).children].forEach((b,i)=>b.lastElementChild.textContent=D.pouces(f[i]))}
  const pente=!R.fait&&R.pente?Grenier.voulue(R):0;$('m-gpente').hidden=!(pente>etat.S&&pente<=rubans.S.max);$('b-gpente').textContent=`Mettre le toit à ${pente}/12`;
  $('n-grenier').classList.toggle('faux',!R.fait);$('n-grenier').textContent=insecable(mesure_(R.fait?[Grenier.decrire(R),Grenier.debout(R),...Grenier.ditBouts(R,q)].join(' '):Grenier.refus(R,q,etat.S)));$('n-grenier-voir').hidden=!R.fait;
- $('n-grenier-voir').textContent=insecable(mesure_(Grenier.aRegler(usageDit()==='logement')+' L’image 3D en montre la charpente, pas encore la pièce finie.'))}
+ $('n-grenier-voir').textContent=insecable(mesure_(Grenier.aRegler(usageDit()==='logement')))}
 // Les pentes des deux versants : ce qu'on demande, et ce que le toit en permet. La réglette du toit garde celle du premier mur, dans l'ordre des lettres.
 const murDe=i=>D.lettre(bati.niv[bati.der].c.noms[i]);
 function reglerPentes(){
@@ -3075,13 +3075,14 @@ const oublier=()=>{passe=[];futur=[];tenu=JSON.stringify(plan_());boutonsRetour(
 function revenir(de,vers){if(!de.length)return;cible=null;fermerClavier();vers.push(tenu);tenu=de.pop();note_=-1;sur_=null;const p=JSON.parse(tenu);for(const c of PLAN)etat[c]=p[c]??null;traits=[];ouvert=null;if(!ordre().includes(etat.niv))etat.niv=0;if(!['tout','toit','terrasse'].includes(etat.partie)&&!ordre().includes(+etat.partie))etat.partie='tout';calculer();entete_();memoriser();boutonsRetour()}
 $('z-retour').onclick=e=>{const b=e.target.closest('button');if(b)+b.dataset.r<0?revenir(passe,futur):revenir(futur,passe)};
 addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||/^(INPUT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='range'||!$('projets').hidden)return;const t=e.key.toLowerCase(),r=t==='y'||t==='z'&&e.shiftKey;if(t!=='z'&&t!=='y')return;e.preventDefault();r?revenir(futur,passe):revenir(passe,futur)});
-const memoriser=()=>{noter();window.claude?.hot?.snapshot(instantane);try{localStorage.setItem('charpente-2',JSON.stringify(instantane()))}catch{}Projets.sauver(plan_(),bati&&etat.forme?bati.aire:0);suivrePhotos()};
+const cliche=()=>{try{localStorage.setItem('charpente-2',JSON.stringify(instantane()))}catch{}};
+const memoriser=()=>{noter();window.claude?.hot?.snapshot(instantane);cliche();Projets.sauver(plan_(),bati&&etat.forme?bati.aire:0);suivrePhotos()};
 const rappel=()=>{try{return JSON.parse(localStorage.getItem('charpente-2'))}catch{return null}};
 
 // ── Vos plans ──
 // Un plan d'avant les étages gardait ses ouvertures, ses murs intérieurs, le sens des poutrelles et la hauteur des murs à la racine.
 const moderne=p=>!p?p:{...(p.niveaux?p:{...p,niveaux:[{baies:p.baies??null,cloisons:p.cloisons??null,esc:null,sens:p.sol?.sens??null,H:p.H===9?9:8},...[1,2,3].map(niveauVide)]}),...(p.forme&&p.bat?.recul==null?{bat:{...p.bat,recul:0}}:{})};
-function charger(p){if(cible||choisie||pose){cible=null;fermerClavier()}ter_=null;loupes.plan={k:1,x:0,y:0};cadrer('vue');const d=JSON.parse(DEFAUT),q=moderne(p);for(const c of PLAN)etat[c]=q?.[c]??d[c];assainir();etat.niv=etat.mur=etat.ec=0;etat.partie='tout';etat.vue='contour';traits=[];ouvert=null;ancien=null;$('outils').dataset.k='';calques={};photosDe=null;vise_=pente_=bati=null;perimer();montrer();calculer();eclairer();entete_();oublier();ouvrirPhotos()}
+function charger(p){if(cible||choisie||pose){cible=null;fermerClavier()}ter_=null;loupes.plan={k:1,x:0,y:0};cadrer('vue');const d=JSON.parse(DEFAUT),q=moderne(p);for(const c of PLAN)etat[c]=q?.[c]??d[c];assainir();etat.niv=etat.mur=etat.ec=0;etat.partie='tout';etat.vue='contour';traits=[];ouvert=null;ancien=null;$('outils').dataset.k='';calques={};photosDe=null;vise_=pente_=bati=null;perimer();montrer();calculer();eclairer();entete_();oublier();cliche();ouvrirPhotos()}
 // Une reprise venue d'une version antérieure peut porter d'autres valeurs. Un plan d'avant le recul de la charpente avait ses poteaux à la face du béton : il les garde là.
 function assainir(){
  const dans=(v,l,d)=>l.includes(v)?v:d;etat.E=dans(etat.E,[12,16,24],16);etat.S=borne(Math.round(etat.S)||6,3,12);etat.Sb=Number.isFinite(etat.Sb)?borne(Math.round(etat.Sb),3,12):null;
@@ -3216,7 +3217,9 @@ const tailleE=new ResizeObserver(()=>{if(etat.forme&&x&&bati)fiche()});tailleE.o
 async function ouvrir(donnees){
  const d=moderne(donnees&&donnees.E?donnees:rappel()),neuf=!d;if(d){for(const c in etat)if(d[c]!=null)etat[c]=d[c];if(d.tourExt!=null)etat.tourExt=d.tourExt;
 assainir()}
- Projets.ouvrir(q=>{if(q==='recharge'&&x)charger(Projets.courant.plan);titre();if(!$('projets').hidden)plans()});if(Projets.courant?.plan?.forme){const q=moderne(Projets.courant.plan);for(const c of PLAN)etat[c]=q[c]??etat[c];assainir()}
+ Projets.ouvrir(q=>{if(q==='recharge'&&x)charger(Projets.courant.plan);titre();if(!$('projets').hidden)plans()});
+ // Ce que ce plan ne dit pas prend la valeur d'office, comme dans charger() : sinon il hériterait du plafond, du grenier ou de la neige du plan regardé avant lui.
+ if(Projets.courant?.plan?.forme){const q=moderne(Projets.courant.plan),v=JSON.parse(DEFAUT);for(const c of PLAN)etat[c]=q[c]??v[c];assainir()}
  try{
   const module=await WebAssembly.compile(await(await fetch('charpente.wasm')).arrayBuffer());
   x=new WebAssembly.Instance(module,{}).exports;if(x.__wasm_call_ctors)x.__wasm_call_ctors();
