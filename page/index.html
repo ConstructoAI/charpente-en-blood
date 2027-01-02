@@ -104,6 +104,8 @@ body[data-clavier] #outils,body[data-clavier] #z-plan{display:none}
 #outils .choix{max-width:100%}#outils .choix button{padding:0 clamp(5px,2.4vw,15px);font:600 clamp(15px,4.4vw,17.5px)/1 var(--titre);letter-spacing:.01em}
 .niveaux{position:absolute;left:8px;top:8px;z-index:1}.niveaux button{min-height:42px;padding:0 10px;font:600 16.5px/1 var(--titre)}body[data-clavier] #n-plan{display:none}
 @media(max-width:350px){.niveaux button{padding:0 7px;font-size:15px}}
+/* Six endroits où se rendre : la rangée se serre un peu avant, pour ne pas passer sous le bouton du plein écran. */
+@media(max-width:375px){.niveaux button:first-child:nth-last-child(n+6),.niveaux button:first-child:nth-last-child(n+6)~button{padding:0 7px;font-size:15px}}
 .loupe{position:absolute;top:8px;right:8px;display:flex;z-index:1}.loupe button{width:42px;height:42px;padding:0;border:1px solid #8ec6f5;background:#001f4ee6;color:#fff;font:500 22px/1 var(--mono)}.loupe button+button{border-left:0}.loupe svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;display:block;margin:auto}
 .scene{background:#9db0c4;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}.scene:active{cursor:grabbing}.scene.deplacer{touch-action:none;cursor:move}.scene.visite{touch-action:none}.scene.visite #z-vue button:not([data-z=p]){display:none}
 #v-carte{position:absolute;top:58px;right:8px;width:124px;height:96px;background:#001f4ecc;border:1px solid #8ec6f5;cursor:pointer;z-index:1}#v-carte[hidden]{display:none}#v-carte .sol{fill:#ffffff1c}#v-carte .murs{fill:none;stroke:#fff;stroke-width:2}#v-carte .marches{fill:#35b6ff55;stroke:#35b6ff;stroke-width:.8}#v-ici path{fill:#ff7a1a66}#v-ici circle{fill:var(--orange);stroke:#fff;stroke-width:1.4}

@@ -84,7 +84,7 @@ function visite(R,z,yeux){
 const nombre=v=>Math.abs(v-Math.round(v))<.005?String(Math.round(v)):v.toFixed(2).replace(/0$/,'').replace('.',',');
 const long=v=>D.pieds(seizieme(v)),pente=p=>`${nombre(p)}/12`;
 // Une mesure ne se coupe pas au bout d'une ligne.
-const lier=t=>t.replace(/À (?=\d)/g,'À\u00a0').replace(/(\d) (?=pi|po|\d+\/)|(pi) (?=\d)/g,'$1$2\u00a0');
+const lier=t=>t.replace(/À (?=\d)/g,'À\u00a0').replace(/(\d) (?=pi|po|m\b|\d+\/)|(pi) (?=\d)/g,'$1$2\u00a0');
 const BOUT=[['ouest','est'],['sud','nord']],bouts=R=>BOUT[Math.abs(R.ux)>.7?0:1],bout=R=>bouts(R)[0];
 const du=b=>/^[aeo]/.test(b)?`de l’${b}`:`du ${b}`,a_=b=>/^[aeo]/.test(b)?`à l’${b}`:`au ${b}`;
 
