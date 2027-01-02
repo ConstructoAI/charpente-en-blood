@@ -4,7 +4,7 @@ import {ouvrir} from "./commun.mjs";
 const verifier=(quoi,ok,d="")=>console.log(ok?"juste ":"ERREUR",quoi,ok?"":"| "+d),plat=t=>(t||"").replace(/[\u202f\u00a0]/g," ").replace(/\s+/g," ").trim();
 const {p,fin}=await ouvrir({port:8394,w:1280,h:900});const pause=ms=>p.waitForTimeout(ms);
 const plan=()=>p.evaluate(()=>{const e=JSON.parse(localStorage["charpente-2"]||"null");return e?.etat||e}),statut=async()=>plat(await p.textContent("#stat")),avis=async()=>await p.isVisible("#avis")?plat(await p.textContent("#avis")):"";
-const fermer=async()=>{if(await p.isVisible("#avis .fermer"))await p.locator("#avis .fermer").click()};
+const fermer=async()=>{if(await p.isVisible("#avis .fermer"))await p.locator("#avis .fermer").click({timeout:3000}).catch(()=>{})};
 const modele=async i=>{if(!await p.isVisible("#pr-modeles button")){await p.evaluate(()=>scrollTo(0,0));if(await p.locator('[data-a="modeles"]').count())await p.click('[data-a="modeles"]');else{await p.click("#projet");await pause(150);await p.click("#pr-modeles summary")}await pause(200)}await p.click(`#pr-modeles [data-i="${i}"]`);await pause(900)};
 const ecrire=async q=>{await p.evaluate(async d=>{location.hash="plan="+await Partage.emballer(d)},{nom:"Essai",plan:q});await p.waitForFunction(()=>!location.hash);await pause(600);await fermer()};
 const lignes=()=>p.$$eval("#q-achat tr",T=>{let g="";return T.flatMap(r=>r.classList.contains("groupe")?(g=r.textContent,[]):[{g,nom:r.querySelector("th").firstChild?.textContent||"",total:r.children[2].textContent}])}).then(L=>L.map(l=>({g:plat(l.g),nom:plat(l.nom),total:plat(l.total)})));
