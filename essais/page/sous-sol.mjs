@@ -2,7 +2,7 @@
 import {ouvrir} from "./commun.mjs";
 const verifier=(quoi,ok,d="")=>console.log(ok?"juste ":"ERREUR",quoi,ok?"":"| "+d),plat=t=>(t||"").replace(/[\u202f\u00a0]/g," ").replace(/\s+/g," ").trim();
 const {p,cote,touches,fin}=await ouvrir({port:8370,w:390,h:844}),t=async s=>plat(await p.textContent(s)),plan=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("charpente-2"))),tous=async s=>(await p.locator(s).allTextContents()).map(plat);
-const fermer=async()=>{if(await p.isVisible("#clavier"))await p.tap("#k-fermer");await p.waitForTimeout(80)},haut=async()=>{await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(120)},avis=async()=>{if(await p.isVisible("#avis .fermer"))await p.locator("#avis .fermer").tap()};
+const fermer=async()=>{if(await p.isVisible("#clavier"))await p.tap("#k-fermer");await p.waitForTimeout(80)},haut=async()=>{await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(120)},avis=async()=>{if(await p.isVisible("#avis .fermer"))await p.locator("#avis .fermer").tap({timeout:3000}).catch(()=>{})};
 const niv=async k=>{await haut();await p.tap(`#n-plan [data-n="${k}"]`);await p.waitForTimeout(150)},vue=async v=>{await haut();await p.tap(`#outils [data-vue="${v}"]`);await p.waitForTimeout(150)},lettre=async m=>{await haut();await p.locator(`#plan g[data-mur="${m}"]`).tap();await p.waitForTimeout(150)};
 const ligne=async re=>(await tous("#q-achat tr")).filter(l=>re.test(l)),nombre=(l,i=0)=>+(l.match(/\d[\d ]*(?:,\d+)?(?= (?:pi|m³)|$)/g)||[])[i]?.replace(/ /g,"").replace(",",".");
 // Une maison de 24 × 32 pi, et son garage de 16 × 20 pi à droite, derrière le mur B.
