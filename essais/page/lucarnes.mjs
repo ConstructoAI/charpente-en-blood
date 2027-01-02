@@ -1,6 +1,6 @@
 // Les lucarnes bâties par-dessus le toit : les ajouter, les glisser, les régler, ce qui les refuse et ce qui les ferait tenir, les retirer, annuler, rouvrir, les envoyer
 // par lien ; leur commande, recomptée à la main ; leur fiche, le classeur et le DXF. Puis deux et trois étages, avec un toit bas à côté du grand, et les petits écrans.
-// node essais/page/lucarnes.mjs [gestes|ordi|etages|largeurs]   sans rien, tout y passe.
+// node essais/page/lucarnes.mjs [gestes|ordi|pentes|etages|largeurs]   sans rien, tout y passe.
 import {ouvrir} from "./commun.mjs"; import fs from "node:fs";
 const plat=t=>(t||"").replace(/[\u202f\u00a0]/g," ").replace(/\s+/g," ").trim(),verifier=(quoi,ok,...d)=>console.log(ok?"juste ":"ERREUR",quoi,...d.map(v=>(typeof v==="string"?v:JSON.stringify(v)??"rien").slice(0,ok?160:900)));
 const veut=q=>process.argv.length<3||process.argv.slice(2).includes(q),niv=q=>({baies:[],cloisons:null,esc:null,sens:null,H:8,...q});
@@ -117,21 +117,40 @@ for(const[nom,w,h,port,theme]of[["gestes",390,844,8890,"light"],["ordi",1280,860
  await haut();await T("#projet");if(!await vu("#pr-modeles .genres"))await T("#pr-modeles summary");await p.evaluate(()=>document.querySelector('#pr-modeles [data-i="0"]').click());await pause(800);verifier("un modèle n'en garde rien",!(await enregistre()).niveaux.some(n=>n.lucarnes)&&!await p.locator("[data-luc]").count());
  await Q.fin()}
 
-// ── Deux et trois étages, un toit bas à côté du grand ── L'étage s'arrête à 16 pi du mur B : le rez-de-chaussée garde là son propre toit.
-if(veut("etages"))for(const n of[2,3]){console.log("==",n,"étages");const rec=[null,192,null,null],Q=await page({w:390,h:844,port:8930+n}),{p,T,texte,lucs,outil,fermer,commande,prendre,code,haut,tirer}=Q;
- await Q.poser(plan(n,{1:{rec},...(n>2?{2:{rec}}:{})}));const c0=await commande();
- const der=n-1,pi=k=>["du rez-de-chaussée","du 2e étage","du 3e étage"][k];
- await T('#n-plan [data-n="0"]');await outil("Toit");await outil("+ Lucarne");await fermer();let q=(await lucs(0))?.[0];verifier("sur le toit bas : elle trouve d'elle-même sa place, loin du mur de l'étage",q&&q.m%2===0&&!await texte("#l-alerte")&&(q.m===0?q.a>=288:q.a+q.l<=192),q,await texte("#l-alerte"));await haut();await p.screenshot({path:`lucarne-${n}-etages-bas.png`});
- // Glissée vers le mur de l'étage : elle s'arrête avant de le toucher.
- {const t=await tirer(0,q.m===0?-150:150,0),a=(await lucs(0))[0];verifier("vers le mur de l'étage, elle s'arrête",/s’arrête à .* : plus loin, elle touche un mur ou l’avant-toit de l’étage\.$/.test(t)&&a.m===q.m,t,a)}
- if(n>2){await haut();await T('#n-plan [data-n="1"]');verifier("l'étage du milieu n'a pas de toit à lui",!await p.locator("#outils button",{hasText:"+ Lucarne"}).count())}
- await haut();await T(`#n-plan [data-n="${der}"]`);if(!await p.locator("#outils button",{hasText:"+ Lucarne"}).count())await outil("Toit");await outil("+ Lucarne");await fermer();q=(await lucs(der))?.[0];verifier("sur le grand toit",q?.a===(288-60)/2&&!await texte("#l-alerte")&&await texte("#m-titre")==="Lucarne L2, 5 pi de large",q,await texte("#m-titre"),await texte("#l-alerte"));await haut();await p.screenshot({path:`lucarne-${n}-etages-haut.png`});
- {const C=await commande(),{G,reste}=groupe(C),a=c0.slice(1),d=[...a.filter(l=>!reste.includes(l)),...reste.filter(l=>!a.includes(l))].filter(l=>!/^Conformité au Code/.test(l));verifier("les deux sont commandées ensemble",G.some(l=>/^- Fenêtre/.test(l))&&combien(G,/^- Fenêtre/)===2,G.length);verifier("et rien d'autre ne change que les bardeaux",d.every(l=>/^- (Bardeaux|Membrane sous les bardeaux)/.test(l)),d);const K=await code();verifier("rien à corriger",!K.some(l=>l.faux),K)}
- {const t=textes(await prendre("#f-pdf",`lucarnes-${n}-etages.pdf`)).join(" | ");verifier("les fiches disent sur quel niveau",["rez-de-chaussée",n>2?"3e étage":"2e étage"].every(e=>new RegExp(`5 pi de large, mur [A-D], ${e}`).test(t)),t.match(/[^|]*de large, mur[^|]*/g));
-  const d=entites(await prendre("#c-dxf",`lucarnes-${n}-etages.dxf`));verifier("et le DXF a les deux",d.filter(e=>e[8]==="TOIT-LUCARNES"&&e.type==="LINE").length===24,d.filter(e=>e[8]==="TOIT-LUCARNES").length)}
- // Un étage de moins : le grand toit descend, et sa lucarne le suit ; puis on revient.
- if(n>2){await p.evaluate(()=>document.querySelector('#b-n [data-x="2"]').click());await Q.pause(500);const L=(await Q.enregistre()).niveaux.map(v=>v.lucarnes?.length||0);verifier("un étage de moins : la lucarne du grand toit descend avec lui",L[0]===1&&L[1]===1&&!L[2],L);await Q.annuler();verifier("et Annuler la remonte",((await lucs(2))||[]).length===1,(await Q.enregistre()).niveaux.map(v=>v.lucarnes?.length||0))}
+// ── Un toit à deux pentes ── 6/12 au-dessus du mur A, 9/12 au-dessus du mur C. Chaque lucarne suit la pente de son versant, et la page dit ce que le module bâtit.
+if(veut("pentes")){console.log("== deux pentes");const Q=await page({w:390,h:844,port:8920}),{p,T,texte,lucs,outil,fermer,haut,tirer,echelle,prendre,code}=Q;await Q.poser({...plan(1),S:6,pentes:{f:1,p:9}});
+ const mur=l=>T(p.locator("#lettres button",{hasText:new RegExp("^"+l+"$")})),pente=async()=>/(?:Toit à pignon|Un seul versant) de ([\d,]+)\/12/.exec(await texte("#l-note"))?.[1],fenetre=async()=>/Ouverture brute de (\d+) po sur (\d+) po/.exec(await texte("#l-note"))?.slice(1).map(Number)||[];
+ await mur("A");await outil("Toit");await outil("+ Lucarne");await fermer();verifier("sur le versant de 6/12, un pignon de 6/12",(await lucs())[0].m===0&&await pente()==="6",await texte("#l-note"));
+ const z=await echelle(0,72);let t=await tirer(0,0,-(336-2*24-60)*z*.8);let q=(await lucs())[0];verifier("glissée sur l'autre versant, elle prend ses 9/12",q.m===2&&await pente()==="9"&&!("s"in q)&&!await texte("#l-alerte"),t,q,await texte("#l-note"));await haut();await p.screenshot({path:"lucarne-deux-pentes.png"});
+ // La fenêtre dite est celle que le module bâtit : sous la sablière double et le linteau de deux 2 × 6, au-dessus de la lisse et de l'appui.
+ {const[l,h]=await fenetre(),place=q.h-3-5.5-1.5-(9/12*3.5+1.5*Math.hypot(1,9/12));verifier("sa fenêtre a la hauteur que laisse un toit de 9/12",l===48&&h===Math.floor(place/2)*2,[l,h],place)}
+ // D'un seul versant, aussi haute et au ras du mur, elle dépasserait le faîte : la page le dit, et son premier bouton la fait tenir.
+ await T('#l-t [data-x="1"]');const trop=await texte("#l-alerte");await T("#l-corriger button");verifier("à un versant : le tiers de 12 au plus",/dépasse le faîte/.test(trop)&&await pente()==="4"&&!await texte("#l-alerte"),trop,(await lucs())[0],await texte("#l-note"));await T('#l-t [data-x="0"]');
+ await mur("A");await outil("+ Lucarne");verifier("une autre sur le mur A : 6/12",(await lucs())[1].m===0&&await pente()==="6",(await lucs())[1],await texte("#l-note"));
+ {const x=textes(await prendre("#f-pdf","lucarnes-deux-pentes.pdf")).join(" | ");verifier("deux fiches, chacune avec sa pente",/Lucarne L1 \|/.test(x)&&/Lucarne L2 \|/.test(x)&&/Chevrons 2 × 4 : coupes d’aplomb à 9\/12/.test(x)&&/Chevrons 2 × 4 : coupes d’aplomb à 6\/12/.test(x)&&/pied à 9\/12/.test(x)&&/pied à 6\/12/.test(x),x.match(/Chevrons 2 × \d : coupes[^|]{0,40}|Poteaux : pied à [^|]{0,20}/g));const K=await code();verifier("et rien à corriger",!K.some(l=>l.faux),K)}
  await Q.fin()}
+
+// ── Deux et trois étages, un toit bas à côté du grand ── Le 2e étage s'arrête à 16 pi du mur B : le rez-de-chaussée garde là son propre toit. Puis le 3e s'arrête encore 16 pi
+// plus loin : trois toits, l'un plus haut que l'autre.
+if(veut("etages")){const rec=[null,192,null,null];let port=8930;for(const[n,o,toits]of[[2,{1:{rec}},[0,1]],[3,{1:{rec}},[0,2]],[3,{1:{rec},2:{rec}},[0,1,2]]]){console.log(`== ${n} étages, ${toits.length} toits`);
+ const Q=await page({w:390,h:844,port:port++}),{p,T,texte,lucs,outil,fermer,commande,prendre,code,haut,tirer}=Q,der=n-1,N=["rez-de-chaussée","2e étage","3e étage"],offre=()=>p.locator("#outils button",{hasText:"+ Lucarne"}).count(),compte=async()=>(await Q.enregistre()).niveaux.slice(0,n).map(v=>v.lucarnes?.length||0);await Q.poser(plan(n,o));const c0=await commande();
+ for(const k of[...Array(n).keys()]){await haut();await T(`#n-plan [data-n="${k}"]`);if(!toits.includes(k)){verifier(`${N[k]} : pas de toit, pas de lucarne`,!await offre());continue}
+  if(!await offre())await outil("Toit");await outil("+ Lucarne");await fermer();const q=(await lucs(k))?.[0],L=480-192*[0,1,toits.length-1][k],no=toits.indexOf(k)+1;
+  // Le mur A du niveau : `L` ; son toit à lui commence après l'étage qu'il porte, à droite des 16 pi reculés.
+  verifier(`${N[k]} : elle trouve sa place d'elle-même`,q?.m===0&&!await texte("#l-alerte")&&await texte("#m-titre")===`Lucarne L${no}, 5 pi de large`&&(k===der?q.a===(L-60)/2:q.a>=L-192&&q.a<=L-60),q,await texte("#m-titre"),await texte("#l-alerte"));await haut();await p.screenshot({path:`lucarne-${n}-etages-${toits.length}-toits-${k}.png`});
+  // Glissée vers le mur de l'étage : elle s'arrête avant de le toucher.
+  if(!k){const t=await tirer(0,-150,0),a=(await lucs(0))[0];verifier("vers le mur de l'étage, elle s'arrête",/plus loin : elle touche un mur ou l’avant-toit de l’étage\.$|s’arrête à .* : plus loin, elle touche un mur ou l’avant-toit de l’étage\.$/.test(t)&&a.m===0&&a.a>288&&a.a<q.a,t,a)}}
+ {const C=await commande(),{G,reste}=groupe(C),a=c0.slice(1),d=[...a.filter(l=>!reste.includes(l)),...reste.filter(l=>!a.includes(l))].filter(l=>!/^Conformité au Code/.test(l));verifier("elles sont commandées ensemble",combien(G,/^- Fenêtre/)===toits.length,G.filter(l=>/Fen/.test(l)));verifier("et rien d'autre ne change que les bardeaux",d.every(l=>/^- (Bardeaux|Membrane sous les bardeaux)/.test(l)),d);const K=await code();verifier("rien à corriger",!K.some(l=>l.faux),K)}
+ {const t=textes(await prendre("#f-pdf",`lucarnes-${n}-etages-${toits.length}.pdf`)).join(" | "),nos=toits.map((_,i)=>"L"+(i+1)),[bas,grand]=[0,der].map(k=>`mur A, ${N[k]}`),pareilles=`Lucarnes L1 et ${nos.at(-1)}`;
+  // Celle du toit du milieu est plus petite, faute de place : elle a sa propre fiche.
+  verifier("une fiche pour deux pareilles, avec leurs deux niveaux",t.includes(pareilles)&&t.includes(`5 pi de large, ${bas} ; ${grand}`)&&(toits.length<3||t.includes("| Lucarne L2 |")&&t.includes(`5 pi de large, mur A, ${N[1]} |`)),t.match(/[^|]*de large, mur[^|]*/g));
+  const d=entites(await prendre("#c-dxf",`lucarnes-${n}-etages-${toits.length}.dxf`));verifier("et le DXF les a toutes",d.filter(e=>e[8]==="TOIT-LUCARNES"&&e.type==="TEXT").map(e=>e[1]).sort().join("|")===nos.map(l=>`Lucarne ${l}, 5 pi`).join("|"),d.filter(e=>e[8]==="TOIT-LUCARNES").map(e=>e[1]||e.type))}
+ // Un étage de moins : le grand toit descend, et sa lucarne le suit ; puis on revient.
+ if(n>2&&toits.length<3){await p.evaluate(()=>document.querySelector('#b-n [data-x="2"]').click());await Q.pause(500);verifier("un étage de moins : la lucarne du grand toit descend avec lui",(await Q.enregistre()).niveaux.map(v=>v.lucarnes?.length||0).join()==="1,1,0,0",await compte());await Q.annuler();verifier("et Annuler la remonte",(await compte()).join()==="1,0,1",await compte())}
+ // Le lien : chaque niveau garde les siennes.
+ {await haut();const L=(await Q.enregistre()).niveaux.map(v=>v.lucarnes);await T("#projet");await T("#pr-liste .plus");await T('[data-a="envoi"]');await Q.pause(400);const u=(await p.evaluate(()=>__envois.pop())).url;await T("#pr-fermer");const A=await page({w:390,h:800,port:port+20,url:"/"+u.slice(u.indexOf("#"))});await A.pause(700);
+  const C=await A.commande();verifier("ouvert ailleurs par un lien : la même commande",JSON.stringify(C.slice(1))===JSON.stringify((await commande()).slice(1))&&L.filter(Boolean).length===toits.length,C.length);await A.fin()}
+ await Q.fin()}}
 
 // ── Les petits écrans ── La fiche, le clavier et le plan, en clair et en sombre : rien ne déborde, aucun mot n'est coupé.
 if(veut("largeurs")){let port=8940;for(const[w,h]of[[320,600],[360,740],[390,844],[412,860]])for(const theme of["light","dark"]){if(w===360&&theme==="dark")continue;

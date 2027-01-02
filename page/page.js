@@ -2035,8 +2035,10 @@ $('t-retirer').onclick=()=>{const T=terElue();if(!T)return;if(cible)fermerClavie
 let luc_=null,vueLuc='face';
 const lucElue=()=>luc_&&luc_.k===etat.niv&&luc_.mur===etat.mur&&bati?.ici.Lu?.[luc_.j]||null,lucB=()=>(bati?.lucs||[]).filter(T=>T.batie),
  versantDe=(k,i)=>bati.toits.some(T=>T.niveau===k&&!T.sortes.includes(3)&&T.sortes.some((s,q)=>!s&&T.de[q]===i)),
- // La pente du versant au-dessus du mur de rang `i` d'un niveau, et ce que le Code permet sous la neige de la municipalité.
- outilsLuc=(k,i,toits)=>{const S=Normes.neige(etat.ville);return{pente:toits.find(T=>T.niveau===k&&T.de.includes(i))?.pente??etat.S,chevron:(c,entraxe)=>Normes.chevron({S,entraxe,c}),linteau:(c,v)=>Normes.linteauToit({S,c,bout:!v.t})>=v.fl}},
+ // De quoi régler une lucarne au-dessus du mur de rang `i` d'un niveau : l'essai du module, la pente de ce versant-là et ce que le Code permet sous la neige de la
+ // municipalité. La pente vient du module, qui la donne avec n'importe quelles mesures : sous un toit à deux pentes, les deux versants n'ont pas la même.
+ outilsLuc=(k,i,toits,essai)=>{const S=Normes.neige(etat.ville),p=essai(k,i,{a:12,l:36,r:0,h:24,s:.5,t:0,e:16,dg:0,dr:0,fl:0,fh:0,li:6,ch:4}).pente;
+  return{essai:v=>essai(k,i,v),pente:p>0?Math.round(p*12e4)/1e4:toits.find(T=>T.niveau===k&&T.de.includes(i))?.pente??etat.S,chevron:(c,entraxe)=>Normes.chevron({S,entraxe,c}),linteau:(c,v)=>Normes.linteauToit({S,c,bout:!v.t})>=v.fl}},
  // Ce que le module ferait d'une lucarne de plus, après les réglages `base` et les lucarnes `autres` : de deux trop proches, c'est elle qui cède la place.
  essayerLuc=(base,autres,S,G)=>{const o=[...base,...autres.flatMap((T,i)=>Lucarnes.nombres(i,256*T.k+T.i,T.v))];
   return(k,i,v)=>{const l=[...o,...Lucarnes.nombres(autres.length,256*k+i,v)];F(mem.o,l.length).set(l);return Lucarnes.lireModule(F(mem.q,Math.min(ZONE,x.c_lucarnes(...S,...G,mem.o,l.length,mem.q,ZONE)))).at(-1)}},
@@ -2048,7 +2050,7 @@ function lucarner(K,niv,o,S,G,toits){
  const base=o.slice(),faites=[];let no=0;
  for(const k of K){const N=niv[k];N.Lu=[];if(k!==SS&&etat.forme)for(const[j,q]of(etat.niveaux[k].lucarnes||[]).entries()){
   const i=N.rang[q.m],T={j,k,i,src:q,no:'L'+ ++no,batie:0,signes:1};N.Lu.push(T);if(i==null||N.existants[q.m]||faites.length>=Lucarnes.MAX){T.perdue=i==null?'absent':N.existants[q.m]?'existant':'trop';continue}
-  const essai=essayerLuc(base,faites,S,G);T.v=Lucarnes.regler(q,{...outilsLuc(k,i,toits),essai:v=>essai(k,i,v)}).v;T.rang=faites.length;faites.push(T);o.push(...Lucarnes.nombres(T.rang,256*k+i,T.v))}}}
+  const essai=essayerLuc(base,faites,S,G);T.v=Lucarnes.regler(q,outilsLuc(k,i,toits,essai)).v;T.rang=faites.length;faites.push(T);o.push(...Lucarnes.nombres(T.rang,256*k+i,T.v))}}}
 // Ce que le module en fait : ses mesures, et ce qui l'empêche de tenir.
 function mesurerLuc(K,niv,S,G,O){
  const L=K.flatMap(k=>niv[k].Lu),M=L.filter(T=>T.rang!=null);if(M.length)for(const r of Lucarnes.lireModule(F(mem.q,Math.min(ZONE,x.c_lucarnes(...S,...G,...O,mem.q,ZONE)))))Object.assign(M.find(T=>T.rang===r.rang),r);
@@ -2092,7 +2094,7 @@ function ajouterLuc(){
  const k=etat.niv,N=bati.ici,L=ici().lucarnes||[];if(choisie||cible)fermerClavier();
  if(bati.lucs.length>=Lucarnes.MAX){annoncer(`Un plan compte ${Lucarnes.MAX} lucarnes au plus.`);return}
  const essai=essaisLuc(),murs=N.c.noms.map((m,i)=>({m,i,long:N.long(i)})).filter(M=>versantDe(k,M.i)).sort((a,b)=>(b.m===etat.mur)-(a.m===etat.mur)||b.long-a.long),arrondir=v=>Math.round(v*16)/16;
- for(const M of murs){const sa=[...N.Lu].reverse().find(T=>T.i===M.i&&T.batie),O={...outilsLuc(k,M.i,bati.toits),essai:v=>essai(k,M.i,v)};
+ for(const M of murs){const sa=[...N.Lu].reverse().find(T=>T.i===M.i&&T.batie),O=outilsLuc(k,M.i,bati.toits,essai);
   for(const l of sa?[sa.src.l]:[60,48,36]){const c=(M.long-l)/2,base={...(sa?sa.src:{p:1}),m:M.m,a:arrondir(c),l,...(sa?{r:sa.v.r,h:sa.v.h}:{})},R=Lucarnes.regler(base,O);if(!(R.T?.place1>=R.T?.place0))continue;
    const tient=a=>a>=R.T.place0-.01&&a<=R.T.place1+.01&&essai(k,M.i,{...R.v,a}).batie;let a=[...(sa?[M.long-sa.v.a-l]:[]),c].map(arrondir).find(tient);
    if(a==null){const L=[];for(let w=Math.ceil(R.T.place0/6)*6,de=null;;w+=6){const ok=tient(w);if(ok)de??=w;else if(de!=null){L.push([de,w-6]);de=null}if(w>R.T.place1)break}
@@ -2103,7 +2105,9 @@ function ajouterLuc(){
 // Pendant qu'on la glisse : le long de son mur, vers le faîte, ou sur un autre versant. Elle s'arrête où le toit finit, et garde la dernière place où elle tient.
 function glisserLuc(t,o){
  const T=t.T,V=t.garde.bati,N=V.ici,n=etat.niv,z=t.G.z,l=T.v.l,s=v=>Math.round(v/o.pas)*o.pas,seizieme=v=>Math.round(v*16)/16,
-  pres=(v,L)=>L.filter(w=>Math.abs(w-v)<=o.pres).sort((p,q)=>Math.abs(p-v)-Math.abs(q-v))[0],voir=(i,a,r)=>({i,a,r,T:t.essai(n,i,{...T.v,a,r})}),
+  pres=(v,L)=>L.filter(w=>Math.abs(w-v)<=o.pres).sort((p,q)=>Math.abs(p-v)-Math.abs(q-v))[0],
+  // Ce qu'elle serait là : sur un versant d'une autre pente, son toit, ses chevrons et sa fenêtre changent avec lui.
+  outils=i=>(t.outils||={})[i]||=outilsLuc(n,i,V.toits,t.essai),voir=(i,a,r)=>{const{v,T:R}=Lucarnes.regler({...T.src,a,r,h:T.v.h,p:0},outils(i));return{i,a,r,v,T:R}},
   // Sur le mur `i` : la place voulue, retenue par un repère proche, puis ramenée où elle tient, sans toucher à ce que le doigt ne change pas. `arret` : ce qui la retient.
   poserEn=(i,a,r,seul)=>{const L=N.long(i),autres=N.Lu.filter(q=>q!==T&&q.i===i&&q.v);
    a=seizieme(pres(a,[...(i===T.i?[T.v.a]:[]),(L-l)/2,...autres.map(q=>L-q.v.a-l),...N.baies.filter(b=>b.i===i&&!b.hors).map(b=>b.a+b.l/2-l/2)])??s(a));r=seizieme(Math.max(0,pres(r,[...(i===T.i?[T.v.r]:[]),0,...autres.map(q=>q.v.r)])??s(r)));
@@ -2120,13 +2124,13 @@ function glisserLuc(t,o){
   const q=[(t.q[0]-t.G.X(0))/z,(t.G.Y(0)-t.q[1])/z],L=N.c.noms.map((_,i)=>i).filter(i=>i!==t.i&&versantDe(n,i)).flatMap(i=>{const[vx,vy,x0,y0]=axe(i,N),a=(q[0]-x0)*vx+(q[1]-y0)*vy,y=(q[1]-y0)*vx-(q[0]-x0)*vy;if(y<0||a<0||a>N.long(i))return[];const p=poserEn(i,a-l/2,y-T.fond*.45);return p.T.batie?[{...p,e:Math.hypot(p.a+l/2-a,p.r+T.fond*.45-y)}]:[]}).sort((a,b)=>a.e-b.e)[0];
   if(L&&(!P.T.batie||L.e<loin)){P=L;Object.assign(t,{i:P.i,a:P.a,r:P.r,de:t.q})}}
  const refus=P.T.batie?'':Lucarnes.refus(P.T);if(P.T.batie)t.pose=P;const Q=t.pose;
- if(Q){const m=N.c.noms[Q.i],W={...T,...Q.T,rang:T.rang,i:Q.i,v:{...T.v,a:Q.a,r:Q.r},src:{...T.src,m,a:Q.a}},f=q=>q===T?W:q;etat.mur=m;luc_={...luc_,mur:m};bati=Object.create(V,{lucs:{value:V.lucs.map(f)},ici:{value:{...N,Lu:N.Lu.map(f)}}})}
+ if(Q){const m=N.c.noms[Q.i],W={...T,...Q.T,rang:T.rang,i:Q.i,v:Q.v,src:{...T.src,m,a:Q.a}},f=q=>q===T?W:q;etat.mur=m;luc_={...luc_,mur:m};bati=Object.create(V,{lucs:{value:V.lucs.map(f)},ici:{value:{...N,Lu:N.Lu.map(f)}}})}
  const W=Q||{i:T.i,a:T.v.a,r:T.v.r};if(refus)return`Elle ne va pas plus loin : ${refus}.`;
  if(P.arret)return`${T.no} s’arrête ${P.le==='a'?`à ${D.pieds(P.a)} du coin gauche`:P.r?`à ${D.pieds(P.r)} du mur`:'au ras du mur'} : plus loin, ${P.arret}.`;return`${T.no}, mur ${D.lettre(N.c.noms[W.i])} : ${D.pieds(W.a)} du coin gauche, ${D.pieds(seizieme(N.long(W.i)-W.a-l))} de l’autre, ${W.r?`à ${D.pieds(W.r)} du mur`:'au ras du mur'}.`}
 const MESURES_LUC={l:'largeur',a:'distance du coin gauche',r:'distance du mur à sa face',h:'hauteur de sa face',fl:'largeur de la fenêtre',fh:'hauteur de la fenêtre'},valeurLuc=(T,c)=>T.v?.[c]??T.src[c]??0,
  avisLuc=T=>Lucarnes.avis(T,{po:D.pouces,pi:w=>D.pieds(Math.round(w*16)/16)}),
  // Ce qui la ferait tenir, et comment le bouton le dit.
- corrigerLuc=T=>{if(T.batie||T.perdue||!T.v)return[];const essai=essaisLuc(T),O={...outilsLuc(T.k,T.i,bati.toits),essai:v=>essai(T.k,T.i,v)};return Lucarnes.corriger(T.src,T.v,T,q=>Lucarnes.regler(q,O))},
+ corrigerLuc=T=>{if(T.batie||T.perdue||!T.v)return[];const O=outilsLuc(T.k,T.i,bati.toits,essaisLuc(T));return Lucarnes.corriger(T.src,T.v,T,q=>Lucarnes.regler(q,O))},
  ditCorriger=({c,v})=>({p:'Reprendre les mesures proposées',a:`À ${D.pieds(v)} du coin gauche`,r:v?`Sa face à ${D.pieds(v)} du mur`:'Sa face au ras du mur',h:`Une face de ${D.pieds(v)} de haut`,l:`${D.pieds(v)} de large`,s:`Une pente de ${v}/12`})[c];
 // Le bois d'une lucarne, ou de toutes : pièces identiques réunies, avec leur longueur de coupe.
 const NOMS_LUC={67:'Lisse',68:'Poteau',69:'Poteau de huisserie',70:'Petit poteau',71:'Linteau',72:'Appui de fenêtre',73:'Sablière',74:'Planche de faîte',75:'Chevron',76:'Empannon',77:'Planche de noue',78:'Pièce du fond',79:'Entrait',80:'Chevron de rive'},
@@ -2154,8 +2158,8 @@ function ditLuc(T){const v=T.v,p=Lucarnes.nombre(v.s*12);
 // même toit, le long du mur puis vers le faîte, comme la lucarne.
 function fichesLuc(){
  const G=new Map(),n=mem.tp/4,f=F(mem.p,pieces*n),u=U(mem.p,pieces*n),mur=T=>D.lettre(T.src.m);if(partie().toit)for(const T of lucB()){const c=JSON.stringify(['l','r','h','s','seul','egout','rive','pente','fl','fh','fb','linteau','chevron','entraxe'].map(k=>T[k]));G.set(c,[...G.get(c)||[],T])}
- return[...G.values()].map(L=>{const T=L[0],murs=[...new Set(L.map(mur))],Q=bati.toits.find(Q=>Q.niveau===T.k&&Q.de.includes(T.i)),sur=([a,b])=>[T.a+(a-T.g[0])*T.u[0]+(b-T.g[1])*T.u[1],T.r+(b-T.g[1])*T.u[0]-(a-T.g[0])*T.u[1]],P=Lucarnes.pieces(f,u,pieces,n,T);
-  return{T,P,toutes:L,poids:Math.ceil(Lucarnes.poids(P)/10)*10,titre:`${L.length>1?'Lucarnes':'Lucarne'} ${liste(L.map(T=>T.no))}`,cote:`${D.pieds(T.l)} de large`,sous:`${D.pieds(T.l)} de large, ${murs.length>1?'murs':'mur'} ${liste(murs)}, ${NIVEAU[T.k]}`,mur:mur(T),niveau:NIVEAU[T.k],egout:etat.corniche.egout||0,L:bati.niv[T.k].long(T.i),
+ return[...G.values()].map(L=>{const T=L[0],ou=[...new Set(L.map(T=>T.k))].map(k=>[k,[...new Set(L.filter(T=>T.k===k).map(mur))]]),Q=bati.toits.find(Q=>Q.niveau===T.k&&Q.de.includes(T.i)),sur=([a,b])=>[T.a+(a-T.g[0])*T.u[0]+(b-T.g[1])*T.u[1],T.r+(b-T.g[1])*T.u[0]-(a-T.g[0])*T.u[1]],P=Lucarnes.pieces(f,u,pieces,n,T);
+  return{T,P,toutes:L,poids:Math.ceil(Lucarnes.poids(P)/10)*10,titre:`${L.length>1?'Lucarnes':'Lucarne'} ${liste(L.map(T=>T.no))}`,cote:`${D.pieds(T.l)} de large`,sous:`${D.pieds(T.l)} de large, ${ou.map(([k,m])=>`${m.length>1?'murs':'mur'} ${liste(m)}, ${NIVEAU[k]}`).join(' ; ')}`,mur:mur(T),niveau:NIVEAU[T.k],niveaux:liste(ou.map(([k])=>NIVEAU[k])),egout:etat.corniche.egout||0,L:bati.niv[T.k].long(T.i),
    fermes:bati.dispo.filter(f=>f.toit===Q?.i).map(f=>[sur(f.a),sur(f.b)]),clous:Normes.clousEntrait({S:Normes.neige(etat.ville),pente:T.s,large:T.l}),autres:L.slice(1).map(o=>({no:o.no,a:o.a,mur:mur(o),niveau:NIVEAU[o.k]})),avis:avisLuc(T).map(ditAvis),coupe:boisLuc(T).map(o=>({nom:o.nom,n:o.n,l:o.l,long:o.l>=96?D.pieds(o.l):D.pouces(o.l)}))}})}
 // La charpente, telle que le module l'a taillée, avec ses mesures principales.
 function dessinLuc(s,T){
@@ -2968,9 +2972,9 @@ function classeur(plan,panneaux){
   // Le rang du haut de la sablière ne part pas avec les sections, mais il se coupe aussi.
   for(const h of N.sections?.haute||[])h.l.forEach((l,i)=>C.push([N.titre||NIVEAU[0],(h.interieur?'Mur intérieur ':'Mur ')+h.mur,'au chantier',`Sablière ${h.bois}, rang du haut`,T(1,8),h.dit[i],Math.round(l*16)/16]))}
  for(const t of d.terrasses)for(const c of t.coupe)C.push([t.niveau,t.titre,t.cote,c.nom,T(c.n,8),c.long,Math.round(c.l*16)/16]);
- for(const t of d.lucarnes){for(const c of t.coupe)C.push([t.niveau,t.titre,t.cote,c.nom,T(c.n*t.toutes.length,8),c.long,Math.round(c.l*16)/16]);
+ for(const t of d.lucarnes){for(const c of t.coupe)C.push([t.niveaux,t.titre,t.cote,c.nom,T(c.n*t.toutes.length,8),c.long,Math.round(c.l*16)/16]);
   // Leur fenêtre se place depuis la joue gauche ; son appui se mesure du toit, pas du plancher.
-  if(t.T.fl)for(const o of t.toutes)O.push([t.niveau,'Lucarne '+o.no,'Fenêtre',o.fl,o.fh,'',D.pieds(Math.round(o.fg*16)/16)])}
+  if(t.T.fl)for(const o of t.toutes)O.push([NIVEAU[o.k],'Lucarne '+o.no,'Fenêtre',o.fl,o.fh,'',D.pieds(Math.round(o.fg*16)/16)])}
  return Xlsx.classeur([{nom:parA?'Par article':'Commande',...F1},...(autre?[{nom:parA?'Par partie':'Par article',...autre}]:[]),...(C.length>fiC?[{nom:'Liste de coupe',largeurs:[18,18,18,30,11,16,14],fige:fiC,lignes:C}]:[]),...(plan?.sur&&(plan.planches||plan.longues.length)?[feuilleDecoupe(plan,haut,T)]:[]),...feuillePanneaux(panneaux,haut,T),...(O.length>fiO?[{nom:'Ouvertures',largeurs:[18,18,24,13,13,12,18],fige:fiO,lignes:O}]:[]),...(d.niveaux.some(N=>N.sections)?[feuilleSections(d,haut,T)]:[]),...(d.pieces.length?[feuillePieces(d,haut,T)]:[])],'Gracieuseté de Constructo AI, constructoai.ca')}
 // Le plan de coupe : une ligne par façon de couper une planche, dans l'ordre du PDF. Les coupes et les pièces qu'elles donnent se répondent, d'un « + » à l'autre.
 function feuilleDecoupe(C,haut,T){const A=[...haut('Plan de coupe'+(C.partie?', '+C.partie:'')),...(C.planches?Debit.phrases(C,false).map(t=>[T(t,10)]):[]),[]],fige=A.push([['Bois',2],['Partie',2],['Planches',11],['Longueur',2],['Coupes, de gauche à droite',2],['Pièces',2],['Chute, po',11]].map(c=>T(...c)));
