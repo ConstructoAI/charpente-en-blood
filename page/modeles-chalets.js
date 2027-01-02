@@ -91,12 +91,12 @@ M.ajouter('Chalets et petites maisons',[
       murs:[mur(0,13,16,13,[['battante',30,5.6,3],['battante',30,10.6,0]]),mur(9.75,13,9.75,24),mur(9.75,18.2,16,18.2,[['battante',30,.6,1]])],
       pieces:[['Cuisine et salon',8,6],['Dortoir',5,19],['Tambour',13,15.5],['Salle d’eau',13,21]],balcons:[[0,0,16,8]]}}},
  {nom:'Mini-maison de 24 pi',dit:'24 × 16 pi sur dalle, une chambre, séjour de toute la profondeur, toit de 12/12, terrasse en façade',cadre:[24,16],v:[24,16,0,0],bat:{n:1,ss:0},pig:[0,1,0,1],reglages:{S:12,corniche:{egout:12,rive:12}},niveaux:{
-   0:{baies:[fen(0,1.2,30,12),porte(0,4.2,60.5),fen(0,9.75,30,12),fen(0,15.9,60),fen(1,3,48),fen(2,6.6,30,54),porte(2,15.8),fen(3,4,48,44),fen(3,10.5,48)],
-      murs:[mur(13.15,0,13.15,16,[['battante',30,6,0],['battante',30,9.25,0]]),mur(13.15,9.4,24,9.4,[['battante',30,7.15,1]]),mur(20,9.4,20,16),mur(8.7542,13,13.15,13,[['pliante',36,.74]],{c:[0,1]}),mur(8.9,13,8.9,16)],
-      pieces:[['Cuisine et salon',6,8],['Chambre',18,5],['Salle de bain',16,13],['Garde-robe',22,13],['Buanderie et mécanique',11,14.5]],balcons:[[0,0,13.6,8]]}}},
+   0:{baies:[fen(0,1.2,30,12),porte(0,4.2,60.5),fen(0,9.75,30,12),fen(0,15.9,60),fen(1,3,48),fen(2,6.6,30,54),porte(2,17.4),fen(3,4,48,44),fen(3,10.5,48)],
+      murs:[mur(13.15,0,13.15,16,[['battante',30,6,0],['battante',30,9.22,0]]),mur(13.15,9.4,24,9.4,[['battante',30,7.15,1]]),mur(20,9.4,20,16),mur(7.3542,12.7,13.15,12.7,[['pliante',48,.75]],{c:[0,1]}),mur(7.5,12.7,7.5,16)],
+      pieces:[['Cuisine et salon',6,8],['Chambre',18,5],['Salle de bain',16,13],['Garde-robe',22,13],['Buanderie et mécanique',10,14.5]],balcons:[[0,0,13.6,8]]}}},
  {nom:'Mini-maison et galerie',dit:'14 × 32 pi sur dalle, une chambre, entrée de côté, galerie sur toute la façade',cadre:[14,32],v:[14,32,0,0],bat:{n:1,ss:0},pig:[1,0,1,0],reglages:{S:9},niveaux:{
    0:{baies:[fen(0,1.2,30,12),porte(0,4.48,60.5),fen(0,10.3,30,12),fen(1,4,60,20),porte(1,14.1),fen(1,25,48),fen(2,4.5,60),fen(3,3,48),fen(3,14.6,30,54),fen(3,20.5,60,44)],
-      murs:[mur(0,13.56,14,13.56,[['libre',34,9.74]]),mur(0,22.6,14,22.6,[['coulissante',60,.4],['battante',30,9.99,1]]),mur(9.95,13.56,9.95,22.6,[['battante',30,1.4,3],['battante',32,5.49,2]]),mur(0,18.9,9.95,18.9),mur(6.4,18.9,6.4,22.6)],
+      murs:[mur(0,13.56,14,13.56,[['libre',34,9.74]]),mur(0,22.6,14,22.6,[['coulissante',48,.4],['battante',30,9.99,1]]),mur(9.95,13.56,9.95,22.6,[['battante',30,1.4,3],['battante',32,5.49,2]]),mur(0,18.9,9.95,18.9),mur(5.5,18.9,5.5,22.6)],
       pieces:[['Cuisine et salon',7,7],['Entrée',11.8,18],['Salle de bain',5,16],['Garde-robe',3,20.7],['Buanderie et mécanique',8,20.7],['Chambre',7,27]],balcons:[[0,0,14,8]]}}},
  {nom:'Petite maison de 24 pi',dit:'24 × 32 pi sur dalle, une chambre et un bureau, entrée de côté, deux pentes différentes sous un même faîte',cadre:[24,32],v:[24,32,0,0],bat:{n:1,ss:0},pig:[1,0,1,0],reglages:{S:4,pentes:{f:1,p:10}},niveaux:{
    0:{baies:[fen(0,1.34,30,12),porte(0,4.34,60.5),fen(0,9.88,30,12),fen(0,15.7,60),fen(1,3,48),fen(1,13.3,30,54),porte(1,17.6),fen(1,25.5,48),fen(2,3,60),fen(2,18.5,30,54),fen(3,9,60,44),fen(3,16.5,48),fen(3,25,60,20)],
