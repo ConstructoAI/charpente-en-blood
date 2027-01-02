@@ -3,7 +3,7 @@
 'use strict';
 const M=racine.Maisons,{fen,porte,mur,esc}=M.outils;
 M.ajouter('Deux étages et plus',[
- {nom:'Petit cottage',dit:'24 × 26 pi, sous-sol, trois chambres',cadre:[24,26],v:[24,26,0,0],bat:{n:2,ss:1},pig:[0,1,0,1],reglages:{S:8},niveaux:{
+ {nom:'Petit cottage',dit:'24 × 26 pi, sous-sol, deux étages, trois chambres',cadre:[24,26],v:[24,26,0,0],bat:{n:2,ss:1},pig:[0,1,0,1],reglages:{S:8},niveaux:{
    3:{esc:esc(4.6937,11.6625,1,{forme:1,gauche:0}),
       baies:[fen(0,9,36),fen(0,17,36),fen(1,6,36),fen(1,17.75,36),fen(2,18.5,36),fen(2,1.75,36),fen(3,3,36)],
       murs:[mur(0,15.965,24,15.965,[],{p:2,pt:{m:1,n:3,h:11.875,o:96,c:2}})],
@@ -20,7 +20,7 @@ M.ajouter('Deux étages et plus',[
        mur(3.77,4.35,3.77,12.56,[['pliante',36,0.404,0]]),mur(0,8.49,3.77,8.49),mur(13,0,13,12.56),mur(0,15.9,24,15.9,[['battante',30,8.842,3],['battante',30,13.042,1]]),mur(16.75,12.56,16.75,15.9),
        mur(13.05,15.9,13.05,26,[['pliante',30,6.524,0]]),mur(13.05,22.05,24,22.05,[['pliante',48,5.604,0]]),mur(18.2,22.05,18.2,26)],
       pieces:[['Chambre 2',8,6],['Garde-robe 2',2,6.5],['Chambre 3',18,6],['Garde-robe 3',20,14.2],['Corridor',12,14.2],['Chambre principale',6,21],['Garde-robe',15.5,24],['Salle de bain',18,19],['Coin lavage',21,24]]}}},
- {nom:'Cottage de 28 pi',dit:'28 × 26 pi, sous-sol, trois chambres, bureau, deux salles de bain',cadre:[28,26],v:[28,26,0,0],bat:{n:2,ss:1},pig:[0,1,0,1],niveaux:{
+ {nom:'Cottage de 28 pi',dit:'28 × 26 pi, sous-sol, deux étages, trois chambres, bureau, deux salles de bain',cadre:[28,26],v:[28,26,0,0],bat:{n:2,ss:1},pig:[0,1,0,1],niveaux:{
    3:{esc:esc(9.2033,13.74),
       baies:[fen(0,9.2,36),fen(0,22.4,36),fen(1,4.5,36),fen(1,13.75,36),fen(2,13,36),fen(2,4,36),fen(3,17,36),fen(3,4,36)],
       murs:[mur(0,12,28,12,[],{p:2,pt:{m:1,n:3,h:11.875,o:96,c:2}})],
@@ -38,7 +38,7 @@ M.ajouter('Deux étages et plus',[
        mur(0,15.41,18.15,15.41,[['battante',30,14.442,3]]),mur(18.15,11.95,28,11.95),mur(18.15,18.45,28,18.45),mur(12.0542,22.05,18.15,22.05,[['pliante',48,0.996,0]],{c:[0,1]}),
        mur(12.2,22.05,12.2,26)],
       pieces:[['Chambre 2',7,6],['Garde-robe 2',16.3,2.3],['Garde-robe 3',16.3,6.2],['Chambre 3',23,6],['Corridor',16.3,12],['Salle de bain',23,15],['Chambre principale',7,20],['Garde-robe',15.7,24],['Salle de bain 2',23,22]]}}},
- {nom:'Cottage profond',dit:'26 × 34 pi, sous-sol, pignon en façade, trois chambres, bureau, deux salles de bain',cadre:[26,34],v:[26,34,0,0],bat:{n:2,ss:1},pig:[1,0,1,0],reglages:{S:8},niveaux:{
+ {nom:'Cottage profond',dit:'26 × 34 pi, sous-sol, deux étages, pignon en façade, trois chambres, bureau, deux salles de bain',cadre:[26,34],v:[26,34,0,0],bat:{n:2,ss:1},pig:[1,0,1,0],reglages:{S:8},niveaux:{
    3:{esc:esc(14.33,10.3333,1),
       baies:[fen(0,4.6,36),fen(0,20.9,36),fen(1,8.5,36),fen(1,28.5,36),fen(2,11.9,36),fen(2,3.5,36),fen(3,24.5,36),fen(3,7.5,36)],
       murs:[mur(16.07,0,16.07,34,[],{p:2,pt:{m:1,n:3,h:11.875,o:108,c:2}})],
@@ -57,7 +57,7 @@ M.ajouter('Deux étages et plus',[
        mur(19.9,15.75,19.9,19.55),mur(16.05,19.55,16.05,34,[['battante',30,6.704,0]]),mur(16.05,25.75,26,25.75),mur(12.75,19.55,12.75,25.8958,[['pliante',30,2.904,1]],{c:[1,0]}),
        mur(12.75,25.75,16.05,25.75)],
       pieces:[['Chambre 2',6,8],['Garde-robe 2',5,17.6],['Corridor',14.5,17.6],['Chambre 3',21,8],['Garde-robe 3',23,17.6],['Chambre principale',6,26],['Garde-robe',14.4,22.5],['Salle de bain',21,22.5],['Salle de bain 2',21,29.5]]}}},
- {nom:'Cottage familial',dit:'34 × 28 pi, sous-sol, quatre chambres, bureau, deux salles de bain, buanderie à l’étage',cadre:[34,28],v:[34,28,0,0],bat:{n:2,ss:1},pig:[0,1,0,1],reglages:{S:7},niveaux:{
+ {nom:'Cottage familial',dit:'34 × 28 pi, sous-sol, deux étages, quatre chambres, bureau, deux salles de bain, buanderie à l’étage',cadre:[34,28],v:[34,28,0,0],bat:{n:2,ss:1},pig:[0,1,0,1],reglages:{S:7},niveaux:{
    3:{esc:esc(4.6625,17.2,2,{forme:2,gauche:0}),
       baies:[fen(0,3.7,36),fen(0,27.5,36),fen(1,6,36),fen(1,21,36),fen(2,27,36),fen(2,6,36),fen(3,19.5,36)],
       murs:[mur(0,13.95,34,13.95,[],{p:2,pt:{m:1,n:3,h:11.875,o:96,c:2}})],
@@ -77,7 +77,7 @@ M.ajouter('Deux étages et plus',[
        mur(12.3,17.5,34,17.5,[['coulissante',60,1.154],['battante',30,8.754,1],['battante',28,16.054,0]]),mur(26.1,13.95,26.1,17.5),mur(19.9,17.5,19.9,28,[['battante',30,4.354,1]]),
        mur(12.3,21.2,19.9,21.2)],
       pieces:[['Chambre 2',6,6],['Garde-robe 2',4,12.7],['Chambre 3',17,6],['Garde-robe 3',19,12.7],['Chambre 4',28,6],['Garde-robe 4',30,12.7],['Corridor',16,15.7],['Salle de bain',6,24],['Buanderie',16,19.3],['Salle de bain 2',16,24.5],['Chambre principale',27,23],['Garde-robe',30,15.7]]}}},
- {nom:'Cottage de cinq chambres',dit:'36 × 30 pi, sous-sol, cinq chambres dont une au rez-de-chaussée, trois salles de bain',cadre:[36,30],v:[36,30,0,0],bat:{n:2,ss:1},pig:[0,1,0,1],reglages:{S:7,sol:{t:0,prof:11.875,ep:16,portee:16}},niveaux:{
+ {nom:'Cottage de cinq chambres',dit:'36 × 30 pi, sous-sol, deux étages, cinq chambres dont une au rez-de-chaussée, trois salles de bain',cadre:[36,30],v:[36,30,0,0],bat:{n:2,ss:1},pig:[0,1,0,1],reglages:{S:7,sol:{t:0,prof:11.875,ep:16,portee:16}},niveaux:{
    3:{esc:esc(19.65,14.9625,1,{forme:2}),
       baies:[fen(0,4.7,36),fen(0,28.3,36),fen(1,6,36),fen(1,22.5,36),fen(2,28.3,36),fen(2,4.7,36),fen(3,22.5,36),fen(3,5,36)],
       murs:[mur(12.25,0,12.25,30,[],{p:2,pt:{m:1,n:3,h:11.875,o:120,c:2}}),mur(22.9,0,22.9,30,[],{p:2,pt:{m:1,n:3,h:11.875,o:120,c:2}})],
@@ -97,7 +97,7 @@ M.ajouter('Deux étages et plus',[
        mur(0,12.65,12.9,12.65,[['coulissante',60,0.742]]),mur(0,17.25,12.9,17.25,[['coulissante',60,0.742]]),mur(7.5,12.65,7.5,17.25),mur(0,14.95,7.5,14.95),
        mur(22.85,11.85,36,11.85,[['pliante',36,1.204,0]]),mur(22.85,16.3,36,16.3,[['battante',28,7.504,0]]),mur(28.55,11.85,28.55,16.3)],
       pieces:[['Chambre 2',6,6],['Garde-robe 2',4,13.8],['Garde-robe 3',4,16],['Buanderie',10.2,15],['Chambre 3',6,24],['Salle de bain',18,4],['Corridor',15,9],['Salle de bain 2',18,26],['Chambre 4',29,6],['Garde-robe 4',25.7,14],['Garde-robe',32,14],['Chambre principale',29,23]]}}},
- {nom:'Cottage à mansarde',dit:'30 × 28 pi, sous-sol, toit à mansarde, trois chambres, bureau, deux salles de bain',cadre:[30,28],v:[30,28,0,0],bat:{n:2,ss:1},pig:[0,1,0,1],reglages:{S:6,pentes:{f:2,p:20,b:48},sol:{t:0,prof:11.875,ep:16,portee:16}},niveaux:{
+ {nom:'Cottage à mansarde',dit:'30 × 28 pi, sous-sol, deux étages, toit à mansarde, trois chambres, bureau, deux salles de bain',cadre:[30,28],v:[30,28,0,0],bat:{n:2,ss:1},pig:[0,1,0,1],reglages:{S:6,pentes:{f:2,p:20,b:48},sol:{t:0,prof:11.875,ep:16,portee:16}},niveaux:{
    3:{esc:esc(15.04,18.1625,1,{forme:2}),
       baies:[fen(0,2.5,36),fen(0,24.5,36),fen(1,18,36),fen(2,22.5,36),fen(2,4,36),fen(3,19.5,36),fen(3,5,36)],
       murs:[mur(11.8,0,11.8,28,[],{p:2,pt:{m:1,n:3,h:11.875,o:96,c:2}}),mur(18.3,0,18.3,28,[],{p:2,pt:{m:1,n:3,h:11.875,o:96,c:2}})],
@@ -117,7 +117,7 @@ M.ajouter('Deux étages et plus',[
        mur(0,11.55,8.2,11.55,[['coulissante',60,1.142]]),mur(8.2,14.05,8.2,16.6958,[],{c:[1,0]}),mur(0,16.55,8.2,16.55,[['coulissante',60,1.142]]),
        mur(21.8,11.55,30,11.55,[['coulissante',60,1.354]]),mur(11.6,0,11.6,10.55),mur(18.4,0,18.4,10.55),mur(15.1,6.7542,15.1,10.55,[],{c:[0,1]}),mur(15.1,6.9,18.4,6.9)],
       pieces:[['Chambre 2',5,5],['Garde-robe 2',4,12.7],['Chambre 3',25,5],['Garde-robe 3',26,12.7],['Salle de bain',14,4],['Lingerie',16.7,8.7],['Corridor',15,12.3],['Chambre principale',5,21],['Garde-robe',4,15.3],['Salle de bain 2',15,25],['Bureau',25,19]]}}},
- {nom:'Cottage à lucarnes',dit:'32 × 28 pi, sous-sol, trois lucarnes, trois chambres, bureau, deux salles de bain',cadre:[32,28],v:[32,28,0,0],bat:{n:2,ss:1},pig:[0,1,0,1],reglages:{S:12},niveaux:{
+ {nom:'Cottage à lucarnes',dit:'32 × 28 pi, sous-sol, deux étages, trois lucarnes, trois chambres, bureau, deux salles de bain',cadre:[32,28],v:[32,28,0,0],bat:{n:2,ss:1},pig:[0,1,0,1],reglages:{S:10},niveaux:{
    3:{esc:esc(19.0625,10.72,0,{forme:2}),
       baies:[fen(0,4.5,36),fen(0,24.5,36),fen(1,4,36),fen(1,22.5,36),fen(2,25,36),fen(2,5.75,36),fen(3,20,36),fen(3,4,36)],
       murs:[mur(0,13.95,32,13.95,[],{p:2,pt:{m:1,n:3,h:11.875,o:96,c:2}})],
@@ -150,7 +150,7 @@ M.ajouter('Deux étages et plus',[
        mur(14.1,0,14.1,5.5958,[['coulissante',48,0.382]],{c:[1,0]}),mur(11.6,5.45,14.1,5.45),mur(0,12.75,11.6,12.75,[['battante',30,1.342,1],['battante',28,6.942,1]]),mur(0,20.05,11.6,20.05),
        mur(6.45,12.75,6.45,20.05),mur(18.25,11.05,28,11.05,[['coulissante',60,1.904]]),mur(18.25,13.35,28,13.35),mur(18.25,18.75,28,18.75)],
       pieces:[['Chambre principale',5,6],['Salle de bain 2',3,16],['Garde-robe',9,16],['Entrée',16.5,10],['Vestiaire',12.8,3],['Chambre 2',23,5],['Garde-robe 2',23,12.2],['Salle de bain',23,16],['Buanderie',23,21.5],['Cuisine et séjour',14,30]]}}},
- {nom:'Cottage à quatre versants',dit:'34 × 30 pi, sous-sol, toit sans pignon, quatre chambres, bureau, deux salles de bain',cadre:[34,30],v:[34,30,0,0],bat:{n:2,ss:1},pig:[0,0,0,0],reglages:{S:5,croupe:96},niveaux:{
+ {nom:'Cottage à quatre versants',dit:'34 × 30 pi, sous-sol, deux étages, toit sans pignon, quatre chambres, bureau, deux salles de bain',cadre:[34,30],v:[34,30,0,0],bat:{n:2,ss:1},pig:[0,0,0,0],reglages:{S:5,croupe:96},niveaux:{
    3:{esc:esc(15,4.6825,3,{forme:2,gauche:0}),
       baies:[fen(0,2.8,36),fen(0,29.6,36),fen(1,4.5,36),fen(1,21.75,36),fen(2,28.2,36),fen(2,2.5,36),fen(3,21,36),fen(3,6,36)],
       murs:[mur(0,15,34,15,[],{p:2,pt:{m:1,n:3,h:11.875,o:96,c:2}})],
@@ -168,7 +168,7 @@ M.ajouter('Deux étages et plus',[
        mur(8.15,12.4,8.15,17.3458,[],{c:[1,0]}),mur(0,14.8,8.15,14.8),mur(0,17.2,8.15,17.2,[['coulissante',60,1.142]]),mur(15.35,12.4,15.35,30,[['battante',30,9.954,0]]),mur(20.6,12.4,20.6,30),
        mur(15.35,19.7,20.6,19.7),mur(25.7,12.4,25.7,17.3458,[],{c:[1,0]}),mur(25.7,14.8,34,14.8),mur(25.7,17.2,34,17.2,[['coulissante',60,1.354]])],
       pieces:[['Chambre 2',6,6],['Garde-robe 2',4,13.6],['Garde-robe',4,16],['Chambre principale',7,23],['Corridor',21,10.5],['Salle de bain',21,4.5],['Chambre 3',28.7,6],['Garde-robe 3',30,13.6],['Garde-robe 4',30,16],['Chambre 4',27,23],['Buanderie',18,16],['Salle de bain 2',18,25]]}}},
- {nom:'Cottage contemporain',dit:'30 × 32 pi, sous-sol, toit plat, aire ouverte, trois chambres, bureau, salle familiale, deux salles de bain',cadre:[30,32],v:[30,32,0,0],bat:{n:2,ss:1},reglages:{plat:{}},niveaux:{
+ {nom:'Cottage contemporain',dit:'30 × 32 pi, sous-sol, deux étages, toit plat, trois chambres, bureau, salle familiale, deux salles de bain',cadre:[30,32],v:[30,32,0,0],bat:{n:2,ss:1},reglages:{plat:{}},niveaux:{
    3:{esc:esc(2.2667,10.1633,1,{large:40}),
       baies:[fen(0,11.75,36),fen(0,23.4,36),fen(1,2.7,36),fen(1,21,36),fen(2,23.8,36),fen(2,2.5,36),fen(3,3,36)],
       murs:[mur(0,16,30,16,[],{p:2,pt:{m:1,n:3,h:11.875,o:96,c:2}})],
@@ -189,7 +189,7 @@ M.ajouter('Deux étages et plus',[
        mur(0,19.45,30,19.45,[['libre',60,1.542],['battante',30,10.842,1],['battante',30,16.892,1],['battante',28,24.542,0]]),mur(20.35,16,20.35,19.45),mur(10.15,19.45,10.15,32),
        mur(17.1,19.45,17.1,32,[['battante',30,7.204,1]]),mur(10.15,25.6,17.1,25.6)],
       pieces:[['Chambre 2',10,6],['Garde-robe 2',2,2],['Lingerie',12.7,14.7],['Chambre 3',23,6],['Garde-robe 3',25,14.7],['Corridor',12,17.7],['Salle familiale',5,25],['Salle de bain',13.5,22.5],['Salle de bain 2',13.5,28.7],['Chambre principale',23,25.5],['Garde-robe',25,17.7]]}}},
- {nom:'Cottage au sous-sol fini',dit:'30 × 28 pi, sous-sol à demi hors du sol ; trois chambres et bureau en haut, une chambre et salle familiale au sous-sol',cadre:[30,28],v:[30,28,0,0],bat:{n:2,ss:1,hors:44},pig:[0,1,0,1],niveaux:{
+ {nom:'Cottage au sous-sol fini',dit:'30 × 28 pi, deux étages, sous-sol à demi hors du sol ; quatre chambres dont une au sous-sol, bureau, salle familiale',cadre:[30,28],v:[30,28,0,0],bat:{n:2,ss:1,hors:44},pig:[0,1,0,1],niveaux:{
    3:{esc:esc(25.3325,10.76,0,{forme:2}),
       baies:[fen(0,3.43,40,24,{h:34}),fen(0,8.93,40,24,{h:34}),fen(1,22.25,30),fen(2,23.087,46,24,{h:34}),fen(2,9.25,30),fen(3,19.337,40,24,{h:34}),fen(3,5.337,40,24,{h:34})],
       murs:[mur(0,14,30,14,[['libre',36,17.142]],{p:1,e:5.5}),mur(21.1042,7.6,30,7.6,[],{c:[0,1]}),mur(21.25,0,21.25,7.6,[['battante',30,3.042,0]]),
@@ -209,7 +209,7 @@ M.ajouter('Deux étages et plus',[
        mur(12.35,14,12.35,28,[['battante',28,3.254,0],['battante',30,7.454,0]]),mur(18.45,14,18.45,28),mur(12.35,17.15,18.45,17.15),mur(12.35,20.75,18.45,20.75),
        mur(21.75,14,21.75,16.5458,[],{c:[1,0]}),mur(21.75,16.4,30,16.4,[['coulissante',60,1.304]])],
       pieces:[['Chambre 2',6,6],['Garde-robe 2',4,12.8],['Salle de bain',15,5],['Bureau',24,4],['Corridor',15,12.3],['Chambre principale',6,21],['Lingerie',15.4,15.6],['Garde-robe',15.4,19],['Salle de bain 2',15.4,24],['Chambre 3',24,22],['Garde-robe 3',26,15.3]]}}},
- {nom:'Cottage et galerie',dit:'32 × 30 pi, sous-sol, galerie en façade et terrasse derrière, quatre chambres, bureau, deux salles de bain',cadre:[32,30],v:[32,30,0,0],bat:{n:2,ss:1},pig:[0,1,0,1],reglages:{S:7},niveaux:{
+ {nom:'Cottage et galerie',dit:'32 × 30 pi, sous-sol, deux étages, galerie et terrasse, quatre chambres, bureau, deux salles de bain',cadre:[32,30],v:[32,30,0,0],bat:{n:2,ss:1},pig:[0,1,0,1],reglages:{S:7},niveaux:{
    3:{esc:esc(17.0625,18.25,0,{forme:2}),
       baies:[fen(1,6,36),fen(1,21,36),fen(2,25.8,36),fen(2,2.5,36),fen(3,22.5,36),fen(3,3,36)],
       murs:[mur(0,15,32,15,[],{p:2,pt:{m:1,n:3,h:11.875,o:96,c:2}})],
@@ -230,7 +230,7 @@ M.ajouter('Deux étages et plus',[
        mur(21.2792,15,32,15,[['battante',30,0.521,1]],{c:[0,1]}),mur(24.75,11.55,24.75,15),mur(24.75,15,24.75,17.5458,[],{c:[1,0]}),mur(24.75,17.4,32,17.4,[['coulissante',60,1.004]]),
        mur(21.425,15,21.425,30,[['battante',30,8.854,1]]),mur(9.65,21.4,21.425,21.4,[['battante',32,0.454,1]]),mur(14.45,21.4,14.45,30)],
       pieces:[['Chambre 2',6,6],['Garde-robe 2',2.7,13.3],['Garde-robe 3',7.3,13.3],['Salle de bain',16,6],['Chambre 4',25,6],['Garde-robe 4',28,13.3],['Corridor',16,13.3],['Chambre 3',5,22],['Buanderie',12,25.5],['Salle de bain 2',18,25.5],['Garde-robe',28,16.3],['Chambre principale',26.5,23]]}}},
- {nom:'Cottage à deux pentes',dit:'30 × 26 pi, sous-sol, toit à deux pentes ; trois chambres en bas, cuisine, séjour et balcon à l’étage',cadre:[30,26],v:[30,26,0,0],bat:{n:2,ss:1},pig:[0,1,0,1],reglages:{S:8,pentes:{f:1,p:4}},niveaux:{
+ {nom:'Cottage à deux pentes',dit:'30 × 26 pi, sous-sol, deux étages, toit à deux pentes ; trois chambres en bas, cuisine, séjour et balcon à l’étage',cadre:[30,26],v:[30,26,0,0],bat:{n:2,ss:1},pig:[0,1,0,1],reglages:{S:8,pentes:{f:1,p:4}},niveaux:{
    3:{esc:esc(20.1833,11.25),
       baies:[fen(0,4,36),fen(0,23.4,36),fen(1,19,36),fen(2,22.5,36),fen(2,4.5,36),fen(3,19,36),fen(3,4,36)],
       murs:[mur(0,13,30,13,[],{p:2,pt:{m:1,n:3,h:11.875,o:96,c:2}})],
@@ -247,7 +247,7 @@ M.ajouter('Deux étages et plus',[
       murs:[mur(14.05,0,14.05,9.7458,[['battante',30,0.742,0],['battante',30,5.142,0]],{c:[1,0]}),mur(14.05,9.6,30,9.6,[['battante',30,12.004,0]]),mur(20.05,0,20.05,9.6),mur(14.05,4.85,20.05,4.85)],
       balcons:[[2,13,16,8]],
       pieces:[['Garde-manger',17,2.5],['Salle d’eau',17,7],['Bureau',25,4.5],['Cuisine et séjour',14,20]]}}},
- {nom:'Maison de ferme',dit:'38 × 28 pi, sous-sol, hall au centre, galerie, quatre chambres, bureau, deux salles de bain',cadre:[38,28],v:[38,28,0,0],bat:{n:2,ss:1},pig:[0,1,0,1],reglages:{S:10},niveaux:{
+ {nom:'Maison de ferme',dit:'38 × 28 pi, sous-sol, deux étages, hall au centre, galerie, quatre chambres, bureau, deux salles de bain',cadre:[38,28],v:[38,28,0,0],bat:{n:2,ss:1},pig:[0,1,0,1],reglages:{S:10},niveaux:{
    3:{esc:esc(18.7437,9.6975,1,{forme:1,gauche:0}),
       baies:[fen(0,3,36),fen(0,32,36),fen(1,6,36),fen(1,20,36),fen(2,29.5,36),fen(2,17,36),fen(2,2.25,36),fen(3,19,36),fen(3,5.5,36)],
       murs:[mur(0,14,38,14,[],{p:2,pt:{m:1,n:3,h:11.875,o:96,c:2}})],
