@@ -34,7 +34,7 @@ M.ajouter('Un étage',[
       pieces:[['Cuisine et salon',12,34],['Chambre',5.5,5],['Chambre 2',20.4,5],['Garde-robe',2.4,12.7],['Garde-robe 2',7.4,12.7],['Vestiaire',16.3,12.7],['Garde-robe 3',21.5,12.1],['Salle de bain et lavage',21,16.5],['Chambre principale',5.5,20]]}}},
  {nom:'Bungalow à quatre versants',dit:'42 × 28 pi, sous-sol, trois chambres, salon fermé, garde-manger',cadre:[42,28],v:[42,28,0,0],bat:{n:1,ss:1},pig:[0,0,0,0],niveaux:{
    3:{esc:esc(9.82,15.74),baies:[fen(0,8.2,36),fen(0,19,36),fen(0,32,36),fen(1,5,36),fen(1,20,36),fen(2,7,36),fen(2,19,36),fen(2,32,36),fen(3,4,36),fen(3,19,36)],murs:[poutre(0,14,42,14)],pieces:[['Sous-sol à aménager',30,7]]},
-   0:{sens:1,baies:[fen(0,7.2,60,24),porte(0,16.5),fen(0,23.45,60),fen(0,36.6,48),fen(1,4,36,44),fen(1,20.5,48),fen(2,7.1,60),fen(2,17,30,54),porte(2,24.5,60.5),fen(2,30.4,60,44),fen(3,4.5,48,44),fen(3,18.5,60)],
+   0:{sens:1,baies:[fen(0,6.7,72,24),porte(0,16.5),fen(0,23.45,60),fen(0,36.6,48),fen(1,4,36,44),fen(1,20.5,48),fen(2,7.1,60),fen(2,17,30,54),porte(2,24.5,60.5),fen(2,30.4,60,44),fen(3,4.5,48,44),fen(3,18.5,60)],
       murs:[mur(20.7,0,20.7,28,[['libre',36,13.57]]),mur(15.55,0,15.55,14.146,[['pliante',30,.4,0],['libre',72,5.2]],{c:[1,0]}),mur(13.05,0,13.05,4.106,[],{c:[1,0]}),mur(13.05,3.96,15.55,3.96),mur(0,14,15.55,14),
        mur(0,17.4,15.55,17.4,[['pliante',30,.9,1]],{c:[1,0]}),mur(4.65,14,4.65,17.4),
        mur(20.7,13.75,42,13.75,[['battante',30,7.05,2],['battante',30,10.9,0]]),mur(20.7,17.4,42,17.4,[['battante',32,3.1,1],['battante',30,8.4,1],['coulissante',60,15.1]]),mur(31.2,0,31.2,13.75),
