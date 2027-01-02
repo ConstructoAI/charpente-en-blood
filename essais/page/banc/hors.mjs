@@ -32,8 +32,9 @@ function stockage(stock,W){
 
 // ── La page ──
 // `dossier` : celui de la page assemblée. `hash` : la suite de l'adresse, comme celle d'un lien reçu. `stock` : ce que l'appareil garde déjà ; une `Map` reste
-// liée à la page et se partage entre onglets. `claude` : le compte, quand on en simule un. `wasm` : un autre dossier pour le module.
-export async function lancer(dossier=DIST,{hash="",stock={},claude=null,wasm}={}){
+// liée à la page et se partage entre onglets. `claude` : le compte, quand on en simule un. `wasm` : un autre dossier pour le module. `reseau` : ce que
+// met chaque fichier à venir, en millisecondes.
+export async function lancer(dossier=DIST,{hash="",stock={},claude=null,wasm,reseau=0}={}){
  if(!fs.existsSync(path.join(dossier,"index.html")))throw new Error(`${dossier} est vide : lancez d'abord  python3 outils/construire.py`);
  const doc=creerDocument(texte(path.join(dossier,"index.html"))),garde=stock instanceof Map?stock:new Map(Object.entries(stock)),fichiers=[],presse=[];
  const loc={search:"",hash,pathname:"/",protocol:"http:",host:"localhost",origin:"http://localhost",get href(){return"http://localhost/"+loc.hash},reload(){}};
@@ -47,7 +48,7 @@ export async function lancer(dossier=DIST,{hash="",stock={},claude=null,wasm}={}
   setTimeout,clearTimeout,setInterval,clearInterval,queueMicrotask,structuredClone,performance,crypto,TextEncoder,TextDecoder,btoa,atob,Blob:Fichier,CompressionStream:Presse,DecompressionStream:Deploie,WebAssembly:Calcul,
   ResizeObserver:Muet,IntersectionObserver:Muet,MutationObserver:Muet,Event:Evenement,CustomEvent:Evenement,KeyboardEvent:Evenement,PointerEvent:Evenement,Image:class extends Element{constructor(){super("img",doc)}},Option:class extends Element{constructor(t,v=t){super("option",doc);this.textContent=t;this.setAttribute("value",v)}},
   URL:class extends URL{static createObjectURL(blob){fichiers.push({blob});return"blob:banc"}static revokeObjectURL(){}},
-  fetch:async u=>{const nom=String(u).split("?")[0],f=path.join(wasm&&nom.endsWith(".wasm")?wasm:dossier,nom);return{ok:true,arrayBuffer:async()=>lire(f),text:async()=>texte(f),json:async()=>JSON.parse(texte(f))}}};
+  fetch:async u=>{if(reseau)await new Promise(r=>setTimeout(r,reseau));const nom=String(u).split("?")[0],f=path.join(wasm&&nom.endsWith(".wasm")?wasm:dossier,nom);return{ok:true,arrayBuffer:async()=>lire(f),text:async()=>texte(f),json:async()=>JSON.parse(texte(f))}}};
  W.window=W.self=W.top=W.globalThis=W;W.localStorage=stockage(garde,W);if(claude)W.claude=claude;
  const monde=vm.createContext(W);
  for(const e of doc.querySelectorAll("script[src]")){const f=path.join(dossier,e.src);
