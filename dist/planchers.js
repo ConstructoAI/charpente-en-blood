@@ -75,22 +75,29 @@ function porter({rangs,appuis,sens,permise,ep,murs}){
  for(const[q,a,b]of[...rangs].sort((a,b)=>a[0]-b[0]||a[1]-b[1])){const o=L.at(-1);if(o&&pres(o.q,q)&&pres(o.b,a)&&appuis.some(([p,x])=>pres(p,q)&&pres(x,a))){o.b=b;o.v.push(a)}else L.push({q,a,b,v:[]})}
  // Au bord d'une trémie, un appui n'a de poutrelle que d'un côté : il le faut là, et pas ailleurs.
  for(const[q,s]of appuis)if(!L.some(o=>pres(o.q,q)&&o.v.some(v=>pres(v,s))))L.push({q,a:s,b:s,v:[s],la:1});L.sort((a,b)=>a.q-b.q||a.a-b.a);
- // Où les murs `W` passent sous une longueur, à 2 po près de leurs bouts, et les vides qu'ils laissent. Le module ne compte pas un appui à moins de 12 po d'un bout.
- const sous=(o,W)=>W.flatMap(i=>{const{a:[a,u],b:[b,v]}=M[i];return Math.abs(v-u)<6||o.q<Math.min(u,v)-2||o.q>Math.max(u,v)+2?[]:[a+(o.q-u)/(v-u)*(b-a)]}),
+ // Où chaque mur passe sous une longueur, à 2 po près de ses bouts : calculé une fois, rangé par longueur et par mur. Un étage de 65 logements a des centaines de murs.
+ const C=M.map(()=>[]);for(const o of L){o.m=[];o.vu=new Map();M.forEach(({a:[a,u],b:[b,v]},i)=>{if(Math.abs(v-u)<6||o.q<Math.min(u,v)-2||o.q>Math.max(u,v)+2)return;const s=a+(o.q-u)/(v-u)*(b-a);o.m.push([i,s]);if(s>o.a-6&&s<o.b+6)C[i].push([o,s])})}
+ // Les vides que laissent des appuis. Le module ne compte pas un appui à moins de 12 po d'un bout.
+ const droits=M.flatMap((m,i)=>Math.abs(m.a[0]-m.b[0])<9?[i]:[]),
   vides=(o,x)=>{const c=[o.a,...x.filter(v=>v>o.a+12&&v<o.b-12).sort((a,b)=>a-b),o.b];return c.slice(1).map((v,i)=>[c[i],v])},la=(o,x)=>x.some(v=>Math.abs(v-o.a)<6),
   // Ce que les vides ont de trop, en pouces, et où il faut encore un appui : un vide trop long se partage également.
   trop=(o,x)=>o.la?la(o,x)?0:24:somme(vides(o,x),([a,b])=>Math.max(0,b-a-permise-.01)),
-  places=(o,x)=>o.la?la(o,x)?[]:[o.a]:vides(o,x).flatMap(([a,b])=>{const n=Math.ceil((b-a)/permise-1e-3);return Array.from({length:Math.max(0,n-1)},(_,k)=>a+(b-a)*(k+1)/n)}),
+  parts=(a,b)=>Math.ceil((b-a)/permise-1e-3),
+  places=(o,x)=>o.la?la(o,x)?[]:[o.a]:vides(o,x).flatMap(([a,b])=>{const n=parts(a,b);return Array.from({length:Math.max(0,n-1)},(_,k)=>a+(b-a)*(k+1)/n)}),
+  // Ce que les murs `W` portent d'une longueur, ce qu'il y manque, et si un seul appui de plus suffirait, dans le seul vide trop long. Gardé : un mur de moins ne change que ses rangs.
+  servir=(o,W)=>{const m=o.m.filter(p=>W.has(p[0])),c=m.map(p=>p[0]).join();let r=o.vu.get(c);if(!r){const x=m.map(p=>p[1]),[v,w]=o.la?[]:vides(o,x).filter(([a,b])=>parts(a,b)>1);
+   o.vu.set(c,r={x,p:places(o,x),suffit:s=>!!v&&!w&&s>o.a+12&&s<o.b-12&&s>v[0]&&s<v[1]&&parts(v[0],s)<2&&parts(s,v[1])<2})}return r},
   // Ce qui reste à bâtir, rang par rang : à la suite d'un des murs si cela suffit ; là où le module le voulait, si aucun ne sert ; comme au rang d'avant ; sinon, au partage.
   // Chaque ligne dépasse d'un demi-entraxe, ou va jusqu'au mur qu'elle prolonge.
-  reste=W=>{const R=[];let avant=[];for(const o of L){const x=sous(o,W),p=places(o,x);if(!p.length)continue;
-   if(!o.la){const suffit=l=>!places(o,[...x,...l]).length,w=W.map(i=>M[i]).find(w=>Math.abs(w.a[0]-w.b[0])<.5&&suffit([w.a[0]]));avant=w?[w.a[0]]:!x.length?o.v:avant.length===p.length&&suffit(avant)?avant:p}
+  reste=W=>{const V=new Set(W),A=[...new Set(W.map(i=>M[i]).filter(w=>Math.abs(w.a[0]-w.b[0])<.5).map(w=>w.a[0]))],R=[];let avant=[];for(const o of L){const{x,p,suffit}=servir(o,V);if(!p.length)continue;
+   if(!o.la){const s=A.find(suffit);avant=s!==undefined?[s]:!x.length?o.v:avant.length===p.length&&!places(o,[...x,...avant]).length?avant:p}
    for(const s of o.la?p:avant){const l=R.find(l=>Math.abs(l[0]-s)<.5&&o.q-l[2]<ep+.5);if(l)l[2]=o.q;else R.push([s,o.q,o.q])}}
    return R.map(([s,q0,q1])=>{let a=q0-ep/2,b=q1+ep/2;for(const i of W){const{a:p,b:q}=M[i],u=Math.min(p[1],q[1]),v=Math.max(p[1],q[1]);if(Math.abs(p[0]-s)>.5||Math.abs(q[0]-s)>.5)continue;if(v<=q0+2&&a-v<ep)a=v;if(u>=q1-2&&u-b<ep)b=u}return[s,a,b]})},
   // Ce que coûte un choix, en pouces de mur neuf : sa longueur, et quatre pieds par mur, neuf ou devenu porteur. Un mur neuf ne se bâtit pas sur un mur déjà là.
-  prix=W=>48*W.length+somme(reste(W),([s,a,b])=>48+b-a+(M.some((m,i)=>!W.includes(i)&&Math.abs(m.a[0]-s)<4.5&&Math.abs(m.b[0]-s)<4.5&&Math.min(b,Math.max(m.a[1],m.b[1]))-Math.max(a,Math.min(m.a[1],m.b[1]))>6)?240:0)),excede=W=>somme(L,o=>trop(o,sous(o,W)));
+  prix=W=>48*W.length+somme(reste(W),([s,a,b])=>48+b-a+(droits.some(i=>{const m=M[i];return Math.abs(m.a[0]-s)<4.5&&Math.abs(m.b[0]-s)<4.5&&Math.min(b,Math.max(m.a[1],m.b[1]))-Math.max(a,Math.min(m.a[1],m.b[1]))>6&&!W.includes(i)})?240:0)),gain=i=>somme(C[i],([o,s])=>o.e-trop(o,[...o.x,s]));
  // Les murs qui raccourcissent le plus les vides, l'un après l'autre ; puis ceux dont on se passe à meilleur compte, comme un bout de garde-robe, redeviennent des cloisons.
- let W=[];for(;;){const e=excede(W);let m=null;M.forEach((_,i)=>{if(W.includes(i))return;const n=e-excede([...W,i]);if(n>(m?m.n:0)+.5)m={i,n}});if(!m)break;W.push(m.i)}
+ let W=[];for(const o of L){o.x=[];o.e=trop(o,[])}
+ for(const G=M.map((_,i)=>gain(i));;){let m=null;G.forEach((n,i)=>{if(n>(m?m.n:0)+.5)m={i,n}});if(!m)break;W.push(m.i);for(const[o,s]of C[m.i]){o.x.push(s);o.e=trop(o,o.x)}for(const i of new Set(C[m.i].flatMap(([o])=>o.m.map(p=>p[0]))))G[i]=gain(i);G[m.i]=0}
  for(;;){const sans=W.map(i=>W.filter(j=>j!==i)).map(V=>[prix(V),V]).sort((a,b)=>a[0]-b[0])[0];if(!sans||sans[0]>prix(W))break;W=sans[1]}if(prix([])<=prix(W))W=[];
  return{murs:W,lignes:reste(W)}}
 
