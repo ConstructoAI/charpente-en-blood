@@ -184,7 +184,7 @@ function dessiner(d,p,t,{entete,couper,M,W,L_,GRIS,MARINE,ROUGE,BLEU,Pdf,D}){
     couchees=(l,b)=>{const vert=l.some((q,i)=>i&&q[1]-l[i-1][1]<(Pdf.largeur(q[2],7.5)+Pdf.largeur(l[i-1][2],7.5))/2+4);p.trait(l[0][1],b,l.at(-1)[1],b,{e:.5});
       for(const[,x,s]of l){p.trait(x-2,b+2,x+2,b-2,{e:.9}).texte(x,b+(vert?4+Pdf.largeur(s,7.5)/2:10),s,{t:7.5,a:'c',v:vert})}return b+(vert?9+Math.max(...l.map(q=>Pdf.largeur(q[2],7.5))):19)},
     debout=(l,x,a='g')=>{p.trait(x,l[0][1],x,l.at(-1)[1],{e:.5});let der=1e9;for(const[,Y,s]of l){p.trait(x-2,Y+2,x+2,Y-2,{e:.9});if(!s)continue;const q=Math.min(der-8.6,Y+2.7);p.texte(x+(a==='g'?6:-6),q,s,{t:7.5,a});der=q}};
-  phrases(['Elle se bâtit par-dessus le toit : sous elle, le revêtement reste entier, et le comble n’est pas habité.'],{t:10,c:'#000000'});y+=6;
+  phrases([t.grenier||'Elle se bâtit par-dessus le toit : sous elle, le revêtement reste entier, et le comble n’est pas habité.'],{t:10,c:'#000000'});y+=6;
 
   // ── Le traçage : le versant à plat, en vraie grandeur, l'égout en bas.
   titre('Traçage sur le toit');
