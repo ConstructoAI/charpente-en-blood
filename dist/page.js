@@ -563,7 +563,8 @@ let calques={},photosDe=null,vise_=null;
 // fenêtre ou une porte du contour.
 let pose=null,choisie=null;
 // Loupes du plan et de la vue 3D. `k` grossit ; `x` et `y` déplacent, en pixels sur le plan, en fraction de l'image en 3D.
-const loupes={plan:{k:1,x:0,y:0},vue:{k:1,x:0,y:0}},GROS={plan:10,vue:8};
+// `GROS` : jusqu'où l'on s'approche. Dix fois sur le plan, ou plus pour un très long bâtiment : le numéro de chaque mur y trouve sa place.
+const loupes={plan:{k:1,x:0,y:0},vue:{k:1,x:0,y:0}},GROS={get plan(){return Math.max(10,...(etat.forme&&resolu?D.cadreDe(resolu):[]).map(v=>v/264))},vue:8};
 // Sur un téléphone, le dessin se réduit quand on descend dans les réglages. Le bloc du haut garde sa place dans la page, pour que rien ne saute sous
 // le doigt : il glisse sous le bord de l'écran, et le dessin se resserre dans ce qui en reste. Un bouton lui rend sa pleine grandeur.
 const fixe=document.querySelector('.fixe'),couche_=matchMedia('(max-height:500px) and (min-aspect-ratio:1/1) and (max-width:959px)'),reduit=()=>document.body.dataset.petit!=null;
