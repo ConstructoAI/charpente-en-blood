@@ -59,9 +59,9 @@ await glisser("S2",5);await toucher('#b-pentes [data-x="0"]');dit("« Égales »
 // La pente du toit change de versant comme on la règle : la réglette du haut reste celle du mur A.
 await glisser("S2",9);dit("9/12 au versant C : "+await t("#n-pentes"),/^Le faîte tombe à 16 pi 9 5\/8 po du mur A et à 11 pi 2 3\/8 po du mur C/.test(await t("#n-pentes")),await t("#n-pentes"));await glisser("S2",4);
 
-// ── Ce que le toit ne permet pas ── La page dit pourquoi, et le toit garde la même pente des deux côtés.
+// ── Ce que le toit ne permet pas ── La page dit pourquoi, et le toit garde la même pente partout.
 await glisser("S2",6);dit("deux pentes pareilles : "+await t("#n-pentes"),/^Les deux versants sont à 6\/12 : c’est le toit ordinaire, avec le faîte au milieu\.$/.test(await t("#n-pentes"))&&await p.isVisible("#r-S2")&&await p.locator("#n-pentes.faux").count()===0&&await achat()===commande0);await glisser("S2",4);
-await toucher('#b-toit [data-x="4"]');await avis();dit("sous des croupes : "+await t("#n-pentes"),/^Deux pentes impossibles ici : le toit garde 6\/12 des deux côtés\. .*a une croupe\. Mettez ses deux bouts en pignon\.$/.test(await t("#n-pentes"))&&await p.locator("#n-pentes.faux").count()===1&&!await p.isVisible("#r-S2")&&await t("#r-S label")==="Pente du toit");dit("le choix reste écrit dans le plan",(await garde()).pentes.p===4);
+await toucher('#b-toit [data-x="4"]');await avis();dit("sous des croupes : "+await t("#n-pentes"),/^Deux pentes impossibles ici : le toit garde 6\/12 partout\. .*a une croupe\. Mettez ses deux bouts en pignon\.$/.test(await t("#n-pentes"))&&await p.locator("#n-pentes.faux").count()===1&&!await p.isVisible("#r-S2")&&await t("#r-S label")==="Pente du toit");dit("le choix reste écrit dans le plan",(await garde()).pentes.p===4);
 await toucher('#b-toit [data-x="1"]');await avis();dit("sous un seul versant : "+await t("#n-pentes"),/Ce toit n’a qu’un versant : choisissez 2 versants\.$/.test(await t("#n-pentes")));
 await toucher('#b-toit [data-x="2"]');await avis();await glisser("S",6);dit("deux versants : tout revient",/^Le faîte tombe à 11 pi 2 3\/8 po/.test(await t("#n-pentes")),await t("#n-pentes"));
 // Avec un plafond en pente : il reste plat, et sa note dit quoi faire.
