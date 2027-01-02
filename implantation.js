@@ -61,6 +61,8 @@ function parLignes(C,S,sur){
 
 // Ce qu'un segment prend à l'intérieur d'une boîte [x0, y0, x1, y1] ; le bord ne compte pas.
 function dansBoite(p,q,B){
+  // Tout entier d'un côté de la boîte : rien à mesurer.
+  if(p[0]<=B[0]&&q[0]<=B[0]||p[0]>=B[2]&&q[0]>=B[2]||p[1]<=B[1]&&q[1]<=B[1]||p[1]>=B[3]&&q[1]>=B[3])return 0;
   let a=0,b=1;const d=[q[0]-p[0],q[1]-p[1]];
   for(const k of[0,1]){if(Math.abs(d[k])<1e-9){if(p[k]<=B[k]||p[k]>=B[k+2])return 0;continue}let u=(B[k]-p[k])/d[k],v=(B[k+2]-p[k])/d[k];if(u>v)[u,v]=[v,u];a=Math.max(a,u);b=Math.min(b,v)}
   return b>a?(b-a)*Math.hypot(...d):0}
@@ -84,12 +86,12 @@ function equerre(C){
 // Tout ce qu'il faut marquer au plancher d'un niveau. `pts` : les coins du contour, dans le sens antihoraire ; `noms` : la lettre de chaque côté ;
 // `estimes` : les côtés dont la longueur vient encore du dessin ; `existants` : ceux où l'on s'appuie à un bâtiment déjà là ; `cloisons`, `baies`, `portes` : les murs intérieurs et les ouvertures tels que
 // placés par le module, mesurés du départ de leur mur, qui est son coin gauche vu de l'extérieur ; `trous` : les trémies de CE plancher ;
-// `emprise` et `corps` : la place au sol de l'escalier qui monte, ses volées et son palier ; `fixes` : pour chacun des deux, le côté d'où chaque
-// distance a été saisie ; `semelles` : le centre de chacune, ses dimensions et si sa place est sûre. `approche` : au moins une mesure vient encore du dessin.
-function relever({pts,noms,estimes=[],existants=[],cloisons=[],baies=[],portes=[],trous=[],emprise=null,corps=[],fixes=[],semelles=[]}){
-  const C=cotes(pts,noms),sur=u=>!C.some(c=>estimes[c.i]&&!equerre_(c,u)),murs=cloisons.filter(z=>z.ok).map(z=>murInterieur(C,z,portes,cloisons,sur)),tremies=trous.map(t=>rectangle(C,t,sur,fixes[0])),escalier=emprise?rectangle(C,emprise,sur,fixes[1],corps):null,lignes=parLignes(C,semelles,sur);
-  return{pts,murs,tremies,escalier,semelles:lignes,equerre:equerre(C),
-    approche:estimes.some(Boolean)||[...murs.flatMap(w=>[w.longueur,w.pres,w.loin,...w.libres,...w.bouts,w.biais&&{fixe:false}]),...[...tremies,escalier].flatMap(t=>t?.mesures),...lignes.flatMap(s=>[s.a,...s.b])].some(m=>m&&!m.fixe),
+// `escaliers` : la place au sol de chaque escalier qui monte, `emprise`, ses volées et son palier, `corps` ; `fixe`, sur une trémie ou un escalier : le côté d'où
+// chaque distance a été saisie ; `de`, sur une trémie : le rang de son escalier ; `semelles` : le centre de chacune, ses dimensions et si sa place est sûre. `approche` : au moins une mesure vient encore du dessin.
+function relever({pts,noms,estimes=[],existants=[],cloisons=[],baies=[],portes=[],trous=[],escaliers=[],semelles=[]}){
+  const C=cotes(pts,noms),sur=u=>!C.some(c=>estimes[c.i]&&!equerre_(c,u)),murs=cloisons.filter(z=>z.ok).map(z=>murInterieur(C,z,portes,cloisons,sur)),tremies=trous.map(t=>({...rectangle(C,t,sur,t.fixe),de:t.de||0})),montent=escaliers.map(e=>rectangle(C,e.emprise,sur,e.fixe,e.corps)),lignes=parLignes(C,semelles,sur);
+  return{pts,murs,tremies,escaliers:montent,semelles:lignes,equerre:equerre(C),
+    approche:estimes.some(Boolean)||[...murs.flatMap(w=>[w.longueur,w.pres,w.loin,...w.libres,...w.bouts,w.biais&&{fixe:false}]),...[...tremies,...montent].flatMap(t=>t.mesures),...lignes.flatMap(s=>[s.a,...s.b])].some(m=>m&&!m.fixe),
     cotes:C.map(c=>({...c,estime:!!estimes[c.i],existant:!!existants[c.i],baies:baies.filter(b=>b.i===c.i&&!b.hors).sort((a,b)=>a.a-b.a).map(b=>({sorte:b.sorte||'Ouverture',vitre:b.bas>0,g:b.a,c:b.a+b.l/2,d:b.a+b.l,l:b.l,h:b.tete-b.bas}))}))}}
 
 const api={relever,equerre,cotes,tirer,mesurer,dansBoite,fixe};

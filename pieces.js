@@ -163,21 +163,28 @@ const racineDe=nom=>nom.replace(/ \d+$/,''),libre=(nom,pris)=>{const s=new Set(p
 // de ses côtés et ceux qui existent déjà. `h` : la hauteur de ses murs.
 const nu=(N,i)=>!!N.existants[N.c.noms[i]],contourDe=N=>D.antihoraire(N.r);
 // L'aire d'un mur entre deux points de sa longueur, sous son profil quand il a sa propre hauteur.
-function aireMur(N,h,z,i,de,a){const p=N.profils[z<0?i:N.Z[z].i],L=z<0?N.long(i):N.Z[z].L;if(a-de<FIN)return 0;if(!p)return(a-de)*h;
-  const v=s=>H.en(p,L,Math.max(0,Math.min(L,s))),B=[de,...[0,p.s,L].filter(s=>s>de&&s<a).sort((a,b)=>a-b),a];let t=0;for(let k=0;k+1<B.length;k++)t+=(v(B[k])+v(B[k+1]))/2*(B[k+1]-B[k]);return t}
+function aireMur(N,h,z,i,de,a){const m=z<0?i:N.Z[z].i,p=N.profils[m],L=z<0?N.long(i):N.Z[z].L;if(a-de<FIN)return 0;
+  // Dans un garage plus bas, le mur descend jusqu'à sa dalle.
+  const bas=(N.bas?.[m]||[]).reduce((s,q)=>s+Math.max(0,Math.min(a,q.b)-Math.max(de,q.a))*q.d,0);if(!p)return(a-de)*h+bas;
+  const v=s=>H.en(p,L,Math.max(0,Math.min(L,s))),B=[de,...[0,p.s,L].filter(s=>s>de&&s<a).sort((a,b)=>a-b),a];let t=0;for(let k=0;k+1<B.length;k++)t+=(v(B[k])+v(B[k+1]))/2*(B[k+1]-B[k]);return t+bas}
+// Un bout de mur du contour, jusqu'où il se finit. `haut`, sous un plafond en pente : `aplomb(s)`, ce qui monte de la hauteur du niveau au plafond au-dessus du bout `s`, que le mur
+// s'arrête à cette hauteur ou qu'il file jusqu'au toit ; `pente(T)`, ce que la pente ajoute au plafond de ces trapèzes. En pouces carrés.
+const jusquau=(N,h,i,de,a,s,haut)=>{const t=aireMur(N,h,-1,i,de,a);return haut?Math.min(t,aireMur({...N,profils:[]},h,-1,i,de,a))+haut.aplomb(s):t};
 // Les ouvertures d'un mur, entre deux points : leur aire, et la largeur de celles qui partent du plancher.
 function percees(N,z,i,de,a){let s=0,l=0;for(const b of z<0?N.baies:N.portes){if(b.hors||(z<0?b.i!==i:b.c!==z))continue;const w=Math.min(a,b.a+b.l)-Math.max(de,b.a);if(w>0){s+=w*(b.tete-b.bas);if(!b.bas)l+=w}}return{s,l}}
 // Les portes et les fenêtres du contour qui donnent dans une pièce ; une pièce où l'on entre par une porte de garage ; les pièces de part et d'autre d'une porte intérieure.
-const devant=(f,b)=>Math.min(f.a,b.a+b.l)-Math.max(f.de,b.a)>b.l/2,dehors=(p,N)=>N.baies.filter(b=>!b.hors&&p.faces.some(f=>f.z<0&&f.i===b.i&&devant(f,b))),garage=(p,N)=>dehors(p,N).some(b=>b.t==='garage'),
+const devant=(f,b)=>Math.min(f.a,b.a+b.l)-Math.max(f.de,b.a)>b.l/2,dehors=(p,N)=>N.baies.filter(b=>!b.hors&&p.faces.some(f=>f.z<0&&f.i===b.i&&devant(f,b))),
+ // Une porte de garage à cheval sur la limite d'un garage plus bas ne se compte pas, mais dit encore que la pièce en est un.
+ garage=(p,N)=>N.baies.some(b=>b.t==='garage'&&(!b.hors||b.limite)&&p.faces.some(f=>f.z<0&&f.i===b.i&&devant(f,b))),
  deChaque=(P,b)=>[0,2].map(i=>P.pieces.find(p=>p.faces.some(f=>f.z===b.c&&f.i===i&&devant(f,b)))||null);
 // D'une face à l'autre, en pieds carrés et en pieds : plancher et plafond sans les trémies, murs sans les ouvertures, plinthes sans ce qui part du plancher.
-// Un mur existant n'a rien à recevoir. `trous` : les trémies de son plancher ; `vides` : celles de son plafond.
-function mesurer(p,N,h,trous=[],vides=[]){
-  const ote=L=>L.reduce((s,b)=>s+commun(p.t,boite(b)),0),r={plancher:(p.aire-ote(trous))/144,plafond:(p.aire-ote(vides))/144,murs:0,plinthes:0};
+// Un mur existant n'a rien à recevoir. `trous` : les trémies de son plancher ; `vides` : celles de son plafond ; `haut` : voir `jusquau`.
+function mesurer(p,N,h,trous=[],vides=[],haut=null){
+  const ote=L=>L.reduce((s,b)=>s+commun(p.t,boite(b)),0),r={plancher:(p.aire-ote(trous))/144,plafond:(p.aire-ote(vides)+(haut?haut.pente(p.t):0))/144,murs:0,plinthes:0};
   for(const f of p.faces){if(f.cache||f.z<0&&nu(N,f.i))continue;const l=f.a-f.de;
     // Un bout de mur a la hauteur que son mur a là.
-    if(f.z>=0&&f.i%2){const z=N.Z[f.z],q=N.profils[z.i];r.murs+=l*(q?H.en(q,z.L,f.i===1?z.L:0):h);r.plinthes+=l;continue}
-    const o=percees(N,f.z,f.i,f.de,f.a);r.murs+=aireMur(N,h,f.z,f.i,f.de,f.a)-o.s;r.plinthes+=l-o.l}
+    if(f.z>=0&&f.i%2){const z=N.Z[f.z],q=N.profils[z.i];r.murs+=l*((q?H.en(q,z.L,f.i===1?z.L:0):h)+(N.bas?.[z.i]?.[0].d||0));r.plinthes+=l;continue}
+    const o=percees(N,f.z,f.i,f.de,f.a);r.murs+=(f.z<0?jusquau(N,h,f.i,f.de,f.a,f.s,haut):aireMur(N,h,f.z,f.i,f.de,f.a))-o.s;r.plinthes+=l-o.l}
   r.murs/=144;r.plinthes/=12;return r}
 
 // ── Une pièce non chauffée ──
@@ -217,25 +224,26 @@ function plancher(sol,bas,haut,trous=[]){
   const A=bas?zone(bas.P,bas.N,froide).tout:[],B=haut?zone(haut.P,haut.N,froide).tout:[],r={rive:0,aire:0};if(!A.length&&!B.length)return r;r.rive=rives(sol,[...A,...B])/12;if(!bas||!haut)return r;
   r.aire=(commun(A,autour(haut.N))+commun(B,autour(bas.N))-2*commun(A,B)-trous.reduce((s,t)=>{const c=[(t.x0+t.x1)/2,(t.y0+t.y1)/2];return dans({t:A},c)!==dans({t:B},c)?s+(t.x1-t.x0)*(t.y1-t.y0):s},0))/144;return r}
 // Ce que les pièces non chauffées d'un niveau changent à son enveloppe. `P` : ses pièces, qui disent `froid` et `garage` ; `h` : la hauteur des murs ; `ep` : leur épaisseur ;
-// `toits` : ceux que ce niveau porte ; `vides` : les trémies de son plafond ; `ss` : c'est le sous-sol ; `sous` : le sous-sol, quand le reste du niveau est sur dalle ;
-// `bas` : le niveau sur lequel il repose. En pieds et en pieds carrés : `murs` du contour et leurs `vides`, `long` et `dedans` leur longueur au dehors et au dedans ;
+// `toits` : ceux que ce niveau porte ; `vides` : les trémies de son plafond ; `ss` : c'est le sous-sol ; `sous` : le sous-sol ou le plancher, quand le reste du niveau est sur dalle ;
+// `logis` : la maison sans son garage plus bas, qui a sa propre dalle : `creux` en est la part. `bas` : le niveau sur lequel il repose ; `haut` : voir `jusquau`, le plafond de `toits` est alors compté à plat. En pieds et en pieds carrés : `murs` du contour et leurs `vides`, `long` et `dedans` leur longueur au dehors et au dedans ;
 // `comble`, le plafond sous le toit ; `dalle`, et `seche` celle qui garde son pare-vapeur, hors d'un garage ; `dehors`, en porte-à-faux ; `cloisons`, les murs intérieurs à
 // isoler, par épaisseur, et `separe` leur longueur. `gypse` : la part des garages, mesurée comme celle du niveau.
-function froidure({N,P,h,ep=5.5,toits=[],vides=[],ss,sous,bas}){
+function froidure({N,P,h,ep=5.5,toits=[],vides=[],ss,sous,logis,bas,haut}){
   const g=p=>froide(p)&&!!p.garage,C=contourDe(N),F=zone(P,N,froide),G=zone(P,N,g),somme=(T,q)=>commun(T,q)/144,
     r={murs:0,vides:0,long:0,dedans:0,comble:0,dalle:0,seche:0,dehors:0,cloisons:{4:0,6:0},separe:0,gypse:{murs:0,cloisons:0,plafond:0,long:0,faces:0,comble:0}},y=r.gypse;
   if(!F.tout.length)return r;
-  C.forEach((_,i)=>{if(nu(N,i))return;const{deb,fin}=cote(C,P.In,i),L=N.long(i),V=faceCote(P,C,i);
-    for(const b of bouts(V,L,froide,deb,fin)){r.murs+=aireMur(N,h,-1,i,b.de,b.a)/144;r.vides+=percees(N,-1,i,b.de,b.a).s/144;r.long+=(b.a-b.de)/12;r.dedans+=(b.a0-b.d0)/12}
-    for(const b of bouts(V,L,g,deb,fin)){y.murs+=(aireMur(N,h,-1,i,b.de,b.a)+((b.a0-b.d0)-(b.a-b.de))*h-percees(N,-1,i,b.de,b.a).s)/144;y.long+=(b.a0-b.d0)/12}});
+  C.forEach((_,i)=>{if(nu(N,i))return;const{p,u,deb,fin}=cote(C,P.In,i),L=N.long(i),V=faceCote(P,C,i),aire=b=>jusquau(N,h,i,b.de,b.a,[b.de,b.a].flatMap(s=>[p[0]+u[0]*s,p[1]+u[1]*s]),haut);
+    for(const b of bouts(V,L,froide,deb,fin)){r.murs+=aire(b)/144;r.vides+=percees(N,-1,i,b.de,b.a).s/144;r.long+=(b.a-b.de)/12;r.dedans+=(b.a0-b.d0)/12}
+    for(const b of bouts(V,L,g,deb,fin)){y.murs+=(aire(b)+((b.a0-b.d0)-(b.a-b.de))*h-percees(N,-1,i,b.de,b.a).s)/144;y.long+=(b.a0-b.d0)/12}});
   N.Z.forEach((z,k)=>{if(!z.ok||z.poutre)return;
     // Un mur déjà dit isolé est compté en entier ailleurs, sauf au sous-sol.
     if(!z.src?.iso||ss)for(const b of separer(P,z,k,froide)){r.cloisons[z.e===3.5?4:6]+=(aireMur(N,h,k,0,b.de,b.a)-percees(N,k,0,b.de,b.a).s)/144;r.separe+=(b.a-b.de)/12}
     for(const c of[0,2])for(const b of bouts(faceMur(P,z,k,c),z.L,g)){y.cloisons+=(aireMur(N,h,k,0,b.de,b.a)-percees(N,k,0,b.de,b.a).s)/144;y.faces+=(b.a-b.de)/12}});
   for(const T of toits){const q=morceaux(D.decaler(T.pts,T.sortes.map(s=>s===2?0:ep))),a=aireDe(q)/144;if(a>0){r.comble+=T.plafond*somme(F.dedans,q)/a;y.comble+=T.plafond*somme(G.dedans,q)/a}}
-  const S=ss?F.dedans:F.tout,Sg=ss?G.dedans:G.tout,cave=sous?autour(sous):[];r.dalle=aireDe(S)/144-somme(S,cave);r.seche=r.dalle-(aireDe(Sg)/144-somme(Sg,cave));
+  const S=ss?F.dedans:F.tout,Sg=ss?G.dedans:G.tout,hors=q=>{const C=q?autour(q):[],d=aireDe(S)/144-somme(S,C);return{dalle:d,seche:d-(aireDe(Sg)/144-somme(Sg,C))}};Object.assign(r,hors(sous));if(logis)r.creux=hors(logis);
   if(bas)r.dehors=aireDe(F.tout)/144-somme(F.tout,autour(bas));
   y.plafond=aireDe(G.dedans)/144-vides.reduce((s,t)=>s+somme(G.dedans,boite(t)),0);
+  if(haut){const g=haut.pente(G.dedans)/144;r.comble+=haut.pente(F.dedans)/144;y.comble+=g;y.plafond+=g}
   return r}
 // Donne à chaque pièce ce qu'on en sait. `e` : son entrée dans `L`, s'il y en a une ; `nom` ; `froid` ; `garage` : on y entre par une porte de garage, ou elle en porte le nom ;
 // `gaine` : trop petite pour être nommée. Une gaine n'est pas chauffée quand aucune de ses voisines ne l'est.
