@@ -45,4 +45,8 @@ s_=parNom(Q.L,"Semelle des murs porteurs");verifier("sans plancher au-dessus, la
 Q=await poser(enL,niveaux({cloisons:[porteur([.85,0,.85,.84],90),porteur([0,.5,.6,.5],0)]},null,null,{rec:[0,{s:3},0,0,0,0]}),{ss:1},{sol:{...auSol,t:1}});s_=parNom(Q.L,"Semelle des murs porteurs");const q_=Q.T.filter(l=>/^Semelle des murs porteurs/.test(l));
 verifier("dalle hors du sous-sol : la semelle du seul mur porteur du garage",s_.length===1&&nombre(s_[0].net)>15&&nombre(s_[0].net)<23&&q_.length===1,JSON.stringify([s_,q_]));
 await p.tap('#q-liste [data-x="article"]');await p.waitForTimeout(150);const murs_=parNom(await lignes(),"Panneau mural");verifier("par article, les mêmes feuilles",murs_.length===1&&murs_[0].total===parNom(Q.L,"Panneau mural")[0].total,JSON.stringify(murs_));
+// Là où le plan de coupe demande plus de feuilles que la surface et la perte, les deux listes le disent pareil.
+await p.evaluate(async()=>{location.hash="plan="+await Partage.emballer({nom:"Feuilles",plan:Maisons.plan(Maisons.LISTE.find(m=>m.nom==="Deux étages"))})});await p.waitForFunction(()=>!location.hash);await p.waitForTimeout(600);
+const feuilles_=async x=>{await p.evaluate(x=>document.querySelector(`#q-liste [data-x="${x}"]`).click(),x);await p.waitForTimeout(200);return(await lignes()).filter(l=>/^(Panneau|Sous-plancher)/.test(l.nom||"")).map(l=>({nom:l.nom,total:l.total,plan:/autant qu’au plan de coupe/.test(l.note)}))};
+{const a=await feuilles_("plan"),b=await feuilles_("article"),dit=l=>l.map(q=>q.nom+" "+q.total).sort().join(" ; ");verifier("le sous-plancher suit le plan de coupe",a.some(l=>l.plan),JSON.stringify(a));verifier("par article ou par partie, autant de feuilles",a.length>2&&dit(a)===dit(b),dit(a)+" | "+dit(b))}
 await fin();
