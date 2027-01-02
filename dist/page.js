@@ -1063,7 +1063,10 @@ function viser_loupe(n,a,k,p,q){const l=loupes[n],b=vues[n].getBoundingClientRec
  if(n==='plan'){l.x=q[0]-w/2-(p[0]-w/2-a.x)*k/a.k;l.y=q[1]-h/2-(p[1]-h/2-a.y)*k/a.k}
  else{const u=t=>[t[0]/w*2-1,1-t[1]/h*2],P=u(p),Q=u(q);l.x=a.x+P[0]/a.k-Q[0]/k;l.y=a.y+P[1]/a.k-Q[1]/k}
  borner(n);rendre(n)}
-const zoomer=(n,f,p)=>{const b=vues[n].getBoundingClientRect();p||=[b.width/2,b.height/2];viser_loupe(n,{...loupes[n]},loupes[n].k*f,p,p)};
+// Un bouton s'approche du milieu du cadre. Là où le bâtiment n'y passe pas, comme un immeuble long et bas, c'est son milieu à lui, ou son bord le plus
+// proche quand on n'en voit qu'un bout, qui vient au milieu : de près, il ne sort plus de l'écran.
+const auBatiment=(n,q,b)=>n!=='plan'||!etat.forme||!G?.E?q:q.map((v,i)=>{const V=G.E.map(p=>p[i]),[d,f]=[Math.min(...V),Math.max(...V)];return v>=d&&v<=f?v:f-d<[b.width,b.height][i]?(d+f)/2:v<d?d:f});
+const zoomer=(n,f,p)=>{const b=vues[n].getBoundingClientRect(),q=p||[b.width/2,b.height/2];viser_loupe(n,{...loupes[n]},loupes[n].k*f,p||auBatiment(n,q,b),q)};
 const cadrer=n=>{loupes[n]={k:1,x:0,y:0};if(n==='vue'){pas=[0,0,0];regard=0;visite=null}rendre(n)};
 let glisse=null,muet=0;
 for(const n of['plan','vue']){
