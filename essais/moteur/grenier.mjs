@@ -96,8 +96,8 @@ for(const S of[8,9.5,12,16])for(const pi of[24,28,34,40]){const c=rect(0,0,36*12
  pres("hauteur, 12/12",V.haut,96,0);pres("largeur, 12/12",V.large,192,0);pres("genou, 12/12",V.genou,56.728,.01);pres("plafond plat, 12/12",V.plat,336-2*111.272,.01);
  // 10/12 : 14,8502 po perdus ; 336 - 2 × 62,85 ÷ 0,8333 = 185,2, donc 184 po ; le plafond est plat à partir de 133,02 po.
  const W=G(10,336);pres("largeur, 10/12",W.large,184,0);pres("genou, 10/12",W.genou,76/1.2-14.8502,.01);pres("là où il est plat, 10/12",W.bh,133.02,.01);pres("hauteur permise, 10/12",W.hautMax,130-14.8502,.01);pres("largeur permise, 10/12",W.largeMax,271,0);
- // 8/12 : 7 pi de haut, 148 po de large ; 8/12 sur 24 pi : rien, il faudrait 9 1/2 ou plus.
- const X=G(8,336);pres("hauteur, 8/12",X.haut,84,0);pres("largeur, 8/12",X.large,148,0);
+ // 8/12 : 7 pi 1 po de haut, 148 po de large ; 8/12 sur 24 pi : rien, il faudrait 9 1/2 ou plus.
+ const X=G(8,336);pres("hauteur, 8/12",X.haut,85,0);pres("largeur, 8/12",X.large,148,0);
  const Y=G(6,336);if(Y.fait||Y.raison!==7)dire("6/12 sur 28 pi",Y.raison);pres("la pente qu'il faudrait",Y.penteVoulue*12,8,.001);
  // À 24 pi, sous un toit de 12/12.
  const Z=G(12,288);pres("largeur, 24 pi",Z.large,160,0);pres("genou, 24 pi",Z.genou,64-15.2721,.01);

@@ -392,6 +392,7 @@ const rectDe=(x,y,t,s,g)=>{const w=Pdf.largeur(t,s,g);return[x-w/2,y-s,x+w/2,y+2
 function montage(d,p,N,T){
   let y=entete(d,p,T.titre,T.sous);const h=430,g=N.mettre(W,h,{mb:46}),X=v=>M+g.X(v),Y=v=>y+g.Y(v),P=q=>[X(q[0]),Y(q[1])];
   p.poly([g.pts.map(P),g.dedans.map(P).reverse()],{f:'#c3d3e5',c:null});
+  if(T.grenier){p.poly([T.grenier.map(P)],{f:'#e3effb',c:null});T.grenier.forEach((q,i,L)=>p.trait(...P(q),...P(L[(i+1)%L.length]),{c:BLEU,e:.9,d:[4,2.5]}))}
   for(const[x0,y0,x1,y1,s]of g.lignes)p.trait(X(x0),Y(y0),X(x1),Y(y1),{c:'#9dbddb',e:.7,d:s===2?[1.5,3]:[5,3]});
   for(const c of T.chevrons||[])p.trait(...P(c.a),...P(c.b),{c:MARINE,e:.95});
   if(T.fleche){const a=P(T.fleche.de),b=P(T.fleche.a),l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,e=[(b[0]-a[0])/l,(b[1]-a[1])/l],o=Math.abs(e[0])>.7?[a[0]+e[0]*l/2,a[1]-7]:[a[0]+18,(a[1]+b[1])/2+3],w=Pdf.largeur(T.pente,10.5,true)+8;
@@ -407,14 +408,16 @@ function montage(d,p,N,T){
 
 // Les modèles à faire fabriquer : profil, portée, hauteur, pente et débords, deux par rangée.
 function modelesFermes(d,p,T){
-  const nom=T.titre.replace('Plan de montage des fermes','Fermes à fabriquer');let y=entete(d,p,nom,T.sous);// Ce qu'on dit d'un plafond en pente : une ligne, ou deux s'il commence plus loin que le mur.
-  const larg=(W-22)/2,dites=m=>m.plafond?couper(Plaf.lier(Fe.ditPlafond(m.plafond).replace(/^p/,'P')),larg,8.5):[],haut=128+Math.max(0,...T.modeles.map(m=>dites(m).length-1))*10.5,haute=v=>v<24?D.pouces(v):D.pieds(v),libre=larg-82,tout=m=>m.portee+m.debord[0]+m.debord[1],base=Math.min(...T.modeles.map(m=>libre/tout(m)));
+  const nom=T.titre.replace('Plan de montage des fermes','Fermes à fabriquer');let y=entete(d,p,nom,T.sous);// Ce qu'on dit d'un plafond en pente ou d'un grenier : une ligne, ou deux.
+  const larg=(W-22)/2,dites=m=>m.plafond||m.grenier?couper(Plaf.lier((m.plafond?Fe.ditPlafond(m.plafond):Fe.ditGrenier(m.grenier)).replace(/^p/,'P')),larg,8.5):[],haut=128+Math.max(0,...T.modeles.map(m=>dites(m).length-1))*10.5,haute=v=>v<24?D.pouces(v):D.pieds(v),libre=larg-82,tout=m=>m.portee+m.debord[0]+m.debord[1],base=Math.min(...T.modeles.map(m=>libre/tout(m)));
   T.modeles.forEach((m,i)=>{const col=i%2;if(!col&&i&&(y+=haut)>758-haut)y=entete(d,p,nom+' (suite)',T.sous);
     const x=M+col*(larg+22),w=Pdf.largeur(m.repere,10.5,true)+10,fm=Fe.maitresse(m);p.trait(x,y+4,x+larg,y+4,{e:.5,c:'#b4cbe2'}).rect(x,y+10,w,15,{f:fm?ORANGE:MARINE,c:null}).texte(x+w/2,y+21.2,m.repere,{t:10.5,g:true,a:'c',c:'#ffffff'}).texte(x+w+7,y+21,Fe.SORTES[m.sorte].nom,{t:11,g:true}).texte(x+larg,y+21,`× ${m.n}`,{t:13,g:true,a:'d'});
     const q=Fe.profil(m),lo=Math.min(0,...q.dessus.map(o=>o[1])),z=Math.min(base*2.6,libre/tout(m),52/(m.haut-lo)),long=m.portee*z,gx=x+(larg-72-tout(m)*z)/2+m.debord[0]*z,sol=y+34+52-(52-(m.haut-lo)*z)*.5+lo*z,G=([a,b])=>[gx+a*z,sol-b*z];
     // Membrures de 2 × 4 : le dessus, puis l'entrait.
     const e=3.5*z,D1=q.dessus.map(G),bas=q.dessus.map(([a,b])=>G([a,b-q.epais]));
     p.poly([[...D1,...bas.reverse()]],{f:'#f3e2c2',c:'#5d4320',e:.5}).poly([q.entrait.map(G)],{f:'#f3e2c2',c:'#5d4320',e:.5});
+    // Une ferme de grenier : le reste de ses membrures, puis la pièce, en bleu.
+    if(q.chambre){for(const c of q.chambre.membrures)p.poly([c.map(G)],{f:'#f3e2c2',c:'#5d4320',e:.4});p.poly([q.chambre.piece.map(G)],{f:'#e3effb',c:BLEU,e:.7})}
     // Un plafond en pente : ce dont son milieu dépasse les appuis. Sa cote s'écrit dessous, en bleu elle aussi : dans le dessin, elle couvrirait l'entrait.
     if(m.plafond){const xm=gx+long/2,zm=sol-m.plafond.monte*z;p.trait(gx,sol,gx+long,sol,{e:.35,c:BLEU,d:[2.5,2]}).trait(xm,sol,xm,zm,{e:.6,c:BLEU}).trait(xm-2.5,sol,xm+2.5,sol,{e:.7,c:BLEU}).trait(xm-2.5,zm,xm+2.5,zm,{e:.7,c:BLEU})}
     if(q.droite){const xd=D1[D1.length-1][0];p.rect(xd-e*.45,sol-m.talon[1]*z,e*.45,m.talon[1]*z-e*.9,{f:'#f3e2c2',c:'#5d4320',e:.5})}

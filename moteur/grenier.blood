@@ -12,9 +12,9 @@ pub const PLANCHER_DU_GRENIER: u32 = 0xffff_0004
 /// Sa place dans ce que `c_fermes` et `c_disposition` disent d'une ferme, après les trois plafonds en pente.
 pub const GRENIER: u32 = 4
 
-/// Quand la page ne demande rien : la première de ces hauteurs de plafond qui tienne, le premier de ces genoux qui laisse 8 pi de large, et
+/// Quand la page ne demande rien : la première de ces hauteurs de plafond qui tienne (7 pi 1 po en laissent 2,1 m, une fois finie), le premier de ces genoux qui laisse 8 pi de large, et
 /// jamais plus de 16 pi, la pièce restant plus étroite sous un toit très large.
-const PLAFONDS_D_OFFICE: [f32; 3] = [96.0, 90.0, 84.0]
+const PLAFONDS_D_OFFICE: [f32; 3] = [96.0, 90.0, 85.0]
 const GENOUX: [f32; 4] = [48.0, 42.0, 36.0, 30.0]
 const LARGE_D_OFFICE: f32 = 96.0
 const LARGE_AU_PLUS: f32 = 192.0
