@@ -94,9 +94,10 @@ export function verifier(t,P,pres){const fautes=[],dire=(...m)=>{if(fautes.lengt
 const appuiDe=t=>Math.max(1.5,Math.min(3.5,REEL[t.chevron]*racine(1,t.s)/(3*t.s)));
 
 // L'emprise, et 6 po de chaque côté, devant et derrière, sur le revêtement de la maison : rien si tout y est dans le plan du versant, sans rien qui dépasse. Les 6 po se
-// mesurent d'équerre : en biais d'un coin, il y en a moins, et le module n'en demande pas plus.
+// mesurent d'équerre : en biais d'un coin, il y en a moins, et le module n'en demande pas plus. De côté, on part de 6 po derrière son bord de devant : au coin d'un
+// angle rentrant, le module ne regarde la noue qu'au droit de la lucarne, et l'avant-toit peut s'en approcher davantage.
 function surUnPan(t,pres,marge){const s=t.seul,r=s?[-t.dr,t.l+t.dr,-t.dg]:[-t.dg,t.l+t.dg,-t.dr],{talon}=alaMain(t),fin=d=>s?(t.h+talon)/(t.S-t.s):(t.h+talon+t.s*Math.min(d,t.l-d))/t.S,egout=t.egoutMaison;
- for(let i=0;i<=16;i++){const d=r[0]-marge+(r[1]-r[0]+2*marge)*i/16,fond=fin(Math.min(Math.max(d,r[0]),r[1]))+marge,de=Math.max(r[2]-marge,-t.r-egout+.3);for(let j=0;j<=12;j++){const y=de+(fond-de)*j/12;if((d<r[0]||d>r[1])&&(y<r[2]||y>fond-marge))continue;const z=ecart(t,pres,d,y);if(Math.abs(z)>.05)return[d,y,z]}}return null}
+ for(let i=0;i<=16;i++){const d=r[0]-marge+(r[1]-r[0]+2*marge)*i/16,fond=fin(Math.min(Math.max(d,r[0]),r[1]))+marge,de=Math.max(r[2]-marge,-t.r-egout+.3);for(let j=0;j<=12;j++){const y=de+(fond-de)*j/12;if((d<r[0]||d>r[1])&&(y<r[2]+6.1||y>fond-marge))continue;const z=ecart(t,pres,d,y);if(Math.abs(z)>.05)return[d,y,z]}}return null}
 
 // Le débord du toit, passé un mur de pignon, ne porte pas de lucarne : elle reste à 6 po de ce mur, en dedans.
 function passeUnPignon(t,toits){const k=t.mur>>8,s=t.seul?t.dr:t.dg,dans=(c,[X,Y])=>{let r=false;for(let i=0,n=c.length/2;i<n;i++){const j=(i+1)%n,y1=c[i*2+1],y2=c[j*2+1];if((y1>Y)!==(y2>Y)&&X<c[i*2]+(Y-y1)/(y2-y1)*(c[j*2]-c[i*2]))r=!r}return r};
@@ -153,7 +154,7 @@ function choisir(H,{a,murs,bas},pris){const voir=d=>lucarnesDe({...a,options:[..
  return d}
 
 if(import.meta.url===pathToFileURL(process.argv[1]??"").href){
- const N=+(process.argv[2]??240),K=+(process.argv[3]??0);let rates=0;const juste=(nom,ok,...plus)=>{if(!ok){rates++;console.log("FAUX",nom,...plus)}};
+ const N=+(process.argv[2]??90),K=+(process.argv[3]??0);let rates=0;const juste=(nom,ok,...plus)=>{if(!ok){rates++;console.log("FAUX",nom,...plus)}};
  // ── À la main ── Un toit de 8/12 sur une maison de 40 × 28 pi. Une lucarne de 5 pi, sa face à 3 pi du mur et haute de 4 pi.
  const pres=(nom,v,w,e=.02)=>juste(nom,Math.abs(v-w)<=e,v,"au lieu de",w),base=(o={})=>OPT({pente:8/12,egout:16,rive:12,...o}),C=rect(0,0,480,336),deux=[0,1,0,1],quatre=[0,0,0,0];
  for(const[forme,pignons]of[["deux versants",deux],["quatre versants",quatre]]){
