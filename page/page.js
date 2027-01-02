@@ -1512,8 +1512,11 @@ const etagesEnTout=()=>etat.bat.n+(bati.grenier.fait?1:0),grenierSur=(p,u)=>Gren
  ditEtages=(n,g)=>{const t=['','un étage','deux étages','trois étages'][Math.max(0,Math.min(3,n-(g?1:0)))];return g?(t?t+' et ':'')+'le grenier':t},
  // Le mur du contour le plus chargé d'un niveau : combien de planchers il porte, et si celui du grenier en est.
  murCharge=k=>{const N=bati.niv[k],P=polyDe(k);let r={n:0,g:false};P.forEach((p,i)=>{if(N.existants[N.c.noms[i]])return;const q=P[(i+1)%P.length],l=Math.hypot(q[0]-p[0],q[1]-p[1])||1,u=[(q[0]-p[0])/l,(q[1]-p[1])/l],c=[(p[0]+q[0])/2-u[1]*12,(p[1]+q[1])/2+u[0]*12],g=grenierSur(c,u),n=etagesSur(k,c)+(g?1:0);if(n>r.n)r={n,g}});return r};
-// La plus longue portée libre des poutrelles d'un niveau, d'un appui à l'autre : la même pour tous ses linteaux, elle ne se cherche qu'une fois.
-const porteeMax=k=>{const N=bati.niv[k];if(N.portee!=null)return N.portee;const A=lignesAppui(N);return N.portee=N.poutrelles.reduce((m,[q,a,b])=>{const c=[a,...A.filter(([v,q0,q1])=>v>a+1&&v<b-1&&q>=q0-1&&q<=q1+1).map(l=>l[0]).sort((p,q)=>p-q),b];return c.slice(1).reduce((m,v,i)=>Math.max(m,v-c[i]),m)},0)};
+// La plus longue portée libre des poutrelles d'un niveau, d'un appui à l'autre : la même pour tous ses linteaux, elle ne se cherche qu'une fois. Une poutrelle que coupe
+// une trémie passe parfois d'un seul morceau par-dessus le mur porteur, la poutre ou la façade du dessous : elle y porte quand même.
+const porteeMax=k=>{const N=bati.niv[k];if(N.portee!=null)return N.portee;const A=lignesAppui(N),T=p=>N.sens?[p[1],p[0]]:[p[0],p[1]],B=bati.niv[dessous(k)],
+  W=[...porteursDe(B).map(w=>[w.a,w.b]),...(k&&B?polyDe(dessous(k)).map((p,i,P)=>[p,P[(i+1)%P.length]]):[])].map(([a,b])=>[T(a),T(b)]).filter(([a,b])=>Math.abs(a[1]-b[1])>6);
+ return N.portee=N.poutrelles.reduce((m,[q,a,b])=>{const c=[a,...A.filter(([v,q0,q1])=>v>a+1&&v<b-1&&q>=q0-1&&q<=q1+1).map(l=>l[0]),...W.flatMap(([p,r])=>{const s=(p[1]-q)*(r[1]-q)>0?NaN:p[0]+(r[0]-p[0])*(q-p[1])/(r[1]-p[1]);return s>a+1&&s<b-1?[s]:[]}),b].sort((p,q)=>p-q);return c.slice(1).reduce((m,v,i)=>Math.max(m,v-c[i]),m)},0)};
 // La plus large ouverture que deux 2 × 10 franchissent à cet endroit, et le nombre d'étages portés. `max` vaut 0 hors des tableaux du Code.
 function linteauDe(k,z,b){
  const N=bati.niv[k],P=polyDe(k),s=b.a+b.l/2;let u,c;
