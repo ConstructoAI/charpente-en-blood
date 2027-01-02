@@ -1234,10 +1234,10 @@ fn Couvert.passe_en(o: Couvert, x: f32, y: f32) -> Option<(f32, f32)> {
             let (s, e) = q.mesurer(x, y)
             if s > -1.0 && s < q.long + 1.0 && e > 0.0 { d = std.f32.min(d, e) }
         }
-        return .Some((o.t.zt - 1.0, if d > 1.0e8 { o.t.zt + 24.0 } else { o.t.base + o.t.s * d + BARDEAU }))
+        return .Some((o.t.zt - 1.0, if o.plat.actif { o.cime() + BARDEAU } else if d > 1.0e8 { o.t.zt + 24.0 } else { o.t.base + o.t.s * d + BARDEAU }))
     }
     for q in o.brut {
-        if !(q.butee is .Aucune | .Rampant) { continue }
+        if o.plat.actif || !(q.butee is .Aucune | .Rampant) { continue }
         let egout = q.butee == .Aucune && !q.pignon
         let (large, cote) = ((if egout { o.t.egout } else { o.t.rive }) + CORNICHE, o.t.rive + CORNICHE)
         let (s, e) = q.mesurer(x, y)

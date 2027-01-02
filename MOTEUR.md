@@ -171,6 +171,18 @@ Un drapeau 3 demande un toit d'un seul plan, qui monte vers ce côté. Les côt�
 - **Mesures.** Dans `c_enveloppe`, tout le versant est en chevrons ; le plafond suit la pente ; le bord du haut compte avec les rives ; il n'y a ni triangle, ni faîte. `c_disposition` et `c_fermes` ne rendent rien pour ce toit.
 - **À confirmer.** La section des chevrons, leur portée, leurs attaches : au-delà de ce que porte un 2 × 10, il faut un appui entre les deux murs, que le moteur n'ajoute pas.
 
+## Toit plat du dernier étage
+
+Le toit principal peut être plat, quelle que soit la forme de son contour : une charpente à membrures parallèles posée de niveau sur la sablière, un pontage, et un parapet à l'aplomb des murs (`toit_plat.blood`). Les toits bas gardent leurs versants. Sans demande dans les `options`, rien ne change, à l'octet près.
+
+- **Demande.** `[589824, parapet, hauteur, entraxe, sens]` : le parapet du dessus du pontage au sien (0 : aucun ; sinon de 6 à 120 po), la hauteur de la charpente (5 à 60 po), son entraxe (8 à 48 po), et son sens, comme celui d'un plancher. Puis `[589825, portée, sorte, 0, 0]` : ce qu'elle peut franchir (48 po et plus), et 1 pour des membrures parallèles, 2 pour des poutrelles en I ; sans lui, 30 pi et 1. Un nombre absurde fait ignorer l'enregistrement. Les pignons du toit principal ne comptent plus, `c_pignons_possibles` n'en offre aucun, et un plafond en pente est refusé (raison 11).
+- **Charpente.** Celle d'un plancher sans trémie (`poser_plancher`) : des poutrelles coupées sur les murs porteurs et les poutres du dernier étage dès qu'elles dépassent la portée permise, une poutre à prévoir là où il n'y a rien, des rives au pourtour. Ses pièces portent le numéro `SANS_MUR` et l'étape 28, comme le reste du toit ; une même poutrelle garde son `rang`. Une poutre dessinée au dernier étage porte un toit, et aucun plancher.
+- **Pontage.** Des feuilles de 4 × 8 en travers de la charpente (`PanneauToit`), de niveau, jusqu'au nu des poteaux.
+- **Parapet.** Bâti sur le pontage, aussi épais que les murs : une lisse, des poteaux à l'entraxe des murs (`PetitPoteau`), une sablière qui croise les coins, un panneau de chaque côté (`PanneauMur`). Il compte avec le toit, pas avec les murs. Contre un bâtiment existant, il n'y en a pas.
+- **Pente.** La charpente et le pontage sont de niveau : les 2 % vers les drains viennent de l'isolant ou de cales, que le moteur ne dessine pas. Les drains non plus.
+- **Mesures.** Dans `c_enveloppe`, l'aire est celle du pontage, de niveau ; le « triangle de pignon » est la bande de mur entre la sablière et le dessus du parapet ; ni soffite, ni égout, ni faîte. `c_toiture`, `c_disposition` et `c_fermes` ne rendent rien pour ce toit ; `c_toit_plat` donne le reste.
+- **À confirmer.** Hauteur, entraxe, portée, membrures et attaches de la charpente, charge et accumulations de neige, place des drains : c'est au fabricant et à son ingénieur.
+
 ## Plafond en pente du dernier étage
 
 Sous un toit à deux versants entre deux pignons, sur un rectangle, l'entrait des fermes peut suivre une ligne brisée au lieu d'être de niveau : en **ciseaux**, il monte de chaque mur jusqu'au milieu ; en **cathédrale**, il reste plat un bout devant chaque mur, puis monte ; à **plateau**, il monte, puis redevient plat. Un réglage vaut pour le toit principal (`plafond.blood`).
@@ -178,7 +190,7 @@ Sous un toit à deux versants entre deux pignons, sur un rectangle, l'entrait de
 - **Demande.** `[393216, forme, pente, de, à]` : 1 ciseaux, 2 cathédrale, 3 plateau ; la pente en pouces par pouce, 2 au plus ; l'étendue le long du faîte, mesurée de la face extérieure du mur de l'ouest, ou du sud (`à` ≤ `de` : toute l'aile). Puis, pour une cathédrale ou un plateau, `[393216, 0, côté, montée, 0]` : ce qui reste plat devant chaque mur, depuis sa face intérieure, et la montée du plateau. Un nombre absurde fait ignorer l'enregistrement. Sans demande, aucune pièce ne change.
 - **Ligne de l'entrait.** Son dessous est à la hauteur du niveau jusqu'à la face intérieure du mur, plus le plat de côté, puis monte à la pente demandée jusqu'au milieu, ou jusqu'au plateau. Les appuis, les talons, les arbalétriers et les débords sont ceux de la ferme plate : seuls l'entrait et les âmes changent. Un entrait qui plie se joint dans la bissectrice. Les âmes : un poteau à chaque pli et au milieu, des panneaux de 8 pi au plus, des diagonales qui montent vers le milieu. C'est un dessin : sections, membrures, pente minimale et attaches sont au fabricant et à son ingénieur.
 - **Étendue.** Les fermes régulières dont l'axe tombe entre les deux distances suivent le plafond en pente ; les autres restent plates, et la ferme de pignon garde son entrait de niveau sur son mur. Le plafond en pente va de la face d'une ferme plate à celle de l'autre, ou jusqu'au mur du bout. Là où il s'arrête devant une ferme plate, une cloison d'aplomb ferme la partie haute : le moteur en donne l'aire, sans y ajouter de bois.
-- **Refus.** `c_plafond` en donne la raison, et la maison est alors celle du plafond plat, au bit près : 1 toit d'un seul versant ; 2 croupe ; 3 noue ; 4 les deux ; 5 pas un rectangle entre deux bouts d'équerre ; 6 le toit a son propre contour ; 7 la pente n'est pas d'au moins 1/2 po par pied plus faible que celle du toit (sauf pour un plateau) ; 8 il resterait moins de 8 po entre l'entrait et l'arbalétrier au plus haut ; 9 le plat de côté ou le plateau ne laissent pas de place à la pente, ou le plateau monte de moins de 1 po ; 10 aucune ferme ne tombe dans l'étendue.
+- **Refus.** `c_plafond` en donne la raison, et la maison est alors celle du plafond plat, au bit près : 1 toit d'un seul versant ; 2 croupe ; 3 noue ; 4 les deux ; 5 pas un rectangle entre deux bouts d'équerre ; 6 le toit a son propre contour ; 7 la pente n'est pas d'au moins 1/2 po par pied plus faible que celle du toit (sauf pour un plateau) ; 8 il resterait moins de 8 po entre l'entrait et l'arbalétrier au plus haut ; 9 le plat de côté ou le plateau ne laissent pas de place à la pente, ou le plateau monte de moins de 1 po ; 10 aucune ferme ne tombe dans l'étendue ; 11 le toit est plat.
 - **Murs.** Un mur de pignon arrêté à la hauteur du niveau fait une charnière sous la partie haute : `c_plafond` en donne le numéro. `c_sous_toit` mène ce mur d'un trait jusqu'au toit, comme sous tout pignon. Pour un mur intérieur, elle donne le profil qui touche le dessous du plafond en pente, s'il est le long du faîte ou en travers, tout entier dans l'étendue, et s'il ne lui faut pas plus de deux pentes ; ailleurs, la hauteur du niveau.
 - **Mesures.** Dans `c_enveloppe`, le plafond est compté selon sa pente ; les cloisons d'aplomb et le haut des murs de pignon sont à part, dans `c_plafond`.
 - **Avec un garage plus bas.** Sous le même toit, ni les fermes, ni le panneau, ni l'aire du plafond ne changent. À l'image, chaque logis reçoit sa part : ses pans suivent son propre contour, et la cloison d'aplomb tombe du côté haut de la limite, dans le logis où elle est, jamais deux fois. Un mur mitoyen qui s'arrête à la hauteur du niveau laisse la partie haute ouverte au-dessus de lui ; la page le dit.
@@ -313,12 +325,13 @@ Une pièce dont `nominal` est 0 ne compte pas : `c_bois` et `c_achat_bois` la pa
 | `options`, pour un garage plus bas | `327680`, abaissement, 0, nombre de points du contour de la maison sans lui, 0 : voir « Garage plus bas que la maison ». Ce contour finit le tableau `contour`, et autant de zéros finissent `pignons` |
 | `options`, pour les terrasses | cinq enregistrements par terrasse, de premier nombre 131072 + 16 × rang + r : voir « Terrasses et galeries » |
 | `options`, pour un plafond en pente | un ou deux enregistrements de premier nombre 393216 : voir « Plafond en pente du dernier étage » |
+| `options`, pour un toit plat | deux enregistrements, 589824 et 589825 : voir « Toit plat du dernier étage » |
 | `cloisons`, 7 par mur intérieur | x0, y0, x1, y1, dans l'axe ; profondeur des poteaux, ou largeur de la poutre ; 0 cloison, 1 mur porteur, 2 poutre sur colonnes ; niveau |
 | `escaliers`, 11 par escalier, autant qu'on veut par niveau et dans n'importe quel ordre | niveau de départ, x, y, sens (0 est, 1 nord, 2 ouest, 3 sud), forme (0 droit, 1 quart tournant, 2 demi-tour), 1 si la largeur va à gauche, largeur, giron, contremarches et contremarches avant le palier (0 : au calcul), espace entre les volées |
 
 Deux sortes de fonctions reçoivent un contour :
 
-- celles de toute la maison, qui veulent tous les contours bout à bout : `c_proposer_pignons`, `c_pignons_possibles`, `c_batir`, `c_charges`, `c_toits`, `c_toiture`, `c_disposition`, `c_fermes`, `c_enveloppe`, `c_plafond` ;
+- celles de toute la maison, qui veulent tous les contours bout à bout : `c_proposer_pignons`, `c_pignons_possibles`, `c_batir`, `c_charges`, `c_toits`, `c_toiture`, `c_disposition`, `c_fermes`, `c_enveloppe`, `c_plafond`, `c_toit_plat` ;
 - celles d'un seul niveau, qui veulent le sien, et ignorent `[20..27]` : `c_proposer_baies`, `c_murs`, `c_poutrelles`.
 
 Au-dessus d'un sous-sol partiel, `c_poutrelles` veut pour le rez-de-chaussée le contour du sous-sol. Pour n'avoir aucune fenêtre dans un mur de sous-sol enterré sous la dalle voisine, passer le drapeau 2 à ce côté, dans l'appel de `c_proposer_baies` seulement.
@@ -340,6 +353,7 @@ Deux coins qui se suivent ne doivent pas être confondus : un côté de longueur
 | `c_disposition(contour, pignons, options, sortie)` | toutes les fermes, toit par toit, 20 nombres chacune (voir plus bas) ; rend leur nombre, même s'il dépasse la place |
 | `c_fermes(contour, pignons, options, sortie)` | les fermes régulières et de pignon seulement ; 7 nombres par ferme : portée, 1 si pignon ou 2 si elle suit un plafond en pente, numéro du toit, puis x0, y0, x1, y1, à la face extérieure des appuis |
 | `c_plafond(contour, pignons, options, sortie)` | 28 nombres sur le plafond en pente (voir plus bas) ; rend 1 s'il est bâti, 0 sinon |
+| `c_toit_plat(contour, pignons, cloisons, options, sortie, nombres)` | seize nombres sur le toit plat (voir plus bas), puis ses poutrelles et les appuis à prévoir, trois nombres chacun, comme `c_poutrelles` ; `nombres` : combien de chaque. Rend 0 si le toit principal n'est pas plat |
 | `c_enveloppe(contour, pignons, baies, options, sortie)` | rend le nombre de toits. 10 nombres pour chacun des 4 niveaux, puis 12 par toit, à partir de 40 |
 | … par niveau | pourtours extérieur et intérieur (pi) ; aire hors tout, aire entre les murs, ouvertures, béton d'une face (pi²) ; béton des murs (pi³) ; aire en porte-à-faux au-delà du niveau du dessous (pi²) ; pourtours extérieur et intérieur des murs à bâtir (pi) |
 | … pour un garage plus bas | après les toits, six nombres : pourtours extérieur et intérieur de ses murs à bâtir (pi) ; aire au nu de ses murs, aire entre eux (pi²) ; longueur de sa limite avec la maison (pi) ; aire de sa dalle telle que coulée, recul de la charpente compris (pi²) |
@@ -398,7 +412,20 @@ Ce que rend `c_plafond`, en pouces et en pieds carrés :
 | 24, 25 | rang de ces murs de pignon dans le contour du niveau, -1 s'il n'y en a pas |
 | 26, 27 | forme demandée ; pente du toit |
 
-Dans `c_toits`, le numéro d'un côté est son rang dans le contour de son niveau, ou dans celui du toit principal s'il a le sien ; `1000 + n` désigne le mur `n` de l'étage. La sorte est 0 pour un versant, 1 pour un pignon ou un mur rampant réellement retenu, 2 contre un mur, 3 pour le haut d'un toit d'un seul versant. Un côté qui devrait buter contre un mur (numéro de 1000 et plus, ou drapeau 2) et dont la sorte est 0 signale un toit que le moteur n'a pas su adosser : il l'a fait en croupes, qui traversent l'étage, et la page doit le dire.
+Ce que rend `c_toit_plat` avant ses poutrelles, en pieds, en pieds carrés, et en pouces à partir du rang 6. Les cotes se comptent du plancher du dernier étage :
+
+| Rang | Contenu |
+|---|---|
+| 0, 1 | aire du pontage ; aire de niveau de la membrane, entre les parapets |
+| 2, 3 | longueur du couronnement, au nu des poteaux ; longueur du relevé, au pied du parapet |
+| 4 | longueur de ce qui bute contre un mur existant |
+| 5 | aire entre les murs du dernier étage, sous la charpente |
+| 6 | parapet, du dessus du pontage au sien |
+| 7, 8, 9, 10 | dessus de la sablière ; dessus de la charpente ; dessus du pontage ; dessus du parapet |
+| 11 | la plus longue poutrelle |
+| 12, 13, 14, 15 | hauteur, entraxe, sens et portée permise de la charpente |
+
+Dans `c_toits`, le numéro d'un côté est son rang dans le contour de son niveau, ou dans celui du toit principal s'il a le sien ; `1000 + n` désigne le mur `n` de l'étage. La sorte est 0 pour un versant, 1 pour un pignon ou un mur rampant réellement retenu, 2 contre un mur, 3 pour le haut d'un toit d'un seul versant, 4 pour le bord d'un toit plat. Un côté qui devrait buter contre un mur (numéro de 1000 et plus, ou drapeau 2) et dont la sorte est 0 signale un toit que le moteur n'a pas su adosser : il l'a fait en croupes, qui traversent l'étage, et la page doit le dire.
 
 Les pièces d'une dalle de rez-de-chaussée et celles d'un plancher portent le même numéro : `c_metre` les distingue par genre. `essais/moteur/etages.mjs` contient des appels tout faits, `essais/moteur/niveaux.mjs` la lecture de `c_toits`, `c_fermes` et `c_enveloppe`, et `essais/moteur/fermes.mjs` celle de `c_disposition`.
 

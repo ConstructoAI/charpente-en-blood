@@ -1111,7 +1111,10 @@ fn coin_de(c: Vec<Cote>) -> (f32, f32) {
 }
 
 /// Feuilles de 4 × 8 posées en travers des poutrelles, joints décalés, découpées au contour et aux trémies. Rend leur nombre.
-fn couvrir_plancher(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, etape: u32, trous: Vec<Carre>) -> u32 {
+fn couvrir_plancher(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, etape: u32, trous: Vec<Carre>) -> u32 { couvrir_en_travers(mut out, c, f, etape, trous, 0.0, EP_PLANCHER, .SousPlancher) }
+
+/// Les mêmes feuilles, leur dessus à `z`, épaisses de `epais` : un sous-plancher, ou le pontage d'un toit plat.
+pub fn couvrir_en_travers(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, etape: u32, trous: Vec<Carre>, z: f32, epais: f32, genre: Genre) -> u32 {
     let morceaux = trapezes(c)
     let (xm, ym) = etendue(c)
     // Parties du même coin que les poutrelles, les feuilles ont leurs bouts sur elles (CNB 2020, 9.23.15.4. 2)).
@@ -1139,7 +1142,7 @@ fn couvrir_plancher(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, etape: u32, 
                     let coins = sommets(q)
                     if coins.len() < 3 || coins.len() > 6 || aire(coins) < 1.0 { continue }
                     let fil = if f.sens == 0 { v3(0.0, 1.0, 0.0) } else { v3(1.0, 0.0, 0.0) }
-                    out.push(tranche(coins, Pente { z0: 0.0, px: 0.0, py: 0.0 }, EP_PLANCHER, .SousPlancher, fil, 0, etape, rang))
+                    out.push(tranche(coins, Pente { z0: z, px: 0.0, py: 0.0 }, epais, genre, fil, 0, etape, rang))
                     pose = true
                 }
             }

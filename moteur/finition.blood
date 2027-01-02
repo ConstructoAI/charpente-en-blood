@@ -128,6 +128,7 @@ pub fn finir(
     for t in terrasses { for e in t.emprises() { f.dehors.push(e) } }
     let seuls = versants_uniques(niv, r)
     finir_toits(mut f, pieces, r, seuls)
+    finir_a_plat(mut f, niv, r)
     finir_ouvertures(mut f, pieces, niv, baies, sortes, r)
     finir_murs(mut f, pieces, niv, r, seuls)
     finir_dessous(mut f, niv, r)
@@ -378,6 +379,8 @@ fn finir_toits(mut f: Atelier, pieces: [Piece], r: Reglages, seuls: Vec<SeulVers
     for i in 0..pieces.len() {
         let q = pieces[i]
         if q.genre == .PanneauToit {
+            // Le pontage d'un toit plat reçoit une membrane : voir `finir_a_plat`.
+            if r.plat.actif && q.haut.z - q.bas.z < EP_TOIT + 0.01 { continue }
             let avant = l.len()
             lire_feuille(mut l, q, i)
             if l.len() > avant { toits.push(i) }
@@ -565,6 +568,8 @@ fn finir_murs(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, r: Reglages, se
             if haut > r.plan_de(k).haut_murs() + 0.5 && (k + 1 >= r.niveaux || haut < r.montee(k) - 0.2) {
                 let ecart = -1.4 * std.f32.max(r.plan.pente, r.pente_basse)
                 for o in seuls { if o.niveau == k && o.deborde && o.dessus.vers_dehors(c.ux, c.uy) > 0.02 { ecart = 1.4 * o.dessus.raideur() } }
+                // Sous un toit plat, il couvre aussi le parapet.
+                if r.plat.actif && k + 1 >= r.niveaux { ecart = r.plat.parapet }
                 t.z1 += ecart
             }
             if k == 0 { t.z0 -= 0.9 }
@@ -591,6 +596,7 @@ fn finir_murs(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, r: Reglages, se
             if q.d[j] > 9.0e5 { continue }
             let s = q.n[j].scalaire(n)
             w.d[j] = if s > 0.999 { face + DEHORS - EP_MUR } else if s < -0.999 { 0.15 - face } else { q.d[j] + 0.08 }
+            if r.plat.actif && k + 1 >= r.niveaux && q.n[j].z > 0.999 && q.d[j] - r.cote(k) > r.plan_de(k).haut_murs() + 0.5 { w.d[j] += r.plat.parapet }
         }
         f.lot(AUX_MURS)
         f.mettre(AUX_MURS, w, matiere)
@@ -998,7 +1004,7 @@ pub fn habiller(p: Prisme, q: V3, n: V3, bord: f32, pas: f32, d: V3, soleil: V3)
     let base = teinte_finie(p)
     match p.genre {
         .Revetement => if std.f32.abs(n.z) > 0.5 || std.f32.abs(n.scalaire(p.fil)) > 0.5 { (n, base.fois(0.7)) } else if p.motif() & 1 == 1 { planches_verticales(p, q, n, pas, d, soleil, base) } else { clin(p, q, n, pas, d, soleil, base) }
-        .Bardeau => if n.z > 0.05 { (n, bardeaux(p, q, n, pas, d, soleil, base)) } else { (n, v3(0.05, 0.05, 0.052)) }
+        .Bardeau => if p.motif() == 1 { (n, membraner(q, n, pas, base)) } else if n.z > 0.05 { (n, bardeaux(p, q, n, pas, d, soleil, base)) } else { (n, v3(0.05, 0.05, 0.052)) }
         .Faitage => {
             let e = etirer(d, n, p.fil, pas)
             let s = q.scalaire(p.fil)

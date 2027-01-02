@@ -32,6 +32,8 @@ pub fn c_pignons_possibles(contour: [f32], pignons: [u32], options: [f32], mut p
     let niv = lire_niveaux(contour, pignons, r)
     for i in 0..possibles.len() { possibles[i] = 0 }
     for e in ebauches(niv, r) {
+        // Un toit plat n'a pas de pignon.
+        if r.plat.actif && e.niveau + 1 == r.niveaux { continue }
         let depart = depart_de(niv, e.source)
         let n = e.nu.len()
         for i in 0..n {
@@ -129,7 +131,7 @@ fn lire_escaliers(l: [f32]) -> Vec<Escalier> {
 /// sous-sol, hauteur et épaisseur du béton, partie hors du sol ; longueur des poteaux du deuxième, puis du troisième niveau ;
 /// enfin, si le tableau compte 28 nombres : côtés du contour propre à chaque niveau, pente des toits bas, côtés du contour du toit principal,
 /// recul des fermes maîtresses de croupe, épaisseur des murs du contour (3,5 : des 2 × 4 ; tout autre nombre : des 2 × 6). Au-delà, des
-/// enregistrements de cinq nombres : voir `regler_poutres`, `lire_conduit`, `lire_recul` et `lire_plafond`.
+/// enregistrements de cinq nombres : voir `regler_poutres`, `lire_conduit`, `lire_recul`, `lire_plafond` et `lire_plat`.
 fn lire_reglages(o: [f32]) -> Reglages {
     let plus = o.len() >= 28
     Reglages {
@@ -139,7 +141,7 @@ fn lire_reglages(o: [f32]) -> Reglages {
         f: Plancher { sorte: o[3].to_u32(), prof: o[4], entraxe: o[5], sens: o[11].to_u32(), portee: o[6], conduit: lire_conduit(o) },
         etages: o[9].to_u32(), niveaux: o[10].to_u32(), sens: [o[11].to_u32(), o[12].to_u32(), o[13].to_u32()],
         sous_sol: o[14] > 0.5, beton: o[15], ep_beton: o[16], hors_sol: o[17], debord_beton: lire_recul(o), poteaux: [o[0], o[18], o[19]],
-        abaisse: lire_garage(o).0, nombre_maison: lire_garage(o).1, plafond: lire_plafond(o),
+        abaisse: lire_garage(o).0, nombre_maison: lire_garage(o).1, plafond: lire_plafond(o), plat: lire_plat(o),
     }
 }
 
@@ -457,7 +459,7 @@ pub fn c_enveloppe(contour: [f32], pignons: [u32], baies: [f32], options: [f32],
 
 /// Les toits de la maison, les bas d'abord, le principal en dernier ; rend leur nombre. Pour chacun : niveau, nombre de côtés, deux zéros ;
 /// puis, par côté : x, y, numéro du côté dans le contour de son niveau (1000 + numéro du mur de l'étage s'il bute contre lui), et sa sorte :
-/// 0 versant, 1 pignon, 2 contre un mur, 3 haut d'un toit d'un seul versant.
+/// 0 versant, 1 pignon, 2 contre un mur, 3 haut d'un toit d'un seul versant, 4 bord d'un toit plat.
 @export("c_toits")
 pub fn c_toits(contour: [f32], pignons: [u32], options: [f32], mut sortie: [f32]) -> u32 {
     let r = lire_reglages(options)
@@ -472,7 +474,7 @@ pub fn c_toits(contour: [f32], pignons: [u32], options: [f32], mut sortie: [f32]
         i += 4
         for q in o.brut {
             if q.butee == .Decroche { continue }
-            let w: [f32; 4] = [q.x, q.y, q.origine.to_f32(), match q.butee { .Aucune => if q.pignon { 1.0 } else { 0.0 }, .Rampant => if o.monte_vers(q) { 3.0 } else { 1.0 }, _ => 2.0 }]
+            let w: [f32; 4] = [q.x, q.y, q.origine.to_f32(), match q.butee { .Aucune => if o.plat.actif { 4.0 } else if q.pignon { 1.0 } else { 0.0 }, .Rampant => if o.monte_vers(q) { 3.0 } else { 1.0 }, _ => 2.0 }]
             for j in 0..4u64 { sortie[i + j] = w[j] }
             i += 4
         }
@@ -500,6 +502,37 @@ pub fn c_plafond(contour: [f32], pignons: [u32], options: [f32], mut sortie: [f3
     let v = o.plafond(r.plafond)
     for i in 0..std.num.min(PAR_PLAFOND, sortie.len()) { sortie[i] = v[i] }
     if o.t.voute.forme > 0 { 1 } else { 0 }
+}
+
+/// Le toit plat : seize nombres, décrits dans MOTEUR.md, puis, comme `c_poutrelles`, ses poutrelles et les appuis à prévoir, trois nombres chacun.
+/// `nombres` : combien de chaque. Rend 0 si le toit principal n'est pas plat.
+@export("c_toit_plat")
+pub fn c_toit_plat(contour: [f32], pignons: [u32], cloisons: [f32], options: [f32], mut sortie: [f32], mut nombres: [u32]) -> u32 {
+    let r = lire_reglages(options)
+    if !r.plat.actif { return 0 }
+    let (niv, saisies) = (lire_niveaux(contour, pignons, r), lire_saisies(options))
+    let toits = couverts_de(niv, r, saisies)
+    let o = toits[toits.len() - 1]
+    let appuis = qui_portent(lire_cloisons(cloisons), saisies, r, [niv[0].c.len().to_u32(), niv[1].c.len().to_u32(), niv[2].c.len().to_u32(), niv[3].c.len().to_u32()])
+    let s = o.solivage_du_toit(porteurs_sous(r, appuis, r.niveaux))
+    let dedans = interieur_de(niv[(r.niveaux - 1).to_u64()].c, o.t.ep)
+    let v = o.mesures_a_plat(s, dedans)
+    let a_prevoir = s.a_prevoir(o.plat.f, dedans)
+    for i in 0..std.num.min(PAR_TOIT_PLAT, sortie.len()) { sortie[i] = v[i] }
+    let k = PAR_TOIT_PLAT
+    for groupe in 0..2u32 {
+        let n: u32 = 0
+        for q in (if groupe == 0 { s.poutrelles } else { a_prevoir }) {
+            if k + 3 > sortie.len() { break }
+            sortie[k] = q.p
+            sortie[k + 1] = q.a
+            sortie[k + 2] = q.b
+            k += 3
+            n += 1
+        }
+        nombres[groupe.to_u64()] = n
+    }
+    1
 }
 
 /// Les fermes ordinaires, de pignon et régulières. Sept nombres chacune : portée en pouces, 1 pour une ferme de pignon ou 2 pour une ferme à

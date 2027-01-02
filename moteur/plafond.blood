@@ -128,6 +128,7 @@ pub fn Couvert.vouter(o: Couvert, d: Plafond, propre: bool) -> Voute {
     let v = Voute { p: d.pente, ep: o.t.ep }
     if d.forme == 0 { return v }
     if o.seul { return Voute { raison: 1, ..v } }
+    if o.plat.actif { return Voute { raison: 11, ..v } }
     let (croupe, noue) = (false, false)
     for a in aretes(o.c, o.h) { match a.sorte { .Aretier => { croupe = true }, .Noue => { noue = true }, _ => {} } }
     if croupe || noue { return Voute { raison: if !noue { 2 } else if !croupe { 3 } else { 4 }, ..v } }

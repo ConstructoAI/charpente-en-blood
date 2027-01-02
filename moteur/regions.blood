@@ -474,6 +474,8 @@ pub struct Couvert {
     pub d: Vec<Assemblage>
     /// Vrai pour un toit d'un seul versant, qui monte jusqu'aux murs d'en face : `versant.blood` en fait la charpente et les panneaux.
     pub seul: bool = false
+    /// Un toit plat : `toit_plat.blood` en fait la charpente, le pontage et le parapet.
+    pub plat: Plat = Plat {}
 }
 
 /// Le contour à couvrir, avant d'en faire un toit. `reculs` : de combien s'écarter de chaque mur contre lequel le toit bute.
@@ -511,7 +513,7 @@ pub fn ebauches(niv: Vec<Niveau>, r: Reglages) -> Vec<Ebauche> {
 /// Tous les toits de la maison, les bas d'abord.
 pub fn couverts(niv: Vec<Niveau>, r: Reglages) -> Vec<Couvert> {
     let out: Vec<Couvert> = []
-    for e in ebauches(niv, r) { out.push(mettre_en_fermes(couvrir_ebauche(e, niv[e.source.to_u64()].drapeaux), r.recul)) }
+    for e in ebauches(niv, r) { out.push(if r.plat.actif && e.niveau + 1 == r.niveaux { couvrir_a_plat(e, r.plat) } else { mettre_en_fermes(couvrir_ebauche(e, niv[e.source.to_u64()].drapeaux), r.recul) }) }
     mettre_les_plafonds(mut out, niv, r)
     out
 }

@@ -664,11 +664,13 @@ pub fn ajouter_l_office(l: Vec<Charge>, ps: Vec<Piece>, r: Reglages, etages: Vec
         if q.recu == .Colonne && q.par == SANS_MUR && q.niveau == SOUS_SOL { out.push(Charge { recu: .Semelle, traverse: SANS_MUR, ..q }) }
     }
     for p in ps {
-        if !(p.genre is .Poutre | .Colonne) || p.mur < PLANCHERS || p.mur >= PLANCHERS + r.niveaux { continue }
-        let k = p.mur - PLANCHERS
+        // Une poutre d'office sous un toit plat : elle ne porte aucun plancher.
+        let au_toit = p.genre == .Poutre && p.mur == SANS_MUR
+        if !(p.genre is .Poutre | .Colonne) || p.mur < PLANCHERS || p.mur >= PLANCHERS + r.niveaux && !au_toit { continue }
+        let k = if au_toit { r.niveaux } else { p.mur - PLANCHERS }
         if k == 0 && !r.sous_sol { continue }
         let j: u32 = if k == 0 { SOUS_SOL } else { k - 1 }
-        let planchers = planchers_sur(p, k, l, r, etages)
+        let planchers = if au_toit { 0 } else { planchers_sur(p, k, l, r, etages) }
         if p.genre == .Colonne {
             // Celles d'un étage en retrait sont déjà suivies.
             if j != SOUS_SOL { continue }
