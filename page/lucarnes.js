@@ -24,7 +24,7 @@ function lireModule(v){const r=[];
   for(let i=0;i+72<=v.length&&v[i+1]>=72;i+=v[i+1]){const t=v.subarray(i,i+v[i+1]),q=Object.fromEntries(NOMS.map((n,j)=>[n,t[j]])),deux=(a,n)=>Array.from({length:n},(_,j)=>[t[a+j*2],t[a+j*2+1]]),[g,d,jg,jd,bout,devant]=deux(57,6);
     r.push({...q,contour:deux(47,t[46]),g,d,jg,jd,bout,devant,u:q.batie||q.l?[(d[0]-g[0])/q.l,(d[1]-g[1])/q.l]:[1,0],communs:t[69],empannons:t[70],entraits:t[71]})}
   return r}
-const S={donnees:1,versant:2,seul:4,faite:8,aretier:16,noue:32,rive:64,mur:128,voisine:256,pente:512,terrasse:1024,basse:2048,sansFenetre:4096};
+const S={donnees:1,versant:2,seul:4,faite:8,aretier:16,noue:32,rive:64,mur:128,voisine:256,pente:512,terrasse:1024,basse:2048,sansFenetre:4096,toit:8192};
 // Celles qui ne laissent même pas de quoi les dessiner.
 const PERDUE=S.donnees|S.versant|S.seul|S.pente;
 
@@ -56,7 +56,7 @@ function regler(q,{pente,essai,chevron,linteau}){
 // Ce qui la ferait tenir en ne changeant qu'une mesure : la plus proche de la sienne. Sinon, `p` : revenir au recul et à la hauteur que la page propose, à la place `a`
 // s'il le faut. `voir(q)` : ce que donnerait ce plan, comme `regler`.
 function corriger(src,v,T,voir){
-  const{p,...q}={...src,r:v.r,h:v.h},R=[],o=k=>(T.signes&S[k])!==0,essai=q=>!!voir(q)?.T?.batie;if(T.signes&(S.donnees|S.versant|S.seul))return R;
+  const{p,...q}={...src,r:v.r,h:v.h},R=[],o=k=>(T.signes&S[k])!==0,essai=q=>!!voir(q)?.T?.batie;if(T.signes&(S.donnees|S.versant|S.seul|S.toit))return R;
   const chercher=(c,L)=>{for(const w of L)if(essai({...q,[c]:w}))return void R.push({c,v:w})},
     // De la valeur vers `fin`, au demi-pied, puis au pouce en revenant.
     vers=(c,de,fin)=>{const pas=fin<de?-6:6;let bon=null;for(let w=de+pas-(((de+pas)%6)+6)%6;pas<0?w>=fin:w<=fin;w+=pas)if(essai({...q,[c]:w})){bon=w;break}if(bon==null)return;for(let w=bon-pas/6;w!==de&&Math.abs(w-bon)<6&&essai({...q,[c]:w});w-=pas/6)bon=w;R.push({c,v:bon})};
@@ -76,6 +76,7 @@ function avis(T,{po,pi}){
   const r=[],o=k=>(T.signes&S[k])!==0,dire=(g,t,a='')=>r.push({g,t,a});
   if(T.perdue){dire(2,T.perdue==='existant'?'Cette lucarne est sur le toit du bâtiment existant : elle n’est ni bâtie ni comptée.':T.perdue==='absent'?'Le mur de cette lucarne n’existe plus à ce niveau : elle n’est ni bâtie ni comptée.':'Cette lucarne est de trop : elle n’est ni bâtie ni comptée.');return r}
   if(o('seul'))dire(2,'Sur un toit d’un seul versant, l’outil ne bâtit pas de lucarne.');
+  else if(o('toit'))dire(2,'L’outil ne pose pas de lucarne sur un toit plat, ni sur un versant qui change de pente : elle n’est ni bâtie ni comptée.');
   else if(o('versant'))dire(2,'Aucun versant ne descend vers ce mur : sa lucarne n’est ni bâtie ni comptée.');
   else if(o('donnees'))dire(2,'Cette lucarne ne se bâtit pas avec ces mesures : elle n’est pas comptée.');
   else if(o('pente'))dire(2,`Son toit d’un seul versant est trop raide pour rejoindre celui de la maison, de pente ${nombre(T.pente*12)}/12 : il lui faut moins de ${nombre(Math.floor(T.pente*24-.96)/2)}/12.`);

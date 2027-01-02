@@ -2173,7 +2173,7 @@ const surfacesLuc=()=>{const C=bati.surfaces||=new Map();if(!C.has('lucarnes')){
  sommeLuc=f=>lucB().reduce((s,T)=>s+f(T),0),nomLucs=()=>lucB().length>1?'Lucarnes':'Lucarne',
  // Ses feuilles : `s`, à la surface ; `n`, celles du plan de coupe, ou moins de `assez` quand cela suffit.
  feuillesLuc=(quoi,assez=0)=>{const M=surfacesLuc()[quoi].flatMap(S=>S.M);return{s:Math.ceil(sommeLuc(T=>quoi==='mur'?T.face+2*T.flanc:T.toit)/4608-1e-6),n:M.length?Panneaux.compter(M,{assez}):0}},
- alertesLuc=()=>(partie().toit?bati.lucs:[]).flatMap(T=>{const a=avisLuc(T).find(a=>a.g===2);return a?[`Lucarne ${T.no}${T.batie?' : ':', ni bâtie ni comptée : '}${ditAvis(a).replace(/^./,c=>c.toLowerCase())}`]:[]}),
+ alertesLuc=()=>(partie().toit?bati.lucs:[]).flatMap(T=>{const a=avisLuc(T).find(a=>a.g===2);return a?[`Lucarne ${T.no} : ${ditAvis(a).replace(/^./,c=>c.toLowerCase())}${T.batie||/comptée/.test(a.t)?'':' Elle n’est ni bâtie ni comptée.'}`]:[]}),
  USAGES_LUC={67:'lisses',68:'poteaux',69:'poteaux',70:'poteaux',71:'linteaux',72:'appuis',73:'sablières',74:'faîte',75:'chevrons',76:'chevrons',77:'noues',78:'pièce du fond',79:'entraits',80:'chevrons'};
 // Ce qui s'achète pour elles. `couche`, `bardeaux` et `FAIBLE` : les mots que la commande a déjà pour le toit, afin que les mêmes articles se réunissent.
 function achatLuc({piece,tel,mesure,manque,releve,couche,bardeaux,FAIBLE}){
