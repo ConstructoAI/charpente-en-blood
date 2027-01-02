@@ -98,5 +98,19 @@ M.ajouter('Chalets et petites maisons',[
    0:{baies:[fen(0,1.2,30,12),porte(0,4.48,60.5),fen(0,10.3,30,12),fen(1,4,60,20),porte(1,14.1),fen(1,25,48),fen(2,4.5,60),fen(3,3,48),fen(3,14.6,30,54),fen(3,20.5,60,44)],
       murs:[mur(0,13.56,14,13.56,[['libre',34,9.74]]),mur(0,22.6,14,22.6,[['coulissante',60,.4],['battante',30,9.99,1]]),mur(9.95,13.56,9.95,22.6,[['battante',30,1.4,3],['battante',32,5.49,2]]),mur(0,18.9,9.95,18.9),mur(6.4,18.9,6.4,22.6)],
       pieces:[['Cuisine et salon',7,7],['Entrée',11.8,18],['Salle de bain',5,16],['Garde-robe',3,20.7],['Buanderie et mécanique',8,20.7],['Chambre',7,27]],balcons:[[0,0,14,8]]}}},
+ {nom:'Petite maison de 24 pi',dit:'24 × 32 pi sur dalle, une chambre et un bureau, entrée de côté, deux pentes différentes sous un même faîte',cadre:[24,32],v:[24,32,0,0],bat:{n:1,ss:0},pig:[1,0,1,0],reglages:{S:4,pentes:{f:1,p:10}},niveaux:{
+   0:{baies:[fen(0,1.34,30,12),porte(0,4.34,60.5),fen(0,9.88,30,12),fen(0,15.7,60),fen(1,3,48),fen(1,13.3,30,54),porte(1,17.6),fen(1,25.5,48),fen(2,3,60),fen(2,18.5,30,54),fen(3,9,60,44),fen(3,16.5,48),fen(3,25,60,20)],
+      murs:[mur(12.75,0,12.75,32,[['battante',30,8.48,0],['libre',42,17]]),mur(12.75,11.85,24,11.85),mur(15.8042,9.5,24,9.5,[['coulissante',60,1.2]],{c:[0,1]}),mur(15.95,9.5,15.95,11.85),mur(12.75,17.25,24,17.25,[['battante',30,.6,0]]),
+       mur(12.75,21.25,24,21.25,[['battante',30,.6,1],['pliante',48,6]]),mur(18.3042,23.6,24,23.6,[],{c:[0,1]}),mur(18.45,21.25,18.45,23.6),mur(0,26.25,12.75,26.25,[['battante',32,3,1],['pliante',30,8.7]]),mur(8.15,26.25,8.15,32)],
+      pieces:[['Cuisine et salon',6,12],['Chambre',18,5],['Garde-robe',20,10.7],['Salle de bain',18,14.5],['Entrée',18,19],['Vestiaire',21,22.4],['Bureau',17,28],['Buanderie et mécanique',4,29],['Garde-manger',10.5,29]],balcons:[[0,0,13,8]]}}},
+ {nom:'Studio de jardin',dit:'22 × 12 pi sur dalle, un seul versant ; pièce vitrée, salle d’eau et rangement, sans chambre ; règlement à vérifier',cadre:[22,12],v:[22,12,0,0],bat:{n:1,ss:0},pig:[3,1,0,1],reglages:{S:3},niveaux:{
+   0:{baies:[fen(0,1,42,12,{haut:96}),porte(0,5.1,60.5,{haut:96}),fen(0,10.75,42,12,{haut:96}),porte(1,1.6),fen(2,2.2,30,54),fen(2,12.2,60,54),fen(3,4,48)],
+      murs:[mur(15.05,0,15.05,12,[['battante',30,2.2,0],['battante',30,7.4,0]]),mur(15.05,6.15,22,6.15)],
+      pieces:[['Studio',7,6],['Rangement',18,3],['Salle d’eau',18,9]],balcons:[[0,0,15,8]]}}},
+ {nom:'Pavillon d’invités',dit:'30 × 18 pi sur dalle, une chambre, entrée au centre, toit à quatre versants ; règlement municipal à vérifier',cadre:[30,18],v:[30,18,0,0],bat:{n:1,ss:0},pig:[0,0,0,0],reglages:{S:7,croupe:48},niveaux:{
+   0:{baies:[fen(0,4.6,72,20),porte(0,13.4),fen(0,19.4,72,20),fen(1,3,48),fen(1,13.5,24,54),fen(2,8.7,30,54),fen(2,13.3,48,44),fen(2,21.4,48),fen(3,3,48),fen(3,10.5,48)],
+      murs:[mur(12.3,0,12.3,7.2458,[['libre',36,.6]],{c:[1,0]}),mur(17.7,0,17.7,18,[['battante',30,.9,0],['battante',30,12.2,0]]),mur(12.3,7.1,17.7,7.1),mur(12.3,4.75,17.7,4.75,[['pliante',48,.5]]),
+       mur(17.7,12,30,12),mur(20.4542,9.6,30,9.6,[['coulissante',72,1.3]],{c:[0,1]}),mur(20.6,9.6,20.6,12),mur(25.3,12,25.3,18,[['battante',32,1.2,0]])],
+      pieces:[['Cuisine et salon',6,9],['Entrée',15,2],['Vestiaire',15,6],['Chambre',24,5],['Garde-robe',25,10.8],['Salle de bain',21,15],['Buanderie et mécanique',27.5,15]],balcons:[[0,10.5,9,6]]}}},
 ]);
 })(globalThis);
