@@ -401,7 +401,7 @@ Ce que rend `c_plafond`, en pouces et en pieds carrés :
 | 3, 4 | étendue réelle, depuis le bout de l'ouest, ou du sud |
 | 5, 6 | longueur de l'aile ; portée hors tout |
 | 7, 8 | en travers, de la face extérieure du mur : où la pente commence, où elle finit |
-| 9, 10 | hauteur d'un plafond plat ; hauteur du dessous de l'entrait au milieu, comptées comme les cotes `z` |
+| 9, 10 | hauteur d'un plafond plat ; hauteur du dessous de l'entrait au milieu, comptées du plancher du dernier étage |
 | 11 | hauteur de la ferme au milieu, entre le dessous de son entrait et sa pointe |
 | 12, 13 | fermes en pente ; fermes régulières restées plates |
 | 14, 15 | entre les murs, aire de l'étendue en plan, puis aire du plafond selon sa pente |

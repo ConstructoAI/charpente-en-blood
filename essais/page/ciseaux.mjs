@@ -129,6 +129,11 @@ await import("../../page/modeles.js");{await p.setViewportSize({width:390,height
  await p.evaluate(async()=>{location.hash="plan="+await Partage.emballer({nom:"Essai",plan:Maisons.plan(Maisons.LISTE.find(m=>m.nom==="Rallonge de côté"))})});await p.waitForFunction(()=>!location.hash);await p.waitForTimeout(1500);
  const a=await isolant();await toucher('#b-plafond [data-x="1"]');await p.waitForTimeout(600);const b=await isolant();dit("contre un bâtiment existant, seul le pignon neuf s'isole plus haut",Math.abs(b-a-33.3)<1.1,a+" puis "+b)}
 
+// ── Une maison à étages ── La hauteur libre se compte du plancher du dernier étage ; dans la coupe, le plafond se cote au-dessus des sablières de cet étage, sous le faîte.
+{const dits=[];for(const n of[1,2,3]){await p.evaluate(async n=>{const q=Maisons.plan(Maisons.LISTE.find(m=>m.nom==="Deux étages"));q.pig=[0,1,0,1];q.bat.n=n;q.plafond={f:1};location.hash="plan="+await Partage.emballer({nom:"Essai "+n,plan:q})},n);await p.waitForFunction(()=>!location.hash);await p.waitForTimeout(900);dits.push(await t("#n-plafond"))}
+ dit("la hauteur libre est la même à un, deux et trois étages",dits[0]==="15 fermes sur toute l’aile : au milieu, 11 pi 2 3/4 po du plancher au dessous des fermes ; aux murs, 8 pi 1 1/8 po."&&new Set(dits).size===1,dits.join(" // "));
+ const m=motsPdf(await fichier("#f-pdf",".pdf"));dit("la coupe cote le plafond au-dessus des sablières du troisième étage",/Plancher du 3e étage Dessus des sablières 8 pi 1 1\/8 po Plafond, au milieu 3 pi 1 5\/8 po Faîte 3 pi 8 13\/16 po/.test(m),m.match(/.{160}Plafond, au milieu.{60}/)?.[0])}
+
 // Sur un poste occupé, un navigateur met des minutes à se fermer : on ne l'attend pas plus de huit secondes.
 await Promise.race([A.fin(),new Promise(r=>setTimeout(r,8000))]);
 console.log(`${bon} justes, ${mal} faux`);process.exit(mal?1:0);
