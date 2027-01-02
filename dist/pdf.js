@@ -23,6 +23,9 @@ class Pdf{
   // Options : t taille, g gras, a alignement (g, c, d), c couleur, v texte vertical.
   texte(x,y,t,{t:s=10,g=false,a='g',c='#000000',v=false}={}){const w=largeur(t,s,g),r=a==='c'?w/2:a==='d'?w:0;
     this.o.push(`${coul(c)} rg BT /${g?'G':'N'} ${f(s)} Tf ${v?`0 1 -1 0 ${f(x)} ${f(this.H-y-r)}`:`1 0 0 1 ${f(x-r)} ${f(this.H-y)}`} Tm <${hex(t)}> Tj ET`);return this}
+  // Ce qui se dessine d'ici `fin` reste dans ce rectangle.
+  couper(x,y,w,h){this.o.push(`q ${f(x)} ${f(this.H-y-h)} ${f(w)} ${f(h)} re W n`);return this}
+  fin(){this.o.push('Q');return this}
   // Une image JPEG, telle quelle : {octets, w, h}, posée dans le rectangle donné. Chaque page dit lesquelles elle montre.
   image(im,x,y,w,h){let k=this.images.indexOf(im);if(k<0)k=this.images.push(im)-1;(this.o.images||=new Set()).add(k);this.o.push(`q ${f(w)} 0 0 ${f(h)} ${f(x)} ${f(this.H-y-h)} cm /I${k} Do Q`);return this}
   octets(){
