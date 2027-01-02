@@ -118,4 +118,15 @@ await p.evaluate(()=>{const f=Panneaux.dessiner;Panneaux.dessiner=(d,...a)=>{win
 // ── Les largeurs ──
 for(const th of["light","dark"]){await p.emulateMedia({colorScheme:th});for(const w of[320,390,412]){await p.setViewportSize({width:w,height:844});await p.waitForTimeout(250);await p.locator("#l-pentes").scrollIntoViewIfNeeded();await p.waitForTimeout(150);
  dit(`${w} points, ${th==="light"?"clair":"sombre"} : rien ne déborde`,await p.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth&&[...document.querySelectorAll("#b-pentes button,#b-bris,#r-S label,#r-S2 label,#n-pentes")].every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+.5&&e.scrollWidth<=e.clientWidth+1})));if(w!==412||th==="dark")await p.screenshot({path:`mansarde-${w}-${th}.png`})}}
+
+// ── Les mots du plan ── Quatre pentes, les repères des fermes et les lettres des murs : sur un téléphone étroit, rien ne s'écrit par-dessus le reste.
+const chocs=()=>p.evaluate(()=>{const B=(s,n)=>[...document.querySelectorAll("#plan "+s)].map(e=>({n:n||e.textContent,b:e.getBoundingClientRect()})),R=B(".repere rect","un repère"),D=B(".dit-pente"),F=B("path.pente","une flèche"),M=B("g[data-mur] rect","une lettre"),L=[],
+ voir=(P,Q,meme)=>P.forEach((a,i)=>Q.forEach((b,j)=>{if(meme&&j<=i)return;const x=Math.min(a.b.right,b.b.right)-Math.max(a.b.left,b.b.left),y=Math.min(a.b.bottom,b.b.bottom)-Math.max(a.b.top,b.b.top);if(x>1&&y>1)L.push(`${a.n} sur ${b.n}`)}));
+ voir(R,D);voir(R,F);voir(D,D,true);voir(M,D);voir(M,F);return{n:D.length,f:R.length,L}});
+for(const[a,b]of[["40","28"],["60","16"],["16","60"]]){
+ await p.emulateMedia({colorScheme:"light"});await p.evaluate(()=>localStorage.clear());await p.goto(p.url().split("#")[0]);await p.waitForSelector('[data-n="Rectangle"]');await p.waitForTimeout(900);
+ await p.tap('[data-n="Rectangle"]');await cote(a);await cote(b);if(await p.isVisible("#clavier"))await p.tap("#k-fermer");await p.waitForTimeout(300);await toucher('#b-pentes [data-x="2"]');await glisser("S",10);
+ await p.evaluate(()=>scrollTo(0,0));await p.tap('#outils [data-vue="toit"]');const V=[];
+ for(const w of[320,390,412])for(const th of["light","dark"]){await p.emulateMedia({colorScheme:th});await p.setViewportSize({width:w,height:844});await p.waitForTimeout(300);const r=await chocs();if(r.n!==4||r.f!==3)V.push(`${w} : ${r.n} pentes, ${r.f} repères`);V.push(...r.L.map(l=>`${w} : ${l}`))}
+ dit(`${a} × ${b} pi : quatre pentes et trois repères se lisent à 320, 390 et 412 points, en clair et en sombre`,!V.length,V.join(" ; "));await p.setViewportSize({width:320,height:844});await p.waitForTimeout(250);await p.locator("#plan").screenshot({path:`mansarde-mots-${a}x${b}.png`})}
 console.log(`${bon} justes, ${mal} faux`);await A.fin();if(mal)process.exit(1);

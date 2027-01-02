@@ -71,8 +71,12 @@ function note(R,lettres){const[a,b]=versants(R,lettres);if(estMansarde(R))return
 // Sur le plan de coupe des panneaux, chaque versant a deux plans : celui du bas porte le nom de son mur, celui du haut le reprend, et chacun dit de quel
 // côté du bris il est. `V` : les plans, avec leur direction de montée ; `noms` : ce que la page a trouvé pour chacun ; `T` : le toit à mansarde.
 function nommer(V,noms,T){V.forEach(({v},i)=>{const bas=noms[i];if(bas.T!==T||bas.bris)return;const j=V.findIndex((q,k)=>!noms[k].nom&&q.v[0]*v[0]+q.v[1]*v[1]>.99);if(j<0)return;noms[j]={nom:`${bas.nom}, au-dessus du bris`,T};bas.nom+=', sous le bris';bas.bris=1})}
-// Une flèche par pan, pour le plan : de son point haut à son point bas, avec sa pente. `ou` : où la mettre le long du faîte, de 0 à 1.
-function fleches(R,ou=.3){if(!R?.forme)return[];const u=R.long*ou;return R.m.map((m,k)=>{const[a,b]=[R.b[k],R.b[k+1]],en=v=>R.point(u,a+(b-a)*v);return{de:en(k<R.cime?.72:.28),a:en(k<R.cime?.3:.7),pente:ditPente(arrondie(Math.abs(m)*12))}})}
+// Une flèche par pan, pour le plan : de son point haut à son point bas, avec sa pente.
+// Sur une maison étroite, les mots de deux pans voisins se toucheraient : `cadres` donne la place d'une flèche à l'écran, ses mots puis son trait, et chacune
+// glisse alors le long du faîte jusqu'à une place libre, hors de `dehors` (les lettres et les cotes des murs), ou à défaut là où elle couvre le moins.
+function fleches(R,cadres,dehors=[]){if(!R?.forme)return[];const mots=[...dehors],traits=[],couvre=(a,L)=>L.reduce((t,b)=>t+Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1])),0);
+  return R.m.map((m,k)=>{const[a,b]=[R.b[k],R.b[k+1]],en=u=>{const au=v=>R.point(R.long*u,a+(b-a)*v);return{de:au(k<R.cime?.72:.28),a:au(k<R.cime?.3:.7),pente:ditPente(arrondie(Math.abs(m)*12))}};if(!cadres)return en(.3);
+    let F,C,moins=Infinity;for(const u of[.3,.2,.4,.1,.5,.6,.7,.8]){const f=en(u),[d,t]=cadres(f),c=couvre(d,mots)+couvre(d,traits)+couvre(t,mots);if(!F||c<moins){moins=c;F=f;C=[d,t]}if(!c)break}mots.push(C[0]);traits.push(C[1]);return F})}
 // Sous une pente raide, la corniche descend devant le mur et peut couvrir le haut des ouvertures. `cotes` : pour chacun des deux égouts, la hauteur de son
 // mur et celle du haut de sa plus haute ouverture, zéro s'il n'en a pas. Rend ce qui est couvert, et la plus large corniche qui dégage tout.
 function corniche(R,egout,cotes){if(!R?.forme)return null;
