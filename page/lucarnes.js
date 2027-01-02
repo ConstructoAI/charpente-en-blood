@@ -110,6 +110,26 @@ function pieces(F,U,n,pas,T){const R=[],[ux,uy]=T.u,[ox,oy]=T.g,de=PREMIERE+PART
     const L=sommets(F,o).map(([x,y,z])=>[(x-ox)*ux+(y-oy)*uy,(y-oy)*ux-(x-ox)*uy,z-T.z]),vue=(i,j)=>tour(L.map(p=>[p[i],p[j]]));
     R.push({g:U[o+41],part:m-de,nominal:U[o+42],l:F[o+43],aire:F[o+44],face:vue(0,2),cote:vue(1,2),dessus:vue(0,1)})}
   return R}
+// ── Ses panneaux, à plat ── Sa face et ses joues, feuilles debout, puis son toit, feuilles en travers des chevrons : des surfaces comme les attend
+// `Panneaux.surface`. x suit les 8 pi de la feuille : vers le haut sur un mur, vers la droite sur un toit ; y va vers la droite sur un mur, et monte sur un toit ;
+// toujours vu du dehors. `r` : la feuille d'où vient un morceau. Une joue se coupe à partir du devant, où sa première feuille couvre la tranche de celle de la face.
+const rogner=(P,i,j,d)=>P.flatMap((a,n)=>{const b=P[(n+1)%P.length],s=i*a[0]+j*a[1]-d,t=i*b[0]+j*b[1]-d,k=s/(s-t);return[...(s<=0?[a]:[]),...(s<0&&t>0||s>0&&t<0?[[a[0]+(b[0]-a[0])*k,a[1]+(b[1]-a[1])*k]]:[])]});
+function panneaux(P,T){
+  const R=[],dans=(g,part)=>P.filter(q=>q.g===g&&q.part===part),bas=(L,k)=>Math.min(...L.map(p=>p[k])),haut=(L,k)=>Math.max(...L.map(p=>p[k])),biais=Math.hypot(1,T.s),
+    ajouter=(nom,mur,Q)=>{if(Q.length)R.push({nom,mur,Q})};
+  ajouter('face',true,dans(MUR,FACE).map(q=>({r:Math.floor((bas(q.face,0)+.3)/48)*10+Math.floor((bas(q.face,1)+.3)/96),P:q.face.map(([s,z])=>[z,s])})));
+  for(const c of[0,1]){const L=dans(MUR,JOUE+c),Q=[];if(!L.length)continue;const C=tour(L.flatMap(q=>q.cote)),y0=bas(C,0),y1=haut(C,0);
+    for(let i=0;y0+48*i<y1-.3;i++){const B=rogner(rogner(C,-1,0,-y0-48*i),1,0,y0+48*i+48),z0=bas(B,1);
+      for(let j=0;z0+96*j<haut(B,1)-.3;j++)Q.push({r:i*10+j,P:rogner(rogner(B,0,-1,-z0-96*j),0,1,z0+96*j+96).map(([y,z])=>[z,c?y-y0:y1-y])})}
+    ajouter(c?'joue droite':'joue gauche',true,Q)}
+  const toit=dans(COUVERTURE,TOIT).map((q,r)=>({r,s:q.dessus.reduce((s,p)=>s+p[0],0)/q.dessus.length,D:q.dessus}));
+  if(T.seul)ajouter('toit',false,toit.map(({r,D})=>({r,P:D.map(([s,y])=>[s+T.rive,(y+T.egout)*biais])})));
+  else for(const c of[0,1])ajouter(c?'versant droit':'versant gauche',false,toit.filter(q=>(q.s>T.l/2)===!!c).map(({r,D})=>({r,P:D.map(([s,y])=>c?[y+T.rive,(T.l+T.egout-s)*biais]:[T.fond-y,(s+T.egout)*biais])})));
+  return R}
+// Le dessous de ses débords, en pouces carrés : à plat sous l'égout, et selon la pente sous une rive.
+function soffite(T){const k=Math.hypot(1,T.s),[y2,y3]=[2,3].map(i=>(T.contour[i][1]-T.g[1])*T.u[0]-(T.contour[i][0]-T.g[0])*T.u[1]);if(T.seul)return 2*T.rive*(y2+T.egout)*k+T.l*T.egout;
+  return 2*T.egout*(y2+(y3-y2)*T.egout/(T.l+2*T.egout)+T.rive)+T.l*T.rive*k}
+
 // Ce que montre une vue de la charpente : ses pièces, du fond vers l'avant, chacune avec son ombre ; les traits du toit de la maison ; les cotes et les mots. De face,
 // l'abscisse va d'une joue à l'autre ; de côté, de la face vers le faîte ; de dessus, d'une joue à l'autre, le faîte en haut. Une cote couchée va de `de` à `a` et se
 // lit sous le dessin ; une cote debout, à gauche, ou à droite (`dehors`).
@@ -122,6 +142,6 @@ function vue(P,T,quoi){
   if(quoi==='cote')return{pieces,lignes:[[[-14,-14*pente],[T.fond+16,(T.fond+16)*pente]]],cotes:[h(0,T.joue),v(0,T.h)],mots:[{p:[T.fond*.62,T.fond*.62*pente-9],t:nom(pente)},...(T.seul?[{p:[T.fond*.35,T.h+T.fond*.35*T.s+12],t:nom(T.s)}]:[])]};
   return{pieces,lignes:[[...T.contour.map(local),local(T.contour[0])]],cotes:[h(...(T.seul?[-T.rive,T.l+T.rive]:[-T.egout,T.l+T.egout])),v(-(T.seul?T.egout:T.rive),T.fond)],mots:[]}}
 
-const api={MAX,PREMIERE,PARTIES,FACE,JOUE,TOIT,BORNES,bornesDe,lire,saisir,nombres,lireModule,SIGNES:S,PERDUE,reel,placeFenetre,porteeDe,regler,corriger,avis,refus,nombre,pieces,vue,sommets,tour,GENRES:{LISSE,POTEAU,HUISSERIE,PETIT,LINTEAU,APPUI,SABLIERE,FAITIERE,CHEVRON,EMPANNON,NOUE,ARRIERE,ENTRAIT,BORDURE,MUR,COUVERTURE}};
+const api={MAX,PREMIERE,PARTIES,FACE,JOUE,TOIT,BORNES,bornesDe,lire,saisir,nombres,lireModule,SIGNES:S,PERDUE,reel,placeFenetre,porteeDe,regler,corriger,avis,refus,nombre,pieces,panneaux,soffite,vue,sommets,tour,GENRES:{LISSE,POTEAU,HUISSERIE,PETIT,LINTEAU,APPUI,SABLIERE,FAITIERE,CHEVRON,EMPANNON,NOUE,ARRIERE,ENTRAIT,BORDURE,MUR,COUVERTURE}};
 if(typeof module!=='undefined')module.exports=api;else racine.Lucarnes=api;
 })(typeof window!=='undefined'?window:globalThis);
