@@ -417,7 +417,7 @@ function montage(d,p,N,T){
   if(T.grenier){p.poly([T.grenier.map(P)],{f:'#e3effb',c:null});T.grenier.forEach((q,i,L)=>p.trait(...P(q),...P(L[(i+1)%L.length]),{c:BLEU,e:.9,d:[4,2.5]}))}
   for(const[x0,y0,x1,y1,s]of g.lignes)p.trait(X(x0),Y(y0),X(x1),Y(y1),{c:'#9dbddb',e:.7,d:s===2?[1.5,3]:[5,3]});
   for(const c of T.chevrons||[])p.trait(...P(c.a),...P(c.b),{c:MARINE,e:.95});
-  for(const F of T.fleches){const a=P(F.de),b=P(F.a),l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,e=[(b[0]-a[0])/l,(b[1]-a[1])/l],o=Math.abs(e[0])>.7?[a[0]+e[0]*l/2,a[1]-7]:[a[0]+18,(a[1]+b[1])/2+3],w=Pdf.largeur(F.pente,10.5,true)+8;fleches.push({a,b,e,o,w,t:F.pente})}
+  for(const F of T.fleches){const a=P(F.de),b=P(F.a),l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,e=[(b[0]-a[0])/l,(b[1]-a[1])/l],w=Pdf.largeur(F.pente,10.5,true)+8,o=Math.abs(e[0])>.7?[a[0]+e[0]*l/2,a[1]-7]:[a[0]+(w>32?w/2+6:18),(a[1]+b[1])/2+3];fleches.push({a,b,e,o,w,t:F.pente})}
   const tirer=()=>{for(const{a,b,e,o,w,t}of fleches)p.trait(...a,...b,{c:ORANGE,e:2.2}).poly([[b,[b[0]-e[0]*10-e[1]*4.5,b[1]-e[1]*10+e[0]*4.5],[b[0]-e[0]*10+e[1]*4.5,b[1]-e[1]*10-e[0]*4.5]]],{f:ORANGE,c:null}).rect(o[0]-w/2,o[1]-10.5,w,14,{f:'#ffffff',c:'#9dbddb',e:.4}).texte(o[0],o[1],t,{t:10.5,g:true,a:'c',c:ORANGE})};
   // Sous des fermes, les flèches se posent par-dessus ; les repères leur laissent la place.
   if(!T.fermes.length)tirer();

@@ -52,6 +52,11 @@ await p.evaluate(()=>{document.querySelector("#l-pentes").scrollIntoView()});awa
 dit("le bris à 5 pi 6 po",/5 pi 6 po$/.test(await t("#b-bris"))&&/^Chaque versant se brise à 5 pi 6 po du mur, à l’horizontale, et à 9 pi 2 po au-dessus/.test(await t("#n-pentes")),await t("#n-pentes"));
 await toucher("#b-bris");await saisir("1","0");{const a=await avis();dit("trop près du mur : "+a,/le bris se place de 2 pi à 12 pi du mur/.test(a)&&/5 pi 6 po$/.test(await t("#b-bris")))}
 await p.evaluate(()=>scrollTo(0,0));await p.tap('#z-retour [data-r="-1"]');await p.waitForTimeout(400);dit("annuler ramène 4 pi",/4 pi$/.test(await t("#b-bris")),await t("#b-bris"));
+// Le haut sous 4/12 : ses bardeaux ont leur ligne, ceux du bas gardent la leur, et « Corriger » ne relève que le haut.
+await glisser("S",3);{const d=await ligne("Bardeaux, pente de moins de 4/12")||"",r=await ligne("Bardeaux")||"",v=2*long*120*k(3);dit("un haut à 3/12 a sa ligne : "+d,Math.abs(nombre(d)-v)<1&&/9\.26\.8\.1\./.test(d)&&Math.abs(nombre(r)-bas)<1,`${r} ; ${bas.toFixed(1)} et ${v.toFixed(1)} à la main`)}
+await p.evaluate(()=>{document.querySelector("#code").open=true});{const c=p.locator("#code-liste [data-corrige]",{hasText:/pente de 4.12/}),n=await c.count();if(n){await c.first().scrollIntoViewIfNeeded();await c.first().click();await p.waitForTimeout(400)}
+ const a=await avis(),g=await garde();dit("« Corriger » relève le haut à 4/12 et garde la mansarde : "+a,n===1&&/^Corrigé : pente de 4\/12\./.test(a)&&g.S===4&&JSON.stringify(g.pentes)==='{"f":2,"p":20,"b":48}',JSON.stringify([n,g.S,g.pentes]))}
+await glisser("S",5);
 // Plus raide que 21/12, trop douce, et pareille.
 await glisser("S2",24);dit("24/12 : à confirmer par le fabricant des bardeaux",/À plus de 21\/12, la pose des bardeaux est à confirmer par leur fabricant/.test(await t("#n-pentes"))&&/à plus de 21\/12, pose à confirmer par le fabricant des bardeaux/.test(await ligne("Bardeaux")),await t("#n-pentes"));
 await glisser("S2",8);await glisser("S",10);dit("un bas plus doux que le haut : "+await t("#n-pentes"),/^Mansarde impossible ici : le toit garde 10\/12 partout\. La pente du bas doit être plus raide que celle du haut, qui est à 10\/12\.$/.test(await t("#n-pentes"))&&await p.isVisible("#r-S2")&&await p.isVisible("#m-bris"));
@@ -88,7 +93,7 @@ const d=(await fichier("#c-dxf",".dxf")).toString("latin1");dit("le DXF : le fa�
 
 // Le plan de coupe des panneaux : quatre plans, nommés de part et d'autre du bris ; l'aire de chaque pente, et la commande en compte au moins autant.
 await p.evaluate(()=>{const f=Panneaux.dessiner;Panneaux.dessiner=(d,...a)=>{window.__X=d.panneaux;return f(d,...a)}});
-{const mots=motsPdf(await fichier("#c-decoupe",".pdf")),G=await p.evaluate(()=>{const G=window.__X?.toit;return G&&{plans:G.versants.map(V=>[V.nom,V.M.reduce((s,m)=>s+m.poly.reduce((s,q)=>s+Panneaux.aire(q),0),0)/144]),n:G.R.length,t:G.commande.t}}),L=G?.plans||[];fs.writeFileSync("mansarde-panneaux.txt",mots);
+{const pdf=await fichier("#c-decoupe",".pdf"),mots=motsPdf(pdf),G=await p.evaluate(()=>{const G=window.__X?.toit;return G&&{plans:G.versants.map(V=>[V.nom,V.M.reduce((s,m)=>s+m.poly.reduce((s,q)=>s+Panneaux.aire(q),0),0)/144]),n:G.R.length,t:G.commande.t}}),L=G?.plans||[];fs.writeFileSync("mansarde-panneaux.txt",mots);fs.writeFileSync("mansarde-panneaux.pdf",pdf);
  dit("le plan des panneaux nomme les quatre plans : "+L.map(l=>l[0]).join(" ; "),L.map(l=>l[0]).join("|")===["A","C"].flatMap(m=>[`Versant du mur ${m}, au-dessus du bris`,`Versant du mur ${m}, sous le bris`]).join("|")&&L.every(l=>mots.includes(l[0])));
  dit("chacun a son aire",L.every(([nom,a])=>{const v=(/sous le bris/.test(nom)?bas:haut)/2;return Math.abs(a-v)<.015*v}),L.map(l=>l[1].toFixed(1)).join(", ")+` ; ${(haut/2).toFixed(1)} en haut et ${(bas/2).toFixed(1)} en bas attendus`);
  dit(`la commande suffit au plan des panneaux : ${G?.n} feuilles, ${G?.t} commandées`,!!G&&G.n<=G.t&&G.n*32>=bas+haut&&G.t===+(/\| ([\d ]+)$/.exec(await ligne("Panneau de toit"))?.[1].replace(/ /g,"")),JSON.stringify([G?.n,G?.t,await ligne("Panneau de toit")]))}
