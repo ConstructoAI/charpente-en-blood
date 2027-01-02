@@ -2439,8 +2439,10 @@ function parArticle(quoi=partie(),F=formats){
  return R.map((m,r)=>({titre:RAYONS[r],lignes:[...m.values()].sort((a,b)=>ordre_(a.nom)-ordre_(b.nom)).map(l=>ligne(l.nom,l.n,l.n==null?null:l.surface?Math.max(l.n,avecPerte(l.surface,l.p)):Math.max(l.p?avecPerte(l.n,l.p,l.d):l.n,l.n+(l.plus||0)),l.u,{p:l.p,r,doute:l.doute,vente:l.vente,note:[...(r<2?[liste(l.ou).toLowerCase().replace(/ t(\d)/g,' T$1')]:[]),...l.notes].join(' ; ')},l.d))})).filter(g=>g.lignes.length).map(g=>({...g,lignes:Unites.reunir(g.lignes,F)}))}
 // Ce qu'un plafond en pente change à un niveau, en pieds carrés : ce que sa pente ajoute au plafond, et les cloisons d'aplomb là où il redevient plat ;
 // puis, aux murs, le haut des pignons fini sous la partie haute (`pignons`), et ce qui les mène plus haut, dans le comble, sans se finir (`dehors`).
-function penche(k){const R=bati.plafond,N=bati.niv[k];if(k!==bati.der||!R.forme)return{pente:0,cloisons:0,pignons:0,dehors:0};const h=hautMur(k);
- return{pente:R.aire-R.plan,cloisons:R.bout*R.cloisons,pignons:R.bout*(2-R.cloisons),dehors:N.profils.reduce((s,p,i)=>p&&i<N.n&&N.pignons[i]===1?s+Math.max(0,Hauteurs.aire(p,N.long(i))-N.long(i)*h)/144:s,0)}}
+function penche(k){const R=bati.plafond,N=bati.niv[k];if(k!==bati.der||!R.forme)return{pente:0,cloisons:0,pignons:0,dehors:0};const h=hautMur(k),P=polyDe(k),
+  // Un mur existant au bout de la partie haute ne reçoit rien.
+  deja=N.c.noms.filter((l,i)=>{if(!N.existants[l])return false;const q=P[(i+1)%P.length],u=Plafond.auLong(R,(P[i][0]+q[0])/2,(P[i][1]+q[1])/2);return u<.5&&R.de<.05||u>R.long-.5&&R.a>R.long-.05}).length;
+ return{pente:R.aire-R.plan,cloisons:R.bout*R.cloisons,pignons:R.bout*Math.max(0,2-R.cloisons-deja),dehors:N.profils.reduce((s,p,i)=>p&&i<N.n&&N.pignons[i]===1?s+Math.max(0,Hauteurs.aire(p,N.long(i))-N.long(i)*h)/144:s,0)}}
 // ── Plan de coupe ── Dans quelle planche se coupe chaque pièce. Il lit les plages que `commande` vient de compter, refait le même partage pièce par
 // pièce, et le compare à celui du module. Au moindre écart, pas de plan : rend `{sur: false}`, et la page renvoie à la liste de coupe de chaque mur.
 const A_COUPER={12:'Chevron',13:'Arêtier',14:'Noue',15:'Faîtière',20:'Lisse d’assise',23:'Limon',24:'Marche',27:'Cadre du palier',30:'Traverse de rive',31:'Chevron de rive',44:'Bloc'};
