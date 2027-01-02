@@ -34,6 +34,9 @@ pub struct Plancher {
     pub conduit: f32 = 0.0
 }
 
+/// Entre deux murs porteurs d'une même ligne, l'épaisseur du mur d'équerre qui les sépare : un 2 × 6 au plus.
+const JOINT_DE_MURS: f32 = 6.0
+
 /// Demi-largeur d'une poutrelle.
 @inline fn Plancher.demi(p: Plancher) -> f32 { if p.sorte == 1 { L4 * 0.5 } else { 1.25 } }
 
@@ -590,14 +593,24 @@ fn percer(f: Plancher, r: Rang, trous: Vec<Carre>, bords: Vec<BordPorte>, appuis
     l
 }
 
-/// Où un rang passe sur les murs porteurs du dessous, et leur demi-épaisseur.
+/// Où un rang passe sur les murs porteurs du dessous, et leur demi-épaisseur. Deux murs porteurs dans la même ligne, de part et d'autre d'un
+/// mur d'équerre, se rejoignent par leurs sablières : le rang qui tombe entre les deux, au-dessus de ce mur, y porte aussi.
 fn sur_les_murs(f: Plancher, porteurs: Vec<Cloison>, p: f32) -> Vec<(f32, f32)> {
     let out: Vec<(f32, f32)> = []
     for w in porteurs {
         let (a, u) = tourner(f.sens, w.x0, w.y0)
         let (b, v) = tourner(f.sens, w.x1, w.y1)
-        if std.f32.abs(v - u) < 6.0 || p < std.f32.min(u, v) - 2.0 || p > std.f32.max(u, v) + 2.0 { continue }
-        out.push((a + (p - u) / (v - u) * (b - a), w.prof * 0.5))
+        if std.f32.abs(v - u) < 6.0 { continue }
+        let (bout, fin) = if v > u { (b, v) } else { (a, u) }
+        if p >= std.f32.min(u, v) - 2.0 && p <= fin + 2.0 { out.push((a + (p - u) / (v - u) * (b - a), w.prof * 0.5)) }
+        if p <= fin + 2.0 || p > fin + JOINT_DE_MURS { continue }
+        for s in porteurs {
+            let (c, q) = tourner(f.sens, s.x0, s.y0)
+            let (d, r) = tourner(f.sens, s.x1, s.y1)
+            let (depart, debut) = if r > q { (c, q) } else { (d, r) }
+            if std.f32.abs(r - q) < 6.0 || debut > fin + JOINT_DE_MURS || p >= debut - 2.0 || std.f32.abs(depart - bout) > 0.5 { continue }
+            out.push((bout, std.f32.min(w.prof, s.prof) * 0.5))
+        }
     }
     out
 }
