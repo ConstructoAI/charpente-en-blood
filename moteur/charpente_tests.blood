@@ -190,6 +190,9 @@ test "collé sous la sablière, un linteau y touche, ses huisseries le portent, 
     let _ = revetir(mut ps, plan, m, trous, 0.0, plan.haut_murs(), 0)
     let (linteaux, tetes, huisseries): (u32, u32, u32) = (0, 0, 0)
     let axes: Vec<f32> = []
+    // Où la pièce à plat s'arrête : au-delà de 16 pi, elle est en deux morceaux bout à bout.
+    let fin = a
+    let joint = a
     for i in 0..ps.len() {
         let q = ps[i]
         t.show("pièce", "${q.genre} ${q.s0}..${q.s1} z ${q.z0}..${q.z1}")
@@ -201,7 +204,9 @@ test "collé sous la sablière, un linteau y touche, ses huisseries le portent, 
             assert !monte || std.f32.abs(q.z1 - sous) < 0.01
         } else if q.genre == .Linteau {
             tetes += 1
-            assert std.f32.abs(q.z0 - tete) < 0.01 && std.f32.abs(q.s0 - a) < 0.01 && std.f32.abs(q.s1 - a - large) < 0.01 && q.nominal == m.nominal
+            assert std.f32.abs(q.z0 - tete) < 0.01 && std.f32.abs(q.s0 - fin) < 0.01 && q.longueur < LONGUEUR_MAX + 0.01 && q.nominal == m.nominal
+            joint = fin
+            fin = q.s1
         }
         if q.genre == .Huisserie {
             huisseries += 1
@@ -220,13 +225,18 @@ test "collé sous la sablière, un linteau y touche, ses huisseries le portent, 
             assert x < 0.02 || y < 0.02 || z < 0.02
         }
     }
-    assert linteaux == (if large > LARGE_LINTEAU { 1 } else { 2 }) && tetes == (if monte { 1 } else { 0 }) && huisseries == (if large > LARGE_JAMBAGE { 4 } else { 2 })
+    assert linteaux == (if large > LARGE_LINTEAU { 1 } else { 2 }) && tetes == (if !monte { 0 } else if large > LONGUEUR_MAX { 2 } else { 1 }) && huisseries == (if large > LARGE_JAMBAGE { 4 } else { 2 })
     // La pièce à plat est tenue à l'entraxe, d'un bout à l'autre ; un petit poteau qui toucherait celui du bout ne se pose pas.
     if monte && pied - tete - EP > EP {
         axes.sort_by { p, q => if p < q { Ordering.Less } else if p > q { Ordering.Greater } else { Ordering.Equal } }
         assert axes.len() >= 2 && axes[0] < a + EP && axes[axes.len() - 1] > a + large - EP
         for i in 1..axes.len() { assert axes[i] - axes[i - 1] < plan.entraxe + EP }
+        // Et son joint, s'il y en a un, tombe au centre d'un petit poteau.
+        let tenu = tetes == 1
+        for x in axes { if std.f32.abs(x - joint) < 0.01 { tenu = true } }
+        assert tenu
     }
+    assert !monte || std.f32.abs(fin - a - large) < 0.01
 }
 
 test "CNB 9.23.10.6. : au-delà de 3 m, deux huisseries par côté portent le linteau d'un mur porteur, et un poteau les borde" (seed: u64, mut t: std.Tape) {

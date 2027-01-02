@@ -133,7 +133,7 @@ await saisir("#b-glarge","0");
 await p.evaluate(()=>document.querySelector("#q-liste").lastElementChild.click());await p.waitForTimeout(500);dit("les formules ajoutent le grenier du plan",(await achat()).some(l=>/^Ajouté du plan : grenier aménagé/.test(l))&&(await achat()).some(l=>/^Ferme de grenier F1/.test(l)),(await achat()).filter(l=>/^Ajouté/.test(l)).join(" // "));await p.evaluate(()=>document.querySelector("#q-liste").firstElementChild.click());await p.waitForTimeout(300);
 
 // ── Le toit seul, puis l'étage seul, et un bâtiment non chauffé ──
-{const q=await garde();await ecrire({...q,bat:{...q.bat,chauffe:0}});dit("sans chauffage, ni isolant ni gypse au grenier, mais son bois et son sous-plancher",await quantite("Isolant des rampants",1)===null&&await quantite("Gypse des plafonds",1)===null&&await quantite("Sous-plancher 23/32 po",1)>0);dit("le Code ne parle ni de rampants ni de genoux",!/Rampants du grenier|Genoux du grenier/.test(await code()))}
+{const q=await garde();await ecrire({...q,bat:{...q.bat,chauffe:0}});dit("sans chauffage, ni isolant ni gypse au grenier, mais son bois et son sous-plancher",await quantite("Isolant des rampants",1)===null&&await quantite("Gypse des plafonds",1)===null&&await quantite("Sous-plancher 23/32 po",1)>0);dit("et la commande dit qu'elle ne les compte pas",/Isolant, pare-vapeur et gypse du grenier\s*le bâtiment n’est pas chauffé/.test(net(await p.textContent("#q-achat"))));dit("le Code ne parle ni de rampants ni de genoux",!/Rampants du grenier|Genoux du grenier/.test(await code()))}
 }
 
 // ── Les étages ── La pièce est la même à un, deux et trois étages ; au-dessus de deux, une fenêtre sert de sortie, et la page descend son appui pour qu'il reste à 7 m du sol.

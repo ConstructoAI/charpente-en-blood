@@ -520,7 +520,10 @@ fn encadrer(mut out: Vec<Piece>, m: Mur, p: Plan, t: Baie, zp: f32, e: u32) {
     }
     if zp - haut > EP { petits_poteaux(mut out, m, p, a, b, haut, zp, e) }
     if pied > tete + 0.01 {
-        out.push(m.piece(t.a, t.b, 0.0, l, tete, tete + EP, .Linteau, e))
+        // Plus longue qu'une planche, au-dessus d'une porte de garage, elle se joint au centre d'un petit poteau, vers le milieu.
+        let joint = if t.b - t.a > LONGUEUR_MAX { std.f32.round((t.a + t.b) * 0.5 / p.entraxe) * p.entraxe } else { t.b }
+        out.push(m.piece(t.a, joint, 0.0, l, tete, tete + EP, .Linteau, e))
+        if joint < t.b { out.push(m.piece(joint, t.b, 0.0, l, tete, tete + EP, .Linteau, e)) }
         if pied - tete - EP > EP { petits_poteaux(mut out, m, p, t.a, t.b, tete + EP, pied, e) }
     }
     if t.bas > 2.0 * EP {

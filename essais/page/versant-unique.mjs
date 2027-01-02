@@ -19,6 +19,10 @@ await p.evaluate(()=>{const i=document.querySelector("#i-images");i.checked=fals
 const pdf=[...Buffer.from(await p.evaluate(()=>window.__fichiers.at(-1).b),"base64").toString("latin1").matchAll(/<([0-9a-f]+)> Tj/g)].map(m=>Buffer.from(m[1],"hex").toString("latin1")).join("\n");dit("une fiche des chevrons",/Plan des chevrons du toit/.test(pdf)&&!/Plan de montage des fermes/.test(pdf));
 await p.reload();await p.waitForSelector("#plan .pente");await p.waitForTimeout(600);dit("le plan revient avec son versant",await presse("#b-toit")==="1"&&await t("#o-S")==="3/12");
 await toucher('#b-toit [data-x="2"]');await avis();dit("retour à deux versants, avec des fermes",await presse("#b-toit")==="2"&&/Fermes/.test(await t("#q-corps")));
+// L'ancienne pente revient en quittant un seul versant ; mais après « Annuler », c'est celle qu'on vient de régler qui reste.
+{const pente=v=>p.evaluate(v=>{const s=document.querySelector("#S");s.value=v;s.dispatchEvent(new Event("input",{bubbles:true}));s.dispatchEvent(new Event("change",{bubbles:true}))},v).then(()=>p.waitForTimeout(350)),choisir=async n=>{await toucher(`#b-toit [data-x="${n}"]`);await avis()};
+ await pente(8);await choisir(1);await choisir(1);const bas=await t("#o-S");await choisir(4);dit("d'un versant à quatre, l'ancienne pente revient",bas==="3/12"&&await t("#o-S")==="8/12");
+ await choisir(2);await choisir(1);await p.evaluate(()=>scrollTo(0,0));await p.tap('#z-retour [data-r="-1"]');await p.waitForTimeout(350);const rendu=[await presse("#b-toit"),await t("#o-S")].join(" ");await pente(3);await choisir(4);dit("après « Annuler », la pente réglée ensuite reste : "+rendu+", puis "+await t("#o-S"),rendu==="2 8/12"&&await t("#o-S")==="3/12");await pente(6);await choisir(2)}
 // Depuis la fiche d'un mur.
 await murs(0);await toucher('#pignon [data-x="3"]');await avis();dit("le haut choisi depuis le mur A",/vers le mur A,/.test(await t("#n-toit")));await toucher('#pignon [data-x="1"]');dit("du haut au pignon : deux versants ordinaires",await presse("#pignon")==="Pignon"&&await p.locator("#plan .pente").count()===0);
 // Un L : le haut en deux morceaux, et des murs de hauteurs différentes.

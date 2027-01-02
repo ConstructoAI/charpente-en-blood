@@ -12,7 +12,7 @@ const verifier=(quoi,ok,d="")=>console.log(ok?"juste ":"ERREUR",quoi,ok?"":"| "+
  await vider();await taper("32");await p.keyboard.press("Enter");await p.waitForTimeout(150);const a=await cotes();verifier("Entrée pose 32 pi",/32 pi/.test(a[0]),a);
  await vider();await taper("19'6");await p.keyboard.press("Escape");await p.waitForTimeout(150);const b=await cotes();verifier("Échap laisse 32 pi, et ferme",/32 pi/.test(b[0])&&!(await p.isVisible("#clavier")),b);
  // Dans un champ de texte, rien ne va au clavier des cotes.
- await p.click("#cotes li:first-child button");const avant=await lire();await p.evaluate(()=>{document.querySelector(".entete").open=true});await p.locator(".champs input").first().click();await p.keyboard.type("12 rue du Pin-Gris");verifier("l’adresse s’écrit au complet",await p.locator(".champs input").first().inputValue()==="12 rue du Pin-Gris"&&await lire()===avant,[await p.locator(".champs input").first().inputValue(),await lire()]);
+ await p.click("#cotes li:first-child button");const avant=await lire();await p.evaluate(()=>{document.querySelector("#i-entete").open=true});await p.locator(".champs input").first().click();await p.keyboard.type("12 rue du Pin-Gris");verifier("l’adresse s’écrit au complet",await p.locator(".champs input").first().inputValue()==="12 rue du Pin-Gris"&&await lire()===avant,[await p.locator(".champs input").first().inputValue(),await lire()]);
  if(await p.isVisible("#clavier"))await p.click("#k-fermer");
  // Une mesure d'ouverture se donne en pouces ; les pieds y sont compris aussi.
  const baie=async(sel,t)=>{await p.locator(sel).first().click();await taper(t);const r=await lire();await p.keyboard.press("Enter");await p.waitForTimeout(150);return r};
