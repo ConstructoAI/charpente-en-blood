@@ -16,6 +16,8 @@ export async function ouvrir({w=390,h=760,theme='light',port=8130,faux=true,dpr=
  port+=+(process.env.DECALE||0);
  const srv=http.createServer((q,r)=>{const f=path.join(R,decodeURIComponent(q.url.split("?")[0]).replace(/\/$/,"/index.html"));fs.readFile(f,(e,d)=>{if(e){r.writeHead(404).end();return}r.writeHead(200,{"content-type":T[path.extname(f)]||"application/octet-stream"}).end(d)})}).listen(port);
  const b=await lancer(),m=w<900,c=await b.newContext({viewport:{width:w,height:h},deviceScaleFactor:dpr,colorScheme:theme,hasTouch:m,isMobile:m,timezoneId:"America/Toronto",locale:"fr-CA",permissions:["clipboard-read","clipboard-write"]});
+ // Un poste très occupé met parfois plus de trente secondes à répondre : un essai n'échoue pas pour cela.
+ c.setDefaultTimeout(120000);c.setDefaultNavigationTimeout(120000);
  if(faux)await c.addInitScript(FAUX);if(avant)await c.addInitScript(avant);
  // Sans la couverture en images, qui demande plusieurs secondes de 3D, les fiches se font tout de suite. `images` la garde.
  if(!images)await c.addInitScript(()=>{try{if(!localStorage.getItem('charpente-entreprise'))localStorage.setItem('charpente-entreprise','{"images":"0"}')}catch{}});
