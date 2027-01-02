@@ -2,6 +2,18 @@
 (function(racine){
 'use strict';
 const M=racine.Maisons,{fen,porte,mur,esc}=M.outils;
+// Une porte de garage prend 1 1/2 po de plus que sa hauteur : 8 pi demandent un mur de 10 pi.
+const HUIT={t:'garage',haut:97.5};
 M.ajouter('Garages et dépendances',[
+ {nom:'Garage de 12 pi',dit:'12 × 20 pi, murs de 9 pi en 2 × 4, porte de 8 pi',cadre:[12,20],v:[12,20,0,0],bat:{n:1,ss:0,chauffe:0,murs:3.5},pig:[1,0,1,0],niveaux:{
+   0:{H:9,baies:[porte(0,1.875,99,{t:'garage'}),porte(1,2.5),fen(1,12,48,44),fen(3,8,48,44)],pieces:[['Garage',6,10]]}}},
+ {nom:'Garage profond',dit:'14 × 28 pi, murs de 9 pi en 2 × 4, porte de 9 pi en façade et de 6 pi vers la cour',cadre:[14,28],v:[14,28,0,0],bat:{n:1,ss:0,chauffe:0,murs:3.5},pig:[1,0,1,0],niveaux:{
+   0:{H:9,baies:[porte(0,2.375,111,{t:'garage'}),porte(1,2.5),fen(1,13,48,44),porte(2,1.5,75,{t:'garage'}),fen(2,9.375,36,44),fen(3,3,48,44)],pieces:[['Garage',7,14]]}}},
+ {nom:'Garage de 16 pi',dit:'16 × 24 pi, murs de 9 pi en 2 × 4, porte de 9 pi',cadre:[16,24],v:[16,24,0,0],bat:{n:1,ss:0,chauffe:0,murs:3.5},pig:[1,0,1,0],niveaux:{
+   0:{H:9,baies:[porte(0,3.375,111,{t:'garage'}),porte(1,2.5),fen(1,14,48,44),fen(2,6,48,44),fen(3,10,48,44)],pieces:[['Garage',8,12]]}}},
+ {nom:'Garage de 16 pi profond',dit:'16 × 30 pi, murs de 10 pi, porte de 10 pi sur 8 pi, porte de service vers la cour',cadre:[16,30],v:[16,30,0,0],bat:{n:1,ss:0,chauffe:0},pig:[1,0,1,0],reglages:{S:5},niveaux:{
+   0:{H:10,baies:[porte(0,2.875,123,HUIT),porte(1,2.5),fen(1,16,48,44),porte(2,2),fen(2,8.5,60,44),fen(3,4,48,44),fen(3,16,48,44)],pieces:[['Garage',8,15]]}}},
+ {nom:'Garage de 20 pi',dit:'20 × 22 pi, murs de 9 pi en 2 × 4, porte de 10 pi et porte de service en façade',cadre:[20,22],v:[20,22,0,0],bat:{n:1,ss:0,chauffe:0,murs:3.5},pig:[1,0,1,0],niveaux:{
+   0:{H:9,baies:[porte(0,2,123,{t:'garage'}),porte(0,14.75),fen(1,9,48,44),fen(2,3,48,44),fen(2,13,48,44),fen(3,9,48,44)],pieces:[['Garage',10,11]]}}},
 ]);
 })(globalThis);
