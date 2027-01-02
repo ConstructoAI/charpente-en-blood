@@ -485,9 +485,10 @@ function plan(m){
  const[lx,ly]=m.cadre,d=m.d||[0,1,2,3],cotes=m.cotes||[lx,ly,lx,ly],q=m.niveaux;
  return{forme:{d,l0:cotes.map(po),v:m.v.map(v=>v?po(v):null)},pig:m.pig||null,bat:{n:1,ss:0,et:1,beton:96,ep:8,hors:12,chauffe:1,recul:1.125,lin:1,...m.bat},...m.reglages,
   niveaux:[0,1,2,3].map(k=>{const N=q[k]||{};return{baies:N.baies||null,cloisons:N.murs?N.murs.map(z=>({f:[z.x0/lx,z.y0/ly,z.x1/lx,z.y1/ly],g:z.x0===z.x1?90:0,c:z.c||[1,1],e:z.e||3.5,p:z.p||0,...(z.pt?{pt:z.pt}:{}),...(z.haut?{haut:z.haut}:{}),...(z.iso?{iso:1}:{}),
-    portes:z.portes.map(([t,n,a,o])=>({t,n,l:n*SORTES[t][0]+SORTES[t][1],a:po(a),...(o!=null?{o}:{})}))})):null,esc:N.esc?{...N.esc,p:[N.esc.p[0]/lx,N.esc.p[1]/ly]}:null,...(N.escs?.length?{escs:N.escs.map(e=>({...e,p:[e.p[0]/lx,e.p[1]/ly]}))}:{}),sens:N.sens??null,H:N.H||8,rec:N.rec||null,exi:N.exi||null,pig:N.pig||null,hauts:N.hauts||null,sansEsc:0,...(N.pieces?{pieces:N.pieces.map(([nom,x,y,froid=0])=>({p:[x/lx,y/ly],nom,froid}))}:{}),...(N.balcons?{terrasses:N.balcons.map(([m,a,l,p])=>({m,a:po(a),l:po(l),p:po(p)}))}:{})}})}}
+    portes:z.portes.map(([t,n,a,o])=>({t,n,l:n*SORTES[t][0]+SORTES[t][1],a:po(a),...(o!=null?{o}:{})}))})):null,esc:N.esc?{...N.esc,p:[N.esc.p[0]/lx,N.esc.p[1]/ly]}:null,...(N.escs?.length?{escs:N.escs.map(e=>({...e,p:[e.p[0]/lx,e.p[1]/ly]}))}:{}),sens:N.sens??null,H:N.H||8,rec:N.rec||null,exi:N.exi||null,pig:N.pig||null,hauts:N.hauts||null,sansEsc:0,...(N.pieces?{pieces:N.pieces.map(([nom,x,y,froid=0])=>({p:[x/lx,y/ly],nom,froid}))}:{}),...(N.balcons?{terrasses:N.balcons.map(([m,a,l,p,o])=>({m,a:po(a),l:po(l),p:po(p),...o}))}:{}),...(N.lucarnes?{lucarnes:N.lucarnes.map(([m,a,l,o])=>({m,a:po(a),l:po(l),p:1,...o}))}:{})}})}}
 const api={LISTE,plan};
-// Par genre, et dans l'ordre où on les montre ; le dernier mot est celui du bouton. Un modèle de plus s'ajoute à la fin de la liste, et ici.
+// Par genre ; le dernier mot est celui du bouton. Un modèle de plus s'ajoute dans le fichier de son genre, `modeles-….js`, par `ajouter` ; il va au bout de
+// `LISTE`, et le rang des autres ne change pas.
 api.GENRES=[['Un étage',['Petit bungalow','Plain-pied sur dalle','Bungalow','Grand bungalow','Bungalow et garage','Bungalow surélevé','Plain-pied sans marche','Bungalow en T','Plain-pied en L']],
  ['Deux étages et plus',['Maison étroite','Maison de ville','Maison sur garage','Deux étages','Cottage carré','Quatre versants','Maison de campagne','Étage en retrait','Deux étages et garage','Chambre au-dessus du garage'],'À étages'],
  ['Plusieurs logements',['Bungalow et logement','Moitié de jumelé','Duplex','Triplex','Triplex à toit plat','Quatre logements','Six logements','Huit logements','Douze logements','24 logements','48 logements','65 logements','Bigénération'],'Logements'],
@@ -495,5 +496,11 @@ api.GENRES=[['Un étage',['Petit bungalow','Plain-pied sur dalle','Bungalow','Gr
  ['Garages et dépendances',['Remise','Cabanon de piscine','Garage simple','Garage et rangement','Garage double','Garage triple','Garage et atelier','Garage haut','Garage et logement','Atelier','Remise à machinerie','Écurie','Cabane à sucre'],'Garages'],
  ['Petits commerces',['Bureaux','Local commercial','Garage de mécanique'],'Commerces'],
  ['Agrandissements',['Vestibule d’entrée','Solarium','Agrandissement','Rallonge de côté','Rallonge à deux étages','Garage contre la maison','Garage double et buanderie']]];
+// Ce qu'il faut pour en écrire d'autres, ailleurs.
+api.outils={po,fen,porte,HAUT,SORTES,mur,esc,large,demi,GROS,COMMUN,LOGEMENT36,LOGEMENTS52,COIN,UNE,DEUX,SIMPLE,HALL,SALLE,miroir,immeuble};
+// Dans son genre, chacun se range du plus petit au plus grand : la superficie du rez-de-chaussée, comptée le long du contour, par le nombre d'étages.
+const aire=m=>{if(!m.d)return m.cadre[0]*m.cadre[1]*m.bat.n;let x=0,y=0,s=0;m.d.forEach((d,i)=>{const X=x+[1,0,-1,0][d]*m.cotes[i],Y=y+[0,1,0,-1][d]*m.cotes[i];s+=x*Y-X*y;x=X;y=Y});return Math.abs(s)/2*m.bat.n},
+ ranger=l=>{const a=new Map(l.map(n=>[n,aire(LISTE.find(m=>m.nom===n))]));l.sort((p,q)=>a.get(p)-a.get(q))};
+api.ajouter=(genre,L)=>{const l=api.GENRES.find(([g])=>g===genre)[1];for(const m of L){LISTE.push(m);l.push(m.nom)}ranger(l)};for(const[,l]of api.GENRES)ranger(l);
 if(typeof module!=='undefined')module.exports=api;else racine.Maisons=api;
 })(globalThis);
