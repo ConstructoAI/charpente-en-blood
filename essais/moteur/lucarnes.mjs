@@ -31,15 +31,20 @@ export function alaMain(t){
  const appui=Math.max(1.5,Math.min(3.5,c*m/(3*s))),talon=c*m-appui*s;
  // Les joues : un poteau derrière celui de la face, puis aux 16 po du coin, tant qu'il en reste 4 1/2 po.
  const dessous=t.seul?y=>h-appui*s-EP*m+s*y:()=>tete,Y=[3.5];for(let k=1;k<99;k++)if(k*e-.75>=5-.01)Y.push(k*e-.75);for(const y of Y)if(dessous(y)-lisse(y)>=4.5)for(let j=0;j<2;j++)un("poteaux des joues",t.seul?dessous(y+EP)-lisse(y+EP)+(S-s)*EP+s*EP:dessous(y)-lisse(y));
- if(!t.seul){const pairs=[],courts=[];for(let k=0;k<99;k++){const y=k?k*e-.75:0;if(lisse(y)<h-.007)pairs.push(y);else{const pied=(lisse(y)-h-talon)/s;if((demi-pied)*m<6)break;courts.push((demi-pied)*m)}}
-  // Près de la noue, le bout d'un chevron s'arrête au toit : on coupe son ombre à la hauteur qu'il y trouve.
-  for(const y of pairs){const au=S*y+(y+EP>(h-EP*n)/S?EP:.02)*n,bas=x=>h+s*(x-appui),haut=x=>h+talon+s*x,coupe=(a,b)=>{const L=[[a,bas(a)],[b,bas(b)],[b,haut(b)],[a,haut(a)]],R=[];L.forEach((p,i)=>{const q=L[(i+1)%4];if(p[1]>=au)R.push(p);if(p[1]>au!==q[1]>au){const k=(au-p[1])/(q[1]-p[1]);R.push([p[0]+(q[0]-p[0])*k,au])}});return R.map(p=>(p[0]+s*p[1])/m)},V=[...(dg>.1?coupe(-dg,0):[]),...coupe(0,demi)];
-   if(dg<=.1||!coupe(-dg,0).length)V.push((0+s*Math.max(h,au))/m);for(let j=0;j<2;j++)un("chevrons",(demi+s*haut(demi))/m-Math.min(...V.filter(v=>dg>.1||v>=(s*h)/m-1e-6)))}for(const v of courts)for(let j=0;j<2;j++)un("empannons",v);for(let k=1;k<pairs.length;k++)un("entraits",l);
+ if(!t.seul){
+  // L'ombre d'un chevron entre `a` et `b`, coupée à la hauteur `au` : où ses coins tombent le long de son fil.
+  const bas=x=>h+s*(x-appui),haut=x=>h+talon+s*x,coupe=(a,b,au)=>{const L=[[a,bas(a)],[b,bas(b)],[b,haut(b)],[a,haut(a)]],R=[];L.forEach((p,i)=>{const q=L[(i+1)%4];if(p[1]>=au)R.push(p);if(p[1]>au!==q[1]>au){const k=(au-p[1])/(q[1]-p[1]);R.push([p[0]+(q[0]-p[0])*k,au])}});return R.map(p=>(p[0]+s*p[1])/m)},pairs=[],courts=[];
+  // Un empannon naît où son dessus touche celui de la planche de noue, sans dépasser l'avant-toit, ou la joue s'il n'y en a pas.
+  for(let k=0;k<99;k++){const y=k?k*e-.75:0;if(lisse(y)<h-.007)pairs.push(y);else{const pied=(lisse(y)-h-talon)/s;if((demi-pied)*m<6)break;courts.push((demi+s*haut(demi))/m-Math.min(...coupe(-dg,demi,lisse(y))))}}
+  // Près de la noue, le bout d'un chevron s'arrête au toit.
+  for(const y of pairs){const au=S*y+(y+EP>(h-EP*n)/S?EP:.02)*n,V=[...(dg>.1?coupe(-dg,0,au):[]),...coupe(0,demi,au)];
+   if(dg<=.1||!coupe(-dg,0,au).length)V.push((0+s*Math.max(h,au))/m);for(let j=0;j<2;j++)un("chevrons",(demi+s*haut(demi))/m-Math.min(...V.filter(v=>dg>.1||v>=(s*h)/m-1e-6)))}for(const v of courts)for(let j=0;j<2;j++)un("empannons",v);for(let k=1;k<pairs.length;k++)un("entraits",l);
   if(dr)for(let j=0;j<2;j++)un("chevrons de rive",(demi+dg)*m+c*s);
   // Le faîte : de la rive jusqu'où son dessus touche celui des planches de noue.
   un("faîtière",dr+(h+talon+s*demi-EP*n)/S)}
  else{// Un chevron tous les 16 po, d'un bout à l'autre ; il finit en sifflet sur la pièce du fond.
-  const P=[0];for(let c_=e;c_+.75<=l-EP;c_+=e)P.push(c_-.75);if(l-EP-P.at(-1)>e+.01&&l-3-P.at(-1)>=EP)P.push(l-3);P.push(l-EP);const b=(h+talon-EP*n)/(S-s);for(const _ of P)un("chevrons",(b+dg)*m+c*s);un("pièce du fond",l);if(dr)for(let j=0;j<2;j++)un("chevrons de rive",((h+talon)/(S-s)+dg)*m+c*s)}
+  const P=[0];for(let c_=e;c_+.75<=l-EP;c_+=e)P.push(c_-.75);if(l-EP-P.at(-1)>e+.01&&l-3-P.at(-1)>=EP)P.push(l-3);P.push(l-EP);const b=(h+talon-EP*n)/(S-s);// Sans avant-toit, son pied est l'entaille, coupée au ras du mur.
+  for(const _ of P)un("chevrons",dg>.1?(b+dg)*m+c*s:b*m+talon*s/m);un("pièce du fond",l);if(dr)for(let j=0;j<2;j++)un("chevrons de rive",((h+talon)/(S-s)+dg)*m+c*s)}
  return{r,talon,appui,m,n,demi,lisse,tete}}
 const CLASSE={"Chevron":"chevrons","Empannon":"empannons","Entrait":"entraits","Bordure":"chevrons de rive","Faitiere":"faîtière","Arriere":"pièce du fond"};
 
@@ -81,7 +86,7 @@ export function verifier(t,P,pres){const fautes=[],dire=(...m)=>{if(fautes.lengt
  if(!egal(t.egouts,t.seul?l+2*dr:2*(dr+rencontre(-dg)),.1)||!egal(t.rives,2*m*(t.seul?rencontre(0)+dg:l/2+dg),.1))dire("égouts et rives",t.egouts,t.rives);
  const somme=(g,p)=>de(g,p).reduce((a,b)=>a+b.q.surface,0),feuilles=somme("Toit")/144;if(!egal(feuilles*144,t.toit,t.toit*.012+8))dire("panneaux du toit",feuilles*144,"pour",t.toit);if(!egal(somme("Mur",0),t.face,2)||!egal(somme("Mur",1)+somme("Mur",2),2*t.flanc,2))dire("panneaux des murs",somme("Mur",0),somme("Mur",1)+somme("Mur",2),"pour",t.face,2*t.flanc);
  // La face, à la main : le mur, plus le pignon, moins la fenêtre et la place de la planche de faîte.
- {const plein=t.seul?l*(h-appuiDe(t)*s-s*.4375):l*(h+talon)+l*l*s/4,trou=t.fl*t.fh;if(t.face>plein-trou+1||t.face<plein-trou-14-l*.15)dire("face de",t.face,"pour",plein-trou)}
+ {const plein=t.seul?l*(h-appuiDe(t)*s-s*.4375):l*(h+talon)+l*l*s/4,trou=t.fl*t.fh+(t.seul||!dr?0:(EP+.12)*(REEL[t.faitiere]+.06-.375*s)),jeux=.07*(l*(1+m)+Math.ceil(l/48)*(h+talon+l*s/2));if(t.face>plein-trou+1||t.face<plein-trou-jeux-4)dire("face de",t.face,"pour",plein-trou)}
  for(const b of B)if(["Mur","Toit"].includes(b.g)){const v=b.g==="Toit"?Math.max((b.y1-b.y0)*(t.seul?m:1),0):0;if(b.q.surface>32.3*144||b.g==="Mur"&&b.part&&b.y1-b.y0>48.6||b.g==="Mur"&&!b.part&&(b.d1-b.d0>48.02||b.z1-b.z0>96.02)||b.g==="Toit"&&v>96.1)dire("feuille de",b.q.surface/144,"pi²")}
  return fautes}
 const appuiDe=t=>Math.max(1.5,Math.min(3.5,REEL[t.chevron]*racine(1,t.s)/(3*t.s)));
