@@ -3,7 +3,9 @@ import {charger,sommets,GENRES,dossier} from "./moteur.mjs"; export {sommets,GEN
 export const M=charger(dossier("moteur"));const{x,mettre,F,U,al,sortie}=M;
 // Les murs du contour : des 2 × 6, ou des 2 × 4 quand on lance un essai avec `MUR=4`. Tout ce qui est vrai des uns doit l'être des autres.
 export const MUR=process.env.MUR==="4"?3.5:5.5;
-export const OPT=(o={})=>{const d={poteau:92.625,entraxe:16,pente:.5,sorte:1,prof:11.875,ep:16,portee:240,egout:16,rive:16,etages:1,niveaux:1,s0:0,s1:0,s2:0,ss:0,beton:96,epb:8,hors:12,...o};return[d.poteau,d.entraxe,d.pente,d.sorte,d.prof,d.ep,d.portee,d.egout,d.rive,d.etages,d.niveaux,d.s0,d.s1,d.s2,d.ss,d.beton,d.epb,d.hors,d.p1??d.poteau,d.p2??d.poteau,...(d.cotes??[0,0,0,0]),d.basse??0,d.toit??0,d.recul??0,d.mur??(MUR===3.5?MUR:0)]};
+// Les linteaux des murs porteurs : à l'ouverture, ou collés sous la sablière quand on lance un essai avec `LINTEAUX=1`.
+export const LIN=process.env.LINTEAUX==="1"?[786432,1,0,0,0]:[];
+export const OPT=(o={})=>{const d={poteau:92.625,entraxe:16,pente:.5,sorte:1,prof:11.875,ep:16,portee:240,egout:16,rive:16,etages:1,niveaux:1,s0:0,s1:0,s2:0,ss:0,beton:96,epb:8,hors:12,...o};return[d.poteau,d.entraxe,d.pente,d.sorte,d.prof,d.ep,d.portee,d.egout,d.rive,d.etages,d.niveaux,d.s0,d.s1,d.s2,d.ss,d.beton,d.epb,d.hors,d.p1??d.poteau,d.p2??d.poteau,...(d.cotes??[0,0,0,0]),d.basse??0,d.toit??0,d.recul??0,d.mur??(MUR===3.5?MUR:0),...LIN]};
 export const ESC=(o={})=>{const d={niv:0,x:100,y:100,sens:0,forme:0,gauche:1,large:36,giron:10.25,n:0,avant:0,jour:0,...o};return[d.niv,d.x,d.y,d.sens,d.forme,d.gauche,d.large,d.giron,d.n,d.avant,d.jour]};
 const pi=al(400),pr=al(8192);
 export function escalier(e,o){x.c_escalier(...mettre(5,e),...mettre(4,o),pr,46);const v=[...F(pr,46)],R=i=>({x0:v[i],y0:v[i+1],x1:v[i+2],y1:v[i+3]});return{h:v[0],n:v[1],r:v[2],giron:v[3],large:v[4],nv:v[5],zp:v[6],limons:v[7],mini:v[8],emprise:R(9),palier:R(13),trous:Array.from({length:v[17]},(_,i)=>R(18+i*4)),volees:Array.from({length:v[5]},(_,i)=>{const k=26+i*10;return{o:[v[k],v[k+1]],u:[v[k+2],v[k+3]],e:[v[k+4],v[k+5]],base:v[k+6],n:v[k+7],limon:v[k+8]}})}}

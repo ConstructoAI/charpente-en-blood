@@ -653,6 +653,9 @@ fn Lucarne.queue(t: Lucarne, p: Plan2, e0: f32, e1: f32, fil: V3, genre: Genre) 
     profil(p, [(x, t.sous_chevron(x)), (0.0, t.sous_chevron(0.0)), (0.0, t.chevron_en(0.0)), (x, t.chevron_en(x))], e0, e1, genre, fil, nominale(t.chevron), ETAPE_LUCARNE, 0)
 }
 
+/// Où le dessus d'un chevron du pignon, à `y` de la face, atteint celui de la planche de noue.
+@inline fn Lucarne.pied_sur_la_noue(t: Lucarne, y: f32) -> f32 { (t.lisse_en(y) - t.h - t.talon) / t.s }
+
 /// Le toit à pignon : chevrons opposés deux à deux sur une planche de faîte, entraits, planches de noue à plat sur le toit, et les chevrons
 /// raccourcis qui s'y appuient.
 fn Lucarne.lever_pignon(t: Lucarne, mut out: Vec<Piece>) {
@@ -706,8 +709,7 @@ fn Lucarne.lever_pignon(t: Lucarne, mut out: Vec<Piece>) {
             }
             continue
         }
-        // Là où son dessus atteint celui de la planche de noue.
-        let pied = (t.lisse_en(y) - t.h - t.talon) / t.s
+        let pied = t.pied_sur_la_noue(y)
         if (demi - pied) * t.montant < 6.0 { break }
         // Au ras de la joue, ou de l'avant-toit, il se coupe d'aplomb : plus loin, la planche de noue n'y est plus.
         pied = std.f32.max(pied, -t.egout)
@@ -810,12 +812,8 @@ fn Lucarne.poser_la_noue(t: Lucarne, mut out: Vec<Piece>, c: u64) {
     }
 }
 
-/// Le toit d'un seul versant : ses chevrons montent de la face jusqu'à une pièce à plat sur le toit, où ils finissent en sifflet.
-fn Lucarne.lever_appentis(t: Lucarne, mut out: Vec<Piece>) {
-    let (e, p) = (t.pente - t.s, nominale(t.chevron))
-    let fil = t.e.plus(v3(0.0, 0.0, t.s))
-    let (a, b) = ((t.sous_chevron(0.0) - EP * t.biais) / e, t.bout_des_chevrons())
-    let coins: [(f32, f32); 5] = [(0.0, t.h), (t.appui, t.h), (a, t.lisse_en(a)), (b, t.lisse_en(b)), (0.0, t.chevron_en(0.0))]
+/// Un seul versant : où se pose chaque chevron, d'une joue à l'autre.
+fn Lucarne.places_des_chevrons(t: Lucarne) -> Vec<f32> {
     let places: Vec<f32> = [0.0]
     let c = t.entraxe
     while c + EP * 0.5 <= t.l - EP {
@@ -825,7 +823,16 @@ fn Lucarne.lever_appentis(t: Lucarne, mut out: Vec<Piece>) {
     // Entre le dernier et la rive, jamais plus que l'entraxe.
     if t.l - EP - places[places.len() - 1] > t.entraxe + 0.01 && t.l - 2.0 * EP - places[places.len() - 1] >= EP { places.push(t.l - 2.0 * EP) }
     places.push(t.l - EP)
-    for d in places {
+    places
+}
+
+/// Le toit d'un seul versant : ses chevrons montent de la face jusqu'à une pièce à plat sur le toit, où ils finissent en sifflet.
+fn Lucarne.lever_appentis(t: Lucarne, mut out: Vec<Piece>) {
+    let (e, p) = (t.pente - t.s, nominale(t.chevron))
+    let fil = t.e.plus(v3(0.0, 0.0, t.s))
+    let (a, b) = ((t.sous_chevron(0.0) - EP * t.biais) / e, t.bout_des_chevrons())
+    let coins: [(f32, f32); 5] = [(0.0, t.h), (t.appui, t.h), (a, t.lisse_en(a)), (b, t.lisse_en(b)), (0.0, t.chevron_en(0.0))]
+    for d in t.places_des_chevrons() {
         let q = t.de_profil(0, coins, d, d + EP, .ChevronLucarne, fil, p)
         t.situer(mut q, PART_TOIT, d, d + EP, 0.0, b)
         let bout: Option<Piece> = .None
@@ -976,22 +983,72 @@ fn Lucarne.au_sol(t: Lucarne, c: u64, p: Vec<(f32, f32)>) -> Vec<(f32, f32)> {
     l
 }
 
-/// Les feuilles du toit, en travers des chevrons et en quinconce d'un rang à l'autre, jusqu'à la ligne où il rejoint celui de la maison.
+/// Les axes des chevrons où peut tomber le joint de deux feuilles : de la face vers le fond, ou d'une joue à l'autre pour un seul versant.
+fn Lucarne.axes_des_chevrons(t: Lucarne) -> Vec<f32> {
+    let l: Vec<f32> = []
+    if t.seul {
+        for d in t.places_des_chevrons() { if d > EP && d < t.l - 1.5 * EP { l.push(d + EP * 0.5) } }
+        return l
+    }
+    // Comme `lever_pignon` : plus loin, il ne reste pas 6 po de chevron entre la noue et le faîte.
+    let k: f32 = 1.0
+    while ((t.l - EP) * 0.5 - t.pied_sur_la_noue(k * t.entraxe - EP * 0.5)) * t.montant >= 6.0 {
+        l.push(k * t.entraxe)
+        k += 1.0
+    }
+    l
+}
+
+/// Les joints d'un rang de feuilles, de `b0` à `bout` : chacun sur un des `axes`, le plus loin possible, sans suivre ceux du rang d'`avant`. Un morceau a au
+/// moins trois chevrons sous lui, et deux portées de large. Contre la noue, le reste peut être plus court, jusqu'à une demi-portée : il se cloue sur ses trois
+/// côtés, au chevron, à la planche de faîte et à la planche de noue.
+fn Lucarne.joindre(t: Lucarne, axes: Vec<f32>, b0: f32, bout: f32, impair: bool, avant: Vec<f32>) -> Vec<f32> {
+    let out: Vec<f32> = []
+    let deux = 2.0 * t.entraxe
+    let reste = if t.seul { deux } else { 0.5 * t.entraxe }
+    // D'un seul versant, un joint sur le dernier chevron d'avant la rive ne laisserait que deux appuis.
+    let dernier: f32 = if t.seul && axes.len() > 1 { axes[axes.len() - 1] - 1.0 } else { 1.0e6 }
+    let x = b0
+    let loin: f32 = if impair { std.f32.min(std.f32.max(48.0, t.rive + deux), 96.0) } else { 96.0 }
+    while bout - x > 96.001 {
+        let choix = x
+        // À défaut, un joint suit son voisin ; à défaut encore, un morceau est moins large ; en dernier recours, il n'a que deux appuis.
+        for tour in 0..4u32 {
+            if choix > x { break }
+            for c in axes {
+                if c < std.f32.max(x, 0.0) + (if tour < 3 { deux - 0.01 } else { 1.0 }) || c > x + (if tour == 0 { loin } else { 96.0 }) + 0.001 || c > bout - (if tour < 2 { reste - 0.01 } else { 1.0 }) || tour < 3 && c > dernier { continue }
+                let pris = false
+                if tour == 0 { for v in avant { if std.f32.abs(v - c) < 1.0 { pris = true } } }
+                if !pris { choix = std.f32.max(choix, c) }
+            }
+        }
+        if choix <= x { choix = x + 96.0 }
+        out.push(choix)
+        x = choix
+        loin = 96.0
+    }
+    out
+}
+
+/// Les feuilles du toit, en travers des chevrons, jusqu'à la ligne où il rejoint celui de la maison. Leurs joints tombent sur les chevrons et se
+/// décalent d'un rang à l'autre.
 fn Lucarne.couvrir(t: Lucarne, mut out: Vec<Piece>) {
     let pas = 48.0 / t.montant
+    let axes = t.axes_des_chevrons()
     for c in 0..(if t.seul { 1u64 } else { 2u64 }) {
         // `a` monte avec la pente de la lucarne ; `b` suit son égout.
         let (a0, a1) = (-t.egout, if t.seul { t.rencontre(0.0) } else { t.l * 0.5 })
         let (b0, b1) = (-t.rive, if t.seul { t.l + t.rive } else { t.rencontre(t.l * 0.5) })
         let dessus = t.nappe(c, EP_TOIT * t.montant)
         let (a, rang) = (a0, 0u32)
+        let joints: Vec<f32> = []
         while a < a1 - 0.1 {
             let fin = std.f32.min(a + pas, a1)
-            let b = if rang % 2 == 0 { b0 } else { b0 - 48.0 }
-            while b < b1 - 0.1 {
-                let (v0, v1) = (std.f32.max(b, b0) + (if b > b0 { 0.05 } else { 0.0 }), std.f32.min(b + 96.0, b1) - (if b + 96.0 < b1 { 0.05 } else { 0.0 }))
+            // Le rang va aussi loin que son bord du haut.
+            joints = t.joindre(axes, b0, if t.seul { b1 } else { t.rencontre(fin) }, rang % 2 == 1, joints)
+            for k in 0..joints.len() + 1 {
+                let (v0, v1) = (if k > 0 { joints[k - 1] + 0.05 } else { b0 }, if k < joints.len() { joints[k] - 0.05 } else { b1 })
                 let (w0, w1) = (a + (if a > a0 { 0.05 } else { 0.0 }), fin - (if fin < a1 { 0.05 } else { 0.0 }))
-                b += 96.0
                 let p: Vec<(f32, f32)> = if t.seul { [(v0, w0), (v1, w0), (v1, w1), (v0, w1)] } else { sommets(rogner([(w0, v0), (w1, v0), (w1, v1), (w0, v1)], -t.s / t.pente, 1.0, t.rencontre(0.0))) }
                 if p.len() < 3 || std.f32.abs(aire(p)) < 2.0 { continue }
                 let w = tranche(t.au_sol(c, p), dessus, EP_TOIT * t.montant, .ToitLucarne, if t.seul { t.u } else { t.e }, 0, ETAPE_LUCARNE, 0)

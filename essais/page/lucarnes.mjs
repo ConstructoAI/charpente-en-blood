@@ -104,6 +104,8 @@ for(const[nom,w,h,port,theme]of[["gestes",390,844,8890,"light"],["ordi",1280,860
  {const o=textes(await prendre("#f-pdf",`lucarnes-${w}.pdf`)),tout=o.join(" | ");verifier("leur fiche : une seule pour deux pareilles, son traçage, sa liste de coupe",o.filter(t=>/^Lucarnes L1 et L2/.test(t)).length>=1&&/Traçage/.test(tout)&&/Liste de coupe, pour une seule/.test(tout)&&/Gracieuseté de Constructo AI/.test(tout),o.filter(t=>/ucarne/.test(t)));
   verifier("la fiche des fermes avertit leur fabricant",/lucarnes? .*fabricant|fabricant.*lucarne/i.test(tout),o.filter(t=>/fabricant/i.test(t)));verifier("ni NaN ni mot vide",!/NaN|undefined|null/.test(tout),tout.match(/.{40}(NaN|undefined|null).{20}/)?.[0]||"");
   const d=entites(await prendre("#c-dxf",`lucarnes-${w}.dxf`)),M=cadre(d,"TOIT-MURS"),L=cadre(d,"TOIT-LUCARNES"),f=PIGNON(60,54).fond,v=[120-6,300+66,24-6,24+f];verifier("DXF : à leur place sur le toit",v.every((x,i)=>Math.abs(x-(L[i]-M[i<2?0:2]))<.1),L.map((x,i)=>x-M[i<2?0:2]),v);
+  // Cinq côtés au contour, noues comprises, la face et les deux joues, le faîte : rien de plus.
+  {const n=d.filter(e=>e[8]==="TOIT-LUCARNES"&&e.type==="LINE").length;verifier("DXF : neuf traits par lucarne, aucun en double",n===18,n)}
   const x=await prendre("#c-excel",`lucarnes-${w}.xlsx`);verifier("le classeur se fait",x.length>20000&&x.subarray(0,2).toString()==="PK",x.length);
   const c=await prendre("#c-decoupe",`lucarnes-${w}-coupe.pdf`).catch(()=>null);if(c)verifier("le plan de coupe a leurs planches et leurs panneaux",/ucarne/.test(textes(c).join(" ")),textes(c).filter(t=>/ucarne/.test(t)).slice(0,4))}
 

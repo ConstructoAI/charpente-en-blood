@@ -189,7 +189,7 @@ const TYPES={porte:[38.5,0],patio:[72.5,0],garage:[111,0],fenetre:[48,36]},
 // Une ouverture qui déborde, en touche une autre ou n'a pas de hauteur est signalée, et le module l'ignore.
 // `p` : le mur est porteur. De chaque côté, ses poteaux prennent 3 po, ou 4 1/2 po au-delà de 3 m dans un mur porteur (9.23.10.6.).
 const jambage=(l,p)=>p&&l>118.11?4.5:3;
-function verifier(l,g,d,p){let fin=-1e9;for(const b of[...l].sort((p,q)=>p.a-q.a)){const j=jambage(b.l,p);b.hors=b.a<g+j-3.01||b.a+b.l>d-j+3.01||b.a<fin+j-.01?'Ne tient pas ici : trop près d’un bout ou d’une autre ouverture. Elle n’est pas comptée.':b.tete-b.bas<12-.01?'Il reste moins de 12 po entre l’appui et le linteau. Elle n’est pas comptée.':'';if(!b.hors)fin=b.a+b.l+j}}
+function verifier(l,g,d,p){let fin=-1e9;for(const b of[...l].sort((p,q)=>p.a-q.a)){const j=jambage(b.l,p);b.hors=b.a<g+j-3.01||b.a+b.l>d-j+3.01||b.a<fin+j-.01?'Ne tient pas ici : trop près d’un bout ou d’une autre ouverture. Elle n’est pas comptée.':b.tete-b.bas<12-.01?'Il reste moins de 12 po entre son appui et sa tête. Elle n’est pas comptée.':'';if(!b.hors)fin=b.a+b.l+j}}
 // Dessous du linteau d'une ouverture : la hauteur demandée ou celle d'usage, sans dépasser la place qui reste sous la sablière
 // (deux 2 × 10 de chant dans un mur porteur, deux pièces à plat dans une cloison) ou sous le dessus du béton.
 const TETE=84.875,enBeton=(k,z)=>k===SS&&!z,placeTete=(k,z,b)=>enBeton(k,z)?etat.bat.beton-4:(b?.sous??hautMur(k))+(b?.creux||0)-(z&&!z.porteur?6:12.25),
@@ -1299,7 +1299,7 @@ function douter(c,v){if(!['l','h'].includes(c.champ)||v!==Math.round(v)||v<3||v>
 function glisserBaie(o,q){
  const L=bati.baies.filter(b=>b.i===o.i).map(b=>b===o?{...b,l:q.l}:{...b}),n=bati.baies.filter(b=>b.i===o.i).indexOf(o);verifierMur(bati.ici,o.i,L,bati.plages[o.i],etat.niv!==SS);if(!L[n].hors)return;
  const s=jambage(q.l,etat.niv!==SS)-3,P=places(o.i,q.l+2*s,o).map(([a,b])=>[a+s,b+s]);if(!P.length)return;q.a=proche(P,Math.round(o.a+(o.l-q.l)/2));annoncer(`${nomBaie(o)} de ${D.pieds(q.l)} : elle ne tenait plus à sa place. Elle est maintenant à ${D.pieds(q.a)} du coin gauche.`)}
-// Ce que change une mesure d'ouverture, ou rien si elle n'a pas de sens. Une fenêtre garde son linteau quand sa hauteur change,
+// Ce que change une mesure d'ouverture, ou rien si elle n'a pas de sens. Une fenêtre garde sa tête où elle est quand sa hauteur change,
 // et sa hauteur quand son appui bouge ; une porte part toujours du plancher.
 function mesurer(o,champ,v){
  if(champ==='a')return{a:v};if(champ==='l')return v>=12?{l:v}:null;const h=o.tete-o.bas;
@@ -2602,7 +2602,7 @@ function quantites(){
  // Les poteaux qui arrivent précoupés, par longueur : ceux d'un mur à hauteur propre se coupent au chantier.
  const haut=new Map();for(const k of hors){const n=metre(contourDe(k))(2)[0]-tailles(contourDe(k));if(precoupe(k)&&n)haut.set(precoupe(k),(haut.get(precoupe(k))||0)+n)}
  const ditHaut=!haut.size?'':`<small>${[...haut.values()].reduce((a,b)=>a+b)===ext(2)[0]?`précoupés, ${[...haut.keys()].join(' et ')} po`:'dont '+liste([...haut].map(([h,n],i)=>`${nf(n)}${i?'':n>1?' précoupés':' précoupé'} de ${h} po`))}</small>`;
- const lignes=(q,int)=>[['Lisse basse',1],[int||!ditHaut?'Poteaux':`Poteaux ${ditHaut}`,2],['Poteaux de huisserie',3],['Petits poteaux',4],[K.some(k=>[...bati.niv[k].baies,...bati.niv[k].portes].some(leve))?'Linteaux et têtes d’ouverture':'Linteaux',5],[`Linteaux composites <small class="confirmer">${conf}</small>`,28],['Appuis de fenêtre',6],['Sablière double',7],['Blocages de jonction',16]].filter(([,i])=>q(i)[0]);
+ const lignes=(q,int)=>[['Lisse basse',1],[int||!ditHaut?'Poteaux':`Poteaux ${ditHaut}`,2],['Poteaux de huisserie',3],['Petits poteaux',4],[K.some(k=>bati.niv[k][int?'portes':'baies'].some(leve))?'Linteaux et têtes d’ouverture':'Linteaux',5],[`Linteaux composites <small class="confirmer">${conf}</small>`,28],['Appuis de fenêtre',6],['Sablière double',7],['Blocages de jonction',16]].filter(([,i])=>q(i)[0]);
  const Pl=platDe(toit),mural=ext(10)[3],debout=mural?feuillesMur(hors):0,feuilles=i=>i===10&&debout||Math.ceil((i===10?mural:i!==9||!Pl?q(i)[3]:penches().length?q(9)[3]-Pl.pont:0)/32),c_=`<small class="confirmer">${conf}</small>`;
  $('q-titre').textContent=tout?`Quantités pour ${nf(bati.total)} pi²`:`Quantités, ${nom}`;
  const pr=proposees(K);$('q-garder').hidden=!pr.length||!!fautes.length;
@@ -3265,8 +3265,8 @@ function planDxf(){
  if(bati.plat){const P=bati.plat,T=bati.toits.at(-1),V=(a,p)=>P.sens?[p,a]:[a,p];if(P.parapet)ligne('TOIT-PARAPET',D.decaler(T.pts,T.sortes.map(s=>s===2?0:epDe(T.niveau)+.4375)),{ferme:1});for(const[p,a,b]of P.poutrelles)ligne('TOIT-POUTRELLES',[V(a,p),V(b,p)]);
   for(const a of etudePlat().appuis){ligne('TOIT-APPUIS',a.sorte==='prevoir'?[a.a,a.b]:Planchers.coins(a),{tirets:1,ferme:a.sorte!=='prevoir'});const l=Math.hypot(a.b[0]-a.a[0],a.b[1]-a.a[1]),u=[(a.b[0]-a.a[0])/l,(a.b[1]-a.a[1])/l],m=[-u[1],u[0]];mot('TOIT-APPUIS',Planchers.nommer(a),[a.a[0]+u[0]*l*.3+m[0]*5,a.a[1]+u[1]*l*.3+m[1]*5],u,m,5)}}
  for(const T of bati.toits){if(!T.plat)ligne('TOIT-DEBORDS',T.bords,{ferme:1});ligne('TOIT-MURS',T.pts,{ferme:1,tirets:1});for(const[a,b,c,d]of T.lignes)ligne('TOIT-LIGNES',[[a,b],[c,d]],{tirets:1})}
- // Les lucarnes : leur contour, leur face et leurs joues, leurs noues et leur faîte, puis leur numéro.
- for(const T of lucB()){const c='TOIT-LUCARNES',n=[-T.u[1],T.u[0]];ligne(c,T.contour,{ferme:1});ligne(c,[T.jg,T.g,T.d,T.jd]);if(T.seul)ligne(c,[T.jg,T.jd]);else{ligne(c,[T.jg,T.bout,T.jd]);ligne(c,[T.devant,T.bout],{tirets:1})}
+ // Les lucarnes : leur contour, où sont leurs noues ou le haut de leur versant, leur face et leurs joues, leur faîte, puis leur numéro.
+ for(const T of lucB()){const c='TOIT-LUCARNES',n=[-T.u[1],T.u[0]];ligne(c,T.contour,{ferme:1});ligne(c,[T.jg,T.g,T.d,T.jd]);if(!T.seul)ligne(c,[T.devant,T.bout],{tirets:1});
   mot(c,`Lucarne ${T.no}, ${D.pieds(T.l)}`,surLeToit(T,T.a+T.l/2,T.r+6),T.u,n,5)}
  for(const f of bati.dispo){const c=Fermes.maitresse(f)?'TOIT-MAITRESSES':'TOIT-FERMES',L=Math.hypot(f.b[0]-f.a[0],f.b[1]-f.a[1])||1,u=[(f.b[0]-f.a[0])/L,(f.b[1]-f.a[1])/L];ligne(c,[f.a,f.b]);mot(c,f.repere,[f.a[0]+u[0]*L*.35,f.a[1]+u[1]*L*.35],u,[-u[1],u[0]],4)}
  if(bati.grenier.fait)ligne('TOIT-GRENIER',Grenier.plancher(bati.grenier),{ferme:1,tirets:1});

@@ -77,7 +77,8 @@ export function verifier(t,P,pres){const fautes=[],dire=(...m)=>{if(fautes.lengt
   if(G.length!==D.length)dire("joues",G.length,"pièces d'un côté,",D.length,"de l'autre");for(const[g,v]of G){const i=D.findIndex(([k,w])=>k===g&&w.every((z,j)=>egal(z,v[j],.03)));if(i<0){dire(g,"sans sa pareille de l'autre côté",...v);break}D.splice(i,1)}}
  // 6. Aucune pièce n'en traverse une autre ; chacune en touche une autre, de proche en proche jusqu'au toit.
  for(const o of recouvrements([...P,...pres],.03)){const[g,k]=o.paire.map(q=>P.includes(q));if(g||k)dire(o.paire.map(q=>q.genre).sort().join(" dans "),"de",o.p,"en",...placer(o.paire[g?0:1],t).S[0])}
- const vus=new Set,file=[];for(const q of P)if(pres.some(r=>r.genre==="PanneauToit"&&touche(q,r,.1))){vus.add(q);file.push(q)}while(file.length){const a=file.pop();for(const q of P)if(!vus.has(q)&&touche(a,q,.1)){vus.add(q);file.push(q)}}const seules=P.filter(q=>!vus.has(q));if(seules.length)dire(seules.length,"pièces ne tiennent à rien :",seules[0].genre,...placer(seules[0],t).S[0]);
+ const vus=new Set,file=[];for(const q of P)if(pres.some(r=>r.genre==="PanneauToit"&&touche(q,r,.1))){vus.add(q);file.push(q)}while(file.length){const a=file.pop();for(const q of P)if(!vus.has(q)&&touche(a,q,.1)){vus.add(q);file.push(q)}}// Une lisière de moins d'un demi-pouce, au faîte, ne se coupe pas : la page l'écarte, et le jeu entre les feuilles la rattrape.
+ const lisiere=q=>{const b=placer(q,t);return b.g==="Toit"&&(t.seul?b.y1-b.y0:b.d1-b.d0)*racine(1,t.s)<.5},seules=P.filter(q=>!vus.has(q)&&!lisiere(q));if(seules.length)dire(seules.length,"pièces ne tiennent à rien :",seules[0].genre,...placer(seules[0],t).S[0]);
  // 7. Les mesures annoncées : pentes, longueurs et surfaces.
  const rencontre=d=>t.seul?(h+talon)/(S-s):(h+talon+s*d)/S,aireDe=c=>Math.abs(c.reduce((a,p,i)=>{const q=c[(i+1)%c.length];return a+p[0]*q[1]-q[0]*p[1]},0))/2,toitA=t.seul?[[-dr,-dg],[l+dr,-dg],[l+dr,rencontre(0)],[-dr,rencontre(0)]]:[[-dg,-dr],[l+dg,-dr],[l+dg,rencontre(-dg)],[l/2,rencontre(l/2)],[-dg,rencontre(-dg)]];
  const pris=t.seul?[[0,0],[l,0],[l,rencontre(0)],[0,rencontre(0)]]:[[0,0],[l,0],[l,rencontre(0)],[l/2,rencontre(l/2)],[0,rencontre(0)]];
@@ -88,10 +89,26 @@ export function verifier(t,P,pres){const fautes=[],dire=(...m)=>{if(fautes.lengt
  const somme=(g,p)=>de(g,p).reduce((a,b)=>a+b.q.surface,0),feuilles=somme("Toit")/144;if(!egal(feuilles*144,t.toit,t.toit*.012+8))dire("panneaux du toit",feuilles*144,"pour",t.toit);if(!egal(somme("Mur",0),t.face,2)||!egal(somme("Mur",1)+somme("Mur",2),2*t.flanc,2))dire("panneaux des murs",somme("Mur",0),somme("Mur",1)+somme("Mur",2),"pour",t.face,2*t.flanc);
  // La face, à la main : le mur, plus le pignon, moins la fenêtre et la place de la planche de faîte.
  {const plein=t.seul?l*(h-appuiDe(t)*s-s*.4375):l*(h+talon)+l*l*s/4,trou=t.fl*t.fh+(t.seul||!dr?0:(EP+.12)*(REEL[t.faitiere]+.06-.375*s)),jeux=.07*(l*(1+m)+Math.ceil(l/48)*(h+talon+l*s/2));if(t.face>plein-trou+1||t.face<plein-trou-jeux-4)dire("face de",t.face,"pour",plein-trou)}
+ if(e<=24)for(const f of joints(t,B).fautes)dire("panneau du toit :",f);
  // Une joue se fait par bandes de 4 pi d'un seul tenant : au-delà de 8 pi de haut, c'est la page qui les recoupe.
  for(const b of B)if(["Mur","Toit"].includes(b.g)){const v=b.g==="Toit"?Math.max((b.y1-b.y0)*(t.seul?m:1),0):0;if(b.q.surface>32.3*144&&!(b.g==="Mur"&&b.part&&h>96)||b.g==="Mur"&&b.part&&b.y1-b.y0>48.6||b.g==="Mur"&&!b.part&&(b.d1-b.d0>48.02||b.z1-b.z0>96.02)||b.g==="Toit"&&v>96.1)dire("feuille de",b.q.surface/144,"pi²")}
  return fautes}
 const appuiDe=t=>Math.max(1.5,Math.min(3.5,REEL[t.chevron]*racine(1,t.s)/(3*t.s)));
+
+// Les joints des feuilles de son toit : chacun sur un chevron, à 3/4 po près, qui le porte d'un bout à l'autre. Un morceau a trois chevrons sous lui, sauf le reste,
+// contre la noue, tenu sur ses trois côtés. `k` : la mesure le long d'un rang, vers le fond pour un pignon, d'une joue à l'autre pour un seul versant ; `v` : d'un rang à l'autre.
+export function joints(t,B){const k=t.seul?0:1,v=1-k,pas=48/racine(1,t.s),debut=-t.dr,fin=t.seul?t.l+t.dr:t.fond,fautes=[],restes=[],L=[];
+ const axes=new Map;for(const b of B)if(["Chevron","Empannon"].includes(b.g)){const P=b.S.map(p=>p[k]),c=(Math.min(...P)+Math.max(...P))/2,cle=Math.round(c*4);(axes.get(cle)??axes.set(cle,{c,l:[]}).get(cle)).l.push([Math.min(...b.S.map(p=>p[v])),Math.max(...b.S.map(p=>p[v]))])}
+ const A=[...axes.values()];
+ for(const b of B)if(b.g==="Toit"){const K=b.S.map(p=>p[k]),bouts=[Math.min(...K),Math.max(...K)],cote=!t.seul&&(b.d0+b.d1)/2>t.l/2?1:0,bord=bouts.map(u=>{const V=b.S.filter(p=>Math.abs(p[k]-u)<.02).map(p=>p[v]);return[Math.min(...V),Math.max(...V)]}),
+   // Le bout taillé le long de la noue finit en pointe : ce n'est pas un joint.
+   libre=[bouts[0]<debut+.3,bouts[1]>fin-.3||!t.seul&&bord[1][1]-bord[1][0]<.3],V=b.S.map(p=>p[v]),rang=cote*100+Math.round(((cote?t.l-Math.max(...V):Math.min(...V))+t.dg)/pas);
+  bouts.forEach((u,i)=>{if(libre[i])return;const a=A.filter(a=>Math.abs(a.c-u)<=.75).flatMap(a=>a.l).sort((p,q)=>p[0]-q[0]);if(!a.length)return void fautes.push(`joint à ${u.toFixed(2)}, loin d'un chevron`);
+   // D'un bout à l'autre : de la planche de noue, où naît l'empannon, jusqu'à la planche de faîte ; d'un seul versant, jusqu'où les chevrons finissent en sifflet.
+   const noue=EP*racine(1,t.S)/t.s+.3,[bas,haut]=t.seul?[.3,EP*racine(1,t.S)/(t.S-t.s)+.3]:cote?[1,noue]:[noue,1];let ici=bord[i][0]+bas;for(const[p,q]of a)if(p<=ici+.1)ici=Math.max(ici,q);if(ici<bord[i][1]-haut)fautes.push(`joint à ${u.toFixed(2)}, porté jusqu'à ${ici.toFixed(1)} sur ${bord[i][1].toFixed(1)}`);if(i)L.push([rang,u])});
+  const reste=!t.seul&&!libre[0]&&libre[1],sous=A.filter(a=>a.c>=bouts[0]-.8&&a.c<=bouts[1]+.8).length;if(reste)restes.push(bouts[1]-bouts[0]);else if(!(libre[0]&&libre[1])&&sous<3)fautes.push(`un morceau de ${(bouts[1]-bouts[0]).toFixed(1)} po sur ${sous} chevrons`);if(bouts[1]-bouts[0]>96.01)fautes.push("une feuille de "+(bouts[1]-bouts[0]).toFixed(2))}
+ // `suivis` : ceux qui tombent au droit d'un joint du rang d'avant.
+ return{fautes,n:L.length,restes,suivis:L.filter(([r,u])=>L.some(([q,w])=>q===r-1&&Math.abs(w-u)<1)).length}}
 
 // L'emprise, et 6 po de chaque côté, devant et derrière, sur le revêtement de la maison : rien si tout y est dans le plan du versant, sans rien qui dépasse. Les 6 po se
 // mesurent d'équerre : en biais d'un coin, il y en a moins, et le module n'en demande pas plus. De côté, on part de 6 po derrière son bord de devant : au coin d'un
@@ -170,6 +187,13 @@ if(import.meta.url===pathToFileURL(process.argv[1]??"").href){
   const r=examiner({contour:C,pignons:deux,options:base()},[{a:180,l:96,r:24,h:42,s:.25,seul:1,ch:6,li:8,fl:60,fh:20}]),[t]=r.luc,long=g=>r.T.filter(q=>q.genre===g&&q.nominal).map(q=>+q.longueur.toFixed(2));juste("un seul versant",!r.fautes.length&&t.batie,r.fautes.slice(0,4).join(" ; "));
   // Le dessus du chevron part à 42 + 5 1/2 × 1,0308 − 3 1/2 × 3/12 = 46,79 po du toit ; il le rejoint à 46,79 ÷ (8/12 − 3/12) = 112,3 po.
   pres("un seul versant, profondeur",t.fond,(42+5.5*Math.hypot(1,.25)-.875)/(8/12-3/12));juste("un seul versant, chevrons",long("ChevronLucarne").length===7&&long("ChevronLucarne").every(v=>Math.abs(v-118.86)<.02),long("ChevronLucarne").join(" "))}
+ // ── Les joints des panneaux du toit ── Tous les débords et tous les entraxes : aucun joint entre deux chevrons, et jamais l'un au-dessus de l'autre quand les chevrons sont
+ // aux 16 po, comme dans la page.
+ {const H=hasard(2027),c={};let n=0,suivis=0,court=99,mal=0;
+  for(let i=0;i<480;i++){const e=[12,16,19.2,24][i%4],dr=[0,6,8,12][(i>>2)%4],dg=[0,6,8,12][H(4)],seul=(i>>4)%2,S_=[6,8,10,12][H(4)]/12,l=36+6*H(seul?19:13),d={mur:0,a:120-l/2,l,r:12,h:30+6*H(6),s:seul?(1+H(Math.min(4,S_*12-3)))/12:H(3)?S_:(4+H(12))/12,seul,dg,dr,fl:0,fh:0,li:6,ch:[4,6,8][H(3)],e};
+   const a={contour:rect(0,0,240,480),pignons:[0,1,0,1],options:[...OPT({pente:S_,egout:16,rive:12}),...LUC(0,d)]},m=maison(a),[t]=lucarnesDe({...a,pignons:m.pignons});if(!t.batie)continue;
+   const J=joints(t,m.P.filter(q=>q.mur>=PREMIER&&q.mur<PREMIER+PARTIES).map(q=>placer(q,t))),x=c[e]??={baties:0,joints:0};x.baties++;x.joints+=J.n;n+=J.n;if(e===16)suivis+=J.suivis;for(const r of J.restes)court=Math.min(court,r/e);if(J.fautes.length&&mal++<4)juste("joints, entraxe "+e+", débord "+dr,false,J.fautes.slice(0,3).join(" ; "),JSON.stringify(d))}
+  juste("joints des panneaux",!mal&&n>300&&!suivis,mal,"lucarnes en faute,",suivis,"joints l'un sur l'autre");juste("reste contre la noue",court>.49,court);console.log("joints des panneaux du toit : "+Object.entries(c).map(([e,x])=>`${x.joints} sur ${x.baties} lucarnes aux ${e} po`).join(", ")+` ; le plus court reste, ${court.toFixed(2)} portée`)}
  // ── Ce qui se refuse ── Chaque cas, tout juste trop loin, puis ramené où il tient.
  {const un=(pignons,o,contour=C,opt={},plus=[])=>examiner({contour,pignons,options:base(opt)},[o],plus),cas=[["faîte",deux,{h:120},"faite"],["arêtier",quatre,{a:60},"aretier"],["rive",deux,{a:2},"rive"],["pente",deux,{seul:1,s:8/12},"pente"],["versant",deux,{mur:1},"versant"]];
   for(const[nom,p,o,k]of cas){const r=un(p,o);juste(nom,!r.fautes.length&&!r.luc[0].batie&&r.luc[0].refus.includes(k),r.luc[0].refus.join(),r.fautes.slice(0,3).join(" ; "))}
