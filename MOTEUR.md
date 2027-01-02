@@ -218,6 +218,7 @@ Sous le même genre de toit, les fermes peuvent laisser libre une pièce : deux 
 - **Fenêtres.** Percées au milieu d'un pignon qui a sa ferme : dans le panneau, dans la ferme de pignon, dont les montants se coupent autour d'un cadre, et dans le mur de bout. Celle qui ne laisse pas la place de son linteau sous la sablière, ou dont le pignon monte d'un trait, n'est pas bâtie ; `c_grenier` le dit, bout par bout.
 - **Refus.** `c_grenier` en donne la raison, et la maison est alors celle des fermes plates, au bit près : 1 à 6 comme `c_plafond` ; 7 le toit ne laisse pas 7 pi 1 po sous le plafond (la pente qu'il faudrait, par demi-douzièmes jusqu'à 24/12, est au rang 39) ; 8 la hauteur demandée est trop grande ; 9 la largeur est trop grande, ou de moins de 4 pi ; 10 moins de deux fermes dans l'étendue, ou moins de 6 pi entre les murs de bout ; 11 des fermes demandées aussi par un plafond en pente, qui les garde ; 12 les deux versants n'ont pas la même pente ; 13 le toit est plat.
 - **Mesures.** `c_enveloppe` ne change pas : le plafond du dernier étage reste plat sous la pièce. Les surfaces de la pièce sont dans `c_grenier`.
+- **Maison finie.** `c_finir` y pose ce qu'il pose aux étages : gypse des genoux, des rampants, du plafond et des bouts, plancher, plinthes et plafonniers, la pièce étant lue comme un plafond à plateau qui part de la hauteur des genoux. Le gypse est à 1 1/4 po sous le bois, d'équerre. La fenêtre d'un pignon se pose dans sa ferme, et son ébrasement traverse le mur de bout.
 
 ## Terrasses et galeries
 
