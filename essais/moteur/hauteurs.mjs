@@ -1,6 +1,6 @@
 // Les murs qui ont leur propre hauteur : en angle, en pointe, demi-murs, murs plus hauts.  node essais/moteur/hauteurs.mjs [nombre] [première]
 // D'abord la preuve que rien ne change sans hauteur propre, puis des maisons au hasard dont chaque mur a la sienne, puis des cas calculés à la main.
-import {M,OPT,ESC,MUR,GENRES,maison,baiesDe,reunir,sommets as sommetsDe} from "./etages.mjs";import {auHasard,rect,batir,toitsDe,enveloppeDe,fermesDe,dispositionDe,ADMIS} from "./niveaux.mjs";import {pathToFileURL} from "node:url";const{x,mettre,F,U,al,sortie}=M;
+import {M,OPT,ESC,LIN,MUR,GENRES,maison,baiesDe,reunir,sommets as sommetsDe} from "./etages.mjs";import {auHasard,rect,batir,toitsDe,enveloppeDe,fermesDe,dispositionDe,ADMIS} from "./niveaux.mjs";import {pathToFileURL} from "node:url";const{x,mettre,F,U,al,sortie}=M;
 // Cinq nombres par mur, à la suite des options : numéro, hauteur au départ, à l'arrivée, place et hauteur de la pointe.
 export const avec=(options,hauteurs)=>[...options,...hauteurs.flat()];
 // Les pièces d'un mur vues de l'extérieur ; `g` et `d` : pied et tête au bout gauche, au bout droit.
@@ -80,7 +80,7 @@ for(let k=DE;k<DE+N&&rates<8;k++){const H=(g=>{g=BigInt(g*104729+7);return n=>{g
   for(const t of trous)if(t.g[1]>Math.min(bas(t.s0+.01),bas(t.s1-.01))+.01)faux("mur",i,"linteau dans la sablière");
   // Une planche de sablière ne dépasse 16 pi que si sa pente est trop raide pour trouver un poteau.
   for(const q of[...sab,...e.filter(q=>q.genre==="Lisse")])if(q.long>192.01&&Math.abs(q.d[1]-q.g[1])<(q.s1-q.s0)*1.2)faux("mur",i,q.genre,"de",q.long);
-  if(!dedans){const A=m.P.filter(q=>q.genre==="PanneauMur"&&q.mur===i&&q.s0>-.9).reduce((s,q)=>s+q.surface,0),pied=o[3]?-(o[4]+.71875+1.5):0;let vides=0;for(let j=0;j<B.length;j+=5)if(B[j]===i){const l=trous.find(t=>t.s0<B[j+1]&&t.s1>B[j+2]);if(l)vides+=(B[j+2]-B[j+1])*(l.g[0]-B[j+3])}
+  if(!dedans){const A=m.P.filter(q=>q.genre==="PanneauMur"&&q.mur===i&&q.s0>-.9).reduce((s,q)=>s+q.surface,0),pied=o[3]?-(o[4]+.71875+1.5):0;let vides=0;for(let j=0;j<B.length;j+=5)if(B[j]===i){const l=trous.filter(t=>t.s0<B[j+2]-.5&&t.s1>B[j+1]+.5&&t.g[0]>B[j+3]+1);if(l.length)vides+=(B[j+2]-B[j+1])*(Math.min(...l.map(t=>t.g[0]))-B[j+3])}
    const plein=(pr?aireDe(pr,L):L*niveau)-pied*L-vides,cime=pr?Math.max(...pr.slice(1,3),pr[3]&&pr[4]):niveau;
    // Sous un avant-toit en chevrons, le panneau d'un mur à peine plus bas que le niveau s'arrête au dessous de ceux-ci.
    let rase=0;if(pr&&cime<niveau+.02)for(let j=0;j<400;j++)rase+=Math.max(0,hauteurEn(pr,L,L*(j+.5)/400)-niveau+3.94*o[2]+.07)*L/400;if(droit&&(pr||!o[7])&&(A>plein+cime*1.2+14*pied*-1||A<plein-rase-(L/48+4)*.25*(cime-pied)-L*(pr?.35:4)))faux("mur",i,"panneaux",A,"pour",plein)}
@@ -169,7 +169,8 @@ const R0=rect(0,0,240,288),sol=OPT({sorte:0,rive:0});
  const a=achatDe(m.n,4,4,0,256);if(a.join()!=="0,0,0,1,1,0")dire("demi-mur, achat",a.join());if(poteauxDe(m.n,0,256).flat().join()!=="4,37.5,9")dire("demi-mur, poteaux à part",poteauxDe(m.n,0,256).join())}
 {// Un garage de 24 × 24 pi dont le mur de façade a 10 pi et les autres la hauteur du niveau : il passe devant ses voisins, qui butent contre lui.
  const c=rect(0,0,288,288),m=maison({contour:c,pignons:[0,0,0,0],baies:[0,36,252,0,0],options:avec(OPT({sorte:0,rive:0}),[[0,120,120,0,0]])}),e=elevation(m.n,0);
- pres("garage, poteau",e.find(q=>q.genre==="Poteau").long,115.5,.001);const l=e.find(q=>q.genre==="Chevetre");pres("garage, dessous du linteau",l.g[0],84.875,.001);pres("garage, petits poteaux",e.find(q=>q.genre==="PetitPoteau").long,117-84.875-9.25,.001);
+ pres("garage, poteau",e.find(q=>q.genre==="Poteau").long,115.5,.001);const l=e.find(q=>q.genre==="Chevetre");// Collé sous la sablière, il laisse sous lui une pièce à plat de 1 1/2 po, et de petits poteaux entre les deux.
+ const pied=LIN.length?117-9.25:84.875;pres("garage, dessous du linteau",l.g[0],pied,.001);pres("garage, petits poteaux",e.find(q=>q.genre==="PetitPoteau").long,LIN.length?pied-84.875-1.5:117-pied-9.25,.001);
  for(const q of e.filter(q=>q.genre==="Sabliere"))if(q.s0<-.01||q.s1>288.01)dire("garage, sablière",q.s0,q.s1);for(const q of elevation(m.n,1).filter(q=>q.genre==="Sabliere"))if(q.s0<MUR-.01)dire("garage, sablière voisine",q.s0);
  // À l'autre bout, les deux murs ont la hauteur du niveau : le croisement reste.
  if(!elevation(m.n,1).some(q=>q.genre==="Sabliere"&&q.s1>287.9))dire("garage : le croisement du fond manque")}
