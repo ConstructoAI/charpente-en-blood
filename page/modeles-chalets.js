@@ -43,9 +43,9 @@ M.ajouter('Chalets et petites maisons',[
       murs:[mur(0,14.2,24,14.2,[['libre',36,.45],['libre',36,14.57]]),mur(0,17.75,14.8958,17.75,[],{c:[1,0]}),mur(14.75,14.2,14.75,17.75),mur(18.2542,17.75,24,17.75,[['coulissante',48,.74]],{c:[0,1]}),mur(18.4,14.2,18.4,17.75),
        mur(11.45,17.75,11.45,32,[['battante',30,.45,1]]),mur(0,20.15,7.9458,20.15,[['coulissante',60,.9]],{c:[1,0]}),mur(7.8,17.75,7.8,20.15),mur(11.45,21.55,24,21.55,[['battante',30,1.9,1],['battante',32,6.6,1]]),mur(17.3,21.55,17.3,32)],
       pieces:[['Cuisine et salon',12,7],['Escalier du grenier',5,16],['Entrée',16,19.6],['Vestiaire',21,16],['Salle de bain',14,27],['Buanderie et mécanique',20,27],['Chambre',5,26],['Garde-robe',4,19]],balcons:[[0,0,24,8]]}}},
- {nom:'Chalet sur sous-sol',dit:'30 × 28 pi, sous-sol à demi hors du sol, avec porte vers le lac ; trois chambres, deux salles de bain',cadre:[30,28],v:[30,28,0,0],bat:{n:1,ss:1,hors:44},pig:[0,1,0,1],reglages:{S:6},niveaux:{
+ {nom:'Chalet sur sous-sol',dit:'30 × 28 pi, sous-sol fini, à demi hors du sol ; trois chambres, deux salles de bain, terrasse en façade',cadre:[30,28],v:[30,28,0,0],bat:{n:1,ss:1,hors:44},pig:[0,1,0,1],reglages:{S:6},niveaux:{
    3:{esc:esc(27.9,18.95,1),
-      baies:[fen(0,4,46,24,{h:34}),fen(0,13.2,46,24,{h:34}),porte(0,18.2,60.5),fen(1,5,46,24,{h:34}),fen(2,13.9,30),fen(2,22,46,24,{h:34}),fen(3,5,36)],
+      baies:[fen(0,4,46,24,{h:34}),fen(1,1.8,46,24,{h:34}),fen(1,7.6,46,24,{h:34}),fen(2,13.9,30),fen(2,22,46,24,{h:34}),fen(3,5,36)],
       murs:[mur(12.15,0,12.15,28,[['battante',30,9.3,3],['battante',30,12.95,1]]),mur(0,13,12.15,13,[],{p:1,e:5.5}),mur(12.15,13,30,13,[],{p:2,pt:{m:1,n:3,h:11.875,o:132,c:2}}),
        mur(0,10.5,8.9958,10.5,[['coulissante',60,1.2]],{c:[1,0]}),mur(8.85,10.5,8.85,13),mur(0,15.5,8.9958,15.5,[['coulissante',60,1.2]],{c:[1,0]}),mur(8.85,13,8.85,15.5),
        mur(12.15,17.25,26.3458,17.25,[['battante',30,1.3,1],['battante',32,8,1]],{c:[1,0]}),mur(17.7,17.25,17.7,28),mur(26.2,17.25,26.2,28)],

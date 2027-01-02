@@ -54,7 +54,8 @@ function avis(T,{po,pi}){
   if(o('voisine'))dire(2,`${nom} en croise un${e} autre.`);
   if(o('bas'))dire(2,'Trop près du sol : ses solives ou sa poutre y entrent. Montez le platelage, ou prenez des solives moins hautes.');
   if(o('baie'))dire(2,'Sa charpente passe devant une porte ou une fenêtre : baissez le platelage, ou changez-la de place.');
-  if(o('dessous'))dire(1,'Une fenêtre du sous-sol se trouve dessous : elle y perd son jour, et sa sortie de secours.');
+  // Un balcon sous lequel on passe debout ne gêne ni le jour de la fenêtre, ni la sortie.
+  if(o('dessous')&&T.zb-T.sol<78)dire(1,'Une fenêtre du sous-sol se trouve dessous : elle y perd son jour, et sa sortie de secours.');
   if(o('sansPorte'))dire(1,'Aucune porte de ce niveau n’y donne.');
   if(o('depasse'))dire(1,`${nom} dépasse un bout de son mur.`);
   if(o('sansGarde'))dire(2,`Le platelage est à ${pi(T.hauteur)} du sol : au-delà de 600 mm, il faut un garde-corps.`,'9.8.8.1.');

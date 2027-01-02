@@ -115,7 +115,7 @@ M.ajouter('Un étage',[
        mur(19.8125,10.6042,22.1875,10.6042),mur(36.7708,0,36.7708,30,[['libre',48,12.5]]),mur(36.7708,9.8542,50,9.8542,[['battante',30,0.417,0],['coulissante',72,5.167]]),
        mur(36.7708,20.1458,50,20.1458,[['battante',30,0.417,1],['coulissante',72,5.167]]),mur(40.5625,9.8542,40.5625,20.1458,[['battante',30,3.667,0]]),mur(40.5625,12.2292,50,12.2292),mur(40.5625,17.7708,50,17.7708)],
       pieces:[['Cuisine et salon',26.667,20.833],['Buanderie et mécanique',6.667,4.167],['Salle de bain 2',4.583,11.583],['Garde-robe',11.167,11.583],['Chambre principale',6.917,22.5],['Vestiaire',21,3],
-       ['Garde-manger',21,8.083],['Corridor',38.667,15],['Chambre 2',43.167,5],['Garde-robe 2',45,11],['Salle de bain',45,15],['Garde-robe 3',45,18.917],['Chambre 3',43.167,25]],balcons:[[2,21,24,10]]}}},
+       ['Garde-manger',21,8.083],['Corridor',38.667,15],['Chambre 2',43.167,5],['Garde-robe 2',45,11],['Salle de bain',45,15],['Garde-robe 3',45,18.917],['Chambre 3',43.167,25]],balcons:[[2,21,27,10]]}}},
  // Quatre chambres de part et d'autre d'un corridor ; la buanderie et la salle d'eau font le lien avec les pièces de jour.
  {nom:'Plain-pied de quatre chambres',dit:'58 × 30 pi sur dalle, quatre chambres, deux salles de bain, salle d’eau, buanderie avec porte sur la cour',cadre:[58,30],v:[58,30,0,0],bat:{n:1,ss:0},niveaux:{
    0:{baies:[fen(0,3.083,60),fen(0,13.625,60),fen(0,26.542,60),porte(0,37.75),fen(0,47.083,72,24),fen(1,6.667,60,24),fen(1,21.667,60),porte(2,3.833,60.5),fen(2,15,60,44),porte(2,24.917),fen(2,35.208,24,54),fen(2,41,24,54),

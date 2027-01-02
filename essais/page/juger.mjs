@@ -78,6 +78,10 @@ export async function juger(lit,i,chambres){
    const d=Q.flatMap(r=>r.portes.filter(q=>q.autre!=="dehors"&&no(q.autre)!==n));dire(`logement ${n}, ${d.length} portes vers ${d.map(q=>q.autre?.nom).join(", ")}`,d.length===1&&/^Corridor commun/.test(d[0].autre?.nom)&&d[0].n>=34)}}
  // Ses terrasses et ses balcons : ce qui s'écrirait en rouge sur les fiches, comme deux balcons qui se croisent.
  F.terrasses.push(...(await lit.evaluer(()=>{const[b,,avis]=__essai();return b.ter.flatMap(T=>avis(T).filter(a=>a.g===2).map(a=>`${T.nom} ${T.no} : ${a.t}`))})).map(plat));
+ // Dans un modèle, une terrasse ne couvre pas la fenêtre d'un sous-sol, la porte qui y mène ne la dépasse pas, et une porte de sous-sol ne s'ouvre pas sous terre.
+ if(neuf)F.terrasses.push(...(await lit.evaluer(()=>{const[b]=__essai(),r=[];for(const T of b.ter){if(T.signes&1024&&T.zb-T.sol<78)r.push(`${T.nom} ${T.no} : une fenêtre du sous-sol est dessous`);
+  for(const q of b.niv[T.k].baies)if(!q.hors&&q.i===T.src.m&&q.bas<12&&q.a<T.b&&q.a+q.l>T.a&&(q.a<T.a-1||q.a+q.l>T.b+1))r.push(`${T.nom} ${T.no} : la porte du mur ${D.lettre(q.i)} la dépasse de ${Math.max(T.a-q.a,q.a+q.l-T.b).toFixed(1)} po`)}
+  if(b.niv[3]?.baies)for(const q of b.niv[3].baies)if(q.bas<12)r.push(`une porte au sous-sol, mur ${D.lettre(q.i)} : le terrain est plus haut qu'elle`);return r})).map(plat));
  // Dans un bâtiment chauffé, un garage se sépare du reste par un mur isolé et une porte de 34 po. Un atelier ouvert sur le garage en fait partie ; une pièce nommée où donne une grande porte n'en est pas un.
  if(m.chauffe)for(const r of P.filter(r=>r.garage&&/^(Garage|$)/.test(r.nom)))for(const d of r.portes)if(d.autre!=="dehors"&&!/^Garage/.test(d.autre?.nom))dire(`du garage à « ${d.autre?.nom} », ni mur isolé ni porte pleine`,d.iso&&d.t==="battante"&&d.n>=34);
  F.plan=dits;
