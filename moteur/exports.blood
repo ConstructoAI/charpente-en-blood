@@ -129,7 +129,7 @@ fn lire_escaliers(l: [f32]) -> Vec<Escalier> {
 /// sous-sol, hauteur et épaisseur du béton, partie hors du sol ; longueur des poteaux du deuxième, puis du troisième niveau ;
 /// enfin, si le tableau compte 28 nombres : côtés du contour propre à chaque niveau, pente des toits bas, côtés du contour du toit principal,
 /// recul des fermes maîtresses de croupe, épaisseur des murs du contour (3,5 : des 2 × 4 ; tout autre nombre : des 2 × 6). Au-delà, des
-/// enregistrements de cinq nombres : voir `regler_poutres`, `lire_conduit`, `lire_recul` et `lire_plafond`.
+/// enregistrements de cinq nombres : voir `regler_poutres`, `lire_conduit`, `lire_recul`, `lire_plafond` et `lire_pentes`.
 fn lire_reglages(o: [f32]) -> Reglages {
     let plus = o.len() >= 28
     Reglages {
@@ -139,7 +139,7 @@ fn lire_reglages(o: [f32]) -> Reglages {
         f: Plancher { sorte: o[3].to_u32(), prof: o[4], entraxe: o[5], sens: o[11].to_u32(), portee: o[6], conduit: lire_conduit(o) },
         etages: o[9].to_u32(), niveaux: o[10].to_u32(), sens: [o[11].to_u32(), o[12].to_u32(), o[13].to_u32()],
         sous_sol: o[14] > 0.5, beton: o[15], ep_beton: o[16], hors_sol: o[17], debord_beton: lire_recul(o), poteaux: [o[0], o[18], o[19]],
-        abaisse: lire_garage(o).0, nombre_maison: lire_garage(o).1, plafond: lire_plafond(o),
+        abaisse: lire_garage(o).0, nombre_maison: lire_garage(o).1, plafond: lire_plafond(o), pentes: lire_pentes(o),
     }
 }
 
@@ -500,6 +500,18 @@ pub fn c_plafond(contour: [f32], pignons: [u32], options: [f32], mut sortie: [f3
     let v = o.plafond(r.plafond)
     for i in 0..std.num.min(PAR_PLAFOND, sortie.len()) { sortie[i] = v[i] }
     if o.t.voute.forme > 0 { 1 } else { 0 }
+}
+
+/// Le profil du toit principal, quand ses pentes ne sont pas toutes pareilles : trente-deux nombres, décrits dans MOTEUR.md. Rend 1 s'il est bâti, 0 si
+/// rien n'est demandé ou si le toit ne le permet pas ; le premier nombre en dit la raison.
+@export("c_pentes")
+pub fn c_pentes(contour: [f32], pignons: [u32], options: [f32], mut sortie: [f32]) -> u32 {
+    let r = lire_reglages(options)
+    let toits = couverts(lire_niveaux(contour, pignons, r), r)
+    let o = toits[toits.len() - 1]
+    let v = o.pentes(r.pentes)
+    for i in 0..std.num.min(PAR_PENTES, sortie.len()) { sortie[i] = v[i] }
+    if o.t.comble.forme > 0 { 1 } else { 0 }
 }
 
 /// Les fermes ordinaires, de pignon et régulières. Sept nombres chacune : portée en pouces, 1 pour une ferme de pignon ou 2 pour une ferme à

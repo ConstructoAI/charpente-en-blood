@@ -1199,6 +1199,7 @@ fn Nappe.decouper(p: Nappe, c: Vec<Cote>, h: Toiture, g: f32, d: f32, ta: f32, t
 
 /// Pose la charpente d'un toit. `rang0` : le premier rang libre, après ceux des toits déjà posés. Rend le suivant.
 pub fn Couvert.charpenter(o: Couvert, mut out: Vec<Piece>, rang0: u32) -> u32 {
+    if o.t.comble.forme > 0 { return o.charpenter_les_pans(mut out, rang0) }
     if o.d.len() > 0 { poser_disposition(mut out, o.t, o.c, o.d, rang0) } else { poser_toit(mut out, o.t, o.c, o.h, rang0) }
 }
 
@@ -1242,6 +1243,7 @@ pub fn Couvert.en_chevrons(o: Couvert) -> f32 {
 
 /// Ce qu'on dit d'une ferme à la page, hors de son toit, de ses porteurs et de son modèle : vingt nombres, décrits dans MOTEUR.md.
 fn Assemblage.mesures(f: Assemblage, t: Toit) -> [f32; 20] {
+    if t.comble.forme > 0 { return f.mesures_des_pans(t) }
     let talon = t.base - t.zt - (if f.role == .Pignon { t.baisse() } else { 0.0 })
     let (x0, y0) = f.bout(0)
     let (x1, y1) = f.bout(1)

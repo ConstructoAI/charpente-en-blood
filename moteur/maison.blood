@@ -41,6 +41,8 @@ pub struct Reglages {
     pub nombre_maison: u32 = 0
     /// Le plafond du dernier étage, s'il n'est pas plat.
     pub plafond: Plafond = Plafond {}
+    /// Les pentes du toit principal, si elles ne sont pas toutes pareilles.
+    pub pentes: Pentes = Pentes {}
 }
 
 /// Le plancher d'un niveau hors sol.
@@ -191,11 +193,11 @@ fn pans_de(m: Mur, k: u32, niv: Vec<Niveau>, toits: Vec<Couvert>, r: Reglages) -
             if !(q.butee is .Aucune | .Rampant) { continue }
             let monte = q.pignon || q.butee == .Rampant
             if meme_ligne(m.c, q) is .Some(s) {
-                hauts.push((s.0, s.1, o.arret_du_panneau(q) ?? (if monte { t.zt } else { sous_toit - EP_MUR * t.s - 0.06 })))
+                hauts.push((s.0, s.1, o.arret_du_panneau(q) ?? (if monte { t.zt } else { sous_toit - EP_MUR * o.raideur(q) - 0.06 })))
             } else if !monte && q.ux * m.c.ux + q.uy * m.c.uy > 0.9999 {
                 // Un mur en retrait sous un toit qui passe tout droit : ses panneaux montent à la sablière, ou au versant.
                 let (s, e) = q.mesurer(m.c.x, m.c.y)
-                if e > 0.0 && e < 24.0 && s + long > 0.0 && s < q.long { hauts.push((-s, q.long - s, std.f32.min(t.zt, sous_toit + t.s * (e - EP_MUR) - 0.06))) }
+                if e > 0.0 && e < 24.0 && s + long > 0.0 && s < q.long { hauts.push((-s, q.long - s, std.f32.min(t.zt, sous_toit + o.raideur(q) * (e - EP_MUR) - 0.06))) }
             }
         }
     }
@@ -252,7 +254,7 @@ fn coiffer(mut out: Vec<Piece>, o: Couvert, c: Vec<Cote>, i: u64, m: Mur, rang0:
             if mur_sous(q, c) == i { rang = o.fermer_le_reste(mut out, k, m, a, b, rang) }
             continue
         }
-        if q.pignon { if mur_sous(q, c) == i { rang = revetir_pignon(mut out, o.t, q, no, rang) } }
+        if q.pignon { if mur_sous(q, c) == i { rang = if o.t.comble.forme > 0 { o.revetir_le_pignon(mut out, k, no, rang) } else { revetir_pignon(mut out, o.t, q, no, rang) } } }
         if q.butee == .Rampant && mur_sous(q, c) == i { rang = revetir_rampant(mut out, o.t, o.h, q, k, a, b, no, rang) }
         if q.butee == .Decroche && mur_sous(if avant.butee == .Aucune { avant } else { apres }, c) == i { rang = fermer_decroche(mut out, o.t, o.h, o.c[k], k, no, rang) }
     }
@@ -552,7 +554,7 @@ pub fn batir_en_sections(
         for tour in 0..2u32 {
             for i in 0..o.c.len() {
                 if o.c[i].fixe() || (o.c[i].ux > 0.5) != (tour == 1) { continue }
-                panneaux = couvrir(mut out, o.t, o.c, o.h, o.d, i, panneaux)
+                panneaux = if o.t.comble.forme > 0 { o.couvrir_les_pans(mut out, i, panneaux) } else { couvrir(mut out, o.t, o.c, o.h, o.d, i, panneaux) }
             }
         }
         let z = r.cote(o.niveau)
