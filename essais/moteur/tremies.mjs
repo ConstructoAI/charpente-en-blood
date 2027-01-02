@@ -1,6 +1,6 @@
 // Des trémies au hasard dans des planchers au hasard : deux poutrelles n'occupent jamais la même place, et l'écart entre deux voisines
 // ne dépasse jamais l'entraxe, d'axe en axe (CNB 2020, 9.23.15.5.), sauf sur moins d'un pied de long, entre deux appuis ou près d'un chevêtre.
-import {OPT,ESC,MUR,escalier,solivage} from "./etages.mjs";let g=1n;const R=n=>{g=(g*6364136223846793005n+1442695040888963407n)&0xffffffffffffffffn;return Number((g>>33n)%BigInt(n))};let vus=0,cas=0;
+import {OPT,ESC,MUR,escalier,maison,solivage} from "./etages.mjs";let g=1n;const R=n=>{g=(g*6364136223846793005n+1442695040888963407n)&0xffffffffffffffffn;return Number((g>>33n)%BigInt(n))};let vus=0,cas=0;
 const N=+process.argv[2]||20000;for(let k=0;k<N&&vus<5;k++){const a=24*(15+R(10)),b=24*(15+R(8)),L=R(2),contour=L?[0,0,a,0,a,b-96,a-120,b-96,a-120,b,0,b]:[0,0,a,0,a,b,0,b],o=OPT({prof:[9.5,11.875,14,16][R(4)],ep:[12,16,19.2,24][R(4)],portee:120+24*R(6),etages:1+R(2),niveaux:2,s1:R(2),poteau:R(2)?104.625:92.625}),e=ESC({x:6+R(200),y:6+R(200),sens:R(4),forme:R(3),gauche:R(2),large:34+R(9),giron:10+.25*R(6),avant:R(12),jour:2*R(3)}),s=escalier(e,o),q=s.emprise;
  const dedans=(X,Y)=>X>=5&&Y>=5&&X<=a-5&&Y<=b-5&&(!L||X<=a-125||Y<=b-101);if(![[q.x0,q.y0],[q.x1,q.y0],[q.x1,q.y1],[q.x0,q.y1]].every(p=>dedans(...p)))continue;cas++;
  const y=30+R(200),cl=R(2)&&(y<q.y0-4||y>q.y1+4)?[MUR,y,a-125,y,5.5,1,0]:[];const S=solivage(contour,cl,e,o,1),demi=o[9]===1?1.75:1.25;
@@ -18,4 +18,9 @@ let cotes=0,simples=0;for(let k=0;k<N/4;k++){const a=24*(14+R(10)),b=24*(12+R(7)
   if(T.some(u=>u!==t&&Math.min(u[1],s1)-Math.max(u[0],s0)>1&&bord+w*3>u[2]&&bord+w*3<u[3]))continue;
   const couvre=p=>{let x=s0;for(const q of S.poutrelles.filter(q=>Math.abs(q[0]-p)<.1).sort((u,v)=>u[1]-v[1]))if(q[1]<=x+8)x=Math.max(x,q[2]);return x>=s1-8};cotes++;if(!couvre(bord+w*d)||!couvre(bord+w*(3*d+.02)))simples++}}}
 console.log("côtés de cage",cotes,"sans poutrelles jumelées",simples);vus+=simples;
+// Une poutrelle couchée au-dessus d'un mur porteur qui va dans son sens y est portée : ni appui à prévoir ni poutre, même là où la ligne
+// d'appui s'interrompt contre ce mur. Un mur qui ne porte pas, ou qui s'arrête avant cette ligne, n'y change rien.
+{const o=OPT({sorte:0,portee:192,s0:1,s1:1,niveaux:2,etages:2}),contour=[0,0,480,0,480,312,0,312],plan=(porte,y0=MUR,y1=312-MUR)=>[[MUR,160,317.25,160,5.5,1,0],[322.75,160,480-MUR,160,5.5,1,0],[320,y0,320,y1,5.5,porte,0]].flat();
+ const compte=l=>[solivage(contour,l,[],o,1).appuis.length,maison({contour,cloisons:l,options:o}).P.filter(q=>q.genre==="Poutre").length].join(),eu=[plan(1),plan(0),plan(1,200),plan(1,MUR,100)].map(compte).join(" | "),voulu="0,0 | 1,1 | 1,1 | 1,1";
+ console.log("poutrelle couchée au-dessus d'un mur porteur :",eu===voulu?"juste":eu+" au lieu de "+voulu);if(eu!==voulu)vus++}
 if(vus)process.exit(1);

@@ -218,8 +218,9 @@ pub fn avec_le_versant(niv: Vec<Niveau>, toits: Vec<Couvert>, saisies: Vec<Saisi
 }
 
 /// Où s'arrête le panneau d'un mur sous l'avant-toit de ce versant : au dessous des chevrons, à l'égout comme en haut. Rien aux rives, ni en haut
-/// quand le toit n'y déborde pas.
+/// quand le toit n'y déborde pas. Sous un toit plat, au dessus du pontage : il couvre aussi les rives.
 pub fn Couvert.arret_du_panneau(o: Couvert, q: Cote) -> Option<f32> {
+    if o.plat.actif { return .Some(o.pont() - 0.06) }
     if !o.seul { return .None }
     if q.butee == .Aucune { return .Some(o.t.zt - o.t.s * (3.5 + EP_MUR) - 0.06) }
     if !o.monte_vers(q) || o.t.rive <= 0.0 { return .None }

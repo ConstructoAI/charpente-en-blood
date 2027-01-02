@@ -40,6 +40,8 @@ const REFUS_PENTE: u32 = 512
 const REFUS_TERRASSE: u32 = 1024
 const REFUS_BASSE: u32 = 2048
 const SANS_FENETRE: u32 = 4096
+/// Un toit plat, ou dont un versant change de pente en chemin.
+const REFUS_TOIT: u32 = 8192
 
 /// Une lucarne demandée : son rang, puis les seize nombres de ses quatre enregistrements.
 @derive(Copy)
@@ -302,14 +304,19 @@ fn asseoir_lucarne(d: DemandeLucarne, niv: Vec<Niveau>, r: Reglages, toits: Vec<
         t.signes = REFUS_SEUL
         return t
     }
+    if toits[t.toit].plat.actif || p.comble.n > 2 {
+        t.signes = REFUS_TOIT
+        return t
+    }
     t.signes = 0
-    t.pente = p.s
-    t.biais = p.biais
+    // Sous deux pentes, celle de son versant ; les deux partent de la même hauteur.
+    t.pente = toits[t.toit].raideur(q)
+    t.biais = std.f32.sqrt(1.0 + t.pente * t.pente)
     t.montant = std.f32.sqrt(1.0 + t.s * t.s)
     t.cote = r.cote(k)
     t.ua = q.mesurer(w.x, w.y).0 + t.depart
     let (x, y) = q.point(t.ua, t.r)
-    t.o = v3(x, y, t.cote + p.base + EP_TOIT * p.biais + p.s * t.r)
+    t.o = v3(x, y, t.cote + p.base + EP_TOIT * t.biais + t.pente * t.r)
     t.u = v3(q.ux, q.uy, 0.0)
     t.e = v3(-q.uy, q.ux, 0.0)
     // Un chevron garde au moins les deux tiers de sa largeur au-dessus de son entaille ; très raide, il lui faut quand même 1 1/2 po d'appui.
