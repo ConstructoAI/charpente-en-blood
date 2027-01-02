@@ -516,11 +516,17 @@ pub fn couverts(niv: Vec<Niveau>, r: Reglages) -> Vec<Couvert> {
     out
 }
 
-/// Le plafond en pente du dernier étage, là où le toit principal le permet. Il se refait si un mur de pignon tient lieu de ferme.
+/// Le plafond en pente du dernier étage et la pièce du grenier, là où le toit principal les permet. Ils se refont si un mur de pignon tient lieu de
+/// ferme.
 pub fn mettre_les_plafonds(mut toits: Vec<Couvert>, niv: Vec<Niveau>, r: Reglages) {
-    if r.plafond.forme == 0 { return }
+    if r.plafond.forme == 0 && !r.grenier.actif { return }
     let propre = niv[LE_TOIT].source != niv[(r.niveaux - 1).to_u64()].source
-    for o in mut toits { if o.niveau + 1 == r.niveaux { o.t.voute = o.vouter(r.plafond, propre) } }
+    for o in mut toits {
+        if o.niveau + 1 != r.niveaux { continue }
+        if r.plafond.forme > 0 { o.t.voute = o.vouter(r.plafond, propre) }
+        // Là où les deux se demandent les mêmes fermes, le plafond en pente les garde.
+        if r.grenier.actif { o.t.comble = o.amenager(r.grenier, propre) }
+    }
 }
 
 /// Là où le toit s'y prête, des fermes remplacent les chevrons, les arêtiers et les noues ; sa charpente se pose alors à même la sablière.

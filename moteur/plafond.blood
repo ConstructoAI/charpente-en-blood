@@ -123,28 +123,35 @@ pub fn Voute.couper(v: Voute, p: (f32, f32), q: (f32, f32), a: f32, b: f32) -> V
 
 // ── Ce que le toit permet ───────────────────────────────────────────────────────────────────
 
+/// Une aile à deux versants entre deux bouts d'équerre : l'égout qui compte ses fermes, leur portée, et leurs places le long de lui. `raison` : ce
+/// qui fait que le toit n'en est pas une, de 1 à 6 (voir `c_plafond`) ; 0, rien.
+pub struct AileDroite { pub raison: u32 = 0, pub egout: u64 = 0, pub portee: f32 = 0.0, pub places: Vec<f32> }
+
+/// L'aile que couvre ce toit, si elle est seule. `propre` : vrai si le contour du toit n'est pas celui des murs qui le portent.
+pub fn Couvert.aile_droite(o: Couvert, propre: bool) -> AileDroite {
+    let r = AileDroite { egout: o.c.len(), places: [] }
+    let (croupe, noue) = (false, false)
+    if !o.seul { for a in aretes(o.c, o.h) { match a.sorte { .Aretier => { croupe = true }, .Noue => { noue = true }, _ => {} } } }
+    r.raison = if o.seul { 1 } else if croupe && noue { 4 } else if noue { 3 } else if croupe { 2 } else if o.t.mixte || o.d.len() > 0 || o.c.len() != 4 { 5 } else if propre { 6 } else { 0 }
+    if r.raison > 0 { return r }
+    for f in trouver_fermes(o.c, o.h, o.t.ep) {
+        if f.pignon { continue }
+        r.egout = f.i
+        r.portee = f.portee
+        r.places.push(f.u)
+    }
+    if r.egout == o.c.len() { r.raison = 5 }
+    r
+}
+
 /// Le plafond demandé sous ce toit. `propre` : vrai si le contour du toit n'est pas celui des murs qui le portent.
 pub fn Couvert.vouter(o: Couvert, d: Plafond, propre: bool) -> Voute {
     let v = Voute { p: d.pente, ep: o.t.ep }
     if d.forme == 0 { return v }
-    if o.seul { return Voute { raison: 1, ..v } }
-    let (croupe, noue) = (false, false)
-    for a in aretes(o.c, o.h) { match a.sorte { .Aretier => { croupe = true }, .Noue => { noue = true }, _ => {} } }
-    if croupe || noue { return Voute { raison: if !noue { 2 } else if !croupe { 3 } else { 4 }, ..v } }
-    if o.t.mixte || o.d.len() > 0 || o.c.len() != 4 { return Voute { raison: 5, ..v } }
-    if propre { return Voute { raison: 6, ..v } }
-
-    // L'égout qui compte les fermes, et leurs places.
-    let places: Vec<f32> = []
-    let n = o.c.len()
-    for f in trouver_fermes(o.c, o.h, o.t.ep) {
-        if f.pignon { continue }
-        n = f.i
-        v.w = f.portee
-        places.push(f.u)
-    }
-    if n == o.c.len() { return Voute { raison: 5, ..v } }
-    let q = o.c[n]
+    let r = o.aile_droite(propre)
+    if r.raison > 0 { return Voute { raison: r.raison, ..v } }
+    let q = o.c[r.egout]
+    v.w = r.portee
     v.x = q.x
     v.y = q.y
     v.ux = q.ux
@@ -167,7 +174,7 @@ pub fn Couvert.vouter(o: Couvert, d: Plafond, propre: bool) -> Voute {
     v.de = de
     v.a = a
     v.u1 = q.long
-    for u in places {
+    for u in r.places {
         if u < de - 0.02 { v.u0 = std.f32.max(v.u0, u + EP * 0.5) } else if u > a + 0.02 { v.u1 = std.f32.min(v.u1, u - EP * 0.5) } else { v.nombre += 1 }
     }
     if v.nombre == 0 { return Voute { raison: 10, ..v } }

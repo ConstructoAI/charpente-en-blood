@@ -183,6 +183,18 @@ Sous un toit à deux versants entre deux pignons, sur un rectangle, l'entrait de
 - **Mesures.** Dans `c_enveloppe`, le plafond est compté selon sa pente ; les cloisons d'aplomb et le haut des murs de pignon sont à part, dans `c_plafond`.
 - **Avec un garage plus bas.** Sous le même toit, ni les fermes, ni le panneau, ni l'aire du plafond ne changent. À l'image, chaque logis reçoit sa part : ses pans suivent son propre contour, et la cloison d'aplomb tombe du côté haut de la limite, dans le logis où elle est, jamais deux fois. Un mur mitoyen qui s'arrête à la hauteur du niveau laisse la partie haute ouverte au-dessus de lui ; la page le dit.
 
+## Une pièce dans le toit
+
+Sous le même genre de toit, les fermes peuvent laisser libre une pièce : deux **genoux**, deux rampants et un plafond plat (`grenier.blood`). Leur entrait, plus haut, porte un plancher. Un réglage vaut pour le toit principal.
+
+- **Demande.** `[720896, 1, largeur, hauteur, entrait]` : la pièce d'un genou à l'autre ; la hauteur du plafond, du sous-plancher au dessous du bois ; la largeur du 2 × N de l'entrait. `[720896, 2, de, à, arbalétrier]` : l'étendue le long du faîte, comptée de la face extérieure du mur de l'ouest, ou du sud (`à` ≤ `de` : toute l'aile), puis la largeur du 2 × N de l'arbalétrier. `[720896, 3, largeur, hauteur, appui]` : une fenêtre au milieu du pignon de l'ouest, ou du sud ; `[720896, 4, …]` : de l'autre. Le premier enregistrement demande la pièce ; les autres sont facultatifs. Une mesure nulle est d'office : entrait de 9 1/4 po, arbalétrier de 7 1/4 po ; la première hauteur qui tienne parmi 8 pi, 7 1/2 pi et 7 pi ; la plus grande largeur qui garde un genou de 4 pi, ou de 3 1/2 pi, 3 pi, 2 1/2 pi s'il resterait moins de 8 pi de large ; 16 pi de large au plus.
+- **Fermes.** Mêmes versants, mêmes appuis, même talon et mêmes débords que la ferme plate. Un entrait, deux arbalétriers plus larges coupés de niveau sur lui, un poteau derrière chaque genou, un faux entrait de 5 1/2 po au plafond, un poinçon, une diagonale là où un panneau serait trop long. C'est un dessin : sections, membrures, attaches et charges du plancher sont au fabricant et à son ingénieur.
+- **Étendue.** Les fermes régulières dont l'axe tombe entre les deux distances sont des fermes de grenier ; les autres restent plates. La pièce va jusqu'au pignon s'il n'y a plus de ferme plate devant lui ; sinon elle finit à la face de sa dernière ferme.
+- **Plancher et murs de bout.** Des feuilles de 4 × 8 en travers des fermes, leurs bouts sur elles ; un blocage de toute la hauteur de l'entrait sous chaque genou, d'une ferme à l'autre ; contre un pignon, une solive sur le mur. Un mur de bout non porteur, épais comme les murs du contour, ferme chaque bout : lisse, poteaux à l'entraxe coupés sous les rampants, sablière d'un rang. Contre un pignon qui monte d'un trait jusqu'au toit, il n'y en a pas. Les genoux sont les poteaux des fermes. Ces pièces portent les numéros 1024 (mur de l'ouest, ou du sud), 1025 (l'autre) et `0xffff0004` (plancher) ; leurs rangs suivent ceux des fermes, à l'étape du toit.
+- **Fenêtres.** Percées au milieu d'un pignon qui a sa ferme : dans le panneau, dans la ferme de pignon, dont les montants se coupent autour d'un cadre, et dans le mur de bout. Celle qui ne laisse pas la place de son linteau sous la sablière, ou dont le pignon monte d'un trait, n'est pas bâtie ; `c_grenier` le dit, bout par bout.
+- **Refus.** `c_grenier` en donne la raison, et la maison est alors celle des fermes plates, au bit près : 1 à 6 comme `c_plafond` ; 7 le toit ne laisse pas 7 pi sous le plafond (la pente qu'il faudrait, par demi-douzièmes jusqu'à 24/12, est au rang 39) ; 8 la hauteur demandée est trop grande ; 9 la largeur est trop grande, ou de moins de 4 pi ; 10 moins de deux fermes dans l'étendue, ou moins de 6 pi entre les murs de bout ; 11 des fermes demandées aussi par un plafond en pente, qui les garde.
+- **Mesures.** `c_enveloppe` ne change pas : le plafond du dernier étage reste plat sous la pièce. Les surfaces de la pièce sont dans `c_grenier`.
+
 ## Terrasses et galeries
 
 Une plate-forme de bois traité, le long d'un côté du contour d'un niveau hors sol : galerie, terrasse ou balcon, seize au plus. L'outil dispose ; sections, attaches et profondeur des appuis restent à confirmer, et aucune charge n'est calculée. Le code est dans `terrasse.blood` : un seul calcul sert aux pièces de `c_batir` et aux mesures de `c_terrasses`. Sans terrasse, tout ce que rend le moteur reste le même, à l'octet près ; avec elles, les pièces de la maison ne changent pas.
@@ -313,12 +325,13 @@ Une pièce dont `nominal` est 0 ne compte pas : `c_bois` et `c_achat_bois` la pa
 | `options`, pour un garage plus bas | `327680`, abaissement, 0, nombre de points du contour de la maison sans lui, 0 : voir « Garage plus bas que la maison ». Ce contour finit le tableau `contour`, et autant de zéros finissent `pignons` |
 | `options`, pour les terrasses | cinq enregistrements par terrasse, de premier nombre 131072 + 16 × rang + r : voir « Terrasses et galeries » |
 | `options`, pour un plafond en pente | un ou deux enregistrements de premier nombre 393216 : voir « Plafond en pente du dernier étage » |
+| `options`, pour une pièce dans le toit | un à quatre enregistrements de premier nombre 720896 : voir « Une pièce dans le toit » |
 | `cloisons`, 7 par mur intérieur | x0, y0, x1, y1, dans l'axe ; profondeur des poteaux, ou largeur de la poutre ; 0 cloison, 1 mur porteur, 2 poutre sur colonnes ; niveau |
 | `escaliers`, 11 par escalier, autant qu'on veut par niveau et dans n'importe quel ordre | niveau de départ, x, y, sens (0 est, 1 nord, 2 ouest, 3 sud), forme (0 droit, 1 quart tournant, 2 demi-tour), 1 si la largeur va à gauche, largeur, giron, contremarches et contremarches avant le palier (0 : au calcul), espace entre les volées |
 
 Deux sortes de fonctions reçoivent un contour :
 
-- celles de toute la maison, qui veulent tous les contours bout à bout : `c_proposer_pignons`, `c_pignons_possibles`, `c_batir`, `c_charges`, `c_toits`, `c_toiture`, `c_disposition`, `c_fermes`, `c_enveloppe`, `c_plafond` ;
+- celles de toute la maison, qui veulent tous les contours bout à bout : `c_proposer_pignons`, `c_pignons_possibles`, `c_batir`, `c_charges`, `c_toits`, `c_toiture`, `c_disposition`, `c_fermes`, `c_enveloppe`, `c_plafond`, `c_grenier` ;
 - celles d'un seul niveau, qui veulent le sien, et ignorent `[20..27]` : `c_proposer_baies`, `c_murs`, `c_poutrelles`.
 
 Au-dessus d'un sous-sol partiel, `c_poutrelles` veut pour le rez-de-chaussée le contour du sous-sol. Pour n'avoir aucune fenêtre dans un mur de sous-sol enterré sous la dalle voisine, passer le drapeau 2 à ce côté, dans l'appel de `c_proposer_baies` seulement.
@@ -338,8 +351,9 @@ Deux coins qui se suivent ne doivent pas être confondus : un côté de longueur
 | `c_toits(contour, pignons, options, sortie)` | rend le nombre de toits, les bas d'abord, le principal en dernier. Pour chacun : niveau, nombre de côtés, 0, 0 ; puis par côté : x, y, numéro, sorte |
 | `c_toiture(contour, pignons, options, toit, sortie, longueurs)` | les lignes d'un toit, le nombre en retour ; `longueurs` : faîtes, arêtiers, noues, égouts, rives, solins, en pieds |
 | `c_disposition(contour, pignons, options, sortie)` | toutes les fermes, toit par toit, 20 nombres chacune (voir plus bas) ; rend leur nombre, même s'il dépasse la place |
-| `c_fermes(contour, pignons, options, sortie)` | les fermes régulières et de pignon seulement ; 7 nombres par ferme : portée, 1 si pignon ou 2 si elle suit un plafond en pente, numéro du toit, puis x0, y0, x1, y1, à la face extérieure des appuis |
+| `c_fermes(contour, pignons, options, sortie)` | les fermes régulières et de pignon seulement ; 7 nombres par ferme : portée, 1 si pignon, 2 si elle suit un plafond en pente ou 3 pour une ferme de grenier, numéro du toit, puis x0, y0, x1, y1, à la face extérieure des appuis |
 | `c_plafond(contour, pignons, options, sortie)` | 28 nombres sur le plafond en pente (voir plus bas) ; rend 1 s'il est bâti, 0 sinon |
+| `c_grenier(contour, pignons, options, sortie)` | 48 nombres sur la pièce du toit (voir plus bas) ; rend 1 si elle est bâtie, 0 sinon |
 | `c_enveloppe(contour, pignons, baies, options, sortie)` | rend le nombre de toits. 10 nombres pour chacun des 4 niveaux, puis 12 par toit, à partir de 40 |
 | … par niveau | pourtours extérieur et intérieur (pi) ; aire hors tout, aire entre les murs, ouvertures, béton d'une face (pi²) ; béton des murs (pi³) ; aire en porte-à-faux au-delà du niveau du dessous (pi²) ; pourtours extérieur et intérieur des murs à bâtir (pi) |
 | … pour un garage plus bas | après les toits, six nombres : pourtours extérieur et intérieur de ses murs à bâtir (pi) ; aire au nu de ses murs, aire entre eux (pi²) ; longueur de sa limite avec la maison (pi) ; aire de sa dalle telle que coulée, recul de la charpente compris (pi²) |
@@ -360,7 +374,7 @@ Une ferme de `c_disposition`, en pouces :
 | Rang | Contenu |
 |---|---|
 | 0 | numéro du toit dans `c_toits` |
-| 1 | sorte : 0 régulière, 1 de pignon, 2 tronquée, 3 maîtresse de croupe, 4 maîtresse de jonction, 5 empannon, 6 empannon faîtier, 7 ferme de noue, 9 en ciseaux, 10 cathédrale, 11 à plateau (8 est à la page, pour ses demi-fermes) |
+| 1 | sorte : 0 régulière, 1 de pignon, 2 tronquée, 3 maîtresse de croupe, 4 maîtresse de jonction, 5 empannon, 6 empannon faîtier, 7 ferme de noue, 9 en ciseaux, 10 cathédrale, 11 à plateau, 12 de grenier (8 est à la page, pour ses demi-fermes) |
 | 2 | plis : 2 pour une ferme maîtresse, 1 ailleurs |
 | 3 | portée le long de la ferme, entre les faces extérieures des appuis ; pour un empannon, longueur de l'entrait ; pour une maîtresse entre deux ailes décalées, entrait prolongé compris |
 | 4 | hauteur hors tout, du dessous de l'entrait au plus haut point |
@@ -372,7 +386,7 @@ Une ferme de `c_disposition`, en pouces :
 | 15, 16 | appui au départ et à l'arrivée : -1 un mur ; -2 le versant d'autres fermes ; 0 et plus, le rang, dans ce tableau, de la ferme qui porte ce bout |
 | 17 | modèle : le même nombre pour deux fermes identiques, miroir compris, dans toute la maison |
 | 18 | distance du départ au début du plat, ou au faîte ; pour un empannon, longueur de la membrure du haut |
-| 19 | hauteur du dessous de la ferme au-dessus de la sablière, pour une ferme de noue ; pente du plafond, en pouces par pouce, pour les sortes 9 à 11 ; 0 sinon |
+| 19 | hauteur du dessous de la ferme au-dessus de la sablière, pour une ferme de noue ; pente du plafond, en pouces par pouce, pour les sortes 9 à 11 ; largeur de la pièce pour la sorte 12 ; 0 sinon |
 
 Le porteur d'un empannon de coin est l'empannon faîtier (sorte 6), auquel se cloue sa membrure du haut, coupée à 45° ; s'il vient du mur d'about, son entrait continue jusqu'à la ferme maîtresse : sa portée est alors plus longue que sa membrure du haut. Une ferme porteuse vient toujours avant celles qu'elle porte. La ferme régulière qui tombe au bout du faîte a sa pointe rasée de 3/4 po d'avancée à la pose : elle garde le modèle des autres. Un pignon sous un débord est abaissé de l'épaisseur des traverses de rive : sa hauteur et ses talons en tiennent compte.
 
@@ -397,6 +411,31 @@ Ce que rend `c_plafond`, en pouces et en pieds carrés :
 | 23 | longueur de l'étendue |
 | 24, 25 | rang de ces murs de pignon dans le contour du niveau, -1 s'il n'y en a pas |
 | 26, 27 | forme demandée ; pente du toit |
+
+Ce que rend `c_grenier`, en pouces et en pieds carrés. Ce qui va par bout commence par l'ouest, ou le sud :
+
+| Rang | Contenu |
+|---|---|
+| 0, 1 | raison du refus, 0 s'il n'y en a pas ; 1 si la pièce est demandée |
+| 2, 3 | fermes de grenier ; fermes régulières restées plates |
+| 4, 5 | largeur de la pièce ; hauteur de son plafond, du sous-plancher au dessous du bois |
+| 6, 7 | hauteur des genoux ; largeur du plafond plat |
+| 8, 9 | ce que couvre un rampant en plan ; sa longueur dans la pente |
+| 10, 11 | hauteur de l'entrait ; hauteur de l'arbalétrier, d'équerre |
+| 12, 13 | dessous des fermes ; dessus du sous-plancher de la pièce, comptés du plancher du niveau |
+| 14, 15 | portée hors tout ; longueur de l'aile |
+| 16, 17 | départ et fin du plancher, depuis le bout de l'ouest, ou du sud |
+| 18 | longueur de la pièce entre ses deux bouts |
+| 19 à 24 | aires : plancher ; pièce, entre ses murs ; les deux genoux ; les deux rampants ; plafond plat ; un mur de bout, fenêtre comprise |
+| 25, 26 | sorte de chaque bout : 0 pignon avec sa ferme, 1 pignon d'un trait, 2 mur dans l'aile |
+| 27, 28 | rang du mur de ce pignon dans le contour du niveau, -1 dans l'aile |
+| 29 à 34 | fenêtre bâtie à chaque bout : largeur, hauteur, appui |
+| 35, 36 | 1 si la fenêtre demandée à ce bout n'y tient pas |
+| 37, 38 | la plus grande hauteur de plafond ; la plus grande largeur, à cette hauteur d'entrait |
+| 39 | faute de place, la pente qu'il faudrait, en pouces par pouce ; 0 s'il n'y en a pas |
+| 40 à 43 | un coin du plancher, ramené sur la face de l'égout (x, y), et la direction du faîte (ux, uy) : l'intérieur est vers (-uy, ux) |
+| 44, 45 | en travers, de la face extérieure du mur : la face du genou ; là où le plafond devient plat |
+| 46, 47 | hauteur hors tout de la ferme ; pente du toit |
 
 Dans `c_toits`, le numéro d'un côté est son rang dans le contour de son niveau, ou dans celui du toit principal s'il a le sien ; `1000 + n` désigne le mur `n` de l'étage. La sorte est 0 pour un versant, 1 pour un pignon ou un mur rampant réellement retenu, 2 contre un mur, 3 pour le haut d'un toit d'un seul versant. Un côté qui devrait buter contre un mur (numéro de 1000 et plus, ou drapeau 2) et dont la sorte est 0 signale un toit que le moteur n'a pas su adosser : il l'a fait en croupes, qui traversent l'étage, et la page doit le dire.
 

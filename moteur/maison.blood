@@ -41,6 +41,8 @@ pub struct Reglages {
     pub nombre_maison: u32 = 0
     /// Le plafond du dernier étage, s'il n'est pas plat.
     pub plafond: Plafond = Plafond {}
+    /// La pièce du grenier, s'il y en a une.
+    pub grenier: Grenier = Grenier {}
 }
 
 /// Le plancher d'un niveau hors sol.
@@ -541,6 +543,7 @@ pub fn batir_en_sections(
         rangs = if o.seul { o.charpenter_le_versant(mut out, rangs) } else { o.charpenter(mut out, rangs) }
         rangs = o.poser_queues(mut out, rangs)
         rangs = garnir_rampants(mut out, o, niv[o.niveau.to_u64()].c, r.plan_de(o.niveau), o.niveau * PAR_NIVEAU, hauteurs, rangs)
+        rangs = o.amenager_la_piece(mut out, r.plan_de(o.niveau), rangs)
         let z = r.cote(o.niveau)
         if z != 0.0 { for i in debut..out.len() { out[i].hisser(z) } }
     }
