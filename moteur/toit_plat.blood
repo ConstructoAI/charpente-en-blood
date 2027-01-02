@@ -1,0 +1,232 @@
+/// Le toit plat : une charpente à membrures parallèles posée d'un appui à l'autre, comme celle d'un plancher, son pontage, et un parapet à l'aplomb
+/// des murs. La charpente reste de niveau : la pente vers les drains vient de l'isolant ou de cales.
+/// C'est une proposition : portées, sections et attaches restent à confirmer par le fabricant et son ingénieur.
+namespace charpente
+
+/// Premier nombre des enregistrements qui le règlent, à la suite des options : le parapet et la charpente, puis ce qu'elle peut franchir.
+const NUMERO_PLAT: f32 = 589824.0
+const NUMERO_PORTEE: f32 = 589825.0
+/// Plus bas, entre sa lisse et sa sablière, un parapet n'a pas la place d'un poteau.
+const PARAPET_MIN: f32 = 6.0
+const PARAPET_MAX: f32 = 120.0
+
+/// Le toit plat demandé. `f` : sa charpente, réglée comme celle d'un plancher.
+@derive(Copy)
+pub struct Plat {
+    pub actif: bool = false
+    /// Du dessus du pontage au dessus du parapet ; 0 : aucun parapet.
+    pub parapet: f32 = 0.0
+    pub f: Plancher = Plancher { sorte: 1, prof: 16.0, entraxe: 24.0, sens: 0, portee: 360.0 }
+}
+
+/// Deux enregistrements : le numéro, la hauteur du parapet, la hauteur de la charpente, son entraxe et son sens, comme ceux d'un plancher ; puis
+/// le numéro suivant, la portée permise et la sorte, 1 pour des membrures parallèles ou 2 pour des poutrelles en I. Un nombre absurde fait
+/// ignorer l'enregistrement.
+pub fn lire_plat(o: [f32]) -> Plat {
+    let p = Plat {}
+    let i = SUITE_OPTIONS
+    while i + 5 <= o.len() {
+        let (a, b, c, d) = (o[i + 1], o[i + 2], o[i + 3], o[i + 4])
+        if o[i] == NUMERO_PLAT && (a == 0.0 || a >= PARAPET_MIN && a <= PARAPET_MAX) && b >= 5.0 && b <= 60.0 && c >= 8.0 && c <= 48.0 && (d == 0.0 || d == 1.0) {
+            p.actif = true
+            p.parapet = a
+            p.f = Plancher { prof: b, entraxe: c, sens: d.to_u32(), ..p.f }
+        }
+        if o[i] == NUMERO_PORTEE && a >= 48.0 && a < 1.0e5 && (b == 1.0 || b == 2.0) { p.f = Plancher { portee: a, sorte: b.to_u32(), ..p.f } }
+        i += 5
+    }
+    p
+}
+
+/// Le toit plat de cette ébauche, d'un seul tenant, quelle que soit sa forme. Aucun versant ne le couvre et rien n'en déborde.
+pub fn couvrir_a_plat(e: Ebauche, d: Plat) -> Couvert {
+    let nu = e.nu.clone()
+    let versants: Vec<Versant> = []
+    for q in nu { versants.push(Versant { haut: [], bas: [], u0: 0.0, u1: q.long, parois: [] }) }
+    let t = toit(Plan { pente: 0.0, egout: 0.0, rive: 0.0, ..e.p }, nu)
+    Couvert { niveau: e.niveau, p: e.p, brut: nu.clone(), c: nu, h: Toiture { traces: [], versants }, t: Toit { base: t.zt + d.f.prof, mixte: false, ..t }, d: [], plat: d }
+}
+
+/// Le dessus de son pontage, puis celui de son parapet, comptés du plancher de son niveau.
+@inline pub fn Couvert.pont(o: Couvert) -> f32 { o.t.base + EP_TOIT }
+@inline pub fn Couvert.cime(o: Couvert) -> f32 { o.pont() + o.plat.parapet }
+
+/// La longueur de ses bords libres, et de ceux qui butent contre un mur plus haut.
+pub fn Couvert.pourtour_a_nu(o: Couvert) -> f32 {
+    let l: f32 = 0.0
+    for q in o.brut { if q.butee == .Aucune { l += q.long } }
+    l
+}
+pub fn Couvert.pourtour_adosse(o: Couvert) -> f32 {
+    let l: f32 = 0.0
+    for q in o.brut { if q.butee != .Aucune { l += q.long } }
+    l
+}
+
+/// Le dedans du parapet, là où la membrane est de niveau. Un bâtiment existant garde sa face.
+pub fn Couvert.dans_le_parapet(o: Couvert) -> Vec<Cote> { if o.plat.parapet > 0.0 { interieur_de(o.brut, o.t.ep) } else { o.brut.clone() } }
+
+/// Le dedans des murs du dernier étage, quand ils n'ont pas le contour du toit ; vide sinon.
+fn sous_un_autre_contour(o: Couvert, niv: Vec<Niveau>) -> Vec<Cote> {
+    let bas = niv[o.niveau.to_u64()]
+    let rien: Vec<Cote> = []
+    if niv[LE_TOIT].source != bas.source { interieur_de(bas.c, o.t.ep) } else { rien }
+}
+
+/// Sa charpente, vue de dessus. `porteurs` : les murs porteurs et les poutres du dernier étage.
+pub fn Couvert.solivage_du_toit(o: Couvert, porteurs: Vec<Cloison>) -> Solivage {
+    let trous: Vec<Carre> = []
+    solivage(o.brut, o.plat.f, trous, porteurs)
+}
+
+/// Pose sa charpente sur la sablière, comme un plancher sans trémie : les poutres à prévoir, les rives, puis les poutrelles. Une poutre dessinée au
+/// dernier étage y remplace celles d'office. Rend le rang suivant.
+pub fn Couvert.charpenter_a_plat(o: Couvert, mut out: Vec<Piece>, niv: Vec<Niveau>, porteurs: Vec<Cloison>, etages: Vec<Etage>, rang0: u32) -> u32 {
+    let l: Vec<Piece> = []
+    let trous: Vec<Carre> = []
+    let (rangs, _feuilles) = poser_plancher(mut l, o.brut, o.plat.f, 0, Portage { assise: false, mur: o.t.ep, dalle: 0.0, creux: sous_un_autre_contour(o, niv) }, trous, porteurs)
+    for e in etages { if e.k == o.niveau { ceder_la_place(mut l, 0, e.pose.poutres) } }
+    for q in mut l {
+        // Le pontage d'un toit n'a pas l'épaisseur d'un sous-plancher : `ponter` le pose.
+        if q.genre == .SousPlancher { continue }
+        q.mur = SANS_MUR
+        q.etape = ETAPE_TOIT
+        q.rang += rang0
+        q.hisser(o.t.base + EP_PLANCHER)
+        out.push(q)
+    }
+    rang0 + rangs
+}
+
+/// Couvre sa charpente de feuilles de 4 × 8, en travers des poutrelles, jusqu'au nu des murs. Rend le rang suivant.
+pub fn Couvert.ponter(o: Couvert, mut out: Vec<Piece>, rang0: u32) -> u32 {
+    let trous: Vec<Carre> = []
+    let debut = out.len()
+    let n = couvrir_en_travers(mut out, o.brut, o.plat.f, ETAPE_PANNEAUX, trous, o.pont(), EP_TOIT, .PanneauToit)
+    for i in debut..out.len() { out[i].rang += rang0 }
+    rang0 + n
+}
+
+/// Les axes des poteaux d'un parapet le long de son mur : un à chaque bout, les autres à l'entraxe, serrés au besoin contre ceux des bouts.
+fn Mur.axes_du_parapet(m: Mur, entraxe: f32) -> Vec<f32> {
+    let (g, d) = (m.s0 + EP * 0.5, m.s1 - EP * 0.5)
+    let l: Vec<f32> = [g]
+    let x = (std.f32.floor(g / entraxe) + 1.0) * entraxe
+    while x < d - 0.01 {
+        if d - g > 2.0 * EP { l.push(borne(x, g + EP, d - EP)) }
+        x += entraxe
+    }
+    if d - g > EP - 0.01 { l.push(d) }
+    l
+}
+
+/// Dresse le parapet sur le pontage, aussi épais que les murs qu'il prolonge : une lisse, des poteaux, une sablière qui croise les coins, puis un
+/// panneau de chaque côté. Le long d'un bâtiment existant, il n'y en a pas. Rend le rang suivant.
+pub fn Couvert.dresser_le_parapet(o: Couvert, mut out: Vec<Piece>, entraxe: f32, rang0: u32) -> u32 {
+    let rang = rang0
+    if o.plat.parapet == 0.0 { return rang }
+    let (z0, z1) = (o.pont(), o.cime())
+    let murs: Vec<Mur> = []
+    for i in 0..o.brut.len() { if o.brut[i].butee == .Aucune { murs.push(Mur { no: SANS_MUR, ..mur_bati(o.brut, i, o.t.ep) }) } }
+    for m in murs {
+        let debut = out.len()
+        let (a, ka, b, kb) = m.bouts(false)
+        poser_longue(mut out, m, a, ka, b, kb, z0, .Lisse, ETAPE_PANNEAUX, entraxe, LONGUEUR_MAX)
+        for x in m.axes_du_parapet(entraxe) { out.push(m.piece(x - EP * 0.5, x + EP * 0.5, 0.0, m.prof, z0 + EP, z1 - EP, .PetitPoteau, ETAPE_PANNEAUX)) }
+        let (c, kc, d, kd) = m.bouts(true)
+        poser_longue(mut out, m, c, kc, d, kd, z1 - EP, .Sabliere, ETAPE_PANNEAUX, entraxe, LONGUEUR_MAX * 0.5)
+        for i in debut..out.len() { out[i].rang = rang }
+        rang += 1
+    }
+    let sans: Vec<Baie> = []
+    let p = Plan { poteau: z1, entraxe, pente: 0.0 }
+    for m in murs { rang = revetir_pan(mut out, p, m, sans, Pan { a: 0.0, b: m.c.long, pied: z0, haut: z1 }, rang) }
+    for m in murs {
+        // Vu du toit, un coin saillant est un creux, où le panneau s'arrête devant celui du mur voisin ; à un angle rentrant, il va jusqu'au coin.
+        let e = m.prof + EP_MUR
+        let (k0, k1) = (m.c.biais0, m.c.biais1)
+        let s = k0 * (if k0 > 0.0 { e } else { m.prof })
+        let bout = m.c.long - k1 * (if k1 > 0.0 { e } else { m.prof })
+        while s < bout - 0.2 {
+            // Une feuille couchée, son bout au milieu d'un poteau.
+            let fin = std.f32.min(std.f32.floor((s + 96.01) / entraxe) * entraxe, bout)
+            out.push(Piece { rang, ..m.piece(s + 0.06, fin - 0.06, m.prof, e, z0, z1, .PanneauMur, ETAPE_PANNEAUX) })
+            rang += 1
+            s = fin
+        }
+    }
+    rang
+}
+
+// ── Ce qu'on en dit à la page ───────────────────────────────────────────────────────────────
+
+/// Nombres rendus par `c_toit_plat`, avant ses poutrelles.
+pub const PAR_TOIT_PLAT: u64 = 16
+
+/// Les mesures du toit plat, décrites dans MOTEUR.md. `s` : sa charpente ; `dedans` : le dedans des murs qui la portent.
+pub fn Couvert.mesures_a_plat(o: Couvert, s: Solivage, dedans: Vec<Cote>) -> [f32; 16] {
+    let creux = o.dans_le_parapet()
+    let (releve, portee): (f32, f32) = (0.0, 0.0)
+    for q in creux {
+        let libre = true
+        for a in o.brut { if a.butee != .Aucune && meme_ligne(q, a) is .Some(_s) { libre = false } }
+        if libre { releve += q.long }
+    }
+    for q in s.poutrelles { portee = std.f32.max(portee, q.b - q.a) }
+    let f = o.plat.f
+    [
+        aire_de(points_de(o.brut)) / 144.0, aire_de(points_de(creux)) / 144.0, o.pourtour_a_nu() / 12.0, releve / 12.0, o.pourtour_adosse() / 12.0, aire_de(points_de(dedans)) / 144.0,
+        o.plat.parapet, o.t.zt, o.t.base, o.pont(), o.cime(), portee, f.prof, f.entraxe, f.sens.to_f32(), f.portee,
+    ]
+}
+
+// ── La finition, pour l'image ───────────────────────────────────────────────────────────────
+
+/// L'isolant et la membrane, vus d'un bloc ; le relevé au pied du parapet ; puis le couronnement, ou, sans parapet, une bordure de métal. Là où
+/// le toit passe tout droit devant un renfoncement, le revêtement couvre aussi son bord.
+fn finir_a_plat(mut f: Atelier, niv: Vec<Niveau>, r: Reglages) {
+    if !r.plat.actif { return }
+    for e in ebauches(niv, r) {
+        if e.niveau + 1 != r.niveaux { continue }
+        let o = couvrir_a_plat(e, r.plat)
+        let z = r.cote(o.niveau)
+        let (pont, cime, haut) = (z + o.pont(), z + o.cime(), o.plat.parapet)
+        let dessus = pont + (if haut > 0.0 { std.f32.min(4.0, haut * 0.5) } else { 0.5 })
+        let (dans, membrane) = (if haut > 0.0 { o.t.ep + EP_MUR } else { 0.0 }, f.choix.toit + 256)
+        for q in trapezes(if haut > 0.0 { interieur_de(o.brut, dans) } else { o.brut.clone() }) {
+            let coins = sommets([q[0], q[1], q[2], q[3]])
+            if coins.len() < 3 { continue }
+            f.lot(AU_TOIT)
+            f.mettre(AU_TOIT, entre_deux(coins, de_niveau(dessus), de_niveau(pont + 0.05), .Bardeau, v3(1.0, 0.0, 0.0)).grossie(0.05), membrane)
+        }
+        for i in 0..o.brut.len() {
+            if o.brut[i].butee != .Aucune { continue }
+            let m = mur_bati(o.brut, i, o.t.ep)
+            let c = m.c
+            let p = repere_fini(c, 0.0)
+            if haut > 0.0 {
+                f.lot(AU_TOIT)
+                f.mettre(AU_TOIT, caisse(p, c.biais0 * dans, c.long - c.biais1 * dans, dans - 0.05, dans + 0.15, dessus, cime, .Bardeau), membrane)
+            }
+            let (a, b) = (-DEHORS - 0.8, if haut > 0.0 { dans + 0.8 } else { 3.0 })
+            let coins = [c.point(c.biais0 * a, a), c.point(c.long - c.biais1 * a, a), c.point(c.long - c.biais1 * b, b), c.point(c.biais0 * b, b)]
+            let bord = if haut > 0.0 { cime } else { dessus }
+            f.lot(AUX_CORNICHES)
+            f.mettre(AUX_CORNICHES, entre_deux(coins, de_niveau(bord + 0.6), de_niveau(bord - 3.5), .Corniche, p.u), f.choix.cadre)
+            // Les bouts de ce côté qu'aucun mur du dernier étage ne suit.
+            let libres: Vec<(f32, f32)> = [(0.0, c.long)]
+            for w in niv[o.niveau.to_u64()].c { if meme_ligne(c, w) is .Some(s) { libres = oter(libres, s.0, s.1) } }
+            for s in libres {
+                if s.1 - s.0 < 1.0 { continue }
+                f.lot(AUX_MURS)
+                f.mettre(AUX_MURS, caisse(p, s.0 - 0.08, s.1 + 0.08, -DEHORS, -EP_MUR + 0.15, z + o.t.zt - 0.3, cime + 0.08, .Revetement), f.choix.mur + 256 * f.choix.pose + 512 * f.choix.base)
+            }
+        }
+    }
+}
+
+/// La membrane d'un toit plat : des lés de 39 po soudés l'un à l'autre, et leurs granules.
+fn membraner(q: V3, n: V3, pas: f32, base: V3) -> V3 {
+    let joints = if n.z > 0.5 { rayures(q.y, 39.0, 0.5, pas * 1.5) } else { 0.0 }
+    base.vers(v3(0.42, 0.42, 0.41), 0.4).fois((1.0 - 0.35 * joints) * (0.86 + 0.16 * nuance(q.x * 0.9, q.y * 0.9, 1.0) + 0.12 * nuance(q.x * 0.03, q.y * 0.03, 5.0)))
+}

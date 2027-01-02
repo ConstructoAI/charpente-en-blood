@@ -230,7 +230,7 @@ fn couleur(p: Prisme, q: V3, n: V3, bord: f32, pas: f32) -> V3 {
     match p.genre {
         .Colonne => v3(0.300, 0.062, 0.042).fois(0.92 + 0.16 * bruit(v3(q.x * 0.5, q.y * 0.5, q.z * 0.12)))
         .Dalle | .Fondation => beton(q, n, pas)
-        .PanneauToit | .PanneauMur | .SousPlancher | .Palier => lamelles(p, q, n, bord, pas)
+        .PanneauToit | .PanneauMur | .SousPlancher | .Palier | .MurLucarne | .ToitLucarne => lamelles(p, q, n, bord, pas)
         .Pied => v3(0.035, 0.036, 0.04)
         _ => bois(p, q, n, bord, pas)
     }
@@ -240,7 +240,7 @@ fn couleur(p: Prisme, q: V3, n: V3, bord: f32, pas: f32) -> V3 {
 fn renvoi(g: Genre) -> V3 {
     match g {
         .Dalle | .Fondation => v3(0.45, 0.44, 0.42)
-        .PanneauToit | .PanneauMur | .SousPlancher | .Palier => v3(0.60, 0.425, 0.235)
+        .PanneauToit | .PanneauMur | .SousPlancher | .Palier | .MurLucarne | .ToitLucarne => v3(0.60, 0.425, 0.235)
         .Colonne => v3(0.30, 0.062, 0.042)
         .Pied => v3(0.04, 0.04, 0.04)
         .Pilier | .DalleAuPied => v3(0.45, 0.44, 0.42)

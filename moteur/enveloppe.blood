@@ -164,6 +164,7 @@ fn sous_une_autre(o: Couvert, k: u64, i: u64) -> bool {
 /// Aire des murs au-dessus des sablières, sous un toit : triangles de pignon, murs rampants, bouts de versant.
 fn triangles(o: Couvert, niv: Vec<Niveau>, g: Reglages, hauteurs: Vec<Saisie>) -> f32 {
     let r: f32 = 0.0
+    if o.plat.actif { return o.pourtour_a_nu() * (o.cime() - o.t.zt) }
     for k in 0..o.c.len() {
         let q = o.c[k]
         if o.reste_au_dessus(k, niv[o.niveau.to_u64()].c, g, hauteurs) is .Some(a) {
@@ -185,6 +186,7 @@ fn triangles(o: Couvert, niv: Vec<Niveau>, g: Reglages, hauteurs: Vec<Saisie>) -
 /// Longueurs réelles des lignes d'un toit, en pouces : faîtes, arêtiers, noues, égouts, rives, puis solins, là où il bute contre un mur.
 pub fn lignes_du_toit(o: Couvert, etage: Vec<Cote>) -> [f32; 6] {
     if o.seul { return o.bords_du_versant() }
+    if o.plat.actif { return [0.0, 0.0, 0.0, 0.0, 0.0, o.pourtour_adosse()] }
     let t: [f32; 6] = [0.0; 6]
     let s = o.t.s
     for a in aretes(o.c, o.h) {

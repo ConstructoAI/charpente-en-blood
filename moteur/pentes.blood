@@ -136,6 +136,7 @@ pub fn mettre_les_pentes(mut toits: Vec<Couvert>, r: Reglages) {
 fn Couvert.profiler(o: Couvert, d: Pentes, fermes: Vec<Ferme>) -> Comble {
     let v = Comble {}
     if o.seul { return Comble { raison: 1, ..v } }
+    if o.plat.actif { return Comble { raison: 9, ..v } }
     let (croupe, noue) = (false, false)
     for a in aretes(o.c, o.h) { match a.sorte { .Aretier => { croupe = true }, .Noue => { noue = true }, _ => {} } }
     for q in o.c { if q.butee != .Aucune { return Comble { raison: 6, ..v } } }
