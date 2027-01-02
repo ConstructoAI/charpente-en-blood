@@ -50,7 +50,7 @@ M.ajouter('Garages et dépendances',[
  {nom:'Grange',dit:'48 × 30 pi sous un toit à mansarde, murs de 12 pi ; batterie et tasserie, étable ; règles agricoles à confirmer',cadre:[48,30],v:[48,30,0,0],bat:{n:1,ss:0,chauffe:0},pig:[0,1,0,1],reglages:{S:6,pentes:{f:2,p:20,b:60},corniche:{egout:8,rive:12}},niveaux:{
    0:{H:144,baies:[porte(0,17.875,147,{t:'garage',...DIX}),porte(0,32.25),fen(0,37.5,36,60),fen(0,42.5,36,60),porte(1,8.5,50.5),fen(1,2.5,48,60),fen(1,14.75,48,60),fen(1,23.5,48,60),fen(2,3,48,60),fen(2,10.5,48,60),porte(2,17.875,147,{t:'garage',...DIX}),fen(3,13,48,84,DIX)],
       murs:[mur(31,0,31,30,[['battante',36,16.75,2],['battante',36,21.5,0]],{e:5.5}),mur(31,21,48,21,[['battante',36,12,3]])],pieces:[['Batterie et tasserie',15,15],['Étable',39,10],['Grain et outils',39,25.5]]}}},
- {nom:'Petite remise',dit:'8 × 10 pi, murs de 8 pi en 2 × 4, porte double de 4 pi',cadre:[8,10],v:[8,10,0,0],bat:{n:1,ss:0,chauffe:0,murs:3.5},pig:[1,0,1,0],reglages:{S:8,corniche:{egout:8,rive:8}},niveaux:{
+ {nom:'Petite remise',dit:'8 × 10 pi, murs de 8 pi en 2 × 4, porte de 4 pi',cadre:[8,10],v:[8,10,0,0],bat:{n:1,ss:0,chauffe:0,murs:3.5},pig:[1,0,1,0],reglages:{S:8,corniche:{egout:8,rive:8}},niveaux:{
    0:{baies:[porte(0,1.896,50.5),fen(1,3.75,30,48)],pieces:[['Remise',4,5]]}}},
  {nom:'Poulailler',dit:'12 × 10 pi, murs en 2 × 4, un seul versant ; poules, réserve de grain ; règlement municipal à vérifier',cadre:[12,10],v:[12,10,0,0],bat:{n:1,ss:0,chauffe:0,murs:3.5},pig:[3,1,0,1],reglages:{S:3,corniche:{egout:12,rive:8}},niveaux:{
    0:{H:84,baies:[porte(0,.875),fen(0,5.75,60,36),fen(1,2,36,36)],murs:[mur(4.625,0,4.625,10,[['battante',30,5,3]],{haut:{t:1}})],pieces:[['Grain et outils',2.3,5],['Poules',8.3,5]]}}},
