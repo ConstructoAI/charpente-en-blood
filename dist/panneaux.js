@@ -206,7 +206,7 @@ function motifs(R){const T=new Map();for(const q of R){if(q.P.length===1&&entier
 const bilan=R=>{const seules=R.filter(q=>q.P.length===1&&entiere(q.P[0].m)),pose=R.reduce((s,q)=>s+q.P.reduce((s,o)=>s+o.poly.reduce((s,p)=>s+aire(p),0)-o.m.vides.reduce((s,v)=>s+v.dx*v.dy,0),0),0);
  return{n:R.length,entieres:seules.filter(q=>!q.P[0].m.no).length,percees:seules.filter(q=>q.P[0].m.no).length,debitees:R.length-seules.length,chute:R.length?max(0,1-pose/(R.length*LARGE*LONG)):0}};
 
-// ── La feuille ── Où va chaque morceau, puis de quelle feuille il sort. `d.panneaux` : {murs, plancher, toit}, chacun avec ses surfaces, ses feuilles
+// ── La feuille ── Où va chaque morceau, puis de quelle feuille il sort. `d.panneaux` : {murs, plancher, pontage, toit}, chacun avec ses surfaces, ses feuilles
 // rangées `R`, ses marques `T` et le compte `commande` ; `perte`, celle des panneaux ; `formules`, quand la commande suit les formules de métré.
 const BOIS='#f7ecd6',TAILLE='#ecc68f',TRAITS='#8a5524',BORD='#b4cbe2',RESTE='#e6ebf1',s_=n=>n>1?'s':'',BAS=746;
 const dedans=([x,y],P)=>{let d=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const[a,b]=P[i],[c,e]=P[j];if((b>y)!==(e>y)&&x<(c-a)*(y-b)/(e-b)+a)d=!d}return d};
@@ -222,7 +222,7 @@ function dessiner(d,p,{entete,couper,M,W,GRIS,MARINE,ROUGE,ECHELLES,Pdf,D}){
   etaler=(L,ecart=18,saut=12,pied=false)=>{for(const r of rangs(L,ecart)){place(r.h+r.b);let x=M;for(const o of r.L){o[2](x,pied?y+r.h-o[1]:y);x+=o[0]+ecart}y+=r.h+r.b+saut}},
   hauteur=(L,ecart=18,saut=12)=>rangs(L,ecart).reduce((s,r)=>s+r.h+r.b+saut,0),
   // La plus grande échelle où tout tient sur la page ; sinon la plus grande qui tient en largeur, pas plus de 3/32.
-  echelleDe=(large,essai,place)=>ECHELLES.find(([k])=>k<=13.5&&large*k/12<=W&&essai(k/12)<=place)||ECHELLES.find(([k])=>k<=6.75&&large*k/12<=W)||ECHELLES.at(-1),
+  echelleDe=(large,essai,place,plus=13.5)=>ECHELLES.find(([k])=>k<=plus&&large*k/12<=W&&essai(k/12)<=place)||ECHELLES.find(([k])=>k<=6.75&&large*k/12<=W)||ECHELLES.at(-1),
   sous_=texte=>BAS-y-6-couper(texte,W,9).length*12.15;
 
  // Une marque dans la plus grande des places libres d'un morceau droit, à l'endroit ou debout ; `ecrireMarque` en centre une. Faux si aucune ne la reçoit.
@@ -322,19 +322,28 @@ function dessiner(d,p,{entete,couper,M,W,GRIS,MARINE,ROUGE,ECHELLES,Pdf,D}){
    poser(N.M,G);p.poly([N.pts.map(q=>[X(q[0]),Y(q[1])])],{c:MARINE,e:1.2});
    for(const t of N.trous||[])p.rect(X(t.x0),Y(t.y1),(t.x1-t.x0)*z,(t.y1-t.y0)*z,{f:'#eef4fb',c:MARINE,e:.8}).trait(X(t.x0),Y(t.y0),X(t.x1),Y(t.y1),{c:GRIS,e:.4}).trait(X(t.x0),Y(t.y1),X(t.x1),Y(t.y0),{c:GRIS,e:.4});
    N.muets=nommer(N.M,G,m=>m.vides.map(v=>borner([G(m)([v.x,v.y]),G(m)([v.x+v.dx,v.y+v.dy])])),[a-4,b+14,a+32+(x1-x0)*z,b+46+(y1-y0)*z]);for(const c of N.cotes||[])p.texte(X(c.p[0])+c.n[0]*9,Y(c.p[1])-c.n[1]*9+3,c.nom,{t:9,a:'c',g:true,c:GRIS})}]};
- if(X.plancher){const G=X.plancher;ouvrir(G.niveaux.length>1?'Panneaux des planchers':'Panneaux du plancher',G.nom);compter(G,'autour de l’escalier');
-  const dire=echelle=>`Vus de dessus, à l’échelle de ${echelle} po = 1 pi, feuilles en travers des poutrelles, rainure et languette, un rang sur deux décalé. Sans marque, une feuille entière ; S, un morceau à couper ; D, une feuille entière à découper. Selon la marque, une feuille à rainure et languette couvre 47 1/2 ou 48 po : mesurez la dernière rangée sur place avant de la couper.${G.niveaux.some(N=>N.dalle)?' En blanc, ce qui est sur dalle.':''}`,
+ for(const G of[X.plancher,X.pontage])if(G){ouvrir(G.toit?'Pontage du toit plat':G.niveaux.length>1?'Panneaux des planchers':'Panneaux du plancher',G.nom);compter(G,'autour de l’escalier');if(G.parapet)ecrire(G.parapet);
+  const dire=echelle=>G.toit?`Vu de dessus, à l’échelle de ${echelle} po = 1 pi, feuilles en travers de la charpente, un rang sur deux décalé. Sans marque, une feuille entière ; ${G.lettre}, un morceau à couper.`:`Vus de dessus, à l’échelle de ${echelle} po = 1 pi, feuilles en travers des poutrelles, rainure et languette, un rang sur deux décalé. Sans marque, une feuille entière ; S, un morceau à couper ; D, une feuille entière à découper. Selon la marque, une feuille à rainure et languette couvre 47 1/2 ou 48 po : mesurez la dernière rangée sur place avant de la couper.${G.niveaux.some(N=>N.dalle)?' En blanc, ce qui est sur dalle.':''}`,
    [pieds,echelle]=echelleDe(max(...G.niveaux.map(N=>{const[a,,b]=borner(N.pts);return b-a+40})),z=>hauteur(G.niveaux.map(N=>dessinPlan(N,z)),18,6)-6,sous_(dire('3/32')));
   ecrire(dire(echelle));y+=6;
-  etaler(G.niveaux.map(N=>dessinPlan(N,pieds/12)),18,6);sansPlace(G.niveaux.flatMap(N=>N.muets),m=>m.vides.length||m.no[0]==='D'?'autour de l’escalier':'au bord du plancher');lisieres(G.niveaux);G.fendue=G.T.some(t=>t.m.large<LARGE);coupe(G,1)}
+  etaler(G.niveaux.map(N=>dessinPlan(N,pieds/12)),18,6);sansPlace(G.niveaux.flatMap(N=>N.muets),m=>m.vides.length||m.no[0]==='D'?'autour de l’escalier':G.toit?'au bord du toit':'au bord du plancher');lisieres(G.niveaux);G.fendue=!G.toit&&G.T.some(t=>t.m.large<LARGE);coupe(G,1)}
 
- // ── Le toit, versant par versant, à plat ──
- const dessinVersant=(V,z)=>{const[x0,y0,x1,y1]=borner(V.M.flatMap(m=>m.poly.flat().map(([i,j])=>[m.x0+i,m.y0+j]))),t=`${pi(x1-x0)} × ${pi(y1-y0)}`,l=larg(V.nom,11,true);
-  return[max((x1-x0)*z,l+6+larg(t,9)),(y1-y0)*z+17,(a,b)=>{const G=m=>([i,j])=>[a+(m.x0+i-x0)*z,b+16+(y1-m.y0-j)*z];p.texte(a,b+10,V.nom,{t:11,g:true}).texte(a+l+6,b+10,t,{t:9,c:GRIS});poser(V.M,G);V.muets=nommer(V.M,G,()=>[],[max(M,a-16),b+13,min(M+W,a+(x1-x0)*z+18),b+24+(y1-y0)*z])}]};
+ // ── Le toit, versant par versant, à plat ── Une face `debout` a ses feuilles debout : les 8 pi vont vers le haut.
+ const dessinVersant=(V,z)=>{const lieu=m=>([i,j])=>V.debout?[m.y0+j,m.x0+i]:[m.x0+i,m.y0+j],[x0,y0,x1,y1]=borner(V.M.flatMap(m=>m.poly.flat().map(lieu(m)))),t=`${pi(x1-x0)} × ${pi(y1-y0)}`,l=larg(V.nom,11,true);
+  return[max((x1-x0)*z,l+6+larg(t,9)),(y1-y0)*z+17,(a,b)=>{const G=m=>q=>{const[u,v]=lieu(m)(q);return[a+(u-x0)*z,b+16+(y1-v)*z]};p.texte(a,b+10,V.nom,{t:11,g:true}).texte(a+l+6,b+10,t,{t:9,c:GRIS});poser(V.M,G);V.muets=nommer(V.M,G,m=>V.debout?m.vides.map(v=>borner([G(m)([v.x,v.y]),G(m)([v.x+v.dx,v.y+v.dy])])):[],[max(M,a-16),b+13,min(M+W,a+(x1-x0)*z+18),b+24+(y1-y0)*z])}]};
  if(X.toit){const G=X.toit;ouvrir('Panneaux du toit',G.nom);compter(G,'');
   const dire=echelle=>`Chaque versant à plat, vu du dehors, le bas de la pente en bas, à l’échelle de ${echelle} po = 1 pi. Feuilles en travers des fermes, un rang sur deux décalé. Sans marque, une feuille entière ; T, un morceau à couper.`,
    [pieds,echelle]=echelleDe(max(...G.versants.map(V=>{const[a,,b]=borner(V.M.flatMap(m=>[[m.x0,0],[m.x0+m.h,0]]));return b-a})),z=>hauteur(G.versants.map(V=>dessinVersant(V,z)))-12,sous_(dire('3/32')));
   ecrire(dire(echelle));y+=6;etaler(G.versants.map(V=>dessinVersant(V,pieds/12)));sansPlace(G.versants.flatMap(V=>V.muets.map(m=>({...m,haut:m.y0>max(...V.M.map(n=>n.y0))-.5&&(V.bris?'au bris':'au faîte')}))),m=>m.haut||'au bord du versant');lisieres(G.versants);coupe(G,1)}
+
+ // ── Les lucarnes ── Leurs faces et leurs joues, puis leurs versants : deux panneaux, donc deux partages, à la suite l'un de l'autre.
+ for(const[i,G]of(X.lucarnes||[]).entries()){const murs=G.versants[0].debout;
+  if(i)section(murs?'Faces et joues':'Versants des lucarnes',190);else ouvrir(G.versants.length>1&&new Set(G.versants.map(V=>V.nom.split(',')[0])).size>1?'Panneaux des lucarnes':'Panneaux de la lucarne',X.lucarnes.map(G=>G.nom).join(' et '));
+  if(X.lucarnes.length>1)ecrire(G.nom+(murs?' : face et joues':' : toit')+'.',{t:10.5,g:true,c:MARINE});compter(G,'autour de la fenêtre');
+  const dire=echelle=>murs?`À plat, vues du dehors, à l’échelle de ${echelle} po = 1 pi, feuilles debout. Une joue se coupe à partir du devant, où elle couvre la tranche de la face. Sans marque, une feuille entière ; M, un morceau à couper ; D, une feuille entière à découper.`:
+    `À plat, vus du dehors, le bas de la pente en bas, à l’échelle de ${echelle} po = 1 pi, feuilles en travers des chevrons. Sans marque, une feuille entière ; V, un morceau à couper.`,
+   boite=V=>borner(V.M.flatMap(m=>[V.debout?[m.y0,0]:[m.x0,0],V.debout?[m.y0+m.w,0]:[m.x0+m.h,0]])),[pieds,echelle]=echelleDe(max(...G.versants.map(V=>{const[a,,b]=boite(V);return b-a})),z=>hauteur(G.versants.map(V=>dessinVersant(V,z)))-12,min(sous_(dire('3/32')),340),18);
+  ecrire(dire(echelle));y+=6;etaler(G.versants.map(V=>dessinVersant(V,pieds/12)),18,12,true);sansPlace(G.versants.flatMap(V=>V.muets.map(m=>({...m,ou:V.nom}))),m=>m.ou);lisieres(G.versants);coupe(G,1)}
 }
 // Les cotes d'un morceau : chaque sommet, du bout gauche au bord le plus proche, et du bord du bas s'il n'est sur aucun des deux. Les coins se passent de cote. `de` : un sommet au
 // milieu de la feuille, à relier à son bord.

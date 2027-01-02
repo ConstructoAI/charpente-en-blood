@@ -4,7 +4,7 @@
 
 <img src="page/affiche.jpg" alt="Une maison à garage, finie, devant la forêt d'automne, dessinée par l'outil" width="480">
 
-On dessine le contour d'une maison au doigt ou à la souris, ou l'on choisit parmi plus de cinquante modèles (bungalows, maisons à étages, immeubles de 2 à 24 logements, chalets, garages et dépendances, petits commerces, agrandissements), on entre les cotes en pieds, pouces et fractions, et la page donne la charpente :
+On dessine le contour d'une maison au doigt ou à la souris, ou l'on choisit parmi plus de cinquante modèles (bungalows, maisons à étages, immeubles de 2 à 65 logements, chalets, garages et dépendances, petits commerces, agrandissements), on entre les cotes en pieds, pouces et fractions, et la page donne la charpente :
 
 - murs, planchers de poutrelles, escaliers et toit, d'un à trois étages, avec ou sans sous-sol, à angle droit ou en biais ;
 - jusqu'à six escaliers par étage, droits, en L ou en U : chacun a sa trémie dans le plancher, et sa cage continue d'un étage à l'autre ; les issues d'un étage de trois logements ou plus se comptent ;
@@ -17,15 +17,18 @@ On dessine le contour d'une maison au doigt ou à la souris, ou l'on choisit par
 - pièces nommées, avec leur superficie ; un garage peut rester sans chauffage, et l'isolant ne se compte que là où il en faut ;
 - toit en fermes à deux, trois ou quatre versants, noues comprises : fermes maîtresses, empannons, fermes de noue et étriers, avec le repère de chaque ferme sur le plan ; ou d'un seul versant en chevrons, avec des murs qui montent jusqu'à lui ;
 - deux pentes différentes sous un même faîte, entre deux pignons : la page dit où le faîte tombe, et les fermes, les murs de pignon, les bardeaux et la commande suivent ;
+- toit plat au dernier étage, quelle que soit sa forme : fermes à membrures parallèles ou poutrelles en I, pontage et parapet à la hauteur voulue ; la page dit où il faut un mur porteur ou une poutre, et ce qu'elle ne compte pas : la pente vers les drains, les drains et la pose de la membrane ;
 - un toit à mansarde : on règle la pente du bas, celle du haut et la place du bris ; les fermes, les pignons, les bardeaux de chaque pente et le solin du bris suivent, et la page avertit quand la corniche couvrirait les fenêtres ;
 - plafond du dernier étage plat, en ciseaux, cathédrale ou à plateau, sous un toit à deux versants, sur toute l'aile ou une partie : pente choisie, hauteur libre au milieu, gypse et isolant comptés selon la pente ;
+- grenier aménagé sous un toit à deux versants : une pièce dans les fermes, à la largeur et à la hauteur voulues, avec ses fenêtres de pignon ; le plancher, le gypse et l'isolant se comptent, et la page dit la pente qu'il faudrait si le toit est trop bas ;
 - poutrelles ajourées en 2 × 4, avec leur ouverture centrale alignée pour passer les conduits, ou poutrelles en I ; doubles à la cage d'escalier ;
+- lucarnes à pignon ou à un versant, bâties par-dessus le revêtement du toit : on les pose du doigt, la page refuse en clair celle qui ne tient pas et propose ce qui la ferait tenir ; elles entrent dans la commande et les plans de coupe, et une fiche donne leur traçage sur le toit, leurs coupes et leur liste de bois ;
 - terrasses, galeries et balcons de bois traité, fixés à la maison ou autoportants : pieux, escalier et garde-corps compris, avec leur commande et une fiche qui place chaque pieu depuis les deux coins du mur ;
 - poutres de bois ou de LVL sur colonnes, là où l'on ouvre un mur porteur ;
 - descente des charges : chaque charge concentrée est suivie jusqu'au sol, avec ses blocs, ses poteaux et ses semelles, et la page dit laquelle s'arrête en chemin ;
 - fiche et liste de coupe de chaque mur ;
-- plan de coupe du bois, en PDF et en Excel : dans quelle planche se coupe chaque pièce des murs, des escaliers, du toit et des terrasses, avec sa chute, pour autant de planches que la commande en compte ;
-- plan des panneaux, dans le même document : où va chaque feuille de 4 × 8 sur les murs, les planchers et le toit, et quels morceaux sortent de quelle feuille, avec les biais et les découpes d'ouvertures cotés ;
+- plan de coupe du bois, en PDF et en Excel : dans quelle planche se coupe chaque pièce des murs, des escaliers, du toit, des lucarnes et des terrasses, avec sa chute, pour autant de planches que la commande en compte ;
+- plan des panneaux, dans le même document : où va chaque feuille de 4 × 8 sur les murs, les planchers, le toit et les lucarnes, et quels morceaux sortent de quelle feuille, avec les biais et les découpes d'ouvertures cotés ;
 - linteaux, poteaux, poutres, chevrons, semelles et murs de béton vérifiés selon le Code en vigueur au Québec, pour la neige de votre municipalité, ou pour les charges que vous saisissez ;
 - poteaux aux 16 et aux 24 pouces comparés d'un toucher : leur nombre, le bois des murs, et ce que le Code permet à cette maison ;
 - conformité : chaque point du Code que le dessin permet de vérifier, avec son article et le numéro de la fiche technique de GCR qui en traite : respecté, à corriger ou à confirmer ; puis la liste de ce qui se vérifie au chantier ;

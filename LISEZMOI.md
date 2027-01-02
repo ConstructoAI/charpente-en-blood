@@ -29,12 +29,15 @@ Il faut le recompiler : [MOTEUR.md](MOTEUR.md) dit avec quoi et comment, puis d�
 npm install                      # Playwright ; les essais se servent du Chrome installé
 node essais/page/tout.mjs        # une soixantaine de parcours dans la page, environ une heure
 node essais/page/hasard.mjs 1 50  # cinquante maisons tirées au hasard ; une graine redonne la même
+node essais/page/sans-navigateur.mjs  # les plans gardés, le compte et les liens, sans Chrome, en moins d’une minute
 node essais/moteur/tout.mjs      # le moteur, sans navigateur, une dizaine de minutes
 ```
 
 Deux copies du projet peuvent s'essayer en même temps : `DECALE=100 node essais/page/tout.mjs` décale les ports de l'une. Avec `SOBRE=1`, l'image 3D n'occupe qu'un cœur au lieu de tous : plusieurs essais passent alors à la fois sans se ralentir.
 
 Les images et les PDF produits vont dans `essais/images/`.
+
+Un essai peut aussi se passer de navigateur : `essais/page/banc/hors.mjs` ouvre la page entière dans Node, avec ses vrais scripts et le vrai module. C'est le plus rapide pour ce qui se calcule ou s'enregistre ; ce qui se voit ou se touche s'essaie dans Chrome.
 
 ## Dossiers
 
@@ -60,7 +63,7 @@ git push origin "$(git commit-tree HEAD:dist -p origin/gh-pages -m 'Page à jour
 
 ## Limites
 
-Les quantités et les dessins sont une aide. Ils ne remplacent ni un plan pour construction ni un calcul de structure. La portée des poutrelles vient de la table du fabricant. Les linteaux, les poteaux, les poutres de bois, les chevrons d'un toit d'un seul versant et les semelles de colonne sont comparés aux tableaux du Code ; aucune charge n'est calculée, et ce qui sort des tableaux porte la mention « à confirmer ». Le plan des fermes est une proposition : l'ingénieur du fabricant le décide. Un plafond en pente se dessine sous un toit à deux versants, entre deux bouts d'équerre ; sa pente, ses membrures, ses attaches et la poussée sur les murs sont à confirmer par le fabricant et son ingénieur. Les semelles des murs extérieurs d'une maison sur dalle, l'armature du béton et le drainage ne sont pas dimensionnés. À côté d'un sous-sol, la dalle d'un garage est dessinée à la hauteur du plancher. Les limites d'un escalier se vérifient avec la municipalité.
+Les quantités et les dessins sont une aide. Ils ne remplacent ni un plan pour construction ni un calcul de structure. La portée des poutrelles vient de la table du fabricant. Les linteaux, les poteaux, les poutres de bois, les chevrons d'un toit d'un seul versant et les semelles de colonne sont comparés aux tableaux du Code ; aucune charge n'est calculée, et ce qui sort des tableaux porte la mention « à confirmer ». Le plan des fermes est une proposition : l'ingénieur du fabricant le décide. Un plafond en pente se dessine sous un toit à deux versants, entre deux bouts d'équerre ; sa pente, ses membrures, ses attaches et la poussée sur les murs sont à confirmer par le fabricant et son ingénieur. Une lucarne se pose par-dessus le toit, sans ouvrir le comble ; son poids et la neige qui s'amasse autour sont à donner au fabricant des fermes, qui les confirme. Les semelles des murs extérieurs d'une maison sur dalle, l'armature du béton et le drainage ne sont pas dimensionnés. À côté d'un sous-sol, la dalle d'un garage est dessinée à la hauteur du plancher. Les limites d'un escalier se vérifient avec la municipalité.
 
 Logiciel libre, sous licence Apache 2.0 : voir `LICENSE` et `NOTICE`.
 

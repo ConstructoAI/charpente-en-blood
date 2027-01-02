@@ -20,8 +20,8 @@ cd moteur && blood test          # les essais de géométrie
 ## Conventions
 
 - Niveaux : 0 rez-de-chaussée, 1 et 2 étages, 3 sous-sol.
-- Numéros portés par les pièces : murs d'un niveau de `256 × niveau` à `256 × niveau + 255`, les côtés de son contour d'abord, puis ses murs intérieurs, soit 256 murs au plus, que la page ne laisse pas dépasser ; plancher `0xffff0000 + niveau` ; escalier parti d'un niveau `0xffff0100 + niveau` ; lampe de chantier `0xffff0200 + niveau` ; terrasse `0xffff0300 + rang` ; tous les toits, les fondations et les bâtiments existants `0xffffffff`.
-- Étapes du chantier : `7 × niveau + e`, avec e = poutrelles, sous-plancher, lisses, murs, sablières, murs intérieurs, escalier ; puis 28 pour les toits et 29 pour les panneaux. Les terrasses ont l'étape 30 : leurs pièces viennent après toutes les autres, mais se posent pendant les dernières levées, de 0,74 à 0,80, pour paraître dès que la charpente est finie.
+- Numéros portés par les pièces : murs d'un niveau de `256 × niveau` à `256 × niveau + 255`, les côtés de son contour d'abord, puis ses murs intérieurs, soit 256 murs au plus, que la page ne laisse pas dépasser ; plancher `0xffff0000 + niveau` ; escalier parti d'un niveau `0xffff0100 + niveau` ; lampe de chantier `0xffff0200 + niveau` ; terrasse `0xffff0300 + rang` ; les quatre parties d'une lucarne, de `0xffff0400 + 4 × rang` à trois de plus ; tous les toits, les fondations et les bâtiments existants `0xffffffff`.
+- Étapes du chantier : `7 × niveau + e`, avec e = poutrelles, sous-plancher, lisses, murs, sablières, murs intérieurs, escalier ; puis 28 pour les toits et 29 pour les panneaux. Les terrasses ont l'étape 30 : leurs pièces viennent après toutes les autres, mais se posent pendant les dernières levées, de 0,74 à 0,80, pour paraître dès que la charpente est finie. Les lucarnes ont la même étape et les suivent : leur charpente se pose de 0,76 à 0,80, leurs panneaux avec les derniers, de 0,97 à 1.
 - Chaque niveau a ses ouvertures, ses murs intérieurs et sa hauteur de mur. Sans contour propre, il reprend celui du rez-de-chaussée et ses drapeaux.
 - Une ouverture garde la hauteur demandée, sauf si son linteau ne tient plus sous la sablière : il s'y arrête, et la page le dit. Au-delà de 8 pi de large, le linteau est une poutre composite (genre `Chevetre`, au numéro du mur), à faire calculer.
 - Sur un plancher de bois, le revêtement du rez-de-chaussée descend jusqu'au béton et couvre la rive.
@@ -338,6 +338,93 @@ Les signes s'additionnent :
 
 Une pièce dont `nominal` est 0 ne compte pas : `c_bois` et `c_achat_bois` la passent, comme `c_metre`, `c_achat` et `c_poteaux` passent toutes celles des terrasses. Un pieu, un pilier et une dalle sont dans `c_bois`, pas dans la commande de bois.
 
+## Lucarnes
+
+Trois murs bas dressés sur le revêtement du toit, un petit toit à pignon ou d'un seul versant, une fenêtre : seize au plus, chacune sur un seul versant, au-dessus d'un mur du contour. Rien n'est découpé dessous : les fermes et les panneaux de la maison restent où ils sont. Le code est dans `lucarne.blood` : un seul calcul sert aux pièces de `c_batir`, à la maison finie et aux mesures de `c_lucarnes`. Sans lucarne, tout ce que rend le moteur reste le même, à l'octet près ; avec elles, les pièces de la maison ne changent pas. L'outil dispose : sections, attaches, poids et neige qui s'amasse autour restent à confirmer, et aucune charge n'est calculée.
+
+Le premier nombre d'un enregistrement est `524288 + 16 × rang + r`, avec r de 0 à 3 ; les quatre autres sont `v[4r]` à `v[4r + 3]`.
+
+| v | Contenu |
+|---|---|
+| 0 | numéro complet du mur du contour |
+| 1, 2 | début le long du mur, depuis le départ du côté (peut être négatif) ; largeur, hors tout des poteaux, de 24 à 480 |
+| 3 | recul, à l'horizontale, de la face extérieure des poteaux du mur à celle des poteaux de la lucarne |
+| 4 | hauteur de sa face, du revêtement du toit au dessus des sablières, de 12 à 240 |
+| 5, 6 | pente de son toit, en pouces par pouce, de 0,05 à 2 ; 0 à pignon, 1 d'un seul versant |
+| 7 | débord à ses égouts, à l'horizontale, 36 au plus |
+| 8, 9 | ouverture brute de sa fenêtre : largeur, hauteur (0 : aucune) |
+| 10, 11 | largeur nominale des linteaux, des chevrons |
+| 12 | débord en rive, 36 au plus ; moins de 4 : aucun |
+| 13 | entraxe des poteaux et des chevrons, de 8 à 32 |
+| 14, 15 | 0 |
+
+- **Versant.** Celui dont l'égout suit le mur, au plus près du milieu de la lucarne. Sa pente est la sienne, sous deux pentes aussi. Un toit d'un seul versant, un toit plat et une mansarde n'en portent pas.
+- **Place.** Débords compris, elle reste à 6 po du faîte, des arêtiers, des noues, des rives de pignon, des murs et de ses voisines, mesurés à l'horizontale et d'équerre. De deux lucarnes trop proches, la seconde cède. Au coin d'un angle rentrant, la noue n'est regardée qu'au droit de la lucarne : une face presque au ras du mur peut s'en approcher à moins de 6 po. Sur un toit bas, elle peut passer sous l'avant-toit de l'étage, jamais y entrer. Rien n'est corrigé : celle qui ne tient pas n'est pas bâtie, et ses signes disent pourquoi.
+- **Face.** Une lisse en travers, à plat sur le toit (un 2 × 6 passé 5 1/2 po par pied, pour porter toute la coupe en biais des poteaux) ; des poteaux 2 × 4 à l'entraxe, mesuré de son coin gauche vu du dehors ; une sablière double. La fenêtre est au milieu, sa tête sous la sablière et deux linteaux, entre deux huisseries et deux poteaux de pleine hauteur ; tout près du coin, le poteau du coin en tient lieu.
+- **Joues.** Une lisse le long de la pente, des poteaux coupés en biais tant qu'il leur reste 4 1/2 po, une sablière double de niveau qui finit en sifflet sur la lisse ; sous un seul versant, une sablière simple qui suit les chevrons.
+- **Toit à pignon.** Des chevrons opposés deux à deux sur une planche de faîte, entaillés sur les sablières ; un entrait cloué devant chaque paire, sauf la première, que la sablière de la face retient ; une planche de noue de chaque côté, à plat sur le toit ; les chevrons raccourcis qui s'y appuient ; des poteaux dans le pignon ; des chevrons de rive portés par la planche de faîte et par le panneau.
+- **Un seul versant.** Des chevrons de la face jusqu'à un 2 × 8 à plat sur le toit, où ils finissent en sifflet. Il faut que sa pente soit plus faible que celle du toit d'au moins 1/2 po par pied.
+- **Longueurs.** Une lisse, une sablière ou une planche de plus de 16 pi se fait en bouts joints sur un poteau ; un chevron, ou la sablière en pente d'une joue, reste d'un seul morceau, que `c_achat_bois` compte avec les pièces plus longues.
+- **Panneaux.** 7/16 po aux murs, feuilles debout de 4 pi à partir du coin gauche de la face et du devant des joues ; 5/8 po au toit, en travers des chevrons et en quinconce. Une joue se fait par bandes de 4 pi d'un seul tenant, même passé 8 pi de haut : la page les recoupe dans ses feuilles.
+- **Maison finie.** `c_finir` y pose bardeaux, faîtage, corniches, revêtement, moulures, solins et fenêtre, aux rideaux tirés : elle ne donne sur aucune pièce.
+
+`c_lucarnes` rend 72 nombres pour chaque rang présent dans `options`, bâtie ou non. Avec l'un des signes 1, 2, 4, 512 ou 8192, elle n'a ni place ni mesures : les rangs 0 à 4 et 13 comptent seuls. Tout est en pouces ; x et y sont ceux du contour, et les altitudes partent du plancher du rez-de-chaussée.
+
+| Rang | Contenu |
+|---|---|
+| 0, 1 | rang de la lucarne ; longueur du bloc, 72 : la suivante commence là |
+| 2, 3, 4 | signes ; 1 si elle est bâtie ; numéro du mur |
+| 5 à 12 | début le long du mur ; largeur ; recul ; hauteur ; pente ; 1 si d'un seul versant ; débords à l'égout, en rive |
+| 13 | pente du versant qui la porte |
+| 14 à 17 | fenêtre : largeur, hauteur, distance du coin gauche, hauteur de l'appui au-dessus du toit ; des zéros si elle n'y est pas |
+| 18 à 22 | largeurs nominales : linteaux ; chevrons ; planche de faîte (0 d'un seul versant) ; planches de noue, ou pièce du fond ; lisse de la face |
+| 23 | entraxe |
+| 24 à 27 | altitudes : revêtement du toit au droit de la face ; dessus des sablières ; plus haut point des chevrons ; plancher du niveau |
+| 28, 29 | longueur d'une joue, à l'horizontale, puis le long de la pente |
+| 30 | de la face à sa pointe du fond, à l'horizontale |
+| 31, 32 | longueurs du faîte et d'une noue ; 0, 0 d'un seul versant |
+| 33, 34 | longueurs de ses égouts, de ses rives, en tout |
+| 35, 36 | aire de son toit, dans sa pente ; aire qu'elle couvre du toit de la maison, dans la sienne |
+| 37, 38, 39 | aire des panneaux de sa face, fenêtre déduite ; d'une joue ; de sa fenêtre |
+| 40, 41, 42 | solin au pied de la face ; solin à gradins des deux joues ; ligne où le toit de la maison reprend derrière un seul versant (0 à pignon) |
+| 43, 44 | étendue des départs où elle tiendrait avec ces mesures, sans compter ses voisines, les terrasses ni un étage ; 0, -1 s'il n'y en a pas |
+| 45 | ce qu'il reste derrière elle, à l'horizontale ; négatif, ce qui dépasse |
+| 46 | coins de son emprise, débords compris : 5 à pignon, 4 d'un seul versant |
+| 47 à 56 | x, y de ces coins, à partir du coin gauche du devant, dans le sens antihoraire |
+| 57 à 68 | x, y des deux coins de la face, des deux bouts des joues, de la pointe du fond, du milieu du bord de devant |
+| 69, 70, 71 | chevrons ; chevrons raccourcis ; entraits |
+
+Les signes s'additionnent ; tous empêchent de la bâtir, sauf 4096 :
+
+| Signe | Sens |
+|---|---|
+| 1 | données absurdes, ou mur inexistant |
+| 2 | aucun versant ne descend vers ce mur, ou il est à un bâtiment existant |
+| 4 | toit d'un seul versant |
+| 8, 16, 32, 64 | trop près du faîte ; d'un arêtier ; d'une noue ; de la rive d'un pignon |
+| 128 | trop près d'un mur, ou dans l'avant-toit de l'étage |
+| 256 | trop près d'une autre lucarne, de rang plus petit |
+| 512 | un seul versant, trop peu différent de celui du toit |
+| 1024 | croise une terrasse |
+| 2048 | trop basse pour qu'on y cloue un poteau, ou un bout de lisse derrière la face |
+| 4096 | la fenêtre n'entre pas dans la face : la lucarne est bâtie sans elle |
+| 8192 | toit plat, ou mansarde |
+
+Le numéro d'une pièce est `0xffff0400 + 4 × rang + partie` : 0 la face, 1 la joue de gauche, 2 celle de droite, 3 le toit. `s0`, `s1`, `z0`, `z1` la situent dans sa partie : pour la face, le long d'elle, puis en hauteur au-dessus du toit ; pour une joue, à l'horizontale depuis la face, puis en hauteur ; pour le toit, le long de la face, puis vers le faîte.
+
+| Genre | Pièce | `nominal` |
+|---|---|---|
+| 67 | `LisseLucarne`, à plat sur le toit | 4 ou 6 |
+| 68, 69, 70 | `PoteauLucarne`, `JambageLucarne`, `PetitPoteauLucarne` (sous l'appui et dans le pignon) | 4 |
+| 71, 72, 73 | `LinteauLucarne` ; `AppuiLucarne` ; `SabliereLucarne` | largeur du 2 × ; 4 ; 4 |
+| 74 | `FaitiereLucarne` | largeur du 2 × |
+| 75, 76 | `ChevronLucarne`, dont le bout qui déborde est une pièce à part, de `nominal` 0 : il sort de la même planche ; `EmpannonLucarne`, chevron raccourci | largeur du 2 × |
+| 77, 78 | `NoueLucarne` ; `ArriereLucarne`, la pièce du fond d'un seul versant | largeur du 2 × |
+| 79, 80 | `EntraitLucarne` ; `BordureLucarne`, chevron de rive | 4 ; largeur du 2 × |
+| 81, 82 | `MurLucarne`, `ToitLucarne` : panneaux, que `surface` mesure | 0 |
+
+C'est du bois ordinaire, mais `c_metre`, `c_achat` et `c_poteaux` le passent : `c_bois` et `c_achat_bois` le donnent à part, lucarne par lucarne ou partie par partie, selon les numéros demandés.
+
 ## Tableaux passés au module
 
 | Tableau | Contenu |
@@ -351,6 +438,7 @@ Une pièce dont `nominal` est 0 ne compte pas : `c_bois` et `c_achat_bois` la pa
 | `options`, à partir de 28 | des enregistrements de cinq nombres, dans n'importe quel ordre, selon leur premier : un numéro de mur, pour sa hauteur propre (`hauteurs.blood`) ; 65536 + numéro de mur, pour une poutre dessinée : hauteur de la poutre ; écart permis entre deux colonnes, d'axe en axe (0 : des colonnes aux bouts seulement) ; colonne (0 tube d'acier de 3 po, 1 bois de 5 1/2 po, 2 des 2 × 6 assemblés) ; 0 ; 196608 + numéro de mur, pour ses joints saisis, et 197632, pour la longueur des sections (voir « Murs préfabriqués »). Ou 262144, pour l'ouverture centrale des poutrelles ajourées : sa largeur (0 : aucune ; 6 à 48 po, sinon 24), puis trois 0. Sans cet enregistrement, 24 po. Ou 262145, pour le recul de la charpente : plus de 0 et moins de 6 po, puis trois 0. Sans cet enregistrement, aucun |
 | `options`, pour un garage plus bas | `327680`, abaissement, 0, nombre de points du contour de la maison sans lui, 0 : voir « Garage plus bas que la maison ». Ce contour finit le tableau `contour`, et autant de zéros finissent `pignons` |
 | `options`, pour les terrasses | cinq enregistrements par terrasse, de premier nombre 131072 + 16 × rang + r : voir « Terrasses et galeries » |
+| `options`, pour les lucarnes | quatre enregistrements par lucarne, de premier nombre 524288 + 16 × rang + r : voir « Lucarnes » |
 | `options`, pour un plafond en pente | un ou deux enregistrements de premier nombre 393216 : voir « Plafond en pente du dernier étage » |
 | `options`, pour deux pentes ou une mansarde | un enregistrement de premier nombre 655360 : voir « Deux pentes, et mansarde » |
 | `options`, pour un toit plat | deux enregistrements, 589824 et 589825 : voir « Toit plat du dernier étage » |
@@ -360,7 +448,7 @@ Une pièce dont `nominal` est 0 ne compte pas : `c_bois` et `c_achat_bois` la pa
 
 Deux sortes de fonctions reçoivent un contour :
 
-- celles de toute la maison, qui veulent tous les contours bout à bout : `c_proposer_pignons`, `c_pignons_possibles`, `c_batir`, `c_charges`, `c_toits`, `c_toiture`, `c_disposition`, `c_fermes`, `c_enveloppe`, `c_plafond`, `c_pentes`, `c_toit_plat`, `c_grenier` ;
+- celles de toute la maison, qui veulent tous les contours bout à bout : `c_proposer_pignons`, `c_pignons_possibles`, `c_batir`, `c_charges`, `c_toits`, `c_toiture`, `c_disposition`, `c_fermes`, `c_enveloppe`, `c_plafond`, `c_pentes`, `c_toit_plat`, `c_grenier`, `c_terrasses`, `c_lucarnes` ;
 - celles d'un seul niveau, qui veulent le sien, et ignorent `[20..27]` : `c_proposer_baies`, `c_murs`, `c_poutrelles`.
 
 Au-dessus d'un sous-sol partiel, `c_poutrelles` veut pour le rez-de-chaussée le contour du sous-sol. Pour n'avoir aucune fenêtre dans un mur de sous-sol enterré sous la dalle voisine, passer le drapeau 2 à ce côté, dans l'appel de `c_proposer_baies` seulement.
@@ -395,7 +483,8 @@ Deux coins qui se suivent ne doivent pas être confondus : un côté de longueur
 | `c_poteaux(pieces, de, a, sortie)` | les poteaux à part des murs de `de` à `a` exclu, trois nombres par groupe : largeur nominale, longueur, nombre ; du plus long au plus court |
 | `c_achat(pieces, nominal, partie, de, a, sortie)` | les 2 × `nominal` à acheter en 8, 10, 12, 14 et 16 pi, puis le nombre de pièces trop longues. Parties : 0 murs, 1 toit, 2 lisse d'assise, 3 escalier, 4 poteaux à part |
 | `c_terrasses(contour, pignons, options, sortie, baies)` | les terrasses que `c_batir` bâtit, et ce qui les gêne (voir plus haut) ; rend combien de nombres il faut, même s'ils dépassent la place |
-| `c_bois(pieces, de, a, sortie)` | le bois et les appuis des terrasses, cinq nombres par groupe de pièces pareilles : genre, épaisseur et largeur nominales (1,25 pour un 5/4 ; 0 et le diamètre pour un pieu ou un pilier ; 0 et l'épaisseur pour une dalle), longueur de coupe au seizième, nombre. Par genre, puis des plus longues aux plus courtes |
+| `c_lucarnes(contour, pignons, options, sortie)` | les lucarnes demandées, bâties ou non, et ce qui empêche les autres de tenir (voir plus haut) ; rend combien de nombres il faut, même s'ils dépassent la place |
+| `c_bois(pieces, de, a, sortie)` | le bois et les appuis des terrasses, ou le bois des lucarnes, cinq nombres par groupe de pièces pareilles : genre, épaisseur et largeur nominales (1,25 pour un 5/4 ; 0 et le diamètre pour un pieu ou un pilier ; 0 et l'épaisseur pour une dalle), longueur de coupe au seizième, nombre. Par genre, puis des plus longues aux plus courtes |
 | `c_achat_bois(pieces, de, a, sortie)` | ce bois dans les longueurs du commerce, dix nombres par section : épaisseur et largeur nominales, pieds linéaires, PMP, pièces de 8, 10, 12, 14 et 16 pi, pièces plus longues. Les 2 × 2 se prennent en 8 pi |
 | `c_poutrelles(contour, cloisons, escaliers, options, niveau, sortie, nombres)` | le plancher d'un niveau : les poutrelles, puis les appuis à prévoir, trois nombres chacun (place en travers, départ, arrivée) ; les chevêtres, quatre nombres chacun. `nombres` reçoit combien il y en a. S'il a quatre places : ensuite, pour chaque poutrelle, le milieu de son ouverture pour les conduits, mesuré comme son départ, ou -1 |
 | `c_escalier(escalier, options, sortie)` | 46 nombres, décrits dans `exports.blood` |
@@ -529,7 +618,7 @@ Chaque point est suivi de l'œil vers la lumière. Les lignes sont réparties pa
 
 - **Le filtre.** Il ne lisse que la lumière douce, c'est-à-dire le ciel en partie masqué et les rebonds, divisée par la couleur de la matière. Le fil du bois, les ombres du soleil et le ciel n'y passent pas. Deux points ne se mêlent que s'ils sont sur le même plan et que leur écart de clarté s'explique par le grain. Plus il y a d'échantillons, moins il agit : l'image tend vers le calcul exact.
 - **Les paliers.** La page filtre à 1, 2, 4, 8… échantillons, jusqu'à 128. Chaque ouvrier envoie ses paquets à un ouvrier de plus, par un canal direct. Si celui-ci manque, chaque ouvrier développe ses lignes avec `c_developper`.
-- **La vue.** `oeil` est à l'octet 16 et `gain` à l'octet 124 : la page les modifie après `c_vue` pendant une visite à pied. `fini`, à l'octet 136, vaut 0 pendant le chantier ; mis à 1, il fait pousser l'herbe jusqu'aux murs. `chez`, à l'octet 140, appartient au moteur : `c_rendre` y note si l'œil est dans une maison finie, et une vitre le retourne. Tout nouveau champ de `Vue` va à la fin.
+- **La vue.** `oeil` est à l'octet 16 et `gain` à l'octet 124 : la page les modifie après `c_vue` pendant une visite à pied, et `lampe`, à l'octet 88, quand la visite est au grenier, qui n'est pas un des quatre niveaux. `fini`, à l'octet 136, vaut 0 pendant le chantier ; mis à 1, il fait pousser l'herbe jusqu'aux murs. `chez`, à l'octet 140, appartient au moteur : `c_rendre` y note si l'œil est dans une maison finie, et une vitre le retourne. Tout nouveau champ de `Vue` va à la fin.
 - **Les pièces** (`abris`). La maison est coupée en 8 colonnes sur 8, et chacune en étages ; la lumière qui y monte et celle qui y descend sont mesurées d'avance. L'aperçu s'en contente, et prend ainsi les tons de l'image affinée ; celle-ci la lit là où son premier rebond s'arrête. Dans une maison achevée, la mesure est reprise jusqu'à quatre fois, chacune partant de la précédente : entre des murs pâles, la lumière se renvoie longtemps. Là, un rayon de chaque point vise aussi une fenêtre, choisie selon ce qu'elle promet : le jour y entre en dégradés, presque sans grain. Une colonne qui tombe dehors, dans un mur ou dans une trémie se pousse un peu ; plancher et plafond sont mesurés à leur hauteur ; et le dedans n'emprunte rien au plein air, ni les façades aux pièces.
 - **Le ciel** (`ciel`). La lumière du soleil traverse l'air, les poussières et l'ozone ; la table garde ce qui en arrive pour chaque direction, et la couleur du soleil, de l'ombre et de la pose en découle. Les nuages sont dessinés par-dessus.
 - **La forêt** (`arbres`, `paysage`). Les arbres se tiennent sur des cercles autour d'une clairière, toujours tournés vers l'œil ; leur silhouette garde l'orientation des branches, pour les éclairer. Derrière eux viennent la mer des cimes et trois rangs de collines. Dans un aperçu, tout cela est calculé un point sur deux dans chaque sens.
@@ -541,7 +630,7 @@ Chaque point est suivi de l'œil vers la lumière. Les lignes sont réparties pa
 
 - **Où la mettre.** À la suite des pièces de charpente, dans le tampon des ouvriers seulement : `c_finir(pp, n, …, pp + n × taille, place − n)`, puis `c_assembler(pp, n + finies, …)`. `c_total`, `c_posees`, `c_metre` et `c_achat` ne reçoivent que les `n` premières.
 - **Moments.** Ils suivent ceux du chantier : toit de 1,00 à 1,06, ouvertures jusqu'à 1,11, revêtement jusqu'à 1,17, moulures jusqu'à 1,20, corniches jusqu'à 1,23, abords jusqu'à 1,25 ; au-dedans, gypse de 1,06 à 1,15, boiseries, planchers et portes jusqu'à 1,22. À 1,00 et avant, rien ne paraît : l'image est la même, au bit près, avec ou sans cette liste.
-- **Genres.** De 32 à 43, puis de 45 à 49 (44 est le bloc de transfert de la charpente ; à partir de 50, ce sont les terrasses) : `Revetement`, `Bardeau`, `Faitage`, `Corniche`, `Moulure`, `Cadre`, `Vitre`, `Vantail`, `Store`, `Perron`, `Ferrure`, `Gazon`, `Gypse`, `Parquet`, `Boiserie`, `Rampe`, `Plafonnier`. `nominal` porte la couleur (8 bits), le motif (8 bits) et le numéro du lot.
+- **Genres.** De 32 à 43, puis de 45 à 49 (44 est le bloc de transfert de la charpente ; à partir de 50, ce sont les terrasses, et à partir de 67, les lucarnes) : `Revetement`, `Bardeau`, `Faitage`, `Corniche`, `Moulure`, `Cadre`, `Vitre`, `Vantail`, `Store`, `Perron`, `Ferrure`, `Gazon`, `Gypse`, `Parquet`, `Boiserie`, `Rampe`, `Plafonnier`. `nominal` porte la couleur (8 bits), le motif (8 bits) et le numéro du lot.
 - **Terrasses.** Une porte du rez-de-chaussée qui donne sur une terrasse n'a ni palier, ni marches, ni allée ; celles des autres portes s'arrêtent si elles devaient en traverser une. Le revêtement reste derrière la lambourde.
 - **Vitres.** Elles laissent passer le soleil et la lampe. Un rayon de l'œil y perd sa part de reflet, puis continue derrière, où la charpente paraît peinte. `Vue.allumee` vaut alors 2 ou 3 : la pièce est éclairée le soir, ou reste sombre.
 - **Terrain.** Un gazon couvre la terre du chantier. Le rendu le traite comme le terrain : mêmes herbes, même neige, sans la terre.
@@ -581,6 +670,7 @@ Chaque point est suivi de l'œil vers la lumière. Les lignes sont réparties pa
 - Un chevron posé juste au-dessus du mur de retour d'un renfoncement entame le coin du panneau de ce mur ; un chevron à forte pente est entaillé plus bas que la sablière double.
 - Un plafond en pente veut un toit à deux versants entre deux bouts d'équerre, sur un rectangle : ni croupe, ni noue, ni appentis. Une cathédrale est toujours symétrique, le côté plat est le même devant les deux murs, et un seul réglage vaut pour tout le toit. L'étendue s'arrondit aux fermes. Les cloisons d'aplomb se comptent sans leur charpente.
 - Une terrasse ne tourne pas le coin d'un seul tenant, et n'a pas de toit. Son escalier est droit et descend toujours jusqu'au terrain, jamais sur une autre terrasse. Une porte ou une fenêtre qu'elle cache reste où elle est. Les boulons de la lambourde, les vis et les ancrages ne sont pas comptés.
+- Une lucarne se pose par-dessus le toit : elle n'ouvre pas le comble, et les fermes ne savent rien d'elle. Elle tient sur un seul versant, sa face parallèle au mur, sa fenêtre au milieu.
 - La maison finie n'a ni gouttières, ni cheminée, ni garde-corps au bord de ses planchers en retrait, et ses pièces n'ont ni meubles ni armoires. Un rebord de moins de 6 po entre deux étages y montre le dessus du mur du bas. Un mur du contour plus bas que son niveau y laisse un vide au-dessus de lui, comme dans la charpente. La visite à pied traverse les portes extérieures, fermées, et les vantaux ouverts.
 - Les parties en chevrons, les poutres et les colonnes sont schématiques : leurs sections sont à faire calculer.
 

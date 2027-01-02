@@ -20,7 +20,7 @@ function regrouper(planches){
   const m=new Map();
   for(const p of planches){if(!p.format)continue;const cle=p.format+'|'+p.coupes.map(c=>Math.round(c.l*16)).join();let q=m.get(cle);
     if(!q)m.set(cle,q={n:0,format:p.format,reste:resteDe(p),coupes:p.coupes.map(c=>({l:c.l,pieces:[]}))});
-    q.n++;p.coupes.forEach((c,i)=>{const l=q.coupes[i].pieces,o=l.find(o=>o.nom===c.nom&&o.ou===c.ou);if(o)o.n++;else l.push({nom:c.nom,ou:c.ou,n:1})})}
+    q.n++;p.coupes.forEach((c,i)=>{const l=q.coupes[i].pieces,o=l.find(o=>o.nom===c.nom&&o.ou===c.ou);if(o)o.n++;else l.push({nom:c.nom,ou:c.ou,n:1,...(c.luc?{luc:1}:{})})})}
   return[...m.values()].sort((a,b)=>b.format-a.format||b.coupes[0].l-a.coupes[0].l||a.coupes.length-b.coupes.length||a.reste-b.reste)}
 
 // ── La feuille ── `C` : {partie, groupes [{bois, titre, planches, pieces, rangs}], planches, pieces, chute, perte, formules, longues, hors, murs, usine}.
@@ -33,7 +33,7 @@ function dansMurs(m,compte){const L=[...m].filter(([t])=>t).sort((a,b)=>a[0].loc
 function origines({pieces}){
   const N=new Map(),tous=new Map(),plus=(m,o)=>m.set(o.ou,(m.get(o.ou)||0)+o.n);for(const o of pieces){if(!N.has(o.nom))N.set(o.nom,new Map());plus(N.get(o.nom),o);plus(tous,o)}
   const noms=compte=>[...N].map(([nom,m])=>{const t=dansMurs(m,compte);return nom+(t&&(/^mur/.test(t)?', ':' ')+t)}).join('\u00a0; '),n=[...tous.keys()].filter(Boolean).length,murs=dansMurs(tous,false);
-  return[noms(true),noms(false),dansMurs(tous,true),murs,n>1?`${n} murs`:'',murs.replace(/^murs? /,'')]}
+  return[noms(true),noms(false),dansMurs(tous,true),murs,n>1?`${n} ${pieces[0].luc?'lucarnes':'murs'}`:'',murs.replace(/^murs? /,'')]}
 // Une rangée en toutes lettres, de gauche à droite : les coupes de même longueur ensemble, puis les pièces qu'elles donnent et leurs murs.
 const enPieds=(l,D)=>l>=96?D.pieds(l):D.pouces(l);
 function enSuite(q){const L=[];for(const c of q.coupes){const o=L.at(-1);if(o&&Math.round(o.l*16)===Math.round(c.l*16)){o.n++;o.pieces.push(...c.pieces)}else L.push({l:c.l,n:1,pieces:[...c.pieces]})}return L}
@@ -41,7 +41,7 @@ const enMots=(q,D)=>enSuite(q).map(o=>(o.n>1?`${o.n} × `:'')+enPieds(o.l,D)).jo
   enNoms=q=>enSuite(q).map(o=>origines(o)[0]).join(' + ');
 // Ce qu'il faut savoir avant de couper : le compte, qui est celui de la commande, puis comment lire les rangées.
 const phrases=(C,dessin=true)=>[`${nombre(C.planches)} planche${s_(C.planches)} pour ${nombre(C.pieces)} pièce${s_(C.pieces)}`+(C.formules?', sans aucune perte. Les formules de métré comptent autrement : leurs quantités ne se comparent pas à celles-ci.':C.perte?` : c’est le compte net de la commande. Les planches qu’elle ajoute pour la perte de ${C.perte} % restent en réserve.`:' : c’est le compte de la commande, qui n’ajoute aucune perte.'),
-  `Couper de gauche à droite, trait de scie de 1/8 po. ${dessin?'En hachuré, la chute':'La chute'} : ${nombre(C.chute)} % du bois, traits compris.`+(C.murs?` ${dessin?'Sous une pièce, son nom et son mur':'À côté, le nom des pièces et leur mur'}${C.usine?', ou sa section':''} : une lettre au contour, un numéro à l’intérieur, et le nombre de pièces entre parenthèses.`:'')+(C.murs&&C.usine?' « Haut » : le rang du haut de la sablière, à poser au chantier.':'')];
+  `Couper de gauche à droite, trait de scie de 1/8 po. ${dessin?'En hachuré, la chute':'La chute'} : ${nombre(C.chute)} % du bois, traits compris.`+(C.murs?` ${dessin?'Sous une pièce, son nom et son mur':'À côté, le nom des pièces et leur mur'}${C.usine?', ou sa section':''} : une lettre au contour, un numéro à l’intérieur, et le nombre de pièces entre parenthèses.`:'')+(C.murs&&C.usine?' « Haut » : le rang du haut de la sablière, à poser au chantier.':'')+(C.lucarnes?' L1, L2 et les suivantes : la lucarne où va la pièce.':'')];
 // Le bois que la commande compte autrement : il ne faut pas le chercher ici.
 const absents=({hors:L})=>L.length?`Comptés à part dans la commande, et absents de ce plan : ${L.length>1?L.slice(0,-1).join(', ')+' et ':''}${L.at(-1)}.`:'';
 function dessiner(d,p,{entete,couper,M,W,L_,GRIS,MARINE,ROUGE,Pdf,D}){
