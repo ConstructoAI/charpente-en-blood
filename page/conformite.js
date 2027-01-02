@@ -38,7 +38,7 @@ const large=(n,v)=>n>=mm(v)-.05;
 
 // Ce qu'un nom de pièce dit de son usage : `principale`, celles à qui le Code permet 2,1 m sous plafond ; `sejour`, celles où il veut du jour ; `amenagee`, celles
 // où l'on vit, par opposition à un rangement ou à une salle mécanique ; `loger`, celles qui font un logement : une salle de toilettes n'y suffit pas.
-function usage(nom=''){const n=nom.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/’/g,"'"),t=r=>r.test(n),bain=t(/salles? de bain|salle d'eau|toilette|salle de douche/),sejour=t(/salon|sejour|familiale|vivoir/),corridor=t(/^(corridor|couloir)/),cuisine=t(/cuisin/)&&!t(/cuisine (d'ete|exterieure)/),
+function usage(nom=''){const n=nom.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/’/g,"'"),t=r=>r.test(n),bain=t(/salles? de bain|salle d'eau|toilette|salle de douche/),sejour=t(/salon|sejour|familiale|vivoir/),corridor=t(/^(corridor|couloir)/),cuisine=/cuisin/.test(n.replace(/arriere[- ]cuisine|cuisine (d'ete|exterieure)/g,'')),
   chambre=t(/^chambre(?!\s+(froide|m[e]canique|electrique|forte))/),principale=chambre||bain||sejour||t(/cuisin|salle a manger|buanderie/);return{bain,sejour,corridor,cuisine,principale,loger:chambre||sejour||cuisine||t(/salle a manger|dortoir|studio|loft/),amenagee:principale||t(/bureau|jeux?\b|cinema|loisir|gym|entrainement|atelier|entree|vestibule/)}}
 
 // La grandeur d'une semelle : « 20 × 8 po ».

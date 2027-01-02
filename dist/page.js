@@ -308,6 +308,17 @@ function ranger(baies,plages,arrivees,p){
  for(const b of baies){const A=arrivees.filter(o=>o.i===b.i),autres=baies.filter(o=>o!==b&&o.i===b.i),gene=a=>A.some(o=>o.p>a-o.m&&o.p<a+b.l+o.m);if(!gene(b.a))continue;
   const[g,d]=plages[b.i],L=A.flatMap(o=>[o.p+o.m,o.p-o.m-b.l]).filter(a=>a>=g&&a+b.l<=d&&!gene(a)&&autres.every(o=>{const e=jambage(b.l,p)+jambage(o.l,p);return a+b.l+e<=o.a||a>=o.a+o.l+e})).sort((p,q)=>Math.abs(p-b.a)-Math.abs(q-b.a));
   if(L.length)b.a=Math.round(L[0]*16)/16}}
+// Une ouverture que la page propose ne reste pas sous le côté d'une grande porte, ni sous une ferme maîtresse : on refait alors le calcul une fois, et `descentes` garde ce
+// que le premier a trouvé, `L`, les charges, et `avant`, où étaient les ouvertures proposées de chaque niveau. `sousCharges` : où chaque charge arrive sur les murs du contour.
+let descentes=null;
+const proposees_=k=>!(etat.forme&&etat.niveaux[k].baies);
+const sousCharges=N=>{if(!descentes)return[];const h=k=>k===SS?-1:k,{L,avant,niv}=descentes,axe=(M,i)=>{const P=M.c.pts,j=(i+1)%M.n,dx=P[j*2]-P[i*2],dy=P[j*2+1]-P[i*2+1],l=Math.hypot(dx,dy);return{x:P[i*2],y:P[i*2+1],u:dx/l,v:dy/l,l}};
+ return L.flatMap(c=>{const d=c.etapes[0],cote=c.origine===Charges.JAMBAGE;if(cote&&h(d.k)<=h(N.k))return[];
+  // Une charge qu'une ouverture arrête plus haut continue droit en bas, une fois cette ouverture écartée.
+  const f=Charges.fin(c),e=c.etapes.find(e=>e.k===N.k)||(f.recu===Charges.OUVERTURE&&h(f.k)>h(N.k)?f:null);if(!e)return[];let{x,y}=e;
+  // Les côtés d'une porte-patio proposée la suivent là où elle vient de glisser.
+  if(cote&&avant[d.k]){const M=niv[d.k],i=d.par%256,w=axe(M,i),s=(d.x-w.x)*w.u+(d.y-w.y)*w.v,n=avant[d.k].findIndex(b=>b.i===i&&s>b.a-9&&s<b.a+b.l+9),g=M.baies?.[n]?M.baies[n].a-avant[d.k][n].a:0;x+=g*w.u;y+=g*w.v}
+  return N.c.noms.flatMap((_,i)=>{const w=axe(N,i),p=(x-w.x)*w.u+(y-w.y)*w.v,r=(y-w.y)*w.u-(x-w.x)*w.v;return p>-1&&p<w.l+1&&r>-3&&r<14?[{i,p,m:9}]:[]})})};
 // Les hauteurs propres aux murs d'un niveau, et celles qu'ils auraient en suivant le toit. Sous un toit à un versant, les murs le suivent d'eux-mêmes.
 const angles_=()=>!!x?.c_sous_toit;
 function profiler(N,bonnes,L,voulu,A,toits){const{k,n}=N;N.long=L;N.sousToit=[];N.profils=[];N.saisis=[];N.refus=[];if(k===SS||!angles_())return;
@@ -345,7 +356,9 @@ function lever(N,toits,S,G,O){
   // Ce qu'un mur de sous-sol a d'enterré des deux côtés, sous la dalle voisine : aucune ouverture n'y donne dehors.
   enterres=c.noms.map((_,i)=>k===SS&&!r.pareil?morceaux([c.pts[i*2],c.pts[i*2+1]],[0,1].map(a=>c.pts[(i+1)%n*2+a]),formes[0].pts).map(s=>s.map(p=>auMur(i,p))):[]),enterre=b=>enterres[b.i].some(([p,q])=>p<b.a+b.l&&q>b.a);
  if(!(etat.forme&&q.baies))baies=baies.filter(b=>!enterre(b));
- if(!q.baies)ranger(baies,plages,bonnes.flatMap(z=>z.touche.flatMap((t,e)=>t&&t.mur!=null?[{i:rang[t.mur],p:auMur(rang[t.mur],e?[z.x1,z.y1]:[z.x0,z.y0]),m:z.e/2+4.5}]:[])).concat(N.eviter||[],limites(N)),k!==SS);
+ if(!q.baies)ranger(baies,plages,bonnes.flatMap(z=>z.touche.flatMap((t,e)=>t&&t.mur!=null?[{i:rang[t.mur],p:auMur(rang[t.mur],e?[z.x1,z.y1]:[z.x0,z.y0]),m:z.e/2+4.5}]:[])).concat(N.eviter||[],limites(N),sousCharges(N)),k!==SS);
+ // Une fenêtre de sous-sol qui n'a nulle part où aller ne se propose pas.
+ if(descentes&&k===SS&&proposees_(k)){const A=sousCharges(N);baies=baies.filter(b=>!A.some(o=>o.i===b.i&&o.p>b.a&&o.p<b.a+b.l))}
  // Le module numérote les murs intérieurs qui tiennent à la suite des murs du contour.
  const ct=bonnes.flatMap(z=>[z.x0,z.y0,z.x1,z.y1,z.e,z.poutre?2:z.porteur?1:0,k]),portes=[];F(mem.k,ct.length).set(ct);
  profiler(N,bonnes,i=>i<n?long[c.noms[i]]:bonnes[i-n].L,i=>i<n?q.hauts?.[c.noms[i]]:bonnes[i-n].poutre?null:q.cloisons[Z.indexOf(bonnes[i-n])].haut,[S,G,[mem.k,ct.length],O],toits);
@@ -450,7 +463,7 @@ function calculer(){
  if(fautes.length&&bati&&K.some(k=>!bati.niv[k]))bati=null;
  if(x&&!fautes.length){
   // Les tableaux du module vont du rez-de-chaussée au dernier étage, puis au sous-sol.
-  const M=[0,1,2,SS].filter(k=>K.includes(k)),der=dernier_(),niv={},O=[mem.o,NO];
+  const M=[0,1,2,SS].filter(k=>K.includes(k)),der=dernier_(),niv={},O=[mem.o,NO];if(descentes)descentes.niv=niv;
   for(const k of M){const r=formes[k],c=D.contour(r),n=c.noms.length;niv[k]={k,r,c,n,contour:Float32Array.from(c.pts),rang:Object.fromEntries(c.noms.map((l,i)=>[l,i])),existants:r.nus,aire:Math.abs(r.aire)/144}}
   // Le sous-sol se mesure à la face du béton ; la charpente qu'il porte garde son propre contour.
   if(niv[SS]&&debord()){const r=D.etager(resolu,reculs(SS)),c=D.contour(r);r.nus=formes[SS].nus;niv[SS].bois=Object.assign(Object.create(niv[SS]),{r,c,n:c.noms.length,contour:Float32Array.from(c.pts),rang:Object.fromEntries(c.noms.map((l,i)=>[l,i])),aire:Math.abs(r.aire)/144})}
@@ -542,7 +555,10 @@ function calculer(){
    get ici(){return this.niv[etat.niv]||this.niv[0]},get Z(){return this.ici.Z},get baies(){return this.ici.baies},get portes(){return this.ici.portes},get plages(){return this.ici.plages},get tous(){return this.ici.tous},get L(){return this.ici.L},get sens(){return this.ici.sens},get poutrelles(){return this.ici.poutrelles},get appuis(){return this.ici.appuis}};
   // Les charges concentrées, du toit au sol, puis les semelles des colonnes.
   const nc_=Math.min(x.c_charges(...S,...G,mem.b,bt.length,mem.k,ct.length,mem.s,et.length,...O,mem.q,ZONE),ZONE/10);
-  bati.charges=Charges.lire(F(mem.q,nc_*Charges.NB).slice(),nc_);bati.semelles=Charges.semelles(bati.charges,voisinsDe,(c,e)=>duToit(c)?Infinity:solivesSur(c,e).max);charge_=null;
+  bati.charges=Charges.lire(F(mem.q,nc_*Charges.NB).slice(),nc_);
+  if(!descentes&&K.some(k=>proposees_(k)&&bati.charges.some(c=>c.etapes.some(e=>e.k===k&&e.recu===Charges.OUVERTURE&&e.par%256<niv[k].n)))){
+   descentes={L:bati.charges,avant:Object.fromEntries(K.filter(proposees_).map(k=>[k,niv[k].baies.map(b=>({i:b.i,a:b.a,l:b.l}))])),niv:null};try{return calculer()}finally{descentes=null}}
+  bati.semelles=Charges.semelles(bati.charges,voisinsDe,(c,e)=>duToit(c)?Infinity:solivesSur(c,e).max);charge_=null;
   trouverPieces();sale=true;montrer();
  }
  const a=!!etat.forme&&!!bati;$('b-cotes').hidden=$('s-murs').hidden=$('s-quantites').hidden=$('code').hidden=$('comparer').hidden=!a;if(!a)$('charges').hidden=true;$('b-bref').hidden=!!etat.forme;document.body.toggleAttribute('data-barre',a);
