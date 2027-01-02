@@ -465,9 +465,9 @@ function calculer(){
   for(const k of K){const h=dessus(k);if(etat.forme&&h!=null){const L=escsDe(k).map((e,i)=>({...situer(k,e,niv[k].Z),rang:i}));Object.assign(niv[k],{departs:L,esc:L[0]||null});Object.assign(niv[h],{venus:L,venu:L[0]||null,trous:L.flatMap(E=>E.trous.map(t=>({...t,de:E.rang})))})}}
   const st=K.flatMap(k=>niv[k].st),bt=Float32Array.from(K.flatMap(k=>niv[k].bt)),ct=Float32Array.from(K.flatMap(k=>niv[k].ct)),et=Float32Array.from(K.flatMap(k=>niv[k].departs.flatMap(E=>nombresEsc(k,E.src,E.x,E.y))));
   F(mem.b,bt.length).set(bt);F(mem.k,ct.length).set(ct);F(mem.s,et.length).set(et);
-  // Sans réponse, la charpente du toit plat va dans le sens qui demande le moins d'appuis à ajouter, puis les plus courtes portées.
+  // Sans réponse, la charpente du toit plat va dans le sens le plus court entre ses appuis, à moins que l'autre se passe d'appuis à ajouter ; à égalité, dans celui du plancher.
   const lirePlat=()=>{if(!x.c_toit_plat(...S,...G,mem.k,ct.length,...O,mem.q,ZONE,mem.t,2))return null;const n=[...U(mem.t,2)];return ToitPlat.resultat(F(mem.q,ToitPlat.NB+3*(n[0]+n[1])),n)};
-  let plat=PL?lirePlat():null;if(plat&&PL.sens==null){const j=o.indexOf(ToitPlat.NUMERO,NO)+4,mettre=v=>{o[j]=v;F(mem.o,o.length).set(o)};mettre(1);const q=lirePlat();if(ToitPlat.mieux(q,plat))plat=q;else mettre(0)}
+  let plat=PL?lirePlat():null;if(plat&&PL.sens==null){const j=o.indexOf(ToitPlat.NUMERO,NO)+4,mettre=v=>{o[j]=v;F(mem.o,o.length).set(o)};mettre(1);const q=lirePlat();if(ToitPlat.mieux(q,plat,sorteDe(der)?o[11+der]===1:null))plat=q;else mettre(0)}
   const batir=()=>x.c_batir(...S,...G,mem.b,bt.length,mem.k,ct.length,mem.s,et.length,...O,mem.p,CP,mem.i,usine()?INFOS:97);
   // La place des pièces se réserve d'après l'aire des planchers : trop petite, un grand bâtiment se bâtirait deux fois.
   const loger=n=>{if(n>CP){x.blood_free(mem.p,mem.tp*CP);CP=n;mem.p=reserver(mem.tp*CP)}};loger(Math.ceil(K.reduce((s,k)=>s+niv[k].aire,0)*1.5)+2000);
@@ -1438,7 +1438,8 @@ function linteauDe(k,z,b){
  // Des solives parallèles au mur ne s'y appuient pas ; un mur de pignon ne porte pas les fermes.
  const solives=Math.max(0,...J.filter(j=>bati.niv[j].sens==null||Math.abs(u[bati.niv[j].sens?1:0])<.7).map(porteeMax)),haut=J[n-1]??k,lettre=z?null:N.c.noms[b.i],rang=z?-1:bati.niv[haut].c.noms.indexOf(lettre),
   T=bati.toits.find(T=>T.niveau===haut&&T.de.some((d,q)=>d===rang&&T.sortes[q]===1)),fermes=z||T?0:Math.max(0,...bati.dispo.filter(f=>(f.sorte<=Fermes.TRONQUEE||Fermes.enPente(f))&&bati.toits[f.toit].niveau===haut).map(f=>f.portee));
- const Q=haut===bati.der&&bati.plat,toit=!!Q&&!!z&&recoitToit(z,k),plat=Q&&(toit||!z&&Math.abs(u[Q.sens?1:0])<.7)?Q.portee*(ToitPlat.mesure(etat.plat,'t')===ToitPlat.EN_I?2:1):0;
+ // Un mur intérieur qui reçoit le toit, plat ou en chevrons, porte plus qu'un comble.
+ const Q=haut===bati.der&&bati.plat,toit=!!z&&recoitToit(z,k),plat=Q&&(toit||!z&&Math.abs(u[Q.sens?1:0])<.7)?Q.portee*(ToitPlat.mesure(etat.plat,'t')===ToitPlat.EN_I?2:1):0;
  return{n,toit,max:Normes.linteau({S:Normes.neige(etat.ville),etages:n,dedans:!!z,toit,bout:!!T,solives,fermes:Math.max(fermes,plat)})}}
 // Les ouvertures d'un niveau dont le linteau dépasse ce que le Code permet à deux 2 × 10, dans les murs du contour ou dans les murs porteurs intérieurs.
 const linteauxDe=(k,dedans)=>{const N=bati.niv[k];return(dedans?N.portes.filter(b=>N.Z[b.c].porteur):k===SS?[]:N.baies).filter(b=>!b.hors).map(b=>({b,...linteauDe(k,dedans?N.Z[b.c]:null,b)})).filter(o=>o.b.l>Math.min(96,o.max)+.01)};
@@ -1908,13 +1909,19 @@ $('pignon').onclick=e=>{const b=e.target.closest('button');if(!b)return;manuel()
 // À bâtir ou existant. Aux autres niveaux, un mur dans le même plan suit celui du rez-de-chaussée, à moins qu'on dise le contraire.
 $('existant').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(choisie||cible)fermerClavier();const k=etat.niv,v=+b.dataset.x,x_=Array.from({length:resolu.L.length},(_,i)=>etat.niveaux[k].exi?.[i]??null);for(const i of groupe(k,etat.mur))x_[i]=v;poser(k,{exi:x_});calculer();memoriser()};
 $('b-recul').onclick=()=>clavier({recul:etat.mur});
-// Ce que les poutrelles d'un plancher demandent, la ligne orange : un mur porteur ou une poutre au niveau du dessous, d'un mur à l'autre, ou jusqu'à la cage
-// d'escalier, qui l'arrête. `T` : la charpente d'un toit plat, que porte le dernier étage lui-même.
-function porterPlancher(k,poutre,T){const b=T?k:dessous(k),N=T||bati.niv[k],ep=T?T.entraxe:etat.sol.ep,e=ep/2,deja=etat.niveaux[b].cloisons||[],L=lignesAppui(N,ep).map(([a,q0,q1])=>N.sens?[[q0-e,a],[q1+e,a]]:[[a,q0-e],[a,q1+e]]),
-  neufs=L.flatMap(t=>D.tracerCloisons(bati.niv[b].r,[],t,ep+6,epDe(b))).map(c=>({...c,...(poutre?{e:4.5,p:2,pt:Poutres.lire({})}:{e:5.5,p:1})}));if(!neufs.length)return;
- if(!ajouterMurs(b,neufs))return;calculer();memoriser();const n=neufs.length,i=deja.length+1;
- const quoi=(poutre?n>1?'Poutres':'Poutre':n>1?'Murs porteurs':'Mur porteur')+` ${n>1?`${i} et ${i+1}`:i} ${poutre?'ajoutée':'ajouté'}${n>1?'s':''} au ${NIVEAU[b]}`;
- annoncer(`${quoi}. ${poutre?`Touchez-${n>1?'les':'la'} pour choisir ${n>1?'leur':'son'} bois et l’écart ${n>1?'des':'de ses'} colonnes`:`${n>1?'Leurs':'Ses'} portes restent à placer`}.`,'Voir',()=>{fermerClavier();etat.niv=b;etat.mur=bati.n+i-1;etat.vue='cloisons';montrer();cotes();fiche();escalier_();dessiner();statut();memoriser()})}
+// Ce que les poutrelles d'un plancher demandent, la ligne orange : un mur porteur ou une poutre au niveau du dessous. Les murs intérieurs déjà là servent
+// d'abord, ceux qui ont eux-mêmes un appui avant les autres, puis les plus près de la ligne ; ce qu'ils ne couvrent pas s'ajoute, d'un mur à l'autre.
+// `T` : la charpente d'un toit plat, que porte le dernier étage lui-même.
+function porterPlancher(k,poutre,T){const b=T?k:dessous(k),N=T||bati.niv[k],ep=T?T.entraxe:etat.sol.ep,B=bati.niv[b],C=etat.niveaux[b].cloisons||[],O=lignesAppui(N,ep),loin=z=>Math.min(...O.map(([a])=>Math.abs(z.P[N.sens?1:0]-a))),
+  // Un mur à hauteur propre, comme un muret, ne se change pas de lui-même.
+  Z=B.Z.filter(z=>z.ok&&!z.porteur&&!z.poutre&&!z.src.haut).sort((p,q)=>soutenu(q,b)-soutenu(p,b)||loin(p)-loin(q)),
+  R=Planchers.porter({rangs:N.poutrelles,appuis:N.appuis,sens:N.sens,permise:T?T.permise:etat.sol.portee*12,ep,murs:Z.map(z=>({a:[z.x0,z.y0],b:[z.x1,z.y1]}))}),pris=R.murs.map(i=>Z[i].k).sort((p,q)=>p-q),
+  neufs=R.lignes.flatMap(([s,q0,q1])=>D.tracerCloisons(B.r,B.Z.filter(z=>z.ok),N.sens?[[q0,s],[q1,s]]:[[s,q0],[s,q1]],ep+6,epDe(b))).map(c=>({...c,...(poutre?{e:4.5,p:2,pt:Poutres.lire({})}:{e:5.5,p:1})})),n=neufs.length,ou=` au ${NIVEAU[b]}`;
+ if(C.length+n>maxMurs())return ajouterMurs(b,neufs);if(!n&&!pris.length)return annoncer('Il n’y a pas la place d’un mur à cet endroit. Tournez la charpente, ou tracez-le vous-même dans « Murs intérieurs ».');
+ poser(b,{cloisons:[...C.map((c,i)=>pris.includes(i)?{...c,p:1}:c),...neufs]});calculer();memoriser();
+ const nos=L=>liste(L.map(i=>String(i+1))),i=C.length,ajout=nos(neufs.map((_,j)=>i+j)),reste=(T?bati.plat:bati.niv[k])?.appuis.length,
+  dits=[...(pris.length?[`${pris.length>1?'Les murs':'Le mur'} ${nos(pris)} du ${NIVEAU[b]} ${pris.length>1?'deviennent porteurs':'devient porteur'}`]:[]),...(n?[`${poutre?n>1?'Poutres':'Poutre':n>1?'Murs porteurs':'Mur porteur'} ${ajout} ${poutre?'ajoutée':'ajouté'}${n>1?'s':''}${pris.length?'':ou}`]:[])].join('. ');
+ annoncer(`${dits}.${n?poutre?` Touchez-${n>1?'les':'la'} pour choisir ${n>1?'leur':'son'} bois et l’écart ${n>1?'des':'de ses'} colonnes.`:` ${n>1?'Leurs':'Ses'} portes restent à placer.`:''}${reste?' Il manque encore un appui : la ligne orange le montre.':''}`,'Voir',()=>{fermerClavier();etat.niv=b;etat.mur=bati.n+(n?i:pris[0]);etat.vue='cloisons';montrer();cotes();fiche();escalier_();dessiner();statut();memoriser()})}
 // Le mur porteur qui manque sous un mur d'étage : un mur intérieur du niveau du dessous, centré sous lui.
 const appuyer=poutre=>{const k=etat.niv,b=dessous(k),a=appuisDe(k).find(a=>a.m===etat.mur);if(!a)return;const[mx,my]=D.cadreDe(resolu),e=epDe(k)/2,q=s=>[a.p[0]+a.u[0]*s-a.u[1]*e,a.p[1]+a.u[1]*s+a.u[0]*e],t=Math.atan2(a.u[1],a.u[0])*180/Math.PI,g=Math.round(((t%180)+180)%180*10)/10%180,sens=Math.cos(g*Math.PI/180)*a.u[0]+Math.sin(g*Math.PI/180)*a.u[1]>0,[u,v]=sens?[q(a.v0),q(a.v1)]:[q(a.v1),q(a.v0)];
  if(!ajouterMurs(b,[{f:[u[0]/mx,u[1]/my,v[0]/mx,v[1]/my],g,c:[1,1],...(poutre?{e:4.5,p:2,pt:Poutres.lire({})}:{e:5.5,p:1})}]))return;calculer();memoriser();annoncer(`${poutre?'Poutre':'Mur porteur'} ${etat.niveaux[b].cloisons.length} ${poutre?'ajoutée':'ajouté'} au ${NIVEAU[b]}, sous le mur ${D.lettre(a.m)}. ${poutre?'Ses plis et ses colonnes restent à confirmer':'Ses portes restent à placer'}.`,'Voir',()=>{fermerClavier();etat.niv=b;etat.mur=bati.n+etat.niveaux[b].cloisons.length-1;etat.vue='cloisons';montrer();cotes();fiche();escalier_();dessiner();statut();memoriser()})};
