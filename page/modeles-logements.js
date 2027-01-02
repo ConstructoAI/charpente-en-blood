@@ -6,11 +6,13 @@ const M=racine.Maisons,{fen,porte,mur,esc,large,demi,GROS,COMMUN}=M.outils;
 // donne par l'endroit où elle commence, non par sa distance au bout du mur. Un mur couché à la hauteur `v`, ou debout à l'endroit `u`, d'un axe à l'autre.
 const H=(v,a,b,portes=[],o={})=>mur(a,v,b,v,portes,o),V=(u,a,b,portes=[],o={})=>mur(u,a,u,b,portes,o),PORTEUR={p:1,...GROS},POUTRE=o=>({p:2,pt:{m:1,n:3,h:11.875,o:96,c:2,...o}});
 // Un étage de `L` sur `P` pieds. `Q` : ses logements, [dessin, x, largeur, retourné, suite du nom] ; un dessin a `murs`, `pieces`, `esc`, et ses ouvertures, `devant`,
-// `derriere`, `gauche` et `droite` : [où, largeur, appui, réglages], sans appui pour une porte. `commun` : ce qui sert à tous, posé d'abord, dans les mesures du bâtiment.
+// `derriere`, `gauche` et `droite` : [où, largeur, appui, réglages], sans appui pour une porte. `commun` : ce qui sert à tous, dans les mesures du bâtiment ; ses murs se
+// posent avant ceux des logements, mais après leurs murs `avant`, qui passent tout droit. `bords` : les côtés rentrants du contour, [couché, où, de, à].
 function etage(L,P,Q,commun={}){
- const{murs:_m,baies:_b,pieces:_p,balcons:_t,esc:_e,escs:_s,...reste}=commun,murs=[...(_m||[])],baies=[...(_b||[])],pieces=[...(_p||[])],balcons=[...(_t||[])],escs=[...(_e?[_e]:[]),...(_s||[])];
- for(const[N,x,l,mx,no]of Q){const X=u=>x+(mx?l-u:u),de=(a,b)=>[a,b].sort((i,j)=>i-j),percer=(m,a,w,bas,o)=>baies.push(bas==null?porte(m,a,w,o):fen(m,a,w,bas,o));
-  for(const z of N.murs||[]){const couche=z.y0===z.y1,[x0,x1]=de(X(z.x0),X(z.x1));murs.push({...z,x0,x1,portes:z.portes.map(([t,n,s,...o])=>[t,n,couche?de(X(s),X(s+large(t,n)))[0]:s,...o.map(o=>o^(mx?couche?2:1:0))])})}
+ const{murs:_m,baies:_b,pieces:_p,balcons:_t,esc:_e,escs:_s,bords=[],...reste}=commun,baies=[...(_b||[])],pieces=[...(_p||[])],balcons=[...(_t||[])],escs=[...(_e?[_e]:[]),...(_s||[])],de=(a,b)=>[a,b].sort((i,j)=>i-j),
+  places=q=>Q.flatMap(([N,x,l,mx])=>(N[q]||[]).map(z=>{const X=u=>x+(mx?l-u:u),couche=z.y0===z.y1,[x0,x1]=de(X(z.x0),X(z.x1));return{...z,x0,x1,portes:z.portes.map(([t,n,s,...o])=>[t,n,couche?de(X(s),X(s+large(t,n)))[0]:s,...o.map(o=>o^(mx?couche?2:1:0))])}})),
+  murs=[...places('avant'),...(_m||[]),...places('murs')];
+ for(const[N,x,l,mx,no]of Q){const X=u=>x+(mx?l-u:u),percer=(m,a,w,bas,o)=>baies.push(bas==null?porte(m,a,w,o):fen(m,a,w,bas,o));
   for(const[u,w,bas,o]of N.devant||[])percer(0,de(X(u),X(u+w/12))[0],w,bas,o);
   for(const[u,w,bas,o]of N.derriere||[])percer(2,L-de(X(u),X(u+w/12))[1],w,bas,o);
   // Une fenêtre de côté ne se perce qu'au bout du bâtiment.
@@ -20,9 +22,9 @@ function etage(L,P,Q,commun={}){
   if(N.esc){const{p:[u,v],sens,...e}=N.esc;escs.push(esc(X(u),v,mx&&!(sens%2)?2-sens:sens,{...e,...(mx?{gauche:e.gauche?0:1}:{})}))}}
  // Un bout se colle au contour, ou au mur d'avant qu'il rencontre ; ailleurs il s'arrête, et couvre le coin quand un mur d'après vient s'y appuyer. Les portes se
  // comptent de la face où le mur commence.
- const T=murs.map(z=>{const k=z.y0===z.y1;return{k,w:k?z.y0:z.x0,s:k?[z.x0,z.x1]:[z.y0,z.y1],e:demi(z.e||3.5),B:k?L:P}}),croise=(t,m,p)=>m.k!==t.k&&Math.abs(m.w-p)<.05&&t.w>m.s[0]-.3&&t.w<m.s[1]+.3;
- const poses=murs.map((z,i)=>{const t=T[i],c=t.s.map(p=>p<.3||p>t.B-.3||T.slice(0,i).some(m=>croise(t,m,p))?1:0),s=t.s.map((p,j)=>{const m=c[j]?null:T.slice(i+1).find(m=>croise(t,m,p));return m?p+(j?1:-1)*m.e:p}),milieu=(s[0]+s[1])/2;
-  const f=c[0]?Math.max(demi(11),...T.slice(0,i).filter(m=>m.k!==t.k&&m.w<milieu&&t.w>m.s[0]-.3&&t.w<m.s[1]+.3).map(m=>m.w+m.e)):s[0];
+ const r=bords.length,T=[...bords.map(([k,w,a,b])=>({k,w,s:[a,b],e:demi(5.5)})),...murs.map(z=>{const k=z.y0===z.y1;return{k,w:k?z.y0:z.x0,s:k?[z.x0,z.x1]:[z.y0,z.y1],e:demi(z.e||3.5),B:k?L:P}})],croise=(t,m,p)=>m.k!==t.k&&Math.abs(m.w-p)<.05&&t.w>m.s[0]-.3&&t.w<m.s[1]+.3;
+ const poses=murs.map((z,i)=>{const t=T[r+i],avant=T.slice(0,r+i),c=t.s.map(p=>p<.3||p>t.B-.3||avant.some(m=>croise(t,m,p))?1:0),s=t.s.map((p,j)=>{const m=c[j]?null:T.slice(r+i+1).find(m=>croise(t,m,p));return m?p+(j?1:-1)*m.e:p}),milieu=(s[0]+s[1])/2;
+  const f=c[0]?Math.max(demi(11),...avant.filter(m=>m.k!==t.k&&m.w<milieu&&t.w>m.s[0]-.3&&t.w<m.s[1]+.3).map(m=>m.w+m.e)):s[0];
   return{...z,...(t.k?{x0:s[0],x1:s[1]}:{y0:s[0],y1:s[1]}),c,portes:z.portes.map(([t,l,d,...o])=>[t,l,d-f,...o])}});
  return{...reste,...(escs.length?{esc:escs[0],...(escs.length>1?{escs:escs.slice(1)}:{})}:{}),baies,murs:poses,pieces,...(balcons.length?{balcons}:{})}}
 // Des maisons côte à côte : `n` fois la même, une sur deux vue dans un miroir, entre des murs de 2 × 6 ; chacune porte une lettre. `l` : d'un axe à l'autre.
@@ -114,8 +116,71 @@ const ETROIT={
   V(17.35,14.25,17.15),H(17.15,17.35,22,[['coulissante',36,17.95]]),V(7.05,31.1,33.65),H(33.65,0,7.05,[['coulissante',60,1.3]]),V(14.95,31.1,33.65),H(33.65,14.95,22,[['coulissante',60,15.7]])],
  pieces:[['Salon',6.5,7],['Vestiaire',13.9,7],['Palier',18.5,2.3],['Cuisine et salle à manger',9,20],['Garde-manger',19.5,15.8],['Corridor',11,28],['Salle de bain',3.8,28],['Buanderie',18,28],['Chambre principale',5.6,40],['Garde-robe 1',3.6,32.5],['Chambre 2',16.3,40],['Garde-robe 2',18.3,32.5]],
  derriere:[[2.7,72,36],[13.3,72,36]]};
+// ── Triplex étroit ── Au rez-de-chaussée, un corridor commun longe le mur de droite jusqu'à l'escalier, au milieu ; aux étages, sa place va au salon.
+const MILIEU=esc(15.8,21.8,2,COMMUN());
+const TRIPLEX=k=>({...(k<2?{esc:MILIEU}:{}),
+ murs:[V(10.75,0,42,[['libre',95,4],['battante',30,25.8,0]],PORTEUR),k?H(18.5,10.75,25,[['battante',34,21,2]],GROS):H(18.5,10.75,20.4,[],GROS),H(25.1,10.75,25,[],GROS),...(k?[]:[V(20.4,0,18.5,[['battante',34,12.2,1]],GROS)]),
+  H(18.5,0,10.75,[['libre',36,7.04]]),H(29.45,0,10.75,[['battante',30,7.1,1]]),V(6.5,18.5,29.45,[['battante',30,19.1,1],['battante',32,25.85,1]]),H(25.25,0,6.5),V(6.45,29.45,31.9),H(31.9,0,6.45,[['coulissante',48,1.3]]),
+  H(15.9,0,5,[['coulissante',36,1]]),V(5,15.9,18.5),V(14.75,15.95,18.5),H(15.95,14.75,k?20.45:20.4,[['coulissante',48,15.5]]),...(k?[V(20.45,15.95,18.5)]:[]),V(15.6,25.1,29.3),H(29.3,15.6,25,[['coulissante',72,17]])],
+ pieces:[['Cuisine et salle à manger',5,8],['Garde-manger',2.6,17.2],['Salon',15.5,8],['Vestiaire',17.5,17.2],['Corridor',8.6,23],['Salle de bain',3.4,22],['Buanderie',3.4,27.3],['Chambre principale',18,36],['Garde-robe 1',20,27.3],['Chambre 2',5.5,37],['Garde-robe 2',3.4,30.7],[k?'Palier':'Entrée commune',22.5,21.8]],
+ devant:k?[[2.9,60,24],[12.6,60.5],[20.2,36,24]]:[[2.9,60,24],[12.3,60,24],[20.72,38.5]],derriere:[[2.9,60,36],[14.8,72,36]],
+ balcons:k===2?[[0,11.1,8,5]]:k?[[0,12.1,6,5]]:[[0,20,5,4,{esc:1}]]});
+// ── Duplex et sous-sol loué ── L'escalier au centre de la façade ; le logement en fait le tour : salon, cuisine derrière, puis le corridor et les chambres.
+const CENTRE=esc(16,9.45,1,COMMUN());
+const TOUR=k=>{const bas=k===3;return{...(k===1?{}:{esc:CENTRE}),
+ murs:[H(14.5,0,32,[['libre',95,2.2],...(bas?[]:[['battante',30,20.1,0]])],PORTEUR),H(26,0,32,[['battante',30,12.98,1],['battante',30,16.33,3],['battante',30,27.75,0]],PORTEUR),V(12.6,0,14.5,[['battante',34,bas?1:.9,1]],GROS),V(19.4,0,14.5,bas?[['battante',34,1,0]]:[],GROS),
+  V(12.6,14.5,26,[['coulissante',60,15.4],['libre',36,22.25]]),V(15,14.5,21.7),H(21.7,12.6,15),...(bas?[V(19.4,14.5,26,[['battante',32,15.2,0],['battante',30,22.4,2]]),H(18.65,19.4,32)]:[H(18.65,19.4,32),V(19.4,18.65,26,[['battante',30,22.4,2]]),V(23.55,14.5,18.65,[['battante',32,15.13,0]])]),V(27.05,18.65,26),
+  V(16.05,26,38),V(13.5,30.05,38,[['coulissante',60,31.3]]),H(30.05,13.5,16.05),V(10.05,4.45,9.75,[['coulissante',48,5.05]]),H(4.45,10.05,12.6),H(9.75,10.05,12.6),...(bas?[]:[V(23.35,11.95,14.5),H(11.95,23.35,32,[['coulissante',72,24.4]])])],
+ pieces:[['Salon',5,7],['Vestiaire',11.3,7],['Palier',16,2.5],['Cuisine et salle à manger',6,20],['Garde-manger',13.8,18],['Corridor',17.2,20],[bas?'Lavage et rangement':'Buanderie',27,16.6],['Salle de bain',23,22],['Garde-robe 1',29.3,22],['Chambre principale',24,32],...(bas?[['Mécanique et rangement',25.5,7],['Chambre 2',6,32],['Garde-robe 2',14.8,34]]:[['Chambre 2',25.5,6],['Garde-robe 2',27.5,13.1],['Chambre 3',6,32],['Garde-robe 3',14.8,34]])]}};
+// ── Immeubles à une cage ── Deux logements par étage, de part et d'autre d'un escalier en façade ; le second est le premier, retourné.
+const PAIRE=(L,P,N,noms,commun)=>etage(L,P,[[N,0,L/2,0,noms[0]],[N,L/2,L/2,1,noms[1]]],commun),CAGE=(L,k,haut)=>({...(k===haut?{}:{esc:esc(L/2,9.45,1,COMMUN())}),
+  baies:k===3?[]:[k?fen(0,L/2-1.5,36,36):porte(0,L/2-1.604)],pieces:[[k?'Palier':'Entrée commune',L/2,2.5]]});
+// Une porte de la moitié gauche et la même en face, dans un mur couché de `L` pieds de bâtiment.
+const FACE=(L,t,n,a,s)=>[[t,n,a,s],[t,n,L-a-large(t,n),s^2]];
+// Quatre logements de trois chambres : le séjour devant, un corridor du devant vers l'arrière, deux chambres d'un côté et la grande de l'autre.
+const FAMILLE=k=>({
+ avant:[V(14.6,0,38,[['libre',95,1.3],['battante',30,15.1,0],['battante',30,21.02,0],['battante',30,25,0],['battante',30,32,1]],PORTEUR)],
+ murs:[V(27.6,0,14.5,[['battante',34,.9,1]],PORTEUR),H(14.5,0,14.6,[['libre',36,10.89]]),
+  V(10.35,14.5,38,[['battante',30,15.1,1],['battante',30,27.95,1]]),H(31.2,10.35,14.6),H(24.85,0,10.35,[['coulissante',36,1.3]]),H(27.35,0,10.35,[['coulissante',36,6.2]]),V(5.35,24.85,27.35),
+  H(20.45,14.6,31),V(23.2,14.5,20.45),H(24.35,14.6,31),V(25.05,4.45,9.75,[['coulissante',48,5.05]]),H(4.45,25.05,27.6),H(9.75,25.05,27.6),V(17.15,9.9,14.5,[['coulissante',36,10.6]]),H(9.9,14.6,17.15)],
+ pieces:[['Salon',7,7],['Cuisine et salle à manger',20,6],['Vestiaire',26.2,7],['Garde-manger',16,12.2],['Corridor',12.4,22],['Chambre 2',5,19.5],['Garde-robe 2',3,26.1],['Garde-robe 3',7.8,26.1],['Chambre 3',5,33],['Salle de bain',18.5,17.5],['Buanderie',27,17.5],['Rangement',22,22.4],['Chambre principale',22.5,31],['Garde-robe 1',12.4,34.5]],
+ devant:[k?[2.2,60.5]:[2.2,60,24],[8.8,48,24],[18.2,60,42]],derriere:[[2.8,60,36],[18.3,60,36],[24.6,36,36]],gauche:[[5.5,48,24],[16.6,60,36],[31,36,36]],...(k?{balcons:[[0,.72,8,5]]}:{})});
+// Six logements de trois chambres : les chambres au bout du bâtiment, loin de la cage ; le salon en façade, la cuisine derrière.
+const BOUT=k=>({
+ avant:[V(16,8.25,38,[['battante',30,15.1,0],['battante',32,20.75,0],['libre',36,25.2],['battante',30,32.4,1]],k<2?PORTEUR:GROS),...(k<2?[V(16,0,8.25,[],POUTRE())]:[])],
+ murs:[V(28.6,0,14.5,[['battante',34,.9,1]],k<2?PORTEUR:GROS),
+  V(11.65,0,38,[['battante',30,8.8,1],['battante',30,15.1,1],['battante',30,27.75,1]]),H(8.25,11.65,16,[['libre',36,12.24]]),H(31,11.65,16),H(12.05,0,11.65,[['coulissante',48,1.2]]),H(14.5,0,11.65,[['coulissante',48,6.6]]),V(5.9,12.05,14.5),H(24.75,0,11.65),H(27.2,0,11.65,[['coulissante',72,1.2]]),
+  H(20.15,16,32),V(23.65,14.5,20.15),V(24.75,20.15,24.35),H(24.35,16,24.75),V(26.05,4.45,9.75,[['coulissante',48,5.05]]),H(4.45,26.05,28.6),H(9.75,26.05,28.6)],
+ pieces:[['Salon',20,6],['Vestiaire',27.2,7],['Corridor',13.8,20],['Chambre principale',5.5,6],['Garde-robe 1',3,13.3],['Garde-robe 2',8.8,13.3],['Chambre 2',5.5,20],['Garde-robe 3',5.5,26],['Chambre 3',5.5,33],['Salle de bain',19.5,17.5],['Rangement',28,17.5],['Buanderie et mécanique',20,22.3],['Cuisine et salle à manger',24,31],['Garde-manger',13.8,34.5]],
+ devant:[[3.4,60,36],[12.3,36,24],[17.6,60,24],[23.6,36,24]],derriere:[[3.2,60,36],[18.4,60.5],[25.2,60,42]],gauche:[[4,36,36],[17.5,60,36],[30.5,36,36]],...(k?{balcons:[[2,k===2?16.92:17.92,k===2?8:6,5]]}:{})});
+// Quatre logements à toit plat : le salon devant, la cuisine au milieu, éclairée de côté, et deux chambres derrière.
+const TRAVERSANT=k=>({
+ murs:[V(18.6,0,14.5,[['battante',34,.9,1]],GROS),H(23.75,0,22,[['libre',48,8.96]]),V(7.35,23.75,30.2,[['battante',30,24.4,1]]),V(14.65,23.75,30.2,[['battante',32,24.4,0]]),V(11,30.2,44),V(16.05,4.45,9.75,[['coulissante',48,5.05]]),H(4.45,16.05,18.6),H(9.75,16.05,18.6),
+  V(17.35,14.5,17.4),H(17.4,17.35,22,[['coulissante',36,17.95]]),V(7.05,30.2,32.75),H(32.75,0,7.05,[['coulissante',60,1.3]]),V(14.95,30.2,32.75),H(32.75,14.95,22,[['coulissante',60,15.7]])],
+ pieces:[['Salon',8,7],['Vestiaire',17.3,7],['Cuisine et salle à manger',9,19],['Garde-manger',19.6,16],['Corridor',11,27],['Salle de bain',3.8,27],['Buanderie et mécanique',18.2,27],['Chambre principale',5.6,38],['Garde-robe 1',3.6,31.6],['Chambre 2',16.3,38],['Garde-robe 2',18.3,31.6]],
+ devant:[k?[2.6,60.5]:[2.6,60,24],[10,60,24]],derriere:[[3,60,36],[13.6,60,36]],gauche:[[5,48,24],[16.5,60,42],[36,36,36]],...(k?{balcons:[[0,1.12,8,5]]}:{})});
+// ── Neuf logements ── Un corridor de la rue à la cour, une porte et un escalier à chaque bout. D'un côté, un logement de trois chambres ; de l'autre, deux logements
+// d'une chambre, l'un en façade et l'autre, le même, retourné, sur la cour. Tous les murs porteurs vont de l'avant à l'arrière.
+const COUR=(N,P)=>{const h=(v,l=0)=>P-v-l,murs=Z=>(Z||[]).map(z=>{const k=z.y0===z.y1;return{...z,y0:h(z.y1),y1:h(z.y0),portes:z.portes.map(([t,n,s,...o])=>[t,n,k?s:h(s,large(t,n)),...o.map(o=>o^(k?1:2))])}}),flanc=F=>(F||[]).map(([v,w,...o])=>[h(v,w/12),w,...o]);
+ return{...N,avant:murs(N.avant),murs:murs(N.murs),pieces:N.pieces.map(([t,u,v])=>[t,u,h(v)]),devant:N.derriere,derriere:N.devant,gauche:flanc(N.gauche),droite:flanc(N.droite),balcons:(N.balcons||[]).map(([m,...q])=>[2-m,...q])}};
+const SUITE=(k,n,p)=>({
+ avant:[V(14.6,0,42,[['libre',95,1.3],['battante',30,15.1,0],['battante',30,21.02,0],['battante',30,24.95,0],['battante',30,35.5,1]],p)],
+ murs:[H(14.5,0,14.6,[['libre',36,10.89]]),H(14.5,14.6,28.7,[['battante',32,23.2,1]]),V(10.35,14.5,42,[['battante',30,15.1,1],['battante',30,29.9,1]]),H(34.65,10.35,14.6),H(26.65,0,10.35,[['coulissante',36,1.3]]),H(29.15,0,10.35,[['coulissante',36,6.2]]),V(5.35,26.65,29.15),
+  H(20.45,14.6,28.7),V(22.2,14.5,20.45),H(24.35,14.6,28.7),V(20.9,24.35,30.05,[['battante',30,24.95,0]]),H(30.05,20.9,28.7),V(26.15,4.25,9.55,[['coulissante',48,4.85]]),H(4.25,26.15,28.7),H(9.55,26.15,28.7),V(17.15,9.9,14.5,[['coulissante',36,10.6]]),H(9.9,14.6,17.15)],
+ pieces:[[`Salon ${n}`,7,7],[`Cuisine ${n}`,21,6],[`Vestiaire ${n}`,27.3,7],[`Garde-manger ${n}`,16,12.2],[`Corridor ${n}`,12.4,22],[`Chambre ${n} B`,5,20.5],[`Garde-robe ${n} B`,3,27.9],[`Garde-robe ${n} C`,7.8,27.9],[`Chambre ${n} C`,5,35.5],[`Salle de bain ${n}`,18.5,17.5],[`Buanderie et lavage ${n}`,25.3,17.5],
+  [`Rangement ${n}`,22,22.4],[`Chambre ${n} A`,21.5,36],[`Salle de bain 2, ${n}`,25,27.3],[`Garde-robe ${n} A`,12.4,38]],
+ devant:[k?[2.2,60.5]:[2.2,60,24],[8.8,48,24],[18.5,60,42]],derriere:[[2.8,60,36],[17.2,60,36],[23.6,36,36]],gauche:[[5.5,48,24],[18,60,36],[34,36,36]],...(k?{balcons:[[0,k===2?.72:1.72,k===2?8:6,5]]}:{})});
+const UNECHAMBRE=(k,n)=>({
+ murs:[H(18.55,32.9,39.55,[['coulissante',48,34.2]]),H(12.05,39.55,53.9,[['libre',95,42.7]]),H(12.05,53.9,68,[['battante',30,54.6,0]]),V(56.45,0,7.5,[['coulissante',60,1.2]]),H(7.5,53.9,56.45),V(58.2,12.05,21,[['battante',32,12.7,0]]),H(16.75,53.9,58.2,[['battante',30,54.7,1]])],
+ pieces:[[`Entrée ${n}`,36,16.3],[`Vestiaire ${n}`,36,19.7],[`Cuisine ${n}`,46.5,16.5],[`Salon ${n}`,46.5,6],[`Corridor ${n}`,56,14.4],[`Rangement ${n}`,56,18.8],[`Salle de bain et lavage ${n}`,63,16.5],[`Chambre ${n}`,62,6],[`Garde-robe ${n}`,55.3,4]],
+ devant:[k?[42.2,60.5]:[42.2,60,24],[48.6,48,24],[58.6,60,36]],droite:[[3.5,36,36],[15,30,54]],...(k?{balcons:[[0,k===2?40.72:41.72,k===2?8:6,5]]}:{})});
+const NEUF=k=>{const p=k<2?PORTEUR:GROS,[a,b,c]=[1,2,3].map(i=>100*(k+1)+i),D=(t,n,s,o)=>[[t,n,s,o],[t,n,42-s-large(t,n),o^2]];
+ return etage(68,42,[[SUITE(k,a,p),0,68,0],[UNECHAMBRE(k,b),0,68,0],[COUR(UNECHAMBRE(k,c),42),0,68,0]],{sens:0,...(k<2?{esc:esc(36.22,5.28,3,COMMUN()),escs:[esc(36.22,36.72,1,COMMUN())]}:{}),
+  murs:[V(28.7,0,42,[['battante',34,10.05,1]],p),V(32.9,0,42,[...D('battante',36,10.34,0),...D('battante',34,14.85,0)],p),V(39.55,0,42,D('libre',36,14.88,0),p),V(53.9,0,42,D('libre',36,12.66,0),p),
+   ...[14.2,27.8].map(v=>H(v,32.9,39.55,[],GROS)),H(21,32.9,39.55,[],GROS),H(21,39.55,53.9,[],GROS),H(21,53.9,68,[],GROS)],
+  baies:[0,2].map(m=>k?fen(m,m?68-32.3:29.3,36,36):porte(m,m?68-32.41:29.2)),pieces:[['Corridor commun',30.8,21],['Escalier 1',36,12],['Escalier 2',36,30]]})};
 
-const PIGNONS=[0,1,0,1],FACADES=[1,0,1,0];
+const PIGNONS=[0,1,0,1],FACADES=[1,0,1,0],BAS={h:34};
 M.ajouter('Plusieurs logements',[
  {nom:'Jumelé',dit:'44 × 32 pi, sous-sol, deux étages, deux maisons de trois chambres ; mur mitoyen coupe-feu à vérifier',cadre:[44,32],v:[44,32,0,0],pig:PIGNONS,bat:{n:2,ss:1},niveaux:{
   3:rangee(44,32,2,JUMELE[3]),0:rangee(44,32,2,JUMELE[0],{sens:1}),1:rangee(44,32,2,JUMELE[1],{sens:1})}},
@@ -137,5 +202,26 @@ M.ajouter('Plusieurs logements',[
   3:etage(22,46,[[{esc:AVANT,murs:[H(14.25,0,22,[['battante',34,5,1],['battante',34,11.6,1]],PORTEUR),V(15.08,0,14.25,[['battante',34,1.05,1]],GROS),V(11,14.25,46),H(31.1,0,11,[],POUTRE()),H(31.1,11,22,[],POUTRE())],pieces:[['Mécanique',7,7],['Palier',18.5,2.5],['Rangement 1',5.5,24],['Rangement 2',16.5,24]],devant:[[3,36,36],[9.5,36,36]],derriere:[[4.2,36,36],[14.8,36,36]]},0,22,0]]),
   0:etage(22,46,[[{...ETROIT,esc:AVANT,devant:[[1.5,72,24],[9.2,48,24],[16.9,38.5]],balcons:[[0,16,5,4,{esc:1}]]},0,22,0]],{sens:1}),
   1:etage(22,46,[[{...ETROIT,devant:[[2.2,60.5],[9.2,48,24],[17,36,36]],balcons:[[0,.75,8,5]]},0,22,0]],{sens:1})}},
+ {nom:'Duplex et sous-sol loué',dit:'32 × 38 pi, un logement de trois chambres par étage, un logement de deux chambres au sous-sol ; coupe-feu à vérifier',cadre:[32,38],v:[32,38,0,0],pig:PIGNONS,bat:{n:2,ss:1,hors:44},niveaux:{
+  3:etage(32,38,[[{...TOUR(3),devant:[[1.6,46,24,BAS],[6.3,46,24,BAS],[22.6,46,24,BAS]],derriere:[[3,46,24,BAS],[19,46,24,BAS],[25.5,46,24,BAS]],gauche:[[6,46,24,BAS],[15.6,46,24,BAS],[20.6,46,24,BAS],[30,46,24,BAS]],droite:[[30,46,24,BAS]]},0,32,0]]),
+  0:etage(32,38,[[{...TOUR(0),devant:[[1.6,60,24],[7.7,36,24],[14.4,38.5],[22.6,60,36]],derriere:[[4.2,60,36],[21.3,60,36]],gauche:[[16,60.5],[30,36,36]],droite:[[30,36,36]],balcons:[[0,12.6,6.8,5,{esc:1}],[3,15.5,6,5,{esc:1}]]},0,32,0]],{sens:1}),
+  1:etage(32,38,[[{...TOUR(1),devant:[[1.6,60,24],[7.7,36,24],[14.5,36,36],[22.6,60,36]],derriere:[[4.2,60,36],[21.3,60,36]],gauche:[[16,60.5],[30,36,36]],droite:[[30,36,36]],balcons:[[3,14.5,8,5]]},0,32,0]],{sens:1})}},
+ {nom:'Triplex étroit',dit:'25 × 42 pi, sous-sol, trois étages, un logement de deux chambres par étage, balcons ; coupe-feu et issues à vérifier',cadre:[25,42],v:[25,42,0,0],pig:FACADES,bat:{n:3,ss:1},niveaux:{
+  3:etage(25,42,[[{esc:MILIEU,murs:[H(18.5,0,25,[['battante',34,4,1],['battante',34,20.8,2]],GROS),H(25.1,10.3,25,[['battante',34,20.95,3]],GROS),V(10.3,18.5,25.1),V(10.75,0,18.5,[],POUTRE()),V(10.75,18.5,25.1,[],POUTRE()),V(10.75,25.1,42,[],POUTRE())],pieces:[['Mécanique',17.5,8],['Palier',22.5,21.8],['Rangement commun',17.5,33]],devant:[[4,36,36],[14,36,36]],derriere:[[4,36,36],[16,36,36]]},0,25,0]]),
+  0:etage(25,42,[[TRIPLEX(0),0,25,0]],{sens:0}),1:etage(25,42,[[TRIPLEX(1),0,25,0]],{sens:0}),2:etage(25,42,[[TRIPLEX(2),0,25,0]],{sens:0})}},
+ {nom:'Quatre logements familiaux',dit:'62 × 38 pi, sous-sol, deux étages, deux logements de trois chambres par étage, balcons ; coupe-feu et issues à vérifier',cadre:[62,38],v:[62,38,0,0],pig:PIGNONS,bat:{n:2,ss:1},niveaux:{
+  3:PAIRE(62,38,{avant:[V(14.6,0,38,[['battante',34,5,1]],PORTEUR)],murs:[V(27.6,0,14.5,[['battante',34,1,1]],PORTEUR)],pieces:[['Mécanique',20.5,7],['Rangement 1',7,20],['Rangement 2',22,26]],devant:[[5,36,36],[19.5,36,36]],derriere:[[5,36,36],[20,36,36]],gauche:[[8,36,36],[28,36,36]]},'AB',{...CAGE(62,3),murs:[H(14.5,14.6,47.4,FACE(62,'battante',34,19,1),GROS),V(31,14.5,38,[],PORTEUR)]}),
+  0:PAIRE(62,38,FAMILLE(0),'AB',{...CAGE(62,0),murs:[H(14.5,14.6,47.4,FACE(62,'battante',32,23.7,1),GROS),V(31,14.5,38,[],PORTEUR)],sens:0,balcons:[[0,28,6,5,{esc:1}]]}),
+  1:PAIRE(62,38,FAMILLE(1),'CD',{...CAGE(62,1,1),murs:[H(14.5,14.6,47.4,FACE(62,'battante',32,23.7,1),GROS),V(31,14.5,38,[],PORTEUR)],sens:0})}},
+ {nom:'Quatre logements à toit plat',dit:'44 × 44 pi sur dalle, deux étages, deux logements de deux chambres par étage, toit plat, balcons ; coupe-feu à vérifier',cadre:[44,44],v:[44,44,0,0],bat:{n:2,ss:0},reglages:{plat:{}},niveaux:Object.fromEntries([0,1].map(k=>[
+  k,PAIRE(44,44,TRAVERSANT(k),k?'CD':'AB',{...CAGE(44,k,1),murs:[H(14.5,0,44,FACE(44,'libre',95,4,0),PORTEUR),H(30.2,0,44,[...FACE(44,'battante',30,7.93,3),...FACE(44,'battante',30,11.37,1)],PORTEUR),V(22,14.5,30.2,[],GROS),V(22,30.2,44,[],GROS)],sens:1})]))},
+ {nom:'Six logements familiaux',dit:'64 × 38 pi sur dalle, trois étages, deux logements de trois chambres par étage, balcons ; coupe-feu et issues à vérifier',cadre:[64,38],v:[64,38,0,0],pig:PIGNONS,bat:{n:3,ss:0},niveaux:Object.fromEntries([0,1,2].map(k=>[k,PAIRE(64,38,BOUT(k),['AB','CD','EF'][k],{...CAGE(64,k,2),murs:[H(14.5,16,48,FACE(64,'battante',30,24.4,1),GROS),V(32,14.5,38,[],k<2?PORTEUR:GROS)],sens:0})]))},
+ {nom:'Bigénération de plain-pied',dit:'40 × 30 pi sur dalle, trois chambres ; logement d’une chambre de 24 × 24 pi à côté, même plancher ; coupe-feu à vérifier',cadre:[64,30],d:[0,1,0,1,2,3],cotes:[40,6,24,24,64,30],v:[40,6,24,24,0,0],bat:{n:1,ss:0},niveaux:{0:etage(64,30,[],{bords:[[true,6.229,40,64],[false,39.771,0,6]],
+  baies:[fen(0,2.3,60,36),fen(0,14.3,60,36),porte(0,22.2),fen(0,29.9,36,24),fen(0,35,36,24),porte(2,.9),fen(2,6,48,24),fen(2,15.5,60,36),fen(3,3,36,36),fen(3,15,30,54),fen(4,12.8,36,44),porte(4,16.46,60.5),fen(4,26,36,44),porte(4,31.76,60.5),fen(4,38.2,36,44),fen(4,46.5,30,54),fen(4,55,60,36),fen(5,6,36,36),fen(5,23,36,36)],
+  murs:[V(39.771,6.229,30,[['battante',34,19.5,0]],GROS),V(21.5,0,30,[['libre',36,13.55],['battante',32,24.2,1]]),H(13,0,21.5,[['battante',30,6.1,0],['battante',30,13,0]]),H(17.15,0,21.5,[['battante',30,1.2,1],['battante',30,6.3,3],['battante',30,15.6,1]]),V(5.45,13,17.15),
+   V(9.68,0,13,[['coulissante',60,1]]),V(12.14,0,13,[['coulissante',60,7.3]]),H(6.65,9.68,12.14),V(12.75,17.15,30),H(22.95,12.75,21.5),V(25.85,0,5.65,[['coulissante',48,.95]]),V(28.35,0,5.65),H(5.65,25.85,28.35),V(24.05,18,23.3,[['coulissante',48,18.6]]),H(18,21.5,24.05),H(23.3,21.5,24.05),
+   V(52.45,6.229,30,[['battante',34,13.2,0],['battante',34,20,0],['battante',32,26.1,0]]),H(16.85,52.45,64,[['coulissante',72,55.2]]),H(19.35,52.45,64),H(25.55,52.45,64),V(42.35,11,16.3,[['coulissante',48,11.6]]),H(11,39.771,42.35),H(16.3,39.771,42.35)],
+  pieces:[['Chambre 2',5,6],['Garde-robe 2',10.9,3],['Garde-robe 3',10.9,10],['Chambre 3',17,6],['Garde-robe 1',3,15],['Corridor',13,15],['Chambre principale',6,24],['Salle de bain',17,20],['Buanderie et mécanique',17,26.5],['Vestiaire',27.1,2.8],['Garde-manger',22.8,20.6],['Cuisine et salon',32,20],['Cuisine et salon 2',47,20],['Vestiaire 2',41.1,13.6],['Chambre du logement',58,11],['Garde-robe 4',58,18.1],['Salle de bain et lavage',58,22.5],['Rangement',58,27.7]]})}},
+ {nom:'Neuf logements',dit:'68 × 42 pi sur dalle, trois étages, trois logements par étage, de 3 1/2 et 5 1/2 pièces ; coupe-feu et issues à vérifier',logis:9,cadre:[68,42],v:[68,42,0,0],pig:PIGNONS,bat:{n:3,ss:0},niveaux:{0:NEUF(0),1:NEUF(1),2:NEUF(2)}},
 ]);
 })(globalThis);
