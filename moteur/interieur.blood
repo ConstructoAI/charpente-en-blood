@@ -337,7 +337,8 @@ fn tete_batie(pieces: [Piece], t: Baie) -> Option<f32> {
     let z: f32 = 1.0e9
     for i in 0..pieces.len() {
         if pieces[i].mur != t.mur || !(pieces[i].genre is .Linteau | .Chevetre) { continue }
-        if pieces[i].s0 < m && pieces[i].s1 > m { z = std.f32.min(z, pieces[i].z0) }
+        // Au-delà de 16 pi, la pièce est en deux longueurs, et leur joint peut tomber au milieu.
+        if pieces[i].s0 < m + 0.1 && pieces[i].s1 > m - 0.1 { z = std.f32.min(z, pieces[i].z0) }
     }
     if z < 1.0e8 { .Some(z) } else { .None }
 }

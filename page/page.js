@@ -19,6 +19,9 @@ const niveauVide=()=>({baies:null,cloisons:null,esc:null,sens:null,H:8,rec:null,
 // Le recul d'usage de la charpente, de la face du béton à celle des poteaux, en pouces ; et jusqu'où il peut aller.
 const RECUL=1.125,BORNES_RECUL=[0,4];
 let etat={o:'plan',vue:'contour',niv:0,forme:null,pig:null,niveaux:[0,1,2,3].map(niveauVide),bat:{n:1,ss:0,et:1,beton:96,ep:8,hors:12,chauffe:1,murs:5.5,usine:0,long:Sections.LONG,haut:Sections.HAUT,sl:0,se:0,recul:RECUL,lin:1},sol:{t:0,prof:11.875,ep:16,portee:20,conduit:24},perte:{bois:10,panneaux:10,enveloppe:10},corniche:{egout:16,rive:16},infos:{client:'',adresse:'',no:''},reponses:{trappes:null,canexel:null},ville:'',neige:null,croupe:0,finition:[0,0,0,1,0,0],plafond:null,plat:null,grenier:null,pentes:null,mur:0,ec:0,liste:'plan',partie:'tout',E:16,S:6,Sb:null,av:80,h:14.6,j:jourAuj,cad:0,tour:.62,site:.1};
+// Le format d'un plan : un de plus chaque fois qu'un réglage neuf y entre. Un lien le dit, et une page gardée d'une version d'avant voit ainsi qu'elle
+// perdrait une partie du plan : elle propose de se mettre à jour avant de l'ouvrir.
+const FORMAT=1;
 const PLAN=['forme','pig','niveaux','bat','sol','E','S','Sb','perte','corniche','infos','reponses','ville','neige','croupe','finition','plafond','plat','grenier','pentes'],DEFAUT=JSON.stringify(Object.fromEntries(PLAN.map(c=>[c,etat[c]])));
 const EXEMPLE={d:[0,1,2,3],l0:[384,288,384,288],v:[384,288,384,288]};
 const ici=()=>etat.niveaux[etat.niv];
@@ -3539,14 +3542,19 @@ function plans(){
 const etatPlans=(t,lien)=>{const e=$('pr-etat');e.textContent=insecable(t);if(lien){const i=document.createElement('input');i.readOnly=true;i.value=lien;i.setAttribute('aria-label','Lien du plan');e.append(i);i.focus();i.select()}};
 async function envoyer(id){const p=Projets.liste().find(p=>p.id===id);if(!p?.plan?.forme){etatPlans('Ce plan est encore vide : dessinez d’abord un contour.');return}
  // Le bâtiment part toujours : sans lui, le plan passerait pour un vieux plan, d'avant le recul de la charpente.
- const d=JSON.parse(DEFAUT),u=await Partage.lien({nom:p.nom,de:p.src||p.id,maj:p.src&&p.maj===p.sr?p.sq:p.maj,plan:Object.fromEntries(Object.entries(p.plan).filter(([c,v])=>c==='bat'||JSON.stringify(v)!==JSON.stringify(d[c])))});
+ const d=JSON.parse(DEFAUT),u=await Partage.lien({f:FORMAT,nom:p.nom,de:p.src||p.id,maj:p.src&&p.maj===p.sr?p.sq:p.maj,plan:Object.fromEntries(Object.entries(p.plan).filter(([c,v])=>c==='bat'||JSON.stringify(v)!==JSON.stringify(d[c])))});
  if(doigts_&&navigator.share)try{await navigator.share({title:p.nom,text:`Plan de charpente « ${p.nom} »`,url:u});return}catch(e){if(e?.name==='AbortError')return}
  try{await navigator.clipboard.writeText(u);etatPlans('Le lien est copié : collez-le dans un courriel ou un message. Le plan voyage dans le lien lui-même.')}catch{etatPlans('Copiez ce lien pour envoyer le plan :',u)}}
-async function recevoirPlan(){const r=seule&&Partage.recu();if(!r)return;history.replaceState(null,'',location.pathname+location.search);
+// `attend` : le lien d'un plan plus récent que cette page, rouvert dès qu'elle est à jour. Sans réseau, il s'ouvre quand même, avec un avertissement ;
+// sa date recule alors d'un rien, pour que le même lien, rouvert par une page à jour, passe pour une version plus récente.
+let attend=null;
+async function recevoirPlan(){const r=seule&&Partage.recu();if(!r)return;history.replaceState(null,'',location.pathname+location.search);attend=null;
  // Le clavier ouvert sur le plan d'avant y finit sa saisie : elle ne doit pas tomber dans celui qui arrive.
- try{fermerClavier();if(!$('projets').hidden)fermerPlans();const d=await Partage.deballer(r),v=moderne(d?.plan),q={...JSON.parse(DEFAUT),...Object.fromEntries(PLAN.filter(c=>v?.[c]!=null).map(c=>[c,v[c]]))};charger(q);if(!etat.forme)throw new Error('vide');
-  const R=Projets.recevoir(d.nom,plan_(),bati?.aire||0,d.de,+d.maj),a=R.ancien,dit=a&&Projets.ditJour(new Date(a.maj),{heure:true});ouvrirPhotos();oublier();onglet('plan');titre();scrollTo({top:0});
-  if(!a)annoncer(`Plan reçu : « ${nomPlan()} ». Il est gardé dans vos plans, sur cet appareil.`);
+ try{fermerClavier();if(!$('projets').hidden)fermerPlans();const d=await Partage.deballer(r),jeune=+d?.f>FORMAT;if(jeune){attend=r;annoncer('Ce plan vient d’une version plus récente de la page. Un instant…',null,null,true);horsReseau();if(await horsReseau.neuve?.())return;attend=null}
+  const v=moderne(d?.plan),q={...JSON.parse(DEFAUT),...Object.fromEntries(PLAN.filter(c=>v?.[c]!=null).map(c=>[c,v[c]]))};charger(q);if(!etat.forme)throw new Error('vide');
+  const R=Projets.recevoir(d.nom,plan_(),bati?.aire||0,d.de,+d.maj-(jeune?1:0)),a=R.ancien,dit=a&&Projets.ditJour(new Date(a.maj),{heure:true});ouvrirPhotos();oublier();onglet('plan');titre();scrollTo({top:0});
+  if(jeune)annoncer(`Plan reçu : « ${nomPlan()} ». Il vient d’une version plus récente de la page : ce que celle-ci ne connaît pas n’y est pas. Quand vous aurez du réseau, mettez la page à jour, puis rouvrez le lien.`,null,null,true);
+  else if(!a)annoncer(`Plan reçu : « ${nomPlan()} ». Il est gardé dans vos plans, sur cet appareil.`);
   else if(!R.recente)annoncer(`Plan reçu : « ${nomPlan()} ». Vous en avez une version plus récente, ${a.touche?'modifiée':'reçue'} le ${dit} : les deux sont gardées.`);
   // Deux versions du même plan sur un chantier, c'est une de trop : on offre de ne garder que la nouvelle.
   else annoncer(`Plan reçu : « ${nomPlan()} ». Vous en aviez une version plus ancienne, ${a.touche?`modifiée ici le ${dit} : la remplacer retire aussi vos changements`:`reçue le ${dit}`}.`,'Remplacer l’ancienne',()=>{const defaire=Projets.remplacer(a.id,R.id);titre();if(defaire)annoncer(`« ${nomPlan()} » est à jour. L’ancienne version est retirée.`,'Annuler',()=>{defaire();titre();annoncer('Les deux versions sont gardées dans vos plans.')})})}
@@ -3600,16 +3608,20 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('projets').hidden)fermerP
 const perimer=()=>{if(annoncer.lie&&!annoncer.frais){$('avis').hidden=true;annoncer.lie=false}};
 function annoncer(t,bouton,f,reste){const a=$('avis'),[s,b]=a.children;annoncer.lie=!!bouton&&!reste;annoncer.frais=true;setTimeout(()=>annoncer.frais=false,0);s.textContent=insecable(t);b.hidden=!bouton;b.textContent=bouton||'';b.onclick=()=>{a.hidden=true;f?.()};a.hidden=false;clearTimeout(annoncer.z);if(!reste)annoncer.z=setTimeout(()=>a.hidden=true,bouton?14000:9000)}
 $('avis').lastElementChild.onclick=()=>{$('avis').hidden=true};
-function horsReseau(){
+function horsReseau(){if(horsReseau.fait)return;horsReseau.fait=true;
  const n=$('pr-installe');
  const pret=()=>{n.hidden=false;n.textContent='La page est gardée sur cet appareil : elle s’ouvre et calcule même sans réseau.'};
  let demande_=null,choisi=false;addEventListener('beforeinstallprompt',e=>{e.preventDefault();demande_=e;$('pr-installer').hidden=false});addEventListener('appinstalled',()=>{$('pr-installer').hidden=true});
  $('pr-installer').onclick=async()=>{if(!demande_)return;demande_.prompt();await demande_.userChoice;demande_=null;$('pr-installer').hidden=true};
  if(!seule||!('serviceWorker'in navigator)||!(location.protocol==='https:'||/[?&]horsligne\b/.test(location.search)))return;
- const S_=navigator.serviceWorker;S_.addEventListener('controllerchange',()=>{if(choisi)location.reload()});
- S_.register('sw.js').then(r=>{
-  const proposer=()=>annoncer('Une nouvelle version de la page est prête.','Mettre à jour',()=>{choisi=true;(r.waiting||r.active).postMessage('remplacer')},true),suivre=w=>w?.addEventListener('statechange',()=>{if(w.state==='installed'&&S_.controller)proposer();else if(w.state==='activated')pret()});
-  if(r.active)pret();if(r.waiting&&S_.controller)proposer();suivre(r.installing);r.addEventListener('updatefound',()=>suivre(r.installing));
+ const S_=navigator.serviceWorker;S_.addEventListener('controllerchange',()=>{if(!choisi)return;if(attend)history.replaceState(null,'','#plan='+attend);location.reload()});
+ const garde=S_.register('sw.js');
+ // Cherche une version plus récente et la propose ; faux s'il n'y en a pas, ou pas de réseau.
+ horsReseau.neuve=async()=>{const r=await garde.catch(()=>null);if(!r||!S_.controller)return false;await r.update().catch(()=>{});const w=r.waiting||r.installing;if(!w)return false;
+  if(w.state==='installing')await new Promise(ok=>w.addEventListener('statechange',ok,{once:true}));if(w.state!=='installed')return false;proposer(r);return true};
+ const proposer=r=>annoncer(attend?'Ce plan vient d’une version plus récente de la page. Mettez-la à jour pour l’ouvrir en entier.':'Une nouvelle version de la page est prête.','Mettre à jour',()=>{choisi=true;(r.waiting||r.active).postMessage('remplacer')},true);
+ garde.then(r=>{const suivre=w=>w?.addEventListener('statechange',()=>{if(w.state==='installed'&&S_.controller)proposer(r);else if(w.state==='activated')pret()});
+  if(r.active)pret();if(r.waiting&&S_.controller)proposer(r);suivre(r.installing);r.addEventListener('updatefound',()=>suivre(r.installing));
   let vu=Date.now();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-vu>36e5){vu=Date.now();r.update().catch(()=>{})}})}).catch(()=>{})}
 
 // ── Démarrage ──

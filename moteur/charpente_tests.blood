@@ -480,6 +480,26 @@ test "sous un rectangle de 32 x 24 pi, la lisse d'assise et la solive de rive fo
     assert achat >= 110 && achat <= 124
 }
 
+test "entre deux murs porteurs d'une même ligne, la poutrelle couchée sur le mur d'équerre qui les sépare a son appui" {
+    // Un carré de 24 pi, des poutrelles de 14 pi au plus : un mur porteur au milieu. La poutrelle du centre est à 12 pi.
+    let contour: Vec<f32> = [0.0, 0.0, 288.0, 0.0, 288.0, 288.0, 0.0, 288.0]
+    let c = cotes(contour, pignons_de(contour))
+    let trous: Vec<Carre> = []
+    for sens in 0..2u32 {
+        let f = Plancher { sorte: 1, prof: 14.0, entraxe: 24.0, sens, portee: 168.0 }
+        // L'écart entre les deux murs, leur décalage d'une ligne à l'autre, et les appuis qui manquent.
+        let cas: [(f32, f32, u64); 5] = [(0.0, 0.0, 0), (3.5, 0.0, 0), (5.5, 0.0, 0), (5.5, 24.0, 1), (12.0, 0.0, 1)]
+        for (ecart, decale, attendu) in cas {
+            let (g, d) = (144.0 - ecart * 0.5, 144.0 + ecart * 0.5)
+            let murs: Vec<Cloison> = []
+            for (p0, p1, x) in [(5.5f32, g, 144.0f32), (d, 282.5f32, 144.0f32 + decale)] {
+                murs.push(if sens == 1 { Cloison { x0: p0, y0: x, x1: p1, y1: x, prof: 5.5, porteur: true } } else { Cloison { x0: x, y0: p0, x1: x, y1: p1, prof: 5.5, porteur: true } })
+            }
+            assert solivage(c, f, trous, murs).appuis.len() == attendu
+        }
+    }
+}
+
 test "aucune poutrelle ne dépasse la portée permise, et le sous-plancher couvre toute la maison" (seed: u64, mut t: std.Tape) {
     let contour = if t.bool() { contour_au_hasard(mut t) } else { contour_en_biais(mut t) }
     let f = plancher_au_hasard(mut t)
