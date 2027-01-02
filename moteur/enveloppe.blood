@@ -60,9 +60,10 @@ pub fn enveloppe_de(niv: Vec<Niveau>, toits: Vec<Couvert>, baies: [Baie], r: Reg
         // Sous le dernier niveau, tout l'intérieur est au plafond ; sous un toit bas, ce qui n'est pas sous l'étage.
         let plafond = if o.niveau + 1 == r.niveaux { out[(o.niveau * 10 + 3).to_u64()] } else { aire_de(points_de(sous_le_toit(o))) / 144.0 }
         out.push(o.niveau.to_f32())
-        out.push((plan + egouts + rives) * o.t.biais / 144.0)
+        let (pente, rampe) = if o.t.comble.forme > 0 { o.aires_des_pans() } else { ((plan + egouts + rives) * o.t.biais, rives * o.t.biais) }
+        out.push(pente / 144.0)
         // Sous le débord d'un pignon, le soffite suit la pente.
-        out.push((egouts + rives * o.t.biais) / 144.0)
+        out.push((egouts + rampe) / 144.0)
         out.push(triangles(o, niv, r, hauteurs) / 144.0)
         // Sous un seul versant, rien n'est de niveau : le plafond suit les chevrons.
         let (plan, vrai) = o.t.voute.aires()
@@ -163,13 +164,14 @@ fn sous_une_autre(o: Couvert, k: u64, i: u64) -> bool {
 /// Aire des murs au-dessus des sablières, sous un toit : triangles de pignon, murs rampants, bouts de versant.
 fn triangles(o: Couvert, niv: Vec<Niveau>, g: Reglages, hauteurs: Vec<Saisie>) -> f32 {
     let r: f32 = 0.0
+    if o.plat.actif { return o.pourtour_a_nu() * (o.cime() - o.t.zt) }
     for k in 0..o.c.len() {
         let q = o.c[k]
         if o.reste_au_dessus(k, niv[o.niveau.to_u64()].c, g, hauteurs) is .Some(a) {
             r += a
             continue
         }
-        if q.pignon { r += q.long * q.long * 0.25 * o.t.s }
+        if q.pignon { r += if o.t.comble.forme > 0 { o.t.comble.aire_du_pignon() } else { q.long * q.long * 0.25 * o.t.s } }
         if !(q.butee is .Rampant | .Decroche) { continue }
         for i in 0..o.h.traces.len() {
             let v = o.h.traces[i]
@@ -184,6 +186,7 @@ fn triangles(o: Couvert, niv: Vec<Niveau>, g: Reglages, hauteurs: Vec<Saisie>) -
 /// Longueurs réelles des lignes d'un toit, en pouces : faîtes, arêtiers, noues, égouts, rives, puis solins, là où il bute contre un mur.
 pub fn lignes_du_toit(o: Couvert, etage: Vec<Cote>) -> [f32; 6] {
     if o.seul { return o.bords_du_versant() }
+    if o.plat.actif { return [0.0, 0.0, 0.0, 0.0, 0.0, o.pourtour_adosse()] }
     let t: [f32; 6] = [0.0; 6]
     let s = o.t.s
     for a in aretes(o.c, o.h) {
@@ -202,7 +205,7 @@ pub fn lignes_du_toit(o: Couvert, etage: Vec<Cote>) -> [f32; 6] {
         if q.pignon {
             // Le faîte continue jusqu'à la rive.
             t[0] += o.t.rive
-            t[4] += 2.0 * (q.long * 0.5 + o.t.egout) * o.t.biais
+            t[4] += if o.t.comble.forme > 0 { o.t.comble.developpe(o.t.egout) } else { 2.0 * (q.long * 0.5 + o.t.egout) * o.t.biais }
             continue
         }
         if q.fixe() { continue }
