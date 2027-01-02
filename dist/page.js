@@ -2,7 +2,7 @@
 // Une fonction, pas un simple bloc : avant iOS 17.4, les fonctions déclarées dans un bloc n'en voient pas les constantes.
 (()=>{
 const $=i=>document.getElementById(i),D=window.Dessin,scene=$('scene'),svg=$('plan');
-const nf=(v,d=0)=>new Intl.NumberFormat('fr-CA',{maximumFractionDigits:d,minimumFractionDigits:d}).format(v);
+const decimales=[],nf=(v,d=0)=>(decimales[d]||=new Intl.NumberFormat('fr-CA',{maximumFractionDigits:d,minimumFractionDigits:d})).format(v);
 const borne=(v,a,b)=>Math.min(b,Math.max(a,v)),liste=t=>t.length<2?t.join(''):t.slice(0,-1).join(', ')+' et '+t[t.length-1];
 const NOIR='http://www.w3.org/2000/svg';
 const mois=['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'],longs=[31,28,31,30,31,30,31,31,30,31,30,31];
@@ -437,7 +437,9 @@ function calculer(){
   const st=K.flatMap(k=>niv[k].st),bt=Float32Array.from(K.flatMap(k=>niv[k].bt)),ct=Float32Array.from(K.flatMap(k=>niv[k].ct)),et=Float32Array.from(K.flatMap(k=>niv[k].departs.flatMap(E=>nombresEsc(k,E.src,E.x,E.y))));
   F(mem.b,bt.length).set(bt);F(mem.k,ct.length).set(ct);F(mem.s,et.length).set(et);
   const batir=()=>x.c_batir(...S,...G,mem.b,bt.length,mem.k,ct.length,mem.s,et.length,...O,mem.p,CP,mem.i,usine()?INFOS:97);
-  let np=batir();if(np>CP){x.blood_free(mem.p,mem.tp*CP);CP=np+2000;mem.p=reserver(mem.tp*CP);np=batir()}
+  // La place des pièces se réserve d'après l'aire des planchers : trop petite, un grand bâtiment se bâtirait deux fois.
+  const loger=n=>{if(n>CP){x.blood_free(mem.p,mem.tp*CP);CP=n;mem.p=reserver(mem.tp*CP)}};loger(Math.ceil(K.reduce((s,k)=>s+niv[k].aire,0)*1.5)+2000);
+  let np=batir();if(np>CP){loger(np+2000);np=batir()}
   pieces=np;const infos=F(mem.i,97).slice(),ter=mesurerTer(K,niv,S,G,O,bt.length);
   // Les joints que le module a faits, mur par mur, du bout gauche.
   for(const k of K)niv[k].joints={};if(usine()){const v=F(mem.i,INFOS),n=Math.min(v[97],(INFOS-98)>>1);for(let i=0;i<n;i++){const no=v[98+i*2];(niv[no>>8].joints[no&255]||=[]).push(v[99+i*2])}}
@@ -1384,8 +1386,8 @@ function avisBaie(b,k,z){const r=[],v=voulue(k,z,b),beton=enBeton(k,z);if(b.hors
 const polyDe=(k,N=bati.niv[k])=>{const c=N.c;return c.noms.map((_,i)=>[c.pts[i*2],c.pts[i*2+1]])};
 // Combien d'étages se trouvent au-dessus d'un point du niveau `k`.
 const etagesSur=(k,p)=>{let n=0;for(let j=dessus(k);j!=null&&D.dansPoly(polyDe(j),p);j=dessus(j))n++;return n};
-// La plus longue portée libre des poutrelles d'un niveau, d'un appui à l'autre.
-const porteeMax=k=>{const N=bati.niv[k],A=lignesAppui(N);return N.poutrelles.reduce((m,[q,a,b])=>{const c=[a,...A.filter(([v,q0,q1])=>v>a+1&&v<b-1&&q>=q0-1&&q<=q1+1).map(l=>l[0]).sort((p,q)=>p-q),b];return c.slice(1).reduce((m,v,i)=>Math.max(m,v-c[i]),m)},0)};
+// La plus longue portée libre des poutrelles d'un niveau, d'un appui à l'autre : la même pour tous ses linteaux, elle ne se cherche qu'une fois.
+const porteeMax=k=>{const N=bati.niv[k];if(N.portee!=null)return N.portee;const A=lignesAppui(N);return N.portee=N.poutrelles.reduce((m,[q,a,b])=>{const c=[a,...A.filter(([v,q0,q1])=>v>a+1&&v<b-1&&q>=q0-1&&q<=q1+1).map(l=>l[0]).sort((p,q)=>p-q),b];return c.slice(1).reduce((m,v,i)=>Math.max(m,v-c[i]),m)},0)};
 // La plus large ouverture que deux 2 × 10 franchissent à cet endroit, et le nombre d'étages portés. `max` vaut 0 hors des tableaux du Code.
 function linteauDe(k,z,b){
  const N=bati.niv[k],P=polyDe(k),s=b.a+b.l/2;let u,c;
