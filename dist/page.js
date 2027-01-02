@@ -3148,7 +3148,8 @@ async function ouvrir(donnees){
 assainir()}
  // Le compte peut répondre avant que le calcul soit prêt : la version qu'il apporte se relit alors juste avant le premier calcul, sans rien garder de l'autre.
  let tard=false;const reprendre=()=>{if(!Projets.courant?.plan?.forme)return;const q=moderne(Projets.courant.plan),d=JSON.parse(DEFAUT);for(const c of PLAN)etat[c]=q[c]??d[c];assainir()};
- Projets.ouvrir(q=>{if(q==='recharge'){if(x)charger(Projets.courant.plan);else tard=true}titre();if(!$('projets').hidden)plans()});reprendre();
+ Projets.ouvrir(q=>{if(q==='recharge'){if(x)charger(Projets.courant.plan);else tard=true}titre();if(!$('projets').hidden)plans();
+  if(q==='copie')annoncer(`Ce plan vient aussi de changer dans un autre onglet. Ce que vous faites ici se garde à part : « ${nomPlan()} ».`)});reprendre();
  try{
   const module=await WebAssembly.compile(await(await fetch('charpente.wasm')).arrayBuffer());
   x=new WebAssembly.Instance(module,{}).exports;if(x.__wasm_call_ctors)x.__wasm_call_ctors();
