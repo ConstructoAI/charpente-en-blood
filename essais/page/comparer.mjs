@@ -62,7 +62,8 @@ async function comparerPlan(quoi, i, f) {
   if (await empreinte() !== avant) dire("le plan n'est pas revenu comme avant", "");
   verifier(quoi, !faux.length, faux.slice(0, 5).join(" ; ")); return { T, P0, vues }
 }
-const noms = await p.evaluate(() => Maisons.LISTE.map(m => m.nom)); let permis = 0, refuses = 0; const gains = [];
+// Les deux derniers, les plus grands immeubles, passent une seule fois, dans modeles.mjs.
+const noms = await p.evaluate(() => Maisons.LISTE.filter(m => !m.grand).map(m => m.nom)); let permis = 0, refuses = 0; const gains = [];
 if (!process.argv.includes("vite")) for (let i = 0; i < noms.length; i++) { const { T, P0 } = await comparerPlan(`modèle ${i}, ${noms[i]}`, i); const j = T.K.indexOf(24); T.r["Selon le Code"][j] === "permis" ? permis++ : refuses++; if (P0.E === 16) gains.push(1 - nombre(T.r["Bois des murs"][j]) / nombre(P0.pmp)) }
 if (gains.length) console.log(`${noms.length} modèles : ${permis} permettent les 24 po, ${refuses} non ; de ${Math.round(Math.min(...gains) * 100)} à ${Math.round(Math.max(...gains) * 100)} % de bois de moins dans les murs`);
 

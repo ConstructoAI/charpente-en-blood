@@ -512,7 +512,7 @@ function statut(){
  else if(m==='poutrelles')s.textContent=`${nf(bati.poutrelles.length)} poutrelles${ditDoubles([etat.niv])}. La plus longue : ${D.pieds(Math.max(0,...bati.poutrelles.map(p=>p[2]-p[1])))}.`;
  else if(m==='toit')s.textContent=ditFermes();
  else if(m==='escalier'){const E=escIci(),n=bati.ici.departs.length;s.textContent=E?n>1?`Escalier ${E.rang+1} sur ${n}. Faites-le glisser, ou touchez-en un autre.`:'Faites glisser l’escalier. Près d’un mur, il s’y colle.':'Pas encore d’escalier à ce niveau.'}
- else s.textContent=resume()+'.';
+ else s.textContent=[resume()+'.',...tropGrand()].join(' ').replace('Au-delà','Au-\u2060delà');
 }
 
 // ── Plan ──
@@ -2307,7 +2307,9 @@ const garder=(k,p)=>poser(k,{baies:etat.niveaux[k].baies&&!p?etat.niveaux[k].bai
 const refusees=(K=partie().K)=>!etat.forme||!bati?[]:K.flatMap(k=>{const N=bati.niv[k];return[...N.baies,...N.portes].filter(b=>b.hors).map(b=>`${nomBaie(b).replace(/^./,c=>c.toLowerCase())}${b.n?'':` de ${D.pieds(b.l)}`}, mur ${b.c!=null?b.c+1:D.lettre(N.c.noms[b.i])}${plusieurs()?' du '+NIVEAU[k]:''}`)}),
  ditRefus=L=>L.length?`${L.length>1?`${L.length} ouvertures ne tiennent pas à leur place et ne sont pas comptées`:'Une ouverture ne tient pas à sa place et n’est pas comptée'} : ${liste(L)}.`:'';
 // Ce qui reste provisoire, en clair, pour les documents.
-const alertes=()=>{const est=estimees(),pr=proposees(partie().K),L=conformite(),refus=ditRefus(refusees());return[...(refus?[refus]:[]),...alertesTer(),...(t=>t?[t]:[])(transport(partie().K)),...(Conformite.horsChamp(L)||L.some(p=>p.etat==='faux')?[`Conformité au Code : ${Conformite.bilan(L)}.`]:[]),...(est.length?[`Provisoire : ${liste(est)} ${est.length>1?'sont encore estimés':'est encore estimé'} d’après le dessin.`]:[]),...(pr.length?[`Portes et fenêtres proposées par la page, à confirmer${plusieurs()?` : ${liste(pr.map(k=>NIVEAU[k]))}`:''}.`]:[])]};
+// Un bâtiment trop grand pour la partie 9 du Code le dit partout dans les mêmes mots : sous le plan, sur les fiches et sur la commande.
+const tropGrand=(L=points_)=>Conformite.horsChamp(L)?['Au-delà de 600 m² par étage, la partie 9 du Code ne s’applique pas : il faut un architecte et un ingénieur. L’outil compte seulement le bois.']:[];
+const alertes=()=>{const est=estimees(),pr=proposees(partie().K),L=conformite(),refus=ditRefus(refusees());return[...(refus?[refus]:[]),...alertesTer(),...(t=>t?[t]:[])(transport(partie().K)),...tropGrand(L),...(L.some(p=>p.etat==='faux')?[`Conformité au Code : ${Conformite.bilan(L)}.`]:[]),...(est.length?[`Provisoire : ${liste(est)} ${est.length>1?'sont encore estimés':'est encore estimé'} d’après le dessin.`]:[]),...(pr.length?[`Portes et fenêtres proposées par la page, à confirmer${plusieurs()?` : ${liste(pr.map(k=>NIVEAU[k]))}`:''}.`]:[])]};
 // Combien de fermes de chaque sorte, sauf les régulières, qui vont de soi.
 const detailFermes=(F,sortes=[9,10,11,3,4,1,2,7,8,5,6])=>{const n=Fermes.SORTES.map((_,i)=>F.filter(f=>f.sorte===i).length),l=sortes.filter(i=>n[i]).map(i=>`${n[i]} ${(n[i]>1?Fermes.SORTES[i].plusieurs:Fermes.SORTES[i].nom).toLowerCase().replace(/^fermes? (?!de (?!pignon|noue))/,'')}`);return l.length?`, dont ${liste(l)}`:''};
 // La liste à commander, telle qu'affichée : pièces du plan, ou formules de métré.
@@ -3061,9 +3063,10 @@ function assainir(){
  const p=etat.perte||{};etat.perte=Object.fromEntries(['bois','panneaux','enveloppe'].map(c=>[c,dans(p[c],[0,5,10,15],10)]));if(!ordre().includes(etat.niv))etat.niv=0;etat.ec=borne(Math.round(etat.ec)||0,0,MAX_ESC-1)}
 const titre=()=>{$('p-nom').textContent=Projets.courant?.nom||'Charpente'};
 let ouvertMenu=null,phase='';
-// Le petit dessin d'un plan : son contour, et du rez-de-chaussée les murs intérieurs, les ouvertures et l'escalier qui s'y trouve.
+// Le petit dessin d'un plan : son contour, et du rez-de-chaussée les murs intérieurs, les ouvertures et l'escalier qui s'y trouve. Passé 120 murs, seuls
+// les murs porteurs s'y voient : les autres se fondraient en une trame.
 function vignette(p){try{const q=moderne(p),r=D.resoudre(q.forme),[mx,my]=D.cadreDe(r),m=Math.max(mx,my,1),k=36/m,X=v=>(v*k).toFixed(1),Y=v=>((my-v)*k).toFixed(1),N=q.niveaux[0]||{},l=(a,b)=>`M${X(a[0])} ${Y(a[1])}L${X(b[0])} ${Y(b[1])}`,n=r.pts.length,
-  sur=(a,u,s)=>[a[0]+u[0]*s,a[1]+u[1]*s],Z=D.poserCloisons(r,N.cloisons||[],q.bat?.murs===3.5?3.5:5.5).map((z,i)=>({...z,c:N.cloisons[i]})).filter(z=>z.ok),
+  sur=(a,u,s)=>[a[0]+u[0]*s,a[1]+u[1]*s],Z=D.poserCloisons(r,N.cloisons||[],q.bat?.murs===3.5?3.5:5.5).map((z,i)=>({...z,c:N.cloisons[i]})).filter((z,i,L)=>z.ok&&(L.length<=120||z.c.p)),
   murs=Z.map(z=>{let s=0,d='';for(const p of[...(z.c.portes||[])].sort((a,b)=>a.a-b.a)){d+=l(sur([z.x0,z.y0],z.u,s),sur([z.x0,z.y0],z.u,p.a));s=p.a+p.l}return d+l(sur([z.x0,z.y0],z.u,s),[z.x1,z.y1])}).join(''),
   baies=(N.baies||[]).filter(b=>b.m<n).map(b=>{const i=b.m,a=r.pts[i],c=r.pts[(i+1)%n],L=Math.hypot(c[0]-a[0],c[1]-a[1])||1,g=r.direct?1:-1,o=g>0?a:c,u=[(c[0]-a[0])/L*g,(c[1]-a[1])/L*g];return l(sur(o,u,b.a),sur(o,u,b.a+b.l))}).join(''),
   E=N.esc||q.niveaux[3]?.esc,monte=E&&(q.bat?.n>1||q.bat?.ss),marche=(v,a,b)=>{const c=[E.p[0]*mx,E.p[1]*my];return E.sens%2?l([c[0]+a,c[1]+v],[c[0]+b,c[1]+v]):l([c[0]+v,c[1]+a],[c[0]+v,c[1]+b])},
