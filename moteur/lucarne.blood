@@ -1009,7 +1009,7 @@ fn Lucarne.joindre(t: Lucarne, axes: Vec<f32>, b0: f32, bout: f32, impair: bool,
     // D'un seul versant, un joint sur le dernier chevron d'avant la rive ne laisserait que deux appuis.
     let dernier: f32 = if t.seul && axes.len() > 1 { axes[axes.len() - 1] - 1.0 } else { 1.0e6 }
     let x = b0
-    let loin: f32 = if impair { std.f32.max(48.0, t.rive + deux) } else { 96.0 }
+    let loin: f32 = if impair { std.f32.min(std.f32.max(48.0, t.rive + deux), 96.0) } else { 96.0 }
     while bout - x > 96.001 {
         let choix = x
         // À défaut, un joint suit son voisin ; à défaut encore, un morceau est moins large ; en dernier recours, il n'a que deux appuis.
