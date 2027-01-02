@@ -3249,8 +3249,8 @@ function planDxf(){
  if(bati.plat){const P=bati.plat,T=bati.toits.at(-1),V=(a,p)=>P.sens?[p,a]:[a,p];if(P.parapet)ligne('TOIT-PARAPET',D.decaler(T.pts,T.sortes.map(s=>s===2?0:epDe(T.niveau)+.4375)),{ferme:1});for(const[p,a,b]of P.poutrelles)ligne('TOIT-POUTRELLES',[V(a,p),V(b,p)]);
   for(const a of etudePlat().appuis){ligne('TOIT-APPUIS',a.sorte==='prevoir'?[a.a,a.b]:Planchers.coins(a),{tirets:1,ferme:a.sorte!=='prevoir'});const l=Math.hypot(a.b[0]-a.a[0],a.b[1]-a.a[1]),u=[(a.b[0]-a.a[0])/l,(a.b[1]-a.a[1])/l],m=[-u[1],u[0]];mot('TOIT-APPUIS',Planchers.nommer(a),[a.a[0]+u[0]*l*.3+m[0]*5,a.a[1]+u[1]*l*.3+m[1]*5],u,m,5)}}
  for(const T of bati.toits){if(!T.plat)ligne('TOIT-DEBORDS',T.bords,{ferme:1});ligne('TOIT-MURS',T.pts,{ferme:1,tirets:1});for(const[a,b,c,d]of T.lignes)ligne('TOIT-LIGNES',[[a,b],[c,d]],{tirets:1})}
- // Les lucarnes : leur contour, leur face et leurs joues, leurs noues et leur faîte, puis leur numéro.
- for(const T of lucB()){const c='TOIT-LUCARNES',n=[-T.u[1],T.u[0]];ligne(c,T.contour,{ferme:1});ligne(c,[T.jg,T.g,T.d,T.jd]);if(T.seul)ligne(c,[T.jg,T.jd]);else{ligne(c,[T.jg,T.bout,T.jd]);ligne(c,[T.devant,T.bout],{tirets:1})}
+ // Les lucarnes : leur contour, où sont leurs noues ou le haut de leur versant, leur face et leurs joues, leur faîte, puis leur numéro.
+ for(const T of lucB()){const c='TOIT-LUCARNES',n=[-T.u[1],T.u[0]];ligne(c,T.contour,{ferme:1});ligne(c,[T.jg,T.g,T.d,T.jd]);if(!T.seul)ligne(c,[T.devant,T.bout],{tirets:1});
   mot(c,`Lucarne ${T.no}, ${D.pieds(T.l)}`,surLeToit(T,T.a+T.l/2,T.r+6),T.u,n,5)}
  for(const f of bati.dispo){const c=Fermes.maitresse(f)?'TOIT-MAITRESSES':'TOIT-FERMES',L=Math.hypot(f.b[0]-f.a[0],f.b[1]-f.a[1])||1,u=[(f.b[0]-f.a[0])/L,(f.b[1]-f.a[1])/L];ligne(c,[f.a,f.b]);mot(c,f.repere,[f.a[0]+u[0]*L*.35,f.a[1]+u[1]*L*.35],u,[-u[1],u[0]],4)}
  if(bati.grenier.fait)ligne('TOIT-GRENIER',Grenier.plancher(bati.grenier),{ferme:1,tirets:1});
