@@ -2,7 +2,7 @@
 // La plus récente l'emporte. Un plan supprimé ailleurs disparaît ici aussi.
 (function(w){
 'use strict';
-const CLE='charpente-projets';let P={},S={},courant=null,col=null,lieu='appareil',avertir=()=>{},minuterie={},encours={};
+const CLE='charpente-projets';let P={},S={},courant=null,lu=null,col=null,lieu='appareil',avertir=()=>{},minuterie={},encours={};
 const lire=c=>{try{return JSON.parse(localStorage.getItem(c))}catch{return null}};
 const garder=()=>{try{localStorage.setItem(CLE,JSON.stringify({courant,P,S}))}catch{}};
 const neuf=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -40,17 +40,22 @@ const api={
   get courant(){return courant&&P[courant]?{id:courant,...P[courant]}:null},
   get lieu(){return lieu},ditJour,
   liste:()=>Object.entries(P).map(([id,p])=>({id,...p})).sort((a,b)=>b.maj-a.maj),
+  // Le plan ouvert, tel que la page vient de le lire : d'une version de la page à l'autre, un même plan peut se ranger autrement, avec un champ de plus.
+  // Tant qu'on n'y change rien, ce n'est pas une modification : il garde sa date, et une version plus récente venue d'ailleurs l'emporte.
+  depart(t){lu=courant&&P[courant]?{id:courant,t}:null},
   // Enregistre le plan ouvert ; en crée un au premier contour.
   sauver(plan,aire){const t=JSON.stringify(plan);if(!courant||!P[courant]){if(!plan.forme)return;courant=neuf();P[courant]={nom:libre('Plan du '+jour()),maj:0,plan:null,aire:0}}
-    const p=P[courant];if(p.maj&&JSON.stringify(p.plan)===t)return;p.plan=JSON.parse(t);p.aire=aire;p.maj=Date.now();garder();if(col)plus_tard(courant);avertir('nom')},
+    const p=P[courant];if(p.maj&&(JSON.stringify(p.plan)===t||lu?.id===courant&&lu.t===t))return;lu=null;p.plan=JSON.parse(t);p.aire=aire;p.maj=Date.now();garder();if(col)plus_tard(courant);avertir('nom')},
   choisir(id){if(!P[id])return null;courant=id;garder();return P[id].plan},
   nouveau(){courant=null;garder()},
   renommer(id,nom){nom=nom.trim().slice(0,60);if(!nom||!P[id])return;P[id].nom=nom;P[id].maj=Date.now();garder();if(col)plus_tard(id)},
   dupliquer(id){const p=P[id];if(!p)return null;const n=neuf(),{src,sq,sr,...q}=JSON.parse(JSON.stringify(p));P[n]={...q,nom:libre(p.nom+', copie'),maj:Date.now(),sync:0};garder();if(col)plus_tard(n);return n},
   // Un plan venu d'un lien : s'il est déjà ici, on rouvre celui qu'on a. Sinon il s'ajoute, sans rien remplacer. Rend son numéro et, si l'on avait
-  // déjà une version du même plan, celle-là, si l'on y a touché ici, et si celle qui arrive est plus récente.
-  recevoir(nom,plan,aire,de,quand){const t=JSON.stringify(plan),d=Object.entries(P).find(([,p])=>JSON.stringify(p.plan)===t);de=sain(de);if(d){courant=d[0];garder();return{id:d[0]}}
-    const a=de&&api.liste().find(p=>p.id===de||p.src===de),id=neuf(),maj=Date.now(),touche=!!a&&(a.id===de||a.maj!==a.sr);
+  // déjà une version du même plan, celle-là, si l'on y a touché ici, et si celle qui arrive est plus récente. Le même lien rouvert se reconnaît aussi
+  // à sa date : le texte gardé ici peut venir d'une page d'avant, qui le rangeait autrement.
+  recevoir(nom,plan,aire,de,quand){const t=JSON.stringify(plan);de=sain(de);const a=de&&api.liste().find(p=>p.id===de||p.src===de),touche=!!a&&(a.id===de||a.maj!==a.sr),
+      d=Object.keys(P).find(k=>JSON.stringify(P[k].plan)===t)||(a&&quand>0&&quand===(touche?a.maj:a.sq)?a.id:null);if(d){courant=d;lu={id:d,t};garder();return{id:d}}
+    const id=neuf(),maj=Date.now();
     P[id]={nom:libre(String(nom||'Plan reçu').trim().slice(0,60)||'Plan reçu'),maj,plan:JSON.parse(t),aire,sync:0,...(de?{src:de,sq:quand>0?quand:maj,sr:maj}:{})};
     courant=id;garder();if(col)plus_tard(id);return{id,ancien:a?{id:a.id,maj:a.maj,touche}:null,recente:!a||!(quand<(touche?a.maj:a.sq))}},
   // La version qui arrive prend la place et le nom de l'ancienne. Rend de quoi revenir en arrière.

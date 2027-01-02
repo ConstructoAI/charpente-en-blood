@@ -3218,7 +3218,7 @@ let passe=[],futur=[],tenu=null,touche_=0,geste=0,note_=-1,clic_=-1,sous_=null,s
 for(const t of['pointerdown','keydown','click'])document.addEventListener(t,e=>{if(t==='click'&&clic_!==geste){clic_=geste;return}geste++;if(t==='click')clic_=geste;sous_=e.target.closest?.('button,input')||{}},true);
 const boutonsRetour=()=>{const g=$('z-retour');g.hidden=etat.o!=='plan'||!passe.length&&!futur.length;g.firstElementChild.disabled=!passe.length;g.lastElementChild.disabled=!futur.length};
 const noter=()=>{const p=JSON.stringify(plan_());if(p===tenu)return;perimer();const t=performance.now(),meme=geste===note_||sous_===sur_&&t-touche_<600;if(tenu!=null&&(!meme||!passe.length)){passe.push(tenu);if(passe.length>80)passe.shift()}if(tenu!=null)futur=[];tenu=p;touche_=t;note_=geste;sur_=sous_;boutonsRetour()};
-const oublier=()=>{passe=[];futur=[];tenu=JSON.stringify(plan_());boutonsRetour()};
+const oublier=()=>{passe=[];futur=[];tenu=JSON.stringify(plan_());Projets.depart(tenu);boutonsRetour()};
 function revenir(de,vers){if(!de.length)return;cible=null;fermerClavier();vers.push(tenu);tenu=de.pop();note_=-1;sur_=null;const p=JSON.parse(tenu);for(const c of PLAN)etat[c]=p[c]??null;traits=[];ouvert=null;if(!ordre().includes(etat.niv))etat.niv=0;if(!['tout','toit','terrasse'].includes(etat.partie)&&!ordre().includes(+etat.partie))etat.partie='tout';calculer();entete_();memoriser();boutonsRetour()}
 $('z-retour').onclick=e=>{const b=e.target.closest('button');if(b)+b.dataset.r<0?revenir(passe,futur):revenir(futur,passe)};
 addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||/^(INPUT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='range'||!$('projets').hidden)return;const t=e.key.toLowerCase(),r=t==='y'||t==='z'&&e.shiftKey;if(t!=='z'&&t!=='y')return;e.preventDefault();r?revenir(futur,passe):revenir(passe,futur)});
@@ -3248,7 +3248,8 @@ function assainir(){
  // Ce qui dépasse les plus grands plans ne s'ouvre pas : la page dit combien, et où.
  omis=etat.forme?[0,1,2,3].flatMap(k=>{const q=etat.niveaux?.[k]||{};return[[q.cloisons,cloison_,maxMurs(),'mur intérieur','murs intérieurs'],[q.baies,baie_,MAX_BAIES,'ouverture','ouvertures'],[q.pieces,e=>e?.p,MAX_PIECES,'nom de pièce','noms de pièces'],[q.escs,e_,MAX_ESC-1,'escalier','escaliers']]
   .flatMap(([l,bon,max,un,des])=>{const n=Array.isArray(l)?l.filter(bon).length-max:0;return n>0?[`${n} ${n>1?des:un} au ${NIVEAU[k]}`]:[]})}):[];
- etat.niveaux=[0,1,2,3].map(k=>{const q=etat.niveaux?.[k]||{},a=!!etat.forme,S_=a?[q.esc,...(Array.isArray(q.escs)?q.escs:[])].map(e_).filter(Boolean).slice(0,MAX_ESC):[];return{baies:a&&Array.isArray(q.baies)?q.baies.filter(baie_).slice(0,MAX_BAIES):null,cloisons:a&&Array.isArray(q.cloisons)&&q.cloisons.length?q.cloisons.filter(cloison_).slice(0,maxMurs()).map(({haut,j,...c})=>{const h=Hauteurs.lire(haut),J=joints_(j);return{...c,...(h?{haut:h}:{}),...(J?{j:J}:{})}}):null,esc:S_[0]||null,...(S_.length>1?{escs:S_.slice(1)}:{}),sens:sens(q.sens),H:POTEAU[q.H]?+q.H:nb(q.H)&&q.H>=48?borne(q.H,48,288):8,...suite_(q),sansEsc:q.sansEsc?1:0,...(a?noms_(q.pieces):{}),...(a?ters_(q.terrasses):{}),...(a?lucs_(q.lucarnes):{})}});
+ // La largeur d'une poutre découle de ses plis : un plan qui ne l'a pas gardée, comme ceux d'un modèle, la reçoit ici.
+ etat.niveaux=[0,1,2,3].map(k=>{const q=etat.niveaux?.[k]||{},a=!!etat.forme,S_=a?[q.esc,...(Array.isArray(q.escs)?q.escs:[])].map(e_).filter(Boolean).slice(0,MAX_ESC):[];return{baies:a&&Array.isArray(q.baies)?q.baies.filter(baie_).slice(0,MAX_BAIES):null,cloisons:a&&Array.isArray(q.cloisons)&&q.cloisons.length?q.cloisons.filter(cloison_).slice(0,maxMurs()).map(({haut,j,...c})=>{const h=Hauteurs.lire(haut),J=joints_(j);return{...c,...(c.p===2?{pt:Poutres.lire(c.pt)}:{}),...(h?{haut:h}:{}),...(J?{j:J}:{})}}):null,esc:S_[0]||null,...(S_.length>1?{escs:S_.slice(1)}:{}),sens:sens(q.sens),H:POTEAU[q.H]?+q.H:nb(q.H)&&q.H>=48?borne(q.H,48,288):8,...suite_(q),sansEsc:q.sansEsc?1:0,...(a?noms_(q.pieces):{}),...(a?ters_(q.terrasses):{}),...(a?lucs_(q.lucarnes):{})}});
  const b=etat.bat||{};etat.bat={n:dans(b.n,[1,2,3],1),ss:b.ss?1:0,chauffe:b.chauffe===0?0:1,et:dans(b.et,[1,2],1),beton:dans(b.beton,[90,96,108],96),ep:dans(b.ep,[8,10],8),hors:borne(Math.round(b.hors)||12,6,48),murs:b.murs===3.5?3.5:5.5,usine:b.usine?1:0,...(Garage.lire(b.dg)?{dg:Garage.lire(b.dg)}:{}),...Object.fromEntries(['long','haut'].map(c=>[c,borne(Math.round(b[c]*16)/16||Sections[c.toUpperCase()],...Sections.BORNES[c])])),...Object.fromEntries(['sl','se'].map(c=>[c,b[c]>0?borne(Math.round(b[c]*16)/16||0,...BORNES_SEMELLE[c]):0])),recul:b.recul==null?etat.forme?0:RECUL:borne(Math.round(b.recul*16)/16||0,...BORNES_RECUL),...(b.cotes?{cotes:1}:{})};
  if(etat.forme?.plus&&!(Array.isArray(etat.forme.plus)&&etat.forme.plus.length===etat.forme.v.length&&etat.forme.plus.every(v=>nb(v)&&Math.abs(v)<60)))delete etat.forme.plus;
  const q=etat.sol||{};etat.sol={t:dans(q.t,[0,1,2],0),prof:dans(q.prof,[9.5,11.875,14,16],11.875),ep:dans(q.ep,[12,16,19.2,24],16),portee:borne(Math.round(q.portee)||20,10,30),conduit:dans(q.conduit,[0,16,20,24],24)};
@@ -3362,7 +3363,9 @@ const tailleE=new ResizeObserver(()=>{if(etat.forme&&x&&bati)fiche()});tailleE.o
 async function ouvrir(donnees){
  const d=moderne(donnees&&donnees.E?donnees:rappel()),neuf=!d;if(d){for(const c in etat)if(d[c]!=null)etat[c]=d[c];if(d.tourExt!=null)etat.tourExt=d.tourExt;
 assainir()}
- Projets.ouvrir(q=>{if(q==='recharge'&&x)charger(Projets.courant.plan);titre();if(!$('projets').hidden)plans()});if(Projets.courant?.plan?.forme){const q=moderne(Projets.courant.plan);for(const c of PLAN)etat[c]=q[c]??etat[c];assainir()}
+ // Le compte peut répondre avant que le calcul soit prêt : la version qu'il apporte se relit alors juste avant le premier calcul, sans rien garder de l'autre.
+ let tard=false;const reprendre=()=>{if(!Projets.courant?.plan?.forme)return;const q=moderne(Projets.courant.plan),d=JSON.parse(DEFAUT);for(const c of PLAN)etat[c]=q[c]??d[c];assainir()};
+ Projets.ouvrir(q=>{if(q==='recharge'){if(x)charger(Projets.courant.plan);else tard=true}titre();if(!$('projets').hidden)plans()});reprendre();
  try{
   const module=await WebAssembly.compile(await(await fetch('charpente.wasm')).arrayBuffer());
   x=new WebAssembly.Instance(module,{}).exports;if(x.__wasm_call_ctors)x.__wasm_call_ctors();
@@ -3370,7 +3373,7 @@ assainir()}
   // De quoi tenir quatre niveaux pleins : 300 murs intérieurs, 400 ouvertures et six escaliers chacun, avec leurs portes, leurs hauteurs et leurs joints.
   mem={tp:T[0],ta:T[4],c:al(8192),g:al(4096),c1:al(2048),g1:al(1024),t:al(131072),b:al(262144),k:al(65536),s:al(4096),o:al(524288),q:al(4*ZONE),i:al(4*INFOS),v:al(T[3]),e:al(168000),a:al(T[4]*300),p:al(T[0]*CP)};
   if(neuf){x.c_soleil(etat.j,12,mem.t,5);etat.h=Math.round((F(mem.t,5)[3]-1.55)*20)/20}
-  montrer();calculer();eclairer();entete_();if(tenu==null)oublier();const o=etat.o;etat.o='';onglet(o||'plan');titre();ouvrirPhotos();await recevoirPlan();horsReseau();setTimeout(trierPhotos,4000);
+  if(tard)reprendre();montrer();calculer();eclairer();entete_();if(tenu==null)oublier();const o=etat.o;etat.o='';onglet(o||'plan');titre();ouvrirPhotos();await recevoirPlan();horsReseau();setTimeout(trierPhotos,4000);
   window.claude?.use?.('downloads').then(d=>{telecharger=d;boutonsPdf()},()=>{});
   requestAnimationFrame(battre);await demarrer(module);sale=true;
  }catch(e){panne(e)}
