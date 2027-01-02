@@ -208,6 +208,7 @@ pub fn c_batir(
     let terrasses = tracer_terrasses(niv, r, options)
     let dehors: Vec<Piece> = []
     lever_terrasses(mut dehors, terrasses)
+    lever_lucarnes(mut dehors, tracer_lucarnes(niv, r, options))
     for i in 0..dehors.len() { if m.pieces.len() + i < pieces.len() { pieces[m.pieces.len() + i] = dehors[i] } }
     if infos.len() >= 97 { for i in 90..97u64 { infos[i] = 0.0 } }
     if boite_des_terrasses(terrasses) is .Some(b) {
@@ -271,8 +272,23 @@ pub fn c_terrasses(contour: [f32], pignons: [u32], options: [f32], mut sortie: [
     n.to_u32()
 }
 
-/// Le bois et les appuis des terrasses, pour les numéros de `de` à `a` exclu. Cinq nombres par groupe de pièces pareilles : genre, épaisseur et largeur
-/// nominales, longueur de coupe, nombre. Rend le nombre de groupes, même si la place manque.
+/// Les lucarnes que `c_batir` bâtit pour les mêmes tableaux, et ce qui empêche les autres de tenir : soixante-douze nombres chacune, décrits dans
+/// MOTEUR.md. Rend combien de nombres il faut, même si la place manque.
+@export("c_lucarnes")
+pub fn c_lucarnes(contour: [f32], pignons: [u32], options: [f32], mut sortie: [f32]) -> u32 {
+    let r = lire_reglages(options)
+    let n: u64 = 0
+    for t in tracer_lucarnes(lire_niveaux(contour, pignons, r), r, options) {
+        for x in t.nombres() {
+            if n < sortie.len() { sortie[n] = x }
+            n += 1
+        }
+    }
+    n.to_u32()
+}
+
+/// Le bois des terrasses et de leurs appuis, ou celui des lucarnes, pour les numéros de `de` à `a` exclu. Cinq nombres par groupe de pièces pareilles :
+/// genre, épaisseur et largeur nominales, longueur de coupe, nombre. Rend le nombre de groupes, même si la place manque.
 @export("c_bois")
 pub fn c_bois(pieces: [Piece], de: u32, a: u32, mut sortie: [f32]) -> u32 {
     let l = bois_de_terrasse(pieces, de, a)
@@ -308,7 +324,7 @@ pub fn c_finir(
     // Le plafond en pente, s'il y en a un : sans lui, rien à chercher.
     let voute = Voute {}
     if r.plafond.forme > 0 { for o in couverts_de(niv, r, lire_saisies(options)) { if o.niveau + 1 == r.niveaux { voute = o.t.voute } } }
-    let l = finir(pieces, niv, lire_baies(baies), sortes, r, lire_choix(choix), lire_cloisons(cloisons), lire_escaliers(escaliers), tracer_terrasses(niv, r, options), voute)
+    let l = finir(pieces, niv, lire_baies(baies), sortes, r, lire_choix(choix), lire_cloisons(cloisons), lire_escaliers(escaliers), tracer_terrasses(niv, r, options), voute, tracer_lucarnes(niv, r, options))
     for i in 0..std.num.min(l.len(), sortie.len()) { sortie[i] = l[i] }
     l.len().to_u32()
 }
@@ -528,7 +544,7 @@ pub fn c_fermes(contour: [f32], pignons: [u32], options: [f32], mut sortie: [f32
 pub fn c_elevation(pieces: [Piece], mur: u32, mut sortie: [f32]) -> u32 {
     let n: u64 = 0
     for q in pieces {
-        if q.mur != mur || q.genre == .PanneauMur || (n + 1) * 9 > sortie.len() { continue }
+        if q.mur != mur || q.genre is .PanneauMur | .MurLucarne | .ToitLucarne || (n + 1) * 9 > sortie.len() { continue }
         let v: [f32; 9] = [q.genre.numero().to_f32(), q.s0, q.s1, q.z0, q.z1, q.creux, q.longueur, q.z0 + q.monte0, q.z1 + q.monte1]
         for i in 0..9u64 { sortie[n * 9 + i] = v[i] }
         n += 1

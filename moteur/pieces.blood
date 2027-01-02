@@ -98,14 +98,38 @@ pub enum Genre {
     DalleAuPied
     /// Supports d'une main courante.
     Quincaillerie
+    /// À partir d'ici, les lucarnes bâties sur le toit (voir `lucarne`) : du bois ordinaire, que leurs propres relevés comptent aussi. Leurs lisses sont
+    /// à plat sur le toit.
+    LisseLucarne
+    PoteauLucarne
+    /// De chaque côté de la fenêtre, sous son linteau.
+    JambageLucarne
+    /// Sous l'appui de la fenêtre, ou dans le pignon.
+    PetitPoteauLucarne
+    LinteauLucarne
+    AppuiLucarne
+    SabliereLucarne
+    FaitiereLucarne
+    ChevronLucarne
+    /// Chevron raccourci, de la planche de noue au faîte.
+    EmpannonLucarne
+    /// Planche de noue, à plat sur le toit.
+    NoueLucarne
+    /// La pièce à plat sur le toit où finissent les chevrons d'un seul versant.
+    ArriereLucarne
+    EntraitLucarne
+    BordureLucarne
+    MurLucarne
+    ToitLucarne
 }
 
 /// Les premiers genres sont ceux de la charpente, que les quantités comptent ; viennent ensuite la maison finie, puis les blocs de transfert,
 /// qui se comptent aussi.
 pub const GENRES: u64 = 32
 pub const TOUS_GENRES: u64 = 45
-/// Le premier genre des terrasses.
+/// Le premier genre des terrasses, puis celui des lucarnes.
 pub const PREMIER_DEHORS: u64 = 50
+pub const PREMIER_LUCARNE: u64 = 67
 
 pub fn Genre.numero(g: Genre) -> u64 {
     match g {
@@ -176,6 +200,22 @@ pub fn Genre.numero(g: Genre) -> u64 {
         .MarcheTerrasse => 64
         .DalleAuPied => 65
         .Quincaillerie => 66
+        .LisseLucarne => 67
+        .PoteauLucarne => 68
+        .JambageLucarne => 69
+        .PetitPoteauLucarne => 70
+        .LinteauLucarne => 71
+        .AppuiLucarne => 72
+        .SabliereLucarne => 73
+        .FaitiereLucarne => 74
+        .ChevronLucarne => 75
+        .EmpannonLucarne => 76
+        .NoueLucarne => 77
+        .ArriereLucarne => 78
+        .EntraitLucarne => 79
+        .BordureLucarne => 80
+        .MurLucarne => 81
+        .ToitLucarne => 82
     }
 }
 
