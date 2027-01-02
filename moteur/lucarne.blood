@@ -42,6 +42,8 @@ const REFUS_BASSE: u32 = 2048
 const SANS_FENETRE: u32 = 4096
 /// Un toit plat, ou dont un versant change de pente en chemin.
 const REFUS_TOIT: u32 = 8192
+/// Les refus qui ne laissent à la lucarne ni place, ni mesures.
+const SANS_PLACE: u32 = REFUS_DONNEES | REFUS_VERSANT | REFUS_SEUL | REFUS_PENTE | REFUS_TOIT
 
 /// Une lucarne demandée : son rang, puis les seize nombres de ses quatre enregistrements.
 @derive(Copy)
@@ -409,7 +411,7 @@ pub fn tracer_lucarnes(niv: Vec<Niveau>, r: Reglages, options: [f32]) -> Vec<Luc
     let terrasses = tracer_terrasses(niv, r, options)
     for d in demandes { l.push(asseoir_lucarne(d, niv, r, toits)) }
     for i in 0..l.len() {
-        if l[i].signes & (REFUS_DONNEES | REFUS_VERSANT | REFUS_SEUL | REFUS_PENTE) != 0 { continue }
+        if l[i].signes & SANS_PLACE != 0 { continue }
         // De deux lucarnes trop proches, la seconde cède la place.
         for j in 0..i { if l[j].batie && l[j].toit == l[i].toit && contours_proches(l[i].contour_du_chantier(), l[j].contour_du_chantier(), JEU_LUCARNE) { l[i].signes |= REFUS_VOISINE } }
         for t in terrasses { for e in t.emprises() { if e.croise(l[i].emprise(), 0.05) { l[i].signes |= REFUS_TERRASSE } } }
@@ -1042,7 +1044,7 @@ pub fn Lucarne.nombres(t: Lucarne) -> Vec<f32> {
     l[1] = TETE_LUCARNE.to_f32()
     l[2] = t.signes.to_f32()
     l[4] = t.no.to_f32()
-    if t.signes & (REFUS_DONNEES | REFUS_VERSANT | REFUS_SEUL | REFUS_PENTE) != 0 {
+    if t.signes & SANS_PLACE != 0 {
         l[13] = t.pente
         return l
     }
