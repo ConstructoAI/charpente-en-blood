@@ -3005,13 +3005,14 @@ const oublier=()=>{passe=[];futur=[];tenu=JSON.stringify(plan_());Projets.depart
 function revenir(de,vers){if(!de.length)return;cible=null;fermerClavier();vers.push(tenu);tenu=de.pop();note_=-1;sur_=null;const p=JSON.parse(tenu);for(const c of PLAN)etat[c]=p[c]??null;traits=[];ouvert=null;if(!ordre().includes(etat.niv))etat.niv=0;if(!['tout','toit','terrasse'].includes(etat.partie)&&!ordre().includes(+etat.partie))etat.partie='tout';calculer();entete_();memoriser();boutonsRetour()}
 $('z-retour').onclick=e=>{const b=e.target.closest('button');if(b)+b.dataset.r<0?revenir(passe,futur):revenir(futur,passe)};
 addEventListener('keydown',e=>{if(!(e.ctrlKey||e.metaKey)||e.altKey||/^(INPUT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='range'||!$('projets').hidden)return;const t=e.key.toLowerCase(),r=t==='y'||t==='z'&&e.shiftKey;if(t!=='z'&&t!=='y')return;e.preventDefault();r?revenir(futur,passe):revenir(passe,futur)});
-const memoriser=()=>{noter();window.claude?.hot?.snapshot(instantane);try{localStorage.setItem('charpente-2',JSON.stringify(instantane()))}catch{}Projets.sauver(plan_(),bati&&etat.forme?bati.aire:0);suivrePhotos()};
+const cliche=()=>{try{localStorage.setItem('charpente-2',JSON.stringify(instantane()))}catch{}};
+const memoriser=()=>{noter();window.claude?.hot?.snapshot(instantane);cliche();Projets.sauver(plan_(),bati&&etat.forme?bati.aire:0);suivrePhotos()};
 const rappel=()=>{try{return JSON.parse(localStorage.getItem('charpente-2'))}catch{return null}};
 
 // ── Vos plans ──
 // Un plan d'avant les étages gardait ses ouvertures, ses murs intérieurs, le sens des poutrelles et la hauteur des murs à la racine.
 const moderne=p=>!p?p:{...(p.niveaux?p:{...p,niveaux:[{baies:p.baies??null,cloisons:p.cloisons??null,esc:null,sens:p.sol?.sens??null,H:p.H===9?9:8},...[1,2,3].map(niveauVide)]}),...(p.forme&&p.bat?.recul==null?{bat:{...p.bat,recul:0}}:{})};
-function charger(p){if(cible||choisie||pose){cible=null;fermerClavier()}ter_=null;loupes.plan={k:1,x:0,y:0};cadrer('vue');const d=JSON.parse(DEFAUT),q=moderne(p);for(const c of PLAN)etat[c]=q?.[c]??d[c];assainir();etat.niv=etat.mur=etat.ec=0;etat.partie='tout';etat.vue='contour';traits=[];ouvert=null;ancien=null;$('outils').dataset.k='';calques={};photosDe=null;vise_=pente_=bati=null;perimer();montrer();calculer();eclairer();entete_();oublier();ouvrirPhotos()}
+function charger(p){if(cible||choisie||pose){cible=null;fermerClavier()}ter_=null;loupes.plan={k:1,x:0,y:0};cadrer('vue');const d=JSON.parse(DEFAUT),q=moderne(p);for(const c of PLAN)etat[c]=q?.[c]??d[c];assainir();etat.niv=etat.mur=etat.ec=0;etat.partie='tout';etat.vue='contour';traits=[];ouvert=null;ancien=null;$('outils').dataset.k='';calques={};photosDe=null;vise_=pente_=bati=null;perimer();montrer();calculer();eclairer();entete_();oublier();cliche();ouvrirPhotos()}
 // Une reprise venue d'une version antérieure peut porter d'autres valeurs. Un plan d'avant le recul de la charpente avait ses poteaux à la face du béton : il les garde là.
 function assainir(){
  const dans=(v,l,d)=>l.includes(v)?v:d;etat.E=dans(etat.E,[12,16,24],16);etat.S=borne(Math.round(etat.S)||6,3,12);etat.Sb=Number.isFinite(etat.Sb)?borne(Math.round(etat.Sb),3,12):null;
@@ -3148,7 +3149,8 @@ async function ouvrir(donnees){
 assainir()}
  // Le compte peut répondre avant que le calcul soit prêt : la version qu'il apporte se relit alors juste avant le premier calcul, sans rien garder de l'autre.
  let tard=false;const reprendre=()=>{if(!Projets.courant?.plan?.forme)return;const q=moderne(Projets.courant.plan),d=JSON.parse(DEFAUT);for(const c of PLAN)etat[c]=q[c]??d[c];assainir()};
- Projets.ouvrir(q=>{if(q==='recharge'){if(x)charger(Projets.courant.plan);else tard=true}titre();if(!$('projets').hidden)plans()});reprendre();
+ Projets.ouvrir(q=>{if(q==='recharge'){if(x)charger(Projets.courant.plan);else tard=true}titre();if(!$('projets').hidden)plans();
+  if(q==='copie')annoncer(`Ce plan vient aussi de changer dans un autre onglet. Ce que vous faites ici se garde à part : « ${nomPlan()} ».`)});reprendre();
  try{
   const module=await WebAssembly.compile(await(await fetch('charpente.wasm')).arrayBuffer());
   x=new WebAssembly.Instance(module,{}).exports;if(x.__wasm_call_ctors)x.__wasm_call_ctors();
