@@ -550,7 +550,7 @@ function statut(){
  else if(baieElue())s.textContent=`${nomBaie(baieElue())} du mur ${D.lettre(baieElue().m)} : touchez la mesure à changer.`;
  else if(m==='cloisons')s.textContent=pose?`Touchez le mur où va ${pose==='libre'?'l’ouverture':'la porte'}.`:elue()?`Faites glisser ${sansPorte(elue())?'l’ouverture':'la porte'}, ou touchez une distance.`:manie!=null&&etat.mur===bati.n+manie?'Tirez un bout pour l’étirer, le milieu pour le déplacer.':bati.Z.length?'Touchez un mur pour le déplacer, une pièce pour la nommer, ou tracez un autre mur.':'Tracez un mur intérieur, d’un bord à l’autre.';
  else if(m==='poutrelles')s.textContent=`${nf(bati.poutrelles.length)} poutrelles${ditDoubles([etat.niv])}. La plus longue : ${D.pieds(Math.max(0,...bati.poutrelles.map(p=>p[2]-p[1])))}.`;
- else if(m==='toit')s.textContent=lucElue()?`Lucarne ${lucElue().no} : glissez-la sur le toit, ou touchez une mesure.`:platIci()?insecable(ToitPlat.compter(etat.plat,bati.plat)):ditFermes();
+ else if(m==='toit')s.textContent=lucElue()?.batie?`Lucarne ${lucElue().no} : glissez-la sur le toit, ou touchez une mesure.`:platIci()?insecable(ToitPlat.compter(etat.plat,bati.plat)):ditFermes();
  else if(m==='escalier'){const E=escIci(),n=bati.ici.departs.length;s.textContent=E?n>1?`Escalier ${E.rang+1} sur ${n}. Faites-le glisser, ou touchez-en un autre.`:'Faites glisser l’escalier. Près d’un mur, il s’y colle.':'Pas encore d’escalier à ce niveau.'}
  else s.textContent=[resume()+'.',...tropGrand()].join(' ').replace('Au-delà','Au-\u2060delà');
 }
