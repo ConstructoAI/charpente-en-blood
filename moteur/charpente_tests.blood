@@ -358,7 +358,7 @@ test "une maison en L a deux pignons, un arêtier de coin, une noue et une croup
     let aretiers: u32 = 0
     let noues: u32 = 0
     for a in lignes_de(contour) {
-        match a.sorte { .Faite => { faites += 1 }, .Aretier => { aretiers += 1 }, .Noue => { noues += 1 } }
+        match a.sorte { .Faite => { faites += 1 }, .Aretier => { aretiers += 1 }, .Noue => { noues += 1 }, .Bris => {} }
     }
     assert faites == 2 && aretiers == 2 && noues == 1
 }

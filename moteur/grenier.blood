@@ -462,6 +462,56 @@ fn Chambre.dresser(g: Chambre, mut out: Vec<Piece>, m: Mur, a: f32, b: f32, z0: 
     out.push(r)
 }
 
+// ── La pièce finie ──────────────────────────────────────────────────────────────────────────
+
+/// La pièce, telle que `interieur` la finit : un logis dont le plafond monte des genoux jusqu'au plat, comme celui d'un plateau. Ses quatre murs se
+/// lisent du dedans, à même le bois : un genou, le bout d'arrivée, l'autre genou, le bout de départ. `sol` : la cote de son sous-plancher.
+fn Chambre.loger(g: Chambre, k: u32, sol: f32) -> Logis {
+    let (r0, r1) = g.dedans()
+    let plat: Vec<f32> = []
+    for (u, b) in [(r0, g.bk), (r1, g.bk), (r1, g.w - g.bk), (r0, g.w - g.bk)] {
+        let (x, y) = g.point(u, b)
+        plat.push(x)
+        plat.push(y)
+    }
+    let dans = cotes_nus(plat)
+    let (murs, bouts): (Vec<Mur>, Vec<(f32, f32)>) = ([], [])
+    for i in 0..4u64 {
+        murs.push(Mur { c: dans[i], no: i.to_u32(), s0: 0.0, s1: dans[i].long, fin0: .Libre, fin1: .Libre, prof: 0.0, nominal: 0, porteur: false })
+        bouts.push((0.0, dans[i].long))
+    }
+    // Le gypse descend d'autant sous les rampants que sous le plafond, d'équerre.
+    let haut = std.f32.min(g.haut - EP_PLAFOND, g.s * g.bk - g.perte - EP_PLAFOND * std.f32.sqrt(1.0 + g.s * g.s))
+    let arche = Voute { forme: 3, p: g.s, x: g.x, y: g.y, ux: g.ux, uy: g.uy, long: g.long, w: g.w, f0: g.bk, f1: g.bk + (g.haut - EP_PLAFOND - haut) / g.s, u1: g.long }
+    Logis { k, sol, haut, pas: EP_PARQUET, n: 4, murs, dans: dans.clone(), trous: [], percees: [], marches: [], voute: de_niveau(sol + haut), penche: false, arche, bouts, pose: dans, brut: false, creux: 0.0 }
+}
+
+/// Toute la pièce : gypse, plancher, plinthes et plafonniers, comme aux étages ; et la fenêtre de chaque pignon, du dehors au dedans.
+pub fn finir_le_grenier(mut f: Atelier, g: Chambre, r: Reglages) {
+    if !g.actif { return }
+    let l = g.loger(r.niveaux - 1, r.cote(r.niveaux - 1) + g.zp)
+    let baies: Vec<Baie> = []
+    for i in 0..2u64 {
+        let t = g.fenetres[i]
+        if t[0] > 0.0 { baies.push(Baie { mur: if i == 0 { 3 } else { 1 }, a: (g.large - t[0]) * 0.5, b: (g.large + t[0]) * 0.5, bas: t[2], haut: t[2] + t[1] }) }
+    }
+    poser_sols(mut f, l)
+    eclairer_pieces(mut f, l, baies, [], [])
+    for m in l.murs { finir_paroi(mut f, l, Face { p: repere_fini(m.c, l.sol), d: 0.0, vers: 1.0, a: 0.0, ka: m.c.biais0, b: m.c.long, kb: m.c.biais1 }, [], baies_du_mur(baies, m)) }
+    for t in baies {
+        // Elle se pose dans la ferme de pignon ; son ébrasement traverse le mur de bout, derrière elle.
+        let i: u64 = if t.mur == 3 { 0 } else { 1 }
+        let (c, devant) = (g.mur_de_bout(i).c, if i == 0 { g.p0 } else { g.long - g.p1 })
+        let (x, y) = c.point(0.0, -devant)
+        let p = repere_fini(Cote { x, y, ..c }, l.sol)
+        f.lot(AUX_BAIES)
+        f.lot(AUX_MOULURES)
+        poser_fenetre(mut f, p, t, t.haut, false)
+        let nu = devant + g.ep + EP_GYPSE
+        f.ebraser(p, t, 2.7, nu + 0.1, nu + 1.7)
+    }
+}
+
 // ── Ce qu'on en dit à la page ───────────────────────────────────────────────────────────────
 
 /// Nombres rendus par `c_grenier`.
