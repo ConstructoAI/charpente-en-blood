@@ -59,11 +59,11 @@ function bouts(c,E){const[a,b]=c.x1-c.x0>=c.y1-c.y0?['x0','x1']:['y0','y1'];retu
 // Chaque règle reçoit le dossier `d` et `pt(theme, id, etat, quoi, plan, exige, article, fiche, corrige)`. `etat` : `ok`, `faux` ou `voir`.
 const REGLES=[
  // ── Champ d'application ──
- function champ(d,pt){if(tropGrand(d))pt(CHAMP,'partie-9','voir','Partie 9 du Code',`elle ne s’applique pas à ce bâtiment, de ${nf(d.batiment/M2)} m² (${pi2(d.batiment)}) d’aire et de ${d.etages} étage${s_(d.etages)}`,
+ function champ(d,pt){if(tropGrand(d))pt(CHAMP,'partie-9','voir','Partie 9 du Code',`elle ne s’applique pas à ce bâtiment, de ${nf(d.batiment/M2)} m² (${pi2(d.batiment)}) d’aire et de ${d.etages} étage${s_(d.etages)}${d.grenier?', grenier compris':''}`,
   '600 m² et 3 étages au plus ; au-delà, ce sont les parties 3, 4, 5 et 6, à moins qu’un mur coupe-feu divise le bâtiment. Ce qui suit se compare à la partie 9, comme repère seulement : faites juger ce plan par un architecte et un ingénieur','division A, 1.3.3.2. à 1.3.3.4.')},
  // ── Pièces et fenêtres ──
  function plafonds(d,pt){if(!d.logement)return;const H=new Map(),limites=`${minip(2100)} au moins dans les pièces de séjour, les chambres et les salles de bain, ${minip(2300)} dans les autres pièces aménagées`;
-  for(const n of d.niveaux){const loge=n.pieces.filter(p=>!p.garage);if(!loge.length)continue;
+  for(const n of d.niveaux){const loge=n.pieces.filter(p=>!p.garage);if(!loge.length||n.grenier)continue;
    const h=n.haut-FINIS;if(!n.ss)H.set(arr(h),[...(H.get(arr(h))||[]),n]);
    else{const libre=n.sousPoutre??n.haut,beton=[96,108].find(v=>v>d.beton.haut&&libre+v-d.beton.haut>=mm(2000));
     pt(PIECES,'plafond-sous-sol',libre>=mm(2000)?'ok':'faux','Sous-sol, hauteur libre',`${D.pieds(arr(libre))} ${n.sousPoutre==null?'sous les poutrelles':'sous la poutre'}`,`${minip(2000)} au moins, même sous les poutres et là où l’on circule`,'9.5.3.1.','',libre<mm(2000)&&beton?{cle:'beton',v:beton,dit:`murs de béton de ${beton/12} pi`}:null);
@@ -83,9 +83,9 @@ const REGLES=[
   for(const[plan,L]of bonnes)pt(PIECES,'chambre-'+n.k+'-'+L[0].nom,'ok',`${liste(L.map(o=>o.nom))}${n.du}, fenêtre${s_(L.length)} de sortie`,plan,L[0].exige+', selon la partie qui s’ouvre',L[0].art)}},
  function vitrage(d,pt){if(!d.logement)return;
   for(const n of d.niveaux){const loge=n.pieces.filter(p=>!p.garage&&!p.froid),verre=L=>L.reduce((s,p)=>s+p.baies.filter(b=>b.sorte==='fenetre'||b.sorte==='patio').reduce((t,b)=>t+b.l*b.h,0),0),aire=L=>L.reduce((s,p)=>s+p.aire,0),
-    juger=(id,quoi,L,doux)=>{const v=verre(L),a=aire(L),m=v/a;pt(PIECES,id,m*VITRE>=.05?'ok':m>=.05||doux?'voir':'faux',quoi,`${pi2(v)} de fenêtres pour ${pi2(a)}, soit environ ${nf(m*VITRE*100,1)} % de vitre, cadres ôtés`,`5 % au moins, ${pi2(a*.05)}`,'9.7.2.3. (Québec)')};
+    juger=(id,quoi,L,doux,plus='')=>{const v=verre(L),a=aire(L),m=v/a;pt(PIECES,id,m*VITRE>=.05?'ok':m>=.05||doux?'voir':'faux',quoi,`${pi2(v)} de fenêtres pour ${pi2(a)}, soit environ ${nf(m*VITRE*100,1)} % de vitre, cadres ôtés`,`5 % au moins, ${pi2(a*.05)}${plus}`,'9.7.2.3. (Québec)')};
    if(!loge.length)continue;
-   if(!n.ss){juger('vitrage-'+n.k,`Lumière du jour${n.du}`,loge,n.existant);const S=loge.filter(p=>p.sejour&&!p.baies.some(b=>b.sorte!=='garage'));if(S.length)pt(PIECES,'jour-'+n.k,'voir',`${liste(S.map(p=>p.nom))}${n.du}`,'aucune fenêtre dessinée','du jour dans chaque pièce de séjour, au besoin par une grande ouverture vers une pièce éclairée','9.7.2.3. 1) et 4) (Québec)');continue}
+   if(!n.ss){juger('vitrage-'+n.k,`Lumière du jour${n.du}`,loge,n.existant||n.grenier,n.grenier?' ; celle d’un lanterneau ou d’une lucarne compte aussi':'');const S=loge.filter(p=>p.sejour&&!p.baies.some(b=>b.sorte!=='garage'));if(S.length)pt(PIECES,'jour-'+n.k,'voir',`${liste(S.map(p=>p.nom))}${n.du}`,'aucune fenêtre dessinée','du jour dans chaque pièce de séjour, au besoin par une grande ouverture vers une pièce éclairée','9.7.2.3. 1) et 4) (Québec)');continue}
    // Un logement d'un étage avec sous-sol : le sous-sol en est dispensé, sauf ses chambres. Plus haut, l'exception ne joue plus.
    const A=loge.filter(p=>p.amenagee),C=A.filter(p=>p.chambre&&p.baies.length);
    if(d.etages===1)for(const p of C)juger('vitrage-'+p.nom,`Lumière du jour, ${p.nom}${n.du}`,[p]);else if(A.length)juger('vitrage-sous-sol','Lumière du jour, pièces aménagées du sous-sol',A,true)}},
@@ -94,6 +94,17 @@ const REGLES=[
    const B=F.filter(b=>b.bas<mm(900)-.01),art='9.8.8.1. 4) et 5) (Québec)',f='FT-9.8.8.1. -01',bas=Math.min(...F.map(b=>b.bas));
    if(!B.length)pt(PIECES,'appuis-'+n.k,'ok',`Fenêtres${n.du} à plus de ${maxip(1800)} du sol`,`appui à ${D.pouces(arr(bas))} du plancher, ou plus haut`,`à ${mini(900)} ou plus, ni garde-corps ni limiteur d’ouverture`,art,f);
    else{const c=B.filter(b=>b.chambre).length;pt(PIECES,'appuis-'+n.k,'voir',`${B.length} fenêtre${s_(B.length)} basse${s_(B.length)}${n.du}`,`appui à ${D.pouces(arr(bas))} du plancher, à plus de ${maxip(1800)} du sol`,`sous ${mini(900)}, un garde-corps, ou une ouverture limitée à ${maxi(100)}${c?' ; dans une chambre, le limiteur se libère sans clé ni outil':''}`,art,f)}}},
+ // ── Grenier aménagé ── Une pièce dans le toit : on n'y est debout que sur une partie du plancher, et ce que le plan n'y dessine pas se dit.
+ function grenier(d,pt){const g=d.grenier;if(!g)return;const m2=v=>`${pi2(v*M2)} (${nf(v,v%1?1:0)} m²)`,e=EXIGE(d.dj),art='9.23.14.11.';
+  if(d.logement){const a=g.debout/M2,F=g.fenetres.map(b=>({b,...degagement(b)})).sort((a,b)=>b.battante.ok-a.battante.ok||b.battante.aire-a.battante.aire)[0];
+   pt(PIECES,'grenier-haut',a>=10?'ok':a>=2.2?'voir':'faux','Hauteur du grenier',a>.05?`${minip(2100)} sur ${pi2(g.debout)} du plancher, une fois les finis posés`:`${D.pieds(arr(g.haut-FINIS))} au plus, une fois les finis posés`,`${minip(2100)} depuis l’entrée de la pièce, sur ${m2(10)} dans un séjour, ${m2(4.9)} dans la chambre principale, ${m2(3.5)} dans une autre, ${m2(2.2)} dans une salle de bain ; ${minip(2300)} sur ${m2(2.2)} dans une autre pièce aménagée`,'9.5.3.1.');
+   pt(PIECES,'grenier-sortie',F?.battante.ok?'ok':'voir','Grenier, si l’on y dort',F?`fenêtre de ${ouverture(F.b)}${F.battante.ok?', battante':', trop petite ou tout juste'}`:'aucune fenêtre dessinée',`une fenêtre ou une porte par où sortir, qui dégage ${nf(.35*10.7639,1)} pi² (0,35 m²) au moins, aucun côté sous ${mini(380)}`,'9.9.10.1. (Québec)')}
+  pt(ESCALIERS,'grenier-escalier','voir','Escalier du grenier','aucun n’est dessiné',`${mini(d.logement?860:900)} de large et ${minip(d.logement?1950:2050)} d’échappée au moins ; sa trémie passe entre des fermes conçues pour elle : le fabricant la dessine avant de les bâtir`,'9.8.2.1., 9.8.2.2. et '+art);
+  pt(PLANCHERS,'grenier-plancher','voir','Plancher du grenier',`${pi2(g.plancher)} portés par les entraits des fermes, de ${D.pouces(g.entrait)} au dessin`,`${d.logement?'1,9 kPa (40 lb/pi²) de surcharge, 1,4 kPa dans une chambre':'la surcharge que demande son usage'}, aux dessins scellés du fabricant`,art+' et tableau 4.1.5.3.','FT-9.23.14. -01');
+  pt(PLANCHERS,'grenier-panneaux','voir','Sous-plancher du grenier','23/32 po (18,3 mm) sur des fermes aux 24 po','18,5 mm de contreplaqué, 19 mm de copeaux, ou la marque 1F24','tableaux 9.23.15.5.-A et -B');
+  if(!d.chauffe)return;
+  pt(TOIT,'grenier-rampants','voir','Rampants du grenier',`arbalétriers de ${D.pouces(g.arbaletrier)} au dessin, soit ${D.pouces(Math.max(0,arr(g.arbaletrier-haut16(63))))} d’isolant sous l’air`,`${d.logement?`${R(e.plafond)} en tout, `:''}${mini(63)} libres au-dessus de l’isolant et un passage d’air de l’égout au faîte : des arbalétriers plus hauts, ou un isolant de plus dessous`,`9.19.1.2.${d.logement?', 9.19.1.3. et tableau 9.36.2.6.-A (Québec)':' et 9.19.1.3.'}`);
+  if(d.logement)pt(ENERGIE,'grenier-genoux','voir','Genoux du grenier',`${pi2(g.genoux)}, entre des poteaux de 3 1/2 po`,`${R(e.murs)} en tout, comme un mur extérieur, et l’étanchéité à l’air continue sous eux, entre les fermes`,'9.36.2.10. 12) et tableau 9.36.2.6.-A (Québec)')},
  // ── Portes et sorties ──
  function entree(d,pt){if(!d.logement)return;const P=d.niveaux.flatMap(n=>n.pieces.filter(p=>!p.garage).flatMap(p=>p.baies.filter(exterieure))),art='9.5.5.1.',E=P.filter(b=>b.sorte==='porte').sort((a,b)=>b.l-a.l)[0];
   if(!P.length){if(d.tout)pt(PORTES,'entree',d.existant?'voir':'faux','Porte d’entrée','aucune porte du logement ne donne dehors',d.existant?'une sortie vers l’extérieur, peut-être dans la partie existante':'une porte vers l’extérieur, de 32 po (810 mm) au moins','9.5.5.1. et 9.9.9.1.');return}
@@ -104,7 +115,7 @@ const REGLES=[
   pt(PORTES,'verre','voir',`Verre de${P.length>1?'s portes extérieures':' la porte extérieure'}`,liste([...(e?[`${e} porte${s_(e)}`]:[]),...(p?[`${p} porte${s_(p)}-patio`]:[])]),`trempé, feuilleté ou armé dans une porte coulissante, dans un panneau de côté de plus de ${maxi(500)}, et dans une porte d’entrée vitrée sur plus de ${pi2(.5*M2)} (0,5 m²) dont le verre descend sous ${mini(900)} ; à l’entrée principale, un judas ou une vitre claire`,'9.6.1.4. et 9.7.2.1.')},
  // Un étage à plus d'un étage d'une sortie : il lui faut une grande fenêtre, ou un balcon. L'étage qui a sa propre cuisine est un logement, avec sa porte ; celui d'un
  // logement du haut peut avoir la sienne sur un escalier commun.
- function etages(d,pt){if(!d.logement||!d.tout)return;const C=new Set(d.cuisines),rang=n=>n.ss?-1:n.k,B=d.niveaux.filter(n=>n.pieces.some(p=>!p.garage&&p.baies.some(exterieure))),S=B.filter(n=>n.cote<=mm(1500)+.01);
+ function etages(d,pt){if(!d.logement||!d.tout)return;const C=new Set(d.cuisines),rang=n=>n.rang??(n.ss?-1:n.k),B=d.niveaux.filter(n=>n.pieces.some(p=>!p.garage&&p.baies.some(exterieure))),S=B.filter(n=>n.cote<=mm(1500)+.01);
   if(!S.length){if(B.length)pt(PORTES,'issue-haute','voir','Sortie la plus basse',`plancher à ${D.pieds(arr(Math.min(...B.map(n=>n.cote))))} du sol`,`à ${maxip(1500)} au plus, ou une porte qui donne sur un passage extérieur`,'9.9.9.1. 1)');return}
   for(const n of d.niveaux){if(!n.pieces.some(p=>!p.garage)||C.size>1&&C.has(n.k)||Math.min(...S.map(m=>Math.abs(rang(m)-rang(n))))<2)continue;const L=n.pieces.filter(p=>!p.garage).flatMap(p=>p.baies),F=L.filter(b=>b.sorte==='fenetre'&&b.bas<=mm(1000)&&n.cote+b.bas<=mm(7000)),
     va=(l,h)=>l>=mm(550)&&h>=mm(1000),exige=`une fenêtre qui dégage ${mini(550)} sur ${mini(1000)}, l’appui à ${maxip(1000)} au plus du plancher et à ${maxip(7000)} au plus du sol ; ou un accès direct à un balcon`,quoi=`Sortie${n.du}`,loin='à deux étages de la porte la plus proche';
@@ -162,7 +173,7 @@ const REGLES=[
   if(d.garage?.attenant)pt(ALARMES,'monoxyde','voir','Avertisseurs de monoxyde de carbone','un garage touche au logement',`un dans chaque chambre, ou à ${maxip(5000)} au plus de sa porte`,'9.32.3.9.')},
  // ── Murs ──
  function poteaux(d,pt){for(const n of d.niveaux){const sous=e=>['','un étage','deux étages','trois étages'][Math.min(3,e)],c=n.poteaux,A='tableau 9.23.10.1.';
-   if(c&&d.E<=c.max&&c.h<=c.hMax+.01)pt(MURS,'poteaux-'+n.k,'ok',`Poteaux du contour${n.du}`,`2 × ${c.g} aux ${d.E} po${c.etages?', sous '+sous(c.etages):''}, de ${D.pieds(arr(c.h))}`,`${c.max} po au plus, et ${D.pieds(Math.floor(c.hMax))} de haut sans appui`,A);
+   if(c&&d.E<=c.max&&c.h<=c.hMax+.01)pt(MURS,'poteaux-'+n.k,'ok',`Poteaux du contour${n.du}`,`2 × ${c.g} aux ${d.E} po${c.etages?', sous '+(c.sous||sous(c.etages)):''}, de ${D.pieds(arr(c.h))}`,`${c.max} po au plus, et ${D.pieds(Math.floor(c.hMax))} de haut sans appui`,A);
    for(const o of n.porteurs)if(o.max&&d.E<=o.max&&o.h<=o.hMax+.01)pt(MURS,'porteurs-'+n.k+'-'+o.nos[0],'ok',`Mur${s_(o.nos.length)} porteur${s_(o.nos.length)} ${liste(o.nos)}${n.du}`,`2 × ${o.e} aux ${d.E} po${o.etages||o.toit?', sous '+[o.etages&&(o.etages>1?sous(o.etages).replace('étages','planchers'):'un plancher'),o.toit&&'le toit'].filter(Boolean).join(' et '):''}`,`${o.max} po au plus`,A)}},
  function linteaux(d,pt){for(const n of d.niveaux){const l=n.linteaux;if(l?.n&&l.n===l.bons)pt(MURS,'linteaux-'+n.k,'ok',`Linteaux${n.du}, deux 2 × 10`,`${l.n>1?`${l.n} ouvertures ; la plus serrée, ${D.pieds(arr(l.pire.l))} au ${l.pire.mur}`:`${D.pieds(arr(l.pire.l))} au ${l.pire.mur}`}`,`${D.pieds(Math.floor(l.pire.max))} au plus ici${d.ville?', neige comprise':', sous 3 kPa de neige'}`,'tableau 9.23.12.3.-C')}},
  function panneauxMurs(d,pt){if(!d.niveaux.some(n=>!n.ss))return;const m=d.E>16?7.9:6.35;pt(MURS,'panneaux-murs','ok','Panneaux des murs',`7/16 po (11,1 mm) sur des poteaux aux ${d.E} po`,`${nf(m,m===7.9?1:2)} mm au moins`,'tableau 9.23.17.2.-A')},
@@ -285,6 +296,7 @@ function chantier(d){const E=[],etape=(titre,L)=>{L=L.filter(Boolean);if(L.lengt
  if(d.toit){const t=d.toit,U=d.lucarnes||[],q=t.plat,r=t.chevrons.length&&!t.fermes?150:300,p=Math.min(...t.pentes);etape('Toit',[
   q&&li(`${nf(q.n)} ${q.nom.replace(/^./,c=>c.toLowerCase())}, posées selon les dessins scellés du fabricant, aucune coupée.`,q.fermes?'9.23.14.11.':'9.4.3.1.',q.fermes?'FT-9.23.14. -01':''),
   t.fermes&&li(`${nf(t.fermes)} fermes posées selon les dessins scellés du fabricant : contreventement permanent et attaches en place, aucune coupée.`,'9.23.14.11.','FT-9.23.14. -01'),
+  d.grenier&&li('Fermes de grenier : la surcharge du plancher et la trémie de l’escalier sont écrites aux dessins scellés.','9.23.14.11.','FT-9.23.14. -01'),
   t.chevrons.length&&li(`Chevrons 2 × 10 aux 24 po, entaillés à plat sur leurs appuis, ${mini(38)} au moins.`,'9.23.14.3. et 9.23.14.5.'),
   li('Panneaux de 5/8 po, cloués aux 6 po sur les rives et aux 12 po ailleurs.','tableaux 9.23.3.5.-A et 9.23.16.7.-A'),
   U.length&&t.fermes&&li(`Sous ${U.length>1?'chaque':'la'} lucarne : panneau du toit entier, aucune ferme coupée ni entaillée, sa charge prise en compte par le fabricant des fermes.`,'9.23.14.11.'),
@@ -297,6 +309,7 @@ function chantier(d){const E=[],etape=(titre,L)=>{L=L.filter(Boolean);if(L.lengt
   (d.chauffe?p<8&&t.avant!==0:t.avant>0)&&li('Avant-toit : membrane sur 35 1/2 po de pente au moins, et jusqu’à 12 po passé la face intérieure du mur.','9.26.5.1.','FT-9.26.7. -01'),
   d.chauffe&&t.plafond&&li(`Aération : ${pi2(t.plafond/r)} d’ouvertures libres, un quart au moins en haut et un quart en bas, et 2 1/2 po libres sur l’isolant.`,'9.19.1.2. et 9.19.1.3.'),
   d.chauffe&&t.incline&&li(`Plafond ${t.incline.forme} à ${t.incline.pente} : isolant posé sur toute la pente, déflecteurs à chaque égout, passage d’air continu jusqu’au faîte.`,'9.19.1.1. et 9.19.1.3.'),
+  d.chauffe&&d.grenier&&li('Grenier : déflecteurs et 2 1/2 po d’air dans chaque rampant, de l’égout au faîte ; blocages étanches à l’air entre les fermes, sous les genoux.','9.19.1.2. et 9.36.2.10. 12)'),
   d.chauffe&&t.fermes&&li('Trappe du comble : 0,32 m² (3,4 pi²), 19 11/16 po de côté au moins, isolée à RSI 1,3.','9.19.2.1. et 9.36.2.7. 8) (Québec)')])}
  etape('Terrasses et balcons',(d.terrasses||[]).flatMap(t=>[li(`${Maj(t.nom)} : appuis ${t.seule?'selon la charge et le sol':'sous la limite du gel'}, charge et profondeur confirmées par l’installateur.`,'9.12.2.2.'),t.garde&&li(`${Maj(t.nom)} : garde-corps de ${nf(t.garde)} po, sans jour de plus de 3 15/16 po.`,'9.8.8.3. et 9.8.8.5.')]));
  etape('Avant l’isolation et le gypse',d.logement?[

@@ -4,7 +4,7 @@
 'use strict';
 const D=typeof module!=='undefined'?require('./dessin.js'):racine.Dessin;
 // Vingt nombres par ferme, dans l'ordre de `c_disposition`.
-const NB=20,REGULIERE=0,PIGNON=1,TRONQUEE=2,CROUPE=3,JONCTION=4,EMPANNON=5,FAITIER=6,NOUE=7,DEMI=8,CISEAUX=9,CATHEDRALE=10,PLATEAU=11;
+const NB=20,REGULIERE=0,PIGNON=1,TRONQUEE=2,CROUPE=3,JONCTION=4,EMPANNON=5,FAITIER=6,NOUE=7,DEMI=8,CISEAUX=9,CATHEDRALE=10,PLATEAU=11,GRENIER=12;
 // Les repères d'un plan de montage de MiTek Canada : FM maîtresse, F ferme (G à la fin pour un pignon), M empannon, AR arêtier de coin, N noue.
 const SORTES=[
  {nom:'Ferme',plusieurs:'Fermes',lettre:'F'},{nom:'Ferme de pignon',plusieurs:'Fermes de pignon',lettre:'F'},{nom:'Ferme tronquée',plusieurs:'Fermes tronquées',lettre:'F'},
@@ -12,8 +12,10 @@ const SORTES=[
  {nom:'Empannon',plusieurs:'Empannons',lettre:'M'},{nom:'Empannon faîtier',plusieurs:'Empannons faîtiers',lettre:'AR'},
  {nom:'Ferme de noue',plusieurs:'Fermes de noue',lettre:'N'},{nom:'Demi-ferme',plusieurs:'Demi-fermes',lettre:'D'},
  // À plafond en pente : leur entrait suit une ligne brisée au lieu d'être de niveau.
- {nom:'Ferme en ciseaux',plusieurs:'Fermes en ciseaux',lettre:'F'},{nom:'Ferme cathédrale',plusieurs:'Fermes cathédrales',lettre:'F'},{nom:'Ferme à plateau',plusieurs:'Fermes à plateau',lettre:'F'}];
-const maitresse=f=>f.sorte===CROUPE||f.sorte===JONCTION,enPente=f=>f.sorte>=CISEAUX;
+ {nom:'Ferme en ciseaux',plusieurs:'Fermes en ciseaux',lettre:'F'},{nom:'Ferme cathédrale',plusieurs:'Fermes cathédrales',lettre:'F'},{nom:'Ferme à plateau',plusieurs:'Fermes à plateau',lettre:'F'},
+ // Son entrait porte le plancher d'une pièce.
+ {nom:'Ferme de grenier',plusieurs:'Fermes de grenier',lettre:'F'}];
+const maitresse=f=>f.sorte===CROUPE||f.sorte===JONCTION,enPente=f=>f.sorte>=CISEAUX&&f.sorte<=PLATEAU;
 
 function lire(v,n){
   const r=[];for(let i=0;i<n;i++){const o=i*NB;r.push({i,toit:v[o],sorte:v[o+1],plis:v[o+2],portee:v[o+3],haut:v[o+4],plat:v[o+5],talon:[v[o+6],v[o+7]],pente:v[o+8],debord:[v[o+9],v[o+10]],a:[v[o+11],v[o+12]],b:[v[o+13],v[o+14]],appui:[v[o+15],v[o+16]],modele:v[o+17],cime:v[o+18],base:v[o+19]})}
@@ -30,7 +32,7 @@ function modeles(F,principal=0){
   for(const m of types){const o=tete.find(q=>pareilles(un.get(q),un.get(m)));if(o==null)tete.push(m);vers.set(m,o??m)}
   for(const f of F)f.modele=vers.get(f.modele);F=[...F].sort((a,b)=>(un.get(b.modele)===b)-(un.get(a.modele)===a));
   const par=new Map();for(const f of F){const m=par.get(f.modele);if(m){m.n++;m.fermes.push(f)}else par.set(f.modele,{...f,n:1,fermes:[f]})}
-  const rang=[1,2,3,0,0,4,5,6,7,.5,.5,.5],L=[...par.values()].sort((a,b)=>(a.toit!==principal)-(b.toit!==principal)||b.toit-a.toit||rang[a.sorte]-rang[b.sorte]||b.portee-a.portee||b.haut-a.haut);
+  const rang=[1,2,3,0,0,4,5,6,7,.5,.5,.5,.5],L=[...par.values()].sort((a,b)=>(a.toit!==principal)-(b.toit!==principal)||b.toit-a.toit||rang[a.sorte]-rang[b.sorte]||b.portee-a.portee||b.haut-a.haut);
   const compte={},frere=m=>L.find(o=>o.sorte===REGULIERE&&o.toit===m.toit&&Math.abs(o.portee-m.portee)<.1&&Math.abs(o.pente-m.pente)<1e-4);
   const numero=m=>{const l=SORTES[m.sorte].lettre;return l+(compte[l]=(compte[l]||0)+1)};
   for(const m of L)if(m.sorte!==PIGNON)m.repere=numero(m);
@@ -43,6 +45,8 @@ const pente=m=>{const v=m.pente*12;return`${Math.abs(v-Math.round(v))<.005?Math.
 // Le plafond d'une ferme en ciseaux, cathédrale ou à plateau, pour son fabricant : `plafond` {p, debut, fin, monte, portee, ep}, en pouces, la pente
 // par pied. La hauteur est celle du dessous de l'entrait au milieu, mesurée de ses appuis.
 const ditPlafond=q=>`plafond à ${Math.abs(q.p-Math.round(q.p))<.005?Math.round(q.p):q.p.toFixed(2).replace(/0$/,'').replace('.',',')}/12${q.debut>q.ep+.1?` à partir de ${D.pieds(Math.round(q.debut*16)/16)} du nu extérieur`:''}, milieu à ${D.pieds(Math.round(q.monte*16)/16)} au-dessus des appuis`;
+// La pièce d'une ferme de grenier : `grenier` {large, haut, genou, plat, entrait, arbaletrier}, en pouces. Les deux sections ne sont qu'un point de départ.
+const nominal=v=>`2 × ${Math.round(v+.6)}`,ditGrenier=q=>`pièce de ${D.pieds(q.large)} de large, ${D.pieds(q.haut)} du plancher au plafond${q.plat>1?`, plat sur ${D.pieds(Math.round(q.plat*16)/16)}`:''}, genoux de ${D.pieds(Math.round(q.genou*16)/16)} ; entrait en ${nominal(q.entrait)} au dessin`;
 // Sous un toit à deux pentes, `base` est la pente de l'autre côté du faîte ; sous une mansarde, celle du haut, et `pente` celle du bas. `ditPentes` :
 // « pente 6/12 », ou « pentes 6/12 et 4/12 ».
 const autrePente=m=>m.sorte<=PIGNON&&m.base>0?m.base:0;
@@ -56,19 +60,27 @@ function decrire(m){
   if(autrePente(m))r.push(ditFaite(m));
   if(m.plat>1)r.push(`dessus plat de ${D.pieds(m.plat)}`);
   if(m.plafond)r.push(ditPlafond(m.plafond));
+  if(m.grenier)r.push(ditGrenier(m.grenier));
   r.push(`hauteur de ${m.haut<24?D.pouces(m.haut):D.pieds(m.haut)}`);
   if(m.plis>1)r.push(`${m.plis} plis, à confirmer`);
   return r.join(', ')}
 
 // L'entrait d'une ferme : de niveau, ou en ligne brisée sous un plafond en pente, ses morceaux joints dans la bissectrice de chaque pli.
 function entrait(m){
-  const q=m.plafond,w=m.portee,e=3.5;if(!q)return[[0,0],[w,0],[w,e],[0,e]];
+  const q=m.plafond,w=m.portee,e=m.grenier?.entrait??3.5;if(!q)return[[0,0],[w,0],[w,e],[0,e]];
   const k=q.p/12,c=e*Math.hypot(1,k),d=(c-e)/k,plat=q.fin<w/2-.1,entier=L=>[...L,...L.slice(0,plat?undefined:-1).reverse().map(([a,b])=>[w-a,b])];
   return[...entier([[0,0],[q.debut,0],[plat?q.fin:w/2,q.monte]]),...entier([[0,e],[q.debut-d,e],plat?[q.fin-d,q.monte+e]:[w/2,q.monte+c]]).reverse()]}
 
 // Le dessous d'une membrure de 2 × 4 qui suit la ligne `L` : d'aplomb à ses bouts, dans la bissectrice à chaque changement de pente.
 function dessousDe(L){const s=L.slice(1).map((p,i)=>(p[1]-L[i][1])/(p[0]-L[i][0])),e=p=>3.5*Math.hypot(1,p);
   return L.map(([a,b],i)=>{const g=s[i-1],d=s[i];if(g==null||d==null||Math.abs(g-d)<1e-4)return[a,b-e(g??d)];const x=(e(g)-e(d))/(g-d);return[a+x,b+g*x-e(g)]})}
+// Les membrures d'une ferme de grenier que son contour ne dit pas : les arbalétriers, plus larges que le talon, les poteaux des genoux, le faux entrait et le poinçon ; puis la pièce.
+function chambre(m){
+  const q=m.grenier,w=m.portee,s=m.pente,k=Math.hypot(1,s),sous=x=>m.talon[0]-q.arbaletrier*k+s*x,e=q.entrait,sol=e+.71875,bk=(w-q.large)/2,bas=sol+q.haut,haut=bas+5.5,x0=(e-sous(0))/s,a=(bas-sous(0))/s,b=(haut-sous(0))/s,miroir=L=>L.map(([x,y])=>[w-x,y]).reverse(),
+    demi=[[[e/s,e],[x0,e],[w/2,sous(w/2)],[w/2,m.haut],[e/s,m.talon[0]+e]],[[bk-3.5,e],[bk,e],[bk,sous(bk)],[bk-3.5,sous(bk-3.5)]]],t=Math.max(bk,a),u=Math.max(bk,b);
+  return{membrures:[...demi,...demi.map(miroir),[[t,bas],[w-t,bas],...(u>t?[[w-u,haut],[u,haut]]:[[w-t,haut],[t,haut]])],...(sous(w/2)>haut+4?[[[w/2-1.75,haut],[w/2+1.75,haut],[w/2+1.75,sous(w/2-1.75)],[w/2-1.75,sous(w/2-1.75)]]]:[])],
+    piece:[[bk,sol],[w-bk,sol],[w-bk,sol+q.genou],[w-t,bas],[t,bas],[bk,sol+q.genou]]}}
+
 // Le contour d'un profil, `x` le long de la ferme et `y` depuis ses appuis : le dessus des membrures, puis l'entrait, en polygone fermé. L'entrait d'un
 // empannon de coin dépasse sa membrure du haut, qui s'arrête à l'empannon faîtier : il continue jusqu'à la ferme maîtresse.
 function profil(m){
@@ -79,7 +91,7 @@ function profil(m){
   const dessus=[...(g?[g]:[]),...P,...(d?[d]:[])];
   // Le dessous des membrures du haut. Entre deux pentes, elles se joignent dans la bissectrice : la pointe du dessous n'est plus à l'aplomb du faîte.
   const dessous=autrePente(m)?dessousDe(dessus):dessus.map(([a,b])=>[a,b-c]);
-  return{dessus,dessous,epais:c,entrait:entrait(m),droite:m.talon[1]>m.talon[0]+6&&P.length===2}}
+  return{dessus,dessous,epais:c,entrait:entrait(m),...(m.grenier?{chambre:chambre(m)}:{}),droite:m.talon[1]>m.talon[0]+6&&P.length===2}}
 
 // Ce qui attache les fermes : un étrier par bout que porte une ferme maîtresse, et le 2 × 4 continu au pied de chaque ferme de noue. La membrure
 // d'un empannon de coin se cloue à l'empannon faîtier ; son entrait, quand il continue jusqu'à la ferme maîtresse, y veut son étrier.
@@ -122,6 +134,6 @@ function etiqueter(S,P,taille,pris=[],dehors=4){
     boites.push(choix.b);r.push({...s,texte:t,x:choix.x,y:choix.y,w,h,serre:!choix.libre})}
   return r}
 
-const api={NB,SORTES,REGULIERE,PIGNON,TRONQUEE,CROUPE,JONCTION,EMPANNON,FAITIER,NOUE,DEMI,CISEAUX,CATHEDRALE,PLATEAU,maitresse,enPente,ditPlafond,lire,modeles,pente,ditPentes,ditFaite,autrePente,bris,decrire,profil,attaches,suites,marques,etiqueter};
+const api={NB,SORTES,REGULIERE,PIGNON,TRONQUEE,CROUPE,JONCTION,EMPANNON,FAITIER,NOUE,DEMI,CISEAUX,CATHEDRALE,PLATEAU,GRENIER,maitresse,enPente,ditPlafond,ditGrenier,lire,modeles,pente,ditPentes,ditFaite,autrePente,bris,decrire,profil,attaches,suites,marques,etiqueter};
 if(typeof module!=='undefined')module.exports=api;else racine.Fermes=api;
 })(typeof window!=='undefined'?window:globalThis);
