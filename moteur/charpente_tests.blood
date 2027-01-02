@@ -221,11 +221,11 @@ test "collé sous la sablière, un linteau y touche, ses huisseries le portent, 
         }
     }
     assert linteaux == (if large > LARGE_LINTEAU { 1 } else { 2 }) && tetes == (if monte { 1 } else { 0 }) && huisseries == (if large > LARGE_JAMBAGE { 4 } else { 2 })
-    // La pièce à plat est tenue à l'entraxe, d'un bout à l'autre.
+    // La pièce à plat est tenue à l'entraxe, d'un bout à l'autre ; un petit poteau qui toucherait celui du bout ne se pose pas.
     if monte && pied - tete - EP > EP {
         axes.sort_by { p, q => if p < q { Ordering.Less } else if p > q { Ordering.Greater } else { Ordering.Equal } }
         assert axes.len() >= 2 && axes[0] < a + EP && axes[axes.len() - 1] > a + large - EP
-        for i in 1..axes.len() { assert axes[i] - axes[i - 1] < plan.entraxe + 0.01 }
+        for i in 1..axes.len() { assert axes[i] - axes[i - 1] < plan.entraxe + EP }
     }
 }
 
