@@ -3088,7 +3088,7 @@ $('finition').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;cons
 $('moments').onclick=e=>{const b=e.target.closest('button');if(!b)return;arreter();const l=ciel[2],c=ciel[3];etat.h=Math.round(borne({matin:l+1.4,midi:(l+c)/2,soir:c-1.3,nuit:c+1.5}[b.dataset.m],4,23)*20)/20;eclairer();montrer();sale=true;memoriser()};
 
 // ── Mémoire : reprise après une mise à jour de la page, et au retour sur cet appareil ──
-const instantane=()=>({...etat,o:etat.o}),plan_=()=>Object.fromEntries(PLAN.filter(c=>c!=='plafond'&&c!=='pentes'||etat[c]).map(c=>[c,etat[c]]));
+const instantane=()=>({...etat,o:etat.o}),plan_=()=>Object.fromEntries(PLAN.filter(c=>!['plafond','plat','pentes'].includes(c)||etat[c]).map(c=>[c,etat[c]]));
 // ── Annuler et rétablir ── Chaque geste garde l'état d'avant. Ce qui change pendant un même geste, ou en touches rapides sur le même bouton, ne
 // compte que pour une fois. Un clic venu sans doigt ni souris, d'un lecteur d'écran par exemple, est un geste aussi.
 let passe=[],futur=[],tenu=null,touche_=0,geste=0,note_=-1,clic_=-1,sous_=null,sur_=null;
