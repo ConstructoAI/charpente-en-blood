@@ -1,7 +1,8 @@
 // Une pièce dans le toit : fermes de grenier, plancher, murs de bout et fenêtres de pignon.  node grenier.mjs [nombre] [première]
 // Des cas réglés d'avance, recalculés à la main ; ce que le toit ne permet pas ; puis des maisons au hasard, avec étages, sous-sol et pignons d'un
-// trait. Aucune pièce n'en traverse une autre, rien n'entre dans la pièce, et chaque mesure rendue par le module est refaite ici.
-import {M,OPT,MUR,maison,sommets} from "./etages.mjs"; import {rect,toitsDe,enveloppeDe,fermesDe,dispositionDe,ADMIS} from "./niveaux.mjs"; import {recouvrements,genresDe,sousToitDe,metreDe} from "./hauteurs.mjs"; import {plafond,plafondDe,aplomb} from "./ciseaux.mjs"; import {pathToFileURL} from "node:url";
+// trait. Aucune pièce n'en traverse une autre, rien n'entre dans la pièce, et chaque mesure rendue par le module est refaite ici. Enfin la pièce finie, pour
+// l'image : de dedans comme du dehors, aucun bois nu.
+import {M,OPT,MUR,maison,sommets} from "./etages.mjs"; import {rect,toitsDe,enveloppeDe,fermesDe,dispositionDe,ADMIS} from "./niveaux.mjs"; import {recouvrements,genresDe,sousToitDe,metreDe} from "./hauteurs.mjs"; import {plafond,plafondDe,aplomb} from "./ciseaux.mjs"; import {verifier as habiller,viser,FINIS} from "./finition.mjs"; import {pathToFileURL} from "node:url";
 const{x,mettre,F,al}=M,tg=al(4*48);
 export const GRENIER=720896,MURS_DU_GRENIER=1024,PLANCHER_DU_GRENIER=0xffff0004;
 // Les enregistrements qui règlent la pièce, à la suite des options. `f` : la fenêtre de l'ouest (ou du sud), puis celle de l'autre bout.
@@ -12,7 +13,7 @@ const hasard=graine=>{let g=BigInt(graine);const H=n=>{g=(g*6364136223846793005n
 const SP=.71875,EP=1.5;
 
 if(import.meta.url===pathToFileURL(process.argv[1]??"").href){
-const N=+process.argv[2]||60,DE=+process.argv[3]||0;let rates=0,fermes=0,mesures=0,percees=0;const dire=(...t)=>{rates++;if(rates<25)console.log("ÉCART",...t)},pres=(nom,a,b,tol=.02)=>{if(!(Math.abs(a-b)<=tol))dire(nom,a,"au lieu de",b)};
+const N=+process.argv[2]||60,DE=+process.argv[3]||0;let rates=0,fermes=0,mesures=0,percees=0,finies=0,regards=0;const dire=(...t)=>{rates++;if(rates<25)console.log("ÉCART",...t)},pres=(nom,a,b,tol=.02)=>{if(!(Math.abs(a-b)<=tol))dire(nom,a,"au lieu de",b)};
 const cle=q=>JSON.stringify([q.n,q.d,q.bas,q.haut,q.genre,q.mur,q.nominal]),contient=(q,p,e=.004)=>q.d.every((d,i)=>d>9e5||q.n[i][0]*p[0]+q.n[i][1]*p[1]+q.n[i][2]*p[2]<=d-e);
 // La réunion des morceaux que traverse une droite d'aplomb, de bas en haut.
 const morceaux=(G,X,Y)=>{const l=G.map(q=>aplomb(q,X,Y)).filter(Boolean).sort((a,b)=>a[0]-b[0]),r=[];for(const h of l)if(r.length&&h[0]<=r.at(-1)[1]+.012)r.at(-1)[1]=Math.max(r.at(-1)[1],h[1]);else r.push([...h]);return r};
@@ -83,10 +84,34 @@ function verifier(nom,{contour,pignons,baies=[],cloisons=[],escaliers=[],options
   {const A=metreDe(m.n,0,0xffffffff),P=m.P.filter(q=>q.genre==="SousPlancher");pres(nom+" : sous-plancher au métré",A.SousPlancher.aire,P.reduce((a,q)=>a+q.surface,0)/144,.5)}
   return{V,m,plat,pg,avec}}
 
+// ── La pièce finie ── Des regards partent d'elle dans tous les sens, et du dehors vers chaque pignon : le premier objet touché est toujours fini. Le gypse est
+// à sa place, à 1 1/4 po sous le bois, d'équerre ; et rien de fini n'entre dans le bois.
+const DEDANS=new Set(["Gypse","Boiserie","Parquet","Cadre","Vitre","Plafonnier","Store"]);
+function finir(nom,a,V,graine){finies++;
+  const{m,f}=habiller(nom+", finie",{sortes:[],baies:[],cloisons:[],escaliers:[],choix:[],...a},dire,500,.004),H=hasard(graine*7919+3),voir=viser([...m.P.filter(q=>q.genre!=="Pied"),...f]),tous=[...m.P.filter(q=>q.genre!=="Pied"),...f];
+  const s=V.s,k=Math.hypot(1,s),perte=V.e+SP+(V.c-3.5)*k,u=[V.ux,V.uy],b=[-V.uy,V.ux],ici=(t,a)=>[V.x+u[0]*t+b[0]*a,V.y+u[1]*t+b[1]*a],L=V.a-V.de,droit=V.ux+V.uy>0,sorte=i=>V["sorte"+((i===0)===droit?0:1)],ouvre=i=>["fl","fh","fa"].map(c=>V[c+((i===0)===droit?0:1)]);
+  const t0=sorte(0)===1?0:MUR,t1=L-(sorte(1)===1?0:MUR),fini=a=>Math.min(V.haut-1.25,s*Math.min(a,V.w-a)-perte-1.25*k),dit=q=>`${q.genre}#${q.mur}`;let mal=0;const faute=(...w)=>{if(mal++<3)dire(nom,"finie :",...w)};
+  for(let i=0;i<60;i++){const t=t0+14+H(1000)/1000*(t1-t0-28),a=V.bk+10+H(1000)/1000*(V.large-20),z=V.zp+2+H(1000)/1000*(fini(a)-6),o=[...ici(t,a),z];if(tous.some(q=>contient(q,o,-.1)))continue;
+    for(let j=0;j<24;j++){regards++;const h=H(6283)/1000,v=(H(3000)-1500)/1000,d=[Math.cos(h)*Math.cos(v),Math.sin(h)*Math.cos(v),Math.sin(v)],[q,l]=voir(o,d);if(q<0)faute("un regard s'échappe de",o.map(w=>w.toFixed(0)).join(),"vers",d.map(w=>w.toFixed(2)).join());else if(!FINIS.has(tous[q].genre))faute("de dedans, on voit",dit(tous[q]),"en",o.map((w,n)=>(w+d[n]*l).toFixed(1)).join())}
+    const[q,l]=voir([...ici(t,a),V.zp+12],[0,0,1]);if(q>=0&&tous[q].genre!=="Plafonnier"&&Math.abs(12+l-fini(a))>.05)faute("plafond à",(12+l).toFixed(2),"au lieu de",fini(a).toFixed(2),dit(tous[q]));const[p,n]=voir([...ici(t,a),V.zp+12],[0,0,-1]);if(p<0||tous[p].genre!=="Parquet"||Math.abs(n-11.25)>.03)faute("plancher",p<0?"absent":dit(tous[p]),n)}
+  // Les quatre murs, à 20 po du plancher : un demi-pouce de gypse sur le bois. Plus bas, la plinthe.
+  const tm=(t0+t1)/2,mur=(quoi,o,d,l)=>{const[q,r]=voir([...o,V.zp+Math.min(20,V.genou-3)],[...d,0]);if(q<0||tous[q].genre!=="Gypse"||Math.abs(r-l)>.03)faute(quoi,q<0?"absent":dit(tous[q]),"à",r.toFixed(2),"au lieu de",l.toFixed(2));const[g]=voir([...o,V.zp+3],[...d,0]);if(g<0||tous[g].genre!=="Boiserie")faute(quoi,"sans plinthe")};
+  mur("genou de départ",ici(tm,V.w/2),b.map(v=>-v),V.large/2-.5);mur("genou d'en face",ici(tm,V.w/2),b,V.large/2-.5);mur("bout de départ",ici(tm,V.bk+5),u.map(v=>-v),tm-t0-.5);mur("bout d'arrivée",ici(tm,V.bk+5),u,t1-tm-.5);
+  const lampes=f.filter(q=>q.genre==="Plafonnier"&&q.bas[2]>V.zp);if(!lampes.length)faute("aucun plafonnier");
+  for(const i of[0,1]){if(sorte(i)===2)continue;const[fl,fh,fa]=ouvre(i),face=i?L+1.56:-1.56,sens=i?-1:1;
+    // Du dehors, tout le pignon, de la sablière jusque sous les bardeaux.
+    for(let n=0;n<220;n++){regards++;const a=3+H(1000)/1000*(V.w-6),z=V.zt-20+H(1000)/1000*(20+s*Math.min(a,V.w-a));const o=[...ici(face-sens*200,a),z],[q]=voir(o,[u[0]*sens,u[1]*sens,0]);if(q>=0&&!FINIS.has(tous[q].genre)&&tous[q].genre!=="Fondation")faute("du dehors, on voit",dit(tous[q]),"à",a.toFixed(1),(z-V.zp).toFixed(1))}
+    // Sa fenêtre : de la vitre d'un côté à l'autre, entre le panneau et le mur de bout ; rien devant.
+    const dans=q=>{const c=sommets(q).map(p=>[(p[0]-V.x)*u[0]+(p[1]-V.y)*u[1],(p[0]-V.x)*b[0]+(p[1]-V.y)*b[1],p[2]-V.zp]);return[0,1,2].flatMap(j=>[Math.min(...c.map(p=>p[j])),Math.max(...c.map(p=>p[j]))])},vitres=f.filter(q=>q.genre==="Vitre"&&q.bas[2]>V.zp).map(dans).filter(v=>Math.abs((v[0]+v[1])/2-face)<8);
+    if(!fl){if(vitres.length)faute("une vitre sans fenêtre");continue}
+    const g=Math.min(...vitres.map(v=>v[2])),d=Math.max(...vitres.map(v=>v[3])),bas=Math.min(...vitres.map(v=>v[4])),haut=Math.max(...vitres.map(v=>v[5]));if(!vitres.length||Math.abs(g-(V.w-fl)/2-3.1)>.2||Math.abs(d-(V.w+fl)/2+3.1)>.2||Math.abs(bas-fa-3.1)>.2||Math.abs(haut-fa-fh+3.1)>.2)faute("la vitre va de",[g,d,bas,haut].map(v=>v.toFixed(1)).join(),"dans une ouverture de",[(V.w-fl)/2,(V.w+fl)/2,fa,fa+fh].join())}
+  // Rien de fini dans le bois de la pièce.
+  const bois=m.P.filter(q=>(q.genre==="Ferme"||q.mur>=MURS_DU_GRENIER&&q.mur<2000)&&q.haut[2]>V.zt),neuf=f.filter(q=>DEDANS.has(q.genre)&&q.bas[2]>V.zt+1),c=recouvrements([...bois,...neuf],.12).filter(t=>t.paire.some(q=>neuf.includes(q))&&t.paire.some(q=>bois.includes(q)));if(c.length)faute("dans le bois :",c.length,c.slice(0,3).map(t=>genresDe(t)+" de "+t.p.toFixed(2)).join(" ; "))}
+
 // ── Des cas réglés ──
 const FEN=[36,48,30];
 for(const S of[8,9.5,12,16])for(const pi of[24,28,34,40]){const c=rect(0,0,36*12,pi*12),o=OPT({pente:S/12,sorte:0}),V=grenierDe(c,[0,1,0,1],grenier(o));if(!V.fait){if(V.raison!==7)dire(`${S}/12 sur ${pi} pi`,"raison",V.raison);continue}
-  const nom=`${S}/12 sur ${pi} pi`,base={contour:c,pignons:[0,1,0,1],options:o};verifier(nom,base,{f:[FEN,FEN]});verifier(nom+", de 8 à 22 pi",base,{de:96,a:264});verifier(nom+", à l'ouest",base,{de:0,a:200,f:[FEN,FEN]});
+  const nom=`${S}/12 sur ${pi} pi`,base={contour:c,pignons:[0,1,0,1],options:o};{const r=verifier(nom,base,{f:[FEN,FEN]});if(r)finir(nom,{...base,options:r.avec},r.V,S+pi)}verifier(nom+", de 8 à 22 pi",base,{de:96,a:264});verifier(nom+", à l'ouest",base,{de:0,a:200,f:[FEN,FEN]});
   if(S%4===0)verifier(nom+", nord-sud",{contour:rect(0,0,pi*12,36*12),pignons:[1,0,1,0],options:o},{de:200,a:36*12,f:[FEN,[24,30,36]]});
   verifier(nom+", étroite",base,{large:96,haut:84,f:[null,[30,36,36]]});verifier(nom+", entrait de 2 × 12",base,{entrait:11.25,arbaletrier:9.25,haut:V.hautMax>90?84:78})}
 
@@ -125,7 +150,7 @@ for(let k=DE;k<DE+N&&rates<12;k++){const H=hasard(k*92821+17),S=7+H(8)+(H(3)?0:.
  const fen=()=>H(3)?[24+6*H(5),30+6*H(4),[24,30,36][H(3)]]:null,q={...(H(3)?{}:{large:96+4*H(25)}),...(H(3)?{}:{haut:84+H(16)}),...(H(4)?{}:{entrait:[7.25,9.25,11.25][H(3)]}),...(partiel?{de,a}:{}),f:[fen(),fen()]};
  const o=OPT({pente:S/12,niveaux:etages,sorte:H(3),etages:1+H(2),ss:H(4)===0?1:0,egout:4*H(8),rive:4*H(6),entraxe:[12,16,24][H(3)],poteau:H(2)?104.625:92.625,p1:H(2)?104.625:92.625,p2:92.625,mur:MUR===3.5?3.5:0}),pg=ns?[1,0,1,0]:[0,1,0,1],V=grenierDe(c,pg,grenier(o,q));
  if(!V.fait){refus++;raisons[V.raison]=(raisons[V.raison]||0)+1;continue}faits++;
- const nom=`maison ${k} (toit ${S}/12, ${w/12} sur ${l/12} pi${ns?", nord-sud":""}${partiel?`, de ${de/12} à ${a/12} pi`:""}, ${etages} niveau${etages>1?"x":""})`;verifier(nom,{contour:c,pignons:pg,options:o},q);
+ const nom=`maison ${k} (toit ${S}/12, ${w/12} sur ${l/12} pi${ns?", nord-sud":""}${partiel?`, de ${de/12} à ${a/12} pi`:""}, ${etages} niveau${etages>1?"x":""})`;{const r=verifier(nom,{contour:c,pignons:pg,options:o},q);if(r&&k%3===0)finir(nom,{contour:c,pignons:pg,options:r.avec},r.V,k)}
  // Un pignon d'un trait, ou les deux : plus de mur de bout de ce côté, et rien qui se traverse.
- if(H(2)){const SS=sousToitDe(c,pg,[],grenier(o,q),etages-1),choix=SS.filter(()=>H(2));if(choix.length){traits++;verifier(nom+", pignon d'un trait",{contour:c,pignons:pg,options:[...o,...choix.flat()]},q)}}}
-console.log(`   ${rates?"ÉCHOUÉ":"réussi"}  ${fermes} fermes de grenier, ${mesures} hauteurs mesurées, ${percees} fenêtres ; au hasard : ${faits} maisons, dont ${traits} à pignon d'un trait, ${refus} refusées (${Object.entries(raisons).map(([r,n])=>`raison ${r} : ${n}`).join(", ")}) ; ${rates} écart${rates>1?"s":""}`);if(rates)process.exit(1)}
+ if(H(2)){const SS=sousToitDe(c,pg,[],grenier(o,q),etages-1),choix=SS.filter(()=>H(2));if(choix.length){traits++;const r=verifier(nom+", pignon d'un trait",{contour:c,pignons:pg,options:[...o,...choix.flat()]},q);if(r&&k%2)finir(nom+", pignon d'un trait",{contour:c,pignons:pg,options:r.avec},r.V,k)}}}
+console.log(`   ${rates?"ÉCHOUÉ":"réussi"}  ${fermes} fermes de grenier, ${mesures} hauteurs mesurées, ${percees} fenêtres ; ${finies} pièces finies, ${regards} regards ; au hasard : ${faits} maisons, dont ${traits} à pignon d'un trait, ${refus} refusées (${Object.entries(raisons).map(([r,n])=>`raison ${r} : ${n}`).join(", ")}) ; ${rates} écart${rates>1?"s":""}`);if(rates)process.exit(1)}

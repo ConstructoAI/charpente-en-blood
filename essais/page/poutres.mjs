@@ -44,4 +44,9 @@ await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(700);{const y=1-(awai
 verifier("une poutre dans l'escalier se voit",/Elle passe dans l’escalier/.test(await t("#po-alerte"))&&/La poutre 3 passe dans l’escalier : arrêtez-la/.test(await t("#q-etat")),await t("#po-alerte")+" | "+await t("#q-etat"));
 // Redevenue un mur, elle n'a plus de colonnes.
 await mur("1");await choisir("cl-role",1);verifier("redevenue un mur porteur",await p.isVisible("#cl-poteaux")&&!await p.isVisible("#m-poutre"));
+// Un modèle, comme un plan d'avant, ne dit pas la largeur de sa poutre : elle vient de ses plis, trois LVL de 1 3/4 po. Chaque modèle la reçoit.
+{const large=async nom=>{await p.evaluate(async nom=>{location.hash="plan="+await Partage.emballer({nom,plan:Maisons.plan(Maisons.LISTE.find(m=>m.nom===nom))})},nom);await p.waitForFunction(()=>!location.hash);await p.waitForTimeout(700);
+  return(await plan()).niveaux.flatMap(N=>(N?.cloisons||[]).filter(c=>c.p===2).map(c=>[c.pt.m,c.pt.n,c.pt.e]))};
+ const noms=await p.evaluate(()=>Maisons.LISTE.filter(m=>(Maisons.plan(m).niveaux||[]).some(N=>N?.cloisons?.some(c=>c.p===2))).map(m=>m.nom)),L=[];for(const nom of noms)L.push([nom,await large(nom)]);
+ const faux=L.filter(([,l])=>!l.length||l.some(([m,n,e])=>e!==n*(m?1.75:1.5)));verifier(`la poutre de chaque modèle a la largeur de ses plis (${L.length} modèles)`,L.length>10&&!faux.length,JSON.stringify(faux.slice(0,4)))}
 await fin();
