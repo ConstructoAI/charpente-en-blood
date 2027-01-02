@@ -64,6 +64,13 @@ await baisser("60"); verifier("plus de 48 po : refusé, et dit", !("dg" in (awai
   verifier("le béton entre les deux dalles a sa ligne, à confirmer", !entre(A).length && entre(B).length === 1 && l.v === 24 && /^haut de 20 po au-dessus de la dalle du garage ; .*à confirmer$/.test(l.note), JSON.stringify(entre(B)));
   const T = textes(await pris("#c-decoupe")).join(" "); verifier("le plan de coupe nomme les poteaux du garage", /poteaux du garage, jusqu.à sa dalle/.test(T) && !/sous une poutre/.test(T), (T.match(/poteaux d.{50}|poteaux sous.{40}/g) || []).join(" | ")) }
 
+// Un sous-sol qui s'arrête à 8 pi du garage : entre les deux, la maison est sur dalle, et les mêmes 24 pi de béton la tiennent. Sous toute la maison, son mur suffit.
+{ const q = (droite, coin) => { const q = maison({ ss: 1, dg: 20 }); q.niveaux[0].sansEsc = 1; q.niveaux[3].rec = [0, droite, 0, coin, 0, 0]; return q }, entre = async q => { await ecrire(q); return (await achat()).filter(l => l.nom === "Mur de béton entre les deux dalles").map(l => l.g + " : " + l.v) }, A = await entre(q(168, 0)), B = await entre(q(264, 96));
+  verifier("avec un sous-sol partiel, le béton entre les dalles se compte là où la maison est sur dalle", !A.length && B.join() === "Dalle hors du sous-sol : 24", JSON.stringify([A, B])) }
+// Un mur porteur de 2 × 4 dans le garage, sous des murs de 9 pi, à 48 po plus bas : 104 5/8 + 48 = 152 5/8 po, au-delà des 3,6 m du Code. À 20 po plus bas, il passe.
+{ const q = dg => { const q = maison({ dg }); q.niveaux[0].H = 9; q.niveaux[0].cloisons.push({ ...JSON.parse(JSON.stringify(q.niveaux[0].cloisons[0])), f: [32 / 46, 14 / 26, 1, 14 / 26], g: 0, e: 3.5, portes: [] }); (q.niveaux[0].pieces ||= []).push({ p: [39 / 46, 20 / 26], nom: "Garage" }); return q }, dit = async dg => { await ecrire(q(dg)); return (await code()).filter(l => /^Mur porteur 2/.test(l)) }, A = await dit(20), B = await dit(48);
+  verifier("un mur porteur du garage : ses poteaux partent de la dalle", !A.length && B.length === 1 && /des poteaux de 2 × 4 de 12 pi 8 5\/8 po, jusqu’à la dalle du garage\. Le Code s’arrête à 11 pi 9 po/.test(B[0]), JSON.stringify([A, B])) }
+
 // ── 2. Un modèle sur sous-sol, son garage à côté : « Deux étages et garage », 14 × 24 pi, 4 pi en avant de la façade. ──
 await ecrire(Maisons.plan(Maisons.LISTE[2])); const A2 = await achat(); await baisser("20"); const B2 = await achat(), hors = /hors du sous-sol/i;
 // Ses murs à bâtir font 4 + 14 + 24 + 14 = 56 pi ; au dedans, 42 1/2 + 157 + 277 + 162 1/2 po = 53 1/4 pi.
