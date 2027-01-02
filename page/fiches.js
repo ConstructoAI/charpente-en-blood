@@ -314,7 +314,9 @@ function hauteursDu(m,L,creux){
   const dire=(c,L)=>{const G=new Map();for(const o of L){const v=Math.round(o[c]*16)/16;G.set(v,[...G.get(v)||[],o])}
     const large=l=>[...new Set(l.map(o=>D.pouces(o.l).replace(/ po$/,'')))],tous=[...G.values()].flatMap(large),net=new Set(tous).size===tous.length;
     return[...G].sort((a,b)=>b[1].length-a[1].length).map(([v,l])=>`à ${D.pouces(v)}`+(G.size<2?'':` (${l.length>1?'celles':'celle'} ${net?`de ${large(l).join(', ')} po de large`:`qui commence${l.length>1?'nt':''} à ${l.map(o=>D.pieds(Math.round(o.a*16)/16)).join(', ')}`})`)).join(', ')};
-  return`Hauteurs, ${creux?'de la dalle du garage':'du plancher brut'} : dessous ${O.length>1?'des linteaux':'du linteau'} ${dire('tete',O)}${F.length?` ; dessus ${F.length>1?'des appuis':'de l’appui'} ${dire('bas',F)}`:''}.`}
+  // Un linteau collé sous la sablière ne dit plus où l'ouverture finit : les deux hauteurs se donnent.
+  const H=O.filter(o=>o.pied>o.tete+.01),s=H.length>1?'s':'',tetes=H.length?`tête ${O.length>1?'des ouvertures':'de l’ouverture'} ${dire('tete',O)} ; dessous ${s?'des linteaux':'du linteau'}, collé${s} sous la sablière, ${dire('pied',H)}`:`dessous ${O.length>1?'des linteaux':'du linteau'} ${dire('tete',O)}`;
+  return`Hauteurs, ${creux?'de la dalle du garage':'du plancher brut'} : ${tetes}${F.length?` ; dessus ${F.length>1?'des appuis':'de l’appui'} ${dire('bas',F)}`:''}.`}
 
 function mur(d,p,m,note){
   let y=entete(d,p,m.titre,m.cote);const B=bandes(m),pieds=debout(m),lisses=m.pieces.filter(q=>q[0]===(m.pignon?7:1)),org=lisses.length?Math.min(...lisses.map(q=>q[1])):0,suite=()=>{y=entete(d,p,m.titre+' (suite)',m.cote)},mots=[m.bas,hauteursDe(m),m.reperes,note].filter(Boolean).flatMap(t=>couper(t,W,10));

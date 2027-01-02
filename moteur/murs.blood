@@ -11,6 +11,10 @@ pub struct Plan {
     pub rive: f32 = 16.0
     /// Épaisseur des murs du contour, hors du sous-sol : 5 1/2 po en 2 × 6, 3 1/2 po en 2 × 4.
     pub ep: f32 = L6
+    /// Vrai si le linteau d'un mur porteur se colle sous la sablière ; sinon, il se pose à l'ouverture.
+    pub linteau_haut: bool = false
+    /// Le dessous de la vraie sablière, pour un mur qu'on monte d'abord plus haut que nature ; 0 : celui des poteaux.
+    pub sous: f32 = 0.0
 }
 
 /// Épaisseur d'un 2 × N, puis largeurs réelles.
@@ -50,6 +54,27 @@ pub struct Baie { pub mur: u32, pub a: f32, pub b: f32, pub bas: f32, pub haut: 
 pub fn Plan.tete(p: Plan, t: Baie, porteur: bool) -> f32 {
     let voulue = if t.haut > 0.0 { t.haut } else if porteur { TETE } else { TETE_CLOISON }
     std.f32.min(voulue, p.haut_poteaux() - (if porteur { L10 } else { 2.0 * EP }))
+}
+
+/// Le premier nombre de l'enregistrement des linteaux, à la suite des 28 options.
+const NUMERO_LINTEAUX: f32 = 786432.0
+
+/// Vrai si les linteaux des murs porteurs se collent sous la sablière ; sans enregistrement, ils se posent à l'ouverture.
+pub fn lire_linteaux(o: [f32]) -> bool {
+    let haut = false
+    let i: u64 = 28
+    while i + 5 <= o.len() {
+        if o[i] == NUMERO_LINTEAUX { haut = o[i + 1] == 1.0 }
+        i += 5
+    }
+    haut
+}
+
+/// Dessous du linteau d'une ouverture dont la tête est à `tete`, dans un mur dont la sablière commence à `sous`. Posé à l'ouverture, il en fait
+/// la tête. Collé sous la sablière, il laisse la place d'une pièce à plat, qui ferme l'ouverture ; faute de cette place, il reste où il était.
+/// Une simple cloison n'a rien à porter : ses deux pièces à plat restent à l'ouverture.
+pub fn Plan.pied_linteau(p: Plan, porteur: bool, tete: f32, sous: f32) -> f32 {
+    if p.linteau_haut && porteur && sous - L10 - tete > EP - 0.01 { sous - L10 } else { tete }
 }
 
 /// Comment un mur finit à un coin.
@@ -466,32 +491,38 @@ fn axe_hors_joints(m: Mur, trous: Vec<Baie>, c: f32) -> Option<f32> {
 
 /// Une ouverture : poteaux extérieurs, poteaux de huisserie, linteau, appui et petits poteaux. Le linteau repose sur toutes les huisseries.
 /// Le linteau compte deux 2 × 10 de chant dans un mur porteur, deux pièces à plat dans une simple cloison ; au-dessus d'une porte
-/// de garage, c'est une poutre composite.
+/// de garage, c'est une poutre composite. Collé sous la sablière, il laisse sous lui une pièce à plat, entre les huisseries, qui fait la tête de
+/// l'ouverture, et de petits poteaux entre les deux : l'ouverture se hausse ou se baisse ensuite sans toucher au linteau.
 fn encadrer(mut out: Vec<Piece>, m: Mur, p: Plan, t: Baie, zp: f32, e: u32) {
     let tete = p.tete(t, m.porteur)
     let l = m.prof
     let appui = m.appui(t)
     let (a, b) = (t.a - appui, t.b + appui)
     let huisseries: Vec<f32> = if appui > EP { [0.0, EP] } else { [0.0] }
+    let pied = p.pied_linteau(m.porteur, tete, if p.sous > 0.0 { p.sous } else { zp })
     out.push(m.piece(t.a - m.jambage(t), a, 0.0, l, EP, zp, .Poteau, e))
-    for k in huisseries { out.push(m.piece(t.a - k - EP, t.a - k, 0.0, l, EP, tete, .Huisserie, e)) }
-    for k in huisseries { out.push(m.piece(t.b + k, t.b + k + EP, 0.0, l, EP, tete, .Huisserie, e)) }
+    for k in huisseries { out.push(m.piece(t.a - k - EP, t.a - k, 0.0, l, EP, pied, .Huisserie, e)) }
+    for k in huisseries { out.push(m.piece(t.b + k, t.b + k + EP, 0.0, l, EP, pied, .Huisserie, e)) }
     out.push(m.piece(b, t.b + m.jambage(t), 0.0, l, EP, zp, .Poteau, e))
-    let haut = if m.porteur { tete + L10 } else { tete + 2.0 * EP }
+    let haut = if m.porteur { pied + L10 } else { tete + 2.0 * EP }
     if m.porteur && t.b - t.a > LARGE_LINTEAU {
-        let q = m.piece(a, b, 0.0, std.f32.min(EP_CHEVETRE, l), tete, haut, .Chevetre, e)
+        let q = m.piece(a, b, 0.0, std.f32.min(EP_CHEVETRE, l), pied, haut, .Chevetre, e)
         q.nominal = 0
         q.fil = v3(m.c.ux, m.c.uy, 0.0)
         q.longueur = t.b - t.a + 2.0 * appui
         out.push(q)
     } else if m.porteur {
-        out.push(m.piece(a, b, 0.0, EP, tete, haut, .Linteau, e))
-        out.push(m.piece(a, b, l - EP, l, tete, haut, .Linteau, e))
+        out.push(m.piece(a, b, 0.0, EP, pied, haut, .Linteau, e))
+        out.push(m.piece(a, b, l - EP, l, pied, haut, .Linteau, e))
     } else {
         out.push(m.piece(a, b, 0.0, l, tete, tete + EP, .Linteau, e))
         out.push(m.piece(a, b, 0.0, l, tete + EP, haut, .Linteau, e))
     }
     if zp - haut > EP { petits_poteaux(mut out, m, p, a, b, haut, zp, e) }
+    if pied > tete + 0.01 {
+        out.push(m.piece(t.a, t.b, 0.0, l, tete, tete + EP, .Linteau, e))
+        if pied - tete - EP > EP { petits_poteaux(mut out, m, p, t.a, t.b, tete + EP, pied, e) }
+    }
     if t.bas > 2.0 * EP {
         out.push(m.piece(t.a, t.b, 0.0, l, t.bas - EP, t.bas, .Appui, e))
         petits_poteaux(mut out, m, p, t.a, t.b, EP, t.bas - EP, e)

@@ -240,7 +240,8 @@ fn Mur.monter(m: Mur, a: f32, b: f32, d0: f32, z0: f32, genre: Genre, e: u32) ->
 }
 
 /// Monte un mur à hauteur propre. On le monte d'abord d'équerre, plus haut que sa cime, comme n'importe quel autre : mêmes lisses, mêmes coins,
-/// même trame, mêmes ouvertures. Puis ses poteaux sont coupés selon son dessus, et sa sablière double le suit.
+/// même trame, mêmes ouvertures. Puis ses poteaux sont coupés selon son dessus, et sa sablière double le suit. Un linteau ne se colle que sous une
+/// sablière de niveau : sous une sablière en pente, il reste à l'ouverture.
 pub fn lever_profil(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, jonctions: Vec<Jonction>, etapes: [u32; 3]) {
     let h = m.haut
     let e = etapes[1]
@@ -248,7 +249,8 @@ pub fn lever_profil(mut out: Vec<Piece>, p: Plan, m: Mur, trous: Vec<Baie>, jonc
     let cime = std.f32.max(h.hs, std.f32.max(h.en(m.s0 - 1.0), std.f32.max(h.en(m.s1 + 1.0), std.f32.max(h.h0, h.h1)))) + 24.0
     let brut: Vec<Piece> = []
     let seul: Vec<Jonction> = []
-    lever_mur(mut brut, Plan { poteau: cime - EP, ..p }, Mur { haut: Profil {}, ..m }, trous, seul, etapes)
+    let droit = h.s <= 0.0 && std.f32.abs(h.h1 - h.h0) < PAREIL
+    lever_mur(mut brut, Plan { poteau: cime - EP, linteau_haut: p.linteau_haut && droit, sous: h.plus_bas(m.s0, m.s1), ..p }, Mur { haut: Profil {}, ..m }, trous, seul, etapes)
     let debout: Vec<Piece> = []
     for q in brut {
         if q.genre == .Lisse { out.push(q) } else if q.genre is .Poteau | .PetitPoteau && q.z1 > cime - 0.01 {

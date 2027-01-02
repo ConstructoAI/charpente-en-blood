@@ -164,6 +164,71 @@ test "chaque ouverture a la hauteur demandée, rien ne la traverse, et les panne
     assert couvert <= plein + 1.0 && couvert > plein - 0.25 * (plan.haut_murs() - pied) * (long / 48.0 + 4.0)
 }
 
+test "collé sous la sablière, un linteau y touche, ses huisseries le portent, et une pièce à plat ferme l'ouverture sous lui" (seed: u64, mut t: std.Tape) {
+    let plan = Plan { poteau: [84.625f32, 92.625f32, 104.625f32, 140.25f32][t.pick(4)], linteau_haut: true, ..plan_au_hasard(mut t) }
+    let long = 264.0 + 24.0 * t.pick(8).to_f32()
+    let contour: [f32; 8] = [0.0, 0.0, long, 0.0, long, 288.0, 0.0, 288.0]
+    let rien: Vec<u32> = []
+    let m = mur(cotes(contour, rien), 0)
+    let (g, d) = m.utile()
+    let large = 18.0 + 6.0 * t.pick(36).to_f32()
+    let plus = m.jambage(Baie { mur: 0, a: 0.0, b: large, bas: 0.0 }) - 2.0 * EP
+    let a = g + plus + (d - g - 2.0 * plus - large) * t.pick(9).to_f32() / 8.0
+    let bas = if t.bool() { 0.0f32 } else { 12.0 + t.pick(36).to_f32() }
+    let haut = if t.pick(4) == 0 { 0.0f32 } else { bas + 18.0 + t.pick(80).to_f32() * 0.875 }
+    let trous = baies_du_mur([Baie { mur: 0, a, b: a + large, bas, haut }], m)
+    assert trous.len() == 1
+    let tete = plan.tete(trous[0], true)
+    // Il monte dès qu'il reste sous lui l'épaisseur d'une pièce à plat.
+    let sous = plan.haut_poteaux()
+    let monte = sous - L10 - tete > EP - 0.01
+    let pied = if monte { sous - L10 } else { tete }
+    let appui = m.appui(trous[0])
+    let ps: Vec<Piece> = []
+    let seul: Vec<Jonction> = []
+    lever_mur(mut ps, plan, m, trous, seul, [0, 1, 2])
+    let _ = revetir(mut ps, plan, m, trous, 0.0, plan.haut_murs(), 0)
+    let (linteaux, tetes, huisseries): (u32, u32, u32) = (0, 0, 0)
+    let axes: Vec<f32> = []
+    for i in 0..ps.len() {
+        let q = ps[i]
+        t.show("pièce", "${q.genre} ${q.s0}..${q.s1} z ${q.z0}..${q.z1}")
+        // L'ouverture reste libre : ni le linteau ni la pièce à plat n'y descendent.
+        assert q.s1 < a + 0.01 || q.s0 > a + large - 0.01 || q.z1 < bas + 0.01 || q.z0 > tete - 0.01
+        if q.genre == .Chevetre || q.genre == .Linteau && q.z1 - q.z0 > 5.0 {
+            linteaux += 1
+            assert std.f32.abs(q.z0 - pied) < 0.01 && std.f32.abs(q.longueur - large - 2.0 * appui) < 0.01
+            assert !monte || std.f32.abs(q.z1 - sous) < 0.01
+        } else if q.genre == .Linteau {
+            tetes += 1
+            assert std.f32.abs(q.z0 - tete) < 0.01 && std.f32.abs(q.s0 - a) < 0.01 && std.f32.abs(q.s1 - a - large) < 0.01 && q.nominal == m.nominal
+        }
+        if q.genre == .Huisserie {
+            huisseries += 1
+            assert std.f32.abs(q.z1 - pied) < 0.01
+        }
+        if q.genre == .PetitPoteau && q.z0 > tete - 0.01 {
+            axes.push((q.s0 + q.s1) * 0.5)
+            assert !monte || std.f32.abs(q.z0 - tete - EP) < 0.01 && std.f32.abs(q.z1 - pied) < 0.01
+        }
+        for j in (i + 1)..ps.len() {
+            let o = ps[j]
+            let x = std.f32.min(q.haut.x, o.haut.x) - std.f32.max(q.bas.x, o.bas.x)
+            let y = std.f32.min(q.haut.y, o.haut.y) - std.f32.max(q.bas.y, o.bas.y)
+            let z = std.f32.min(q.haut.z, o.haut.z) - std.f32.max(q.bas.z, o.bas.z)
+            t.show("autre", "${o.genre} ${o.s0}..${o.s1} z ${o.z0}..${o.z1}")
+            assert x < 0.02 || y < 0.02 || z < 0.02
+        }
+    }
+    assert linteaux == (if large > LARGE_LINTEAU { 1 } else { 2 }) && tetes == (if monte { 1 } else { 0 }) && huisseries == (if large > LARGE_JAMBAGE { 4 } else { 2 })
+    // La pièce à plat est tenue à l'entraxe, d'un bout à l'autre.
+    if monte && pied - tete - EP > EP {
+        axes.sort_by { p, q => if p < q { Ordering.Less } else if p > q { Ordering.Greater } else { Ordering.Equal } }
+        assert axes.len() >= 2 && axes[0] < a + EP && axes[axes.len() - 1] > a + large - EP
+        for i in 1..axes.len() { assert axes[i] - axes[i - 1] < plan.entraxe + 0.01 }
+    }
+}
+
 test "CNB 9.23.10.6. : au-delà de 3 m, deux huisseries par côté portent le linteau d'un mur porteur, et un poteau les borde" (seed: u64, mut t: std.Tape) {
     let plan = plan_au_hasard(mut t)
     let porteur = t.pick(3) > 0
