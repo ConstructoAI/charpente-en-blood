@@ -46,6 +46,8 @@ const semelleDe=s=>`${D.pouces(s.l).replace(/ po$/,'')} × ${D.pouces(s.ep)}`;
 // Deux étages, ou une zone sismique : le Code veut aussi un boulon près de chaque bout (9.23.6.1. 3) et 4)).
 const serre=d=>d.etages>1||d.sa>.7;
 // Un garage, une remise ou un atelier d'un étage, détaché, de 55 m² ou moins.
+// Une rangée : toutes les cuisines au même niveau et, partout où un escalier monte, un pour chacune au moins.
+const rangee=d=>{const C=d.cuisines||[],E=d.niveaux.map(n=>n.escs?.length||(n.esc?1:0)).filter(Boolean);return C.length>1&&new Set(C).size===1&&E.length>0&&Math.min(...E)>=C.length};
 const secondaire=d=>!d.logement&&!d.commerce&&!d.existant&&d.etages===1&&!d.beton&&d.aire<=55*M2+1;
 
 // La partie 9 s'arrête à trois étages et à 600 m² d'aire de bâtiment (division A, 1.3.3.3.) : au-delà, elle ne sert que de repère, et rien n'est « respecté ».
@@ -134,7 +136,7 @@ const REGLES=[
   for(const n of d.niveaux)for(const p of n.pieces)if(p.corridor&&p.etroit){const l=p.etroit-1;pt(PORTES,'corridor-'+n.k+'-'+p.nom,l>=mm(860)?'ok':l>=mm(710)?'voir':'faux',`${p.nom}${n.du}`,`${D.pouces(arr(l))} une fois le gypse posé`,`${mini(860)} au moins${l>=mm(860)?'':' ; 28 po (710 mm) si son bout ne donne que sur des chambres et des salles de bain, avec une seconde sortie tout près'}`,'9.5.4.1.')}},
  // ── Escaliers et garde-corps ──
  // À partir de trois cuisines, un escalier sert à plus d'un logement, sauf dans une rangée où chacun a le sien : le Code le veut alors plus large, plus doux et plus haut.
- function escaliers(d,pt){const commun=(d.cuisines||[]).length>2,pour=commun?'commun à plusieurs logements : ':'',E=d.niveaux.flatMap(n=>n.escs.map(e=>({...e,k:n.k}))),f='FT-9.8.2. -01',pareils=new Map();
+ function escaliers(d,pt){const commun=(d.cuisines||[]).length>2&&!rangee(d),pour=commun?'commun à plusieurs logements : ':'',E=d.niveaux.flatMap(n=>n.escs.map(e=>({...e,k:n.k}))),f='FT-9.8.2. -01',pareils=new Map();
   // Ceux d'un même niveau qui sont pareils ne font qu'un point.
   for(const n of d.niveaux)n.escs.forEach((e,i)=>{const c=n.k+JSON.stringify(e),o=pareils.get(c)||{...e,k:n.k,i,nos:[],ou:` du ${n.nom} au ${e.vers}`,seul:n.escs.length<2};o.nos.push(String(i+1));pareils.set(c,o)});
   for(const e of pareils.values()){e.nom=(e.seul?'Escalier':e.nos.length>1?`Escaliers ${liste(e.nos)}`:`Escalier ${e.nos[0]}`)+e.ou;const p=(id,etat,quoi,plan,exige,art,...r)=>pt(ESCALIERS,id+'-'+e.k+(e.i?'-'+e.i:''),etat,`${e.nom}, ${quoi}`,plan,exige,art,f,...r);
@@ -243,7 +245,7 @@ const REGLES=[
   pt(LOGEMENTS,'bruit','voir','Bruit entre les logements','murs et planchers communs',`un indice ITS de 50 au moins ; 43${accessoire}`,'9.11.1.1.');
   if(new Set(C).size>1)pt(LOGEMENTS,'seconde-sortie','voir','Seconde sortie des logements','des logements l’un au-dessus de l’autre',`un second moyen d’évacuation, indépendant du premier, pour le logement dont la porte donne sur un escalier commun ; pas${accessoire}`,'9.9.9.3. 1)')},
  // ── Issues ── Un étage de plus de deux logements : une cuisine, un logement ; un escalier qui y mène, une issue, si sa cage est encloisonnée.
- function issues(d,pt){const C=d.cuisines||[],combien=n=>C.filter(k=>k===n.k).length,N=d.niveaux.filter(n=>n.issues&&combien(n)>2);if(!N.length)return;
+ function issues(d,pt){if(rangee(d))return;const C=d.cuisines||[],combien=n=>C.filter(k=>k===n.k).length,N=d.niveaux.filter(n=>n.issues&&combien(n)>2);if(!N.length)return;
   for(const n of N){const e=n.issues.length;pt(LOGEMENTS,'issues-'+n.k,e>1?'ok':n.dehors||d.existant?'voir':'faux',`Issues du ${n.nom}`,`${combien(n)} logements, ${e?`${e} escalier${s_(e)}`:'aucun escalier'}${n.dehors?` et un escalier dehors`:''}`,`deux issues au moins${e>1?'':' ; un escalier dehors peut être la seconde'}`,'9.9.8.2. 1)')}
   const au=n=>N.length>1?` au ${n.nom}`:'',E=N.filter(n=>n.issues.length>1).map(n=>({n,v:Math.max(...n.issues.flatMap((a,i)=>n.issues.slice(i+1).map(b=>entre(a,b))))})).sort((a,b)=>a.v-b.v)[0];
   if(E)pt(LOGEMENTS,'issues-ecart','voir','Éloignement des issues',`${auMetre(E.v)} entre les deux escaliers les plus éloignés${au(E.n)}, de centre à centre`,'deux issues indépendantes, loin l’une de l’autre sur le parcours, chacune dans sa cage coupe-feu','9.9.4.2. et 9.9.8.4. 1)');
