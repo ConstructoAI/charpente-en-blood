@@ -197,6 +197,7 @@ pub fn lignes_du_toit(o: Couvert, etage: Vec<Cote>) -> [f32; 6] {
             .Faite => { t[0] += a.reelle(s) }
             .Aretier => { t[1] += a.reelle(s) + plus }
             .Noue => { t[2] += a.reelle(s) + plus }
+            .Bris => {}
         }
     }
     let n = o.c.len()

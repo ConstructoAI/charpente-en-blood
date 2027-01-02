@@ -27,6 +27,8 @@ pub struct Trace {
     pub a: u32
     pub b: u32
     pub rentrant: bool
+    /// Le bris d'une mansarde : `a` et `b` sont alors le même côté.
+    pub bris: bool = false
 }
 
 /// Deux points plus proches que cela n'en font qu'un.

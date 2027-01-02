@@ -323,10 +323,16 @@ pub fn c_finir(
 ) -> u32 {
     let r = lire_reglages(options)
     let niv = lire_niveaux(contour, pignons, r)
-    // Le plafond en pente, s'il y en a un : sans lui, rien à chercher.
-    let voute = Voute {}
-    if r.plafond.forme > 0 { for o in couverts_de(niv, r, lire_saisies(options)) { if o.niveau + 1 == r.niveaux { voute = o.t.voute } } }
-    let l = finir(pieces, niv, lire_baies(baies), sortes, r, lire_choix(choix), lire_cloisons(cloisons), lire_escaliers(escaliers), tracer_terrasses(niv, r, options), voute, tracer_lucarnes(niv, r, options))
+    // Le plafond en pente et la pièce du grenier, s'il y en a : sans eux, rien à chercher.
+    let (voute, chambre) = (Voute {}, Chambre {})
+    if r.plafond.forme > 0 || r.grenier.actif {
+        for o in couverts_de(niv, r, lire_saisies(options)) {
+            if o.niveau + 1 != r.niveaux { continue }
+            voute = o.t.voute
+            chambre = o.t.chambre
+        }
+    }
+    let l = finir(pieces, niv, lire_baies(baies), sortes, r, lire_choix(choix), lire_cloisons(cloisons), lire_escaliers(escaliers), tracer_terrasses(niv, r, options), voute, tracer_lucarnes(niv, r, options), chambre)
     for i in 0..std.num.min(l.len(), sortie.len()) { sortie[i] = l[i] }
     l.len().to_u32()
 }
