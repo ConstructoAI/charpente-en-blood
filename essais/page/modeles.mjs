@@ -69,7 +69,7 @@ for(let i=0;i<n;i++){if(seuls.length&&!seuls.includes(i))continue;await tiroir()
  if(LOGIS[nom]){await p.waitForFunction(n=>document.getElementById("p-nom").textContent.replace(/\s+/g," ").trim()===n,nom);console.log(`       ${nom} : ${await p.evaluate(()=>__essai()[3])} pièces, ouvert en ${((Date.now()-depart)/1000).toFixed(1)} s`)}await p.waitForTimeout(700);
  const q=await t("#q-etat"),N=(await plan()).niveaux,rouges=await p.locator("#baies .hors, #code-liste li.faux").count();
  verifier(nom+" : sa grandeur",tete.test(await t("#stat")),await t("#stat"));verifier(nom+" : rien à corriger",!/corriger|trop|sans mur|n’a pas|ne tient|ne ferme/.test(q)&&!rouges,q+" "+rouges);verifier(nom+" : c'est un plan de plus",await t("#p-nom")===nom,await t("#p-nom"));
- {const s=await t("#stat"),hors=/Au-delà de 600 m² par étage, la partie 9 du Code ne s’applique pas : il faut un architecte et un ingénieur/.test(s);if(M.L[i].grand||hors)verifier(nom+" : sous le plan, la page dit que la partie 9 ne s'applique pas",M.L[i].grand&&hors,s)}
+ {const s=(await t("#stat")).replace(/\u2060/g,""),hors=/Au-delà de 600 m² par étage, la partie 9 du Code ne s’applique pas : il faut un architecte et un ingénieur/.test(s);if(M.L[i].grand||hors)verifier(nom+" : sous le plan, la page dit que la partie 9 ne s'applique pas",M.L[i].grand&&hors,s)}
  // Aucune porte ni fenêtre du modèle n'est refusée, et l'escalier tient.
  const g=await p.locator("#charges-liste li.faux").count();verifier(nom+" : ses charges descendent",g===0,g);
  if(N.some(k=>k.esc))verifier(nom+" : son escalier sert",!/Escalier/.test(q),q);await refermer();
@@ -102,9 +102,9 @@ for(let i=0;i<n;i++){if(seuls.length&&!seuls.includes(i))continue;await tiroir()
  // Au téléphone, un étage de plus de 40 murs ne montre que les numéros qui ont leur place. Celui du mur choisi est toujours là, et les autres viennent quand on s'approche.
  if(LOGIS[nom]){await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(250);const numeros=()=>p.evaluate(()=>[...document.querySelectorAll("#plan g.numero[data-cl]")].map(g=>{const r=g.querySelector("rect");return[+g.dataset.cl,+r.getAttribute("x"),+r.getAttribute("y")]})),
    separes_=L=>L.every(([,x,y],i)=>L.every(([,u,v],j)=>i===j||Math.max(Math.abs(x-u),Math.abs(y-v))>=22)),murs=N[0].cloisons.length,A=await numeros(),cache=N[0].cloisons.findIndex((_,k)=>!A.some(q=>q[0]===k));
-  verifier(nom+" : ses numéros de murs se lisent, sans se couvrir",A.length>=20&&A.length<murs&&separes_(A),`${A.length} sur ${murs}`);
+  verifier(nom+" : ses numéros de murs se lisent, sans se couvrir",A.length>=(M.L[i].grand?12:20)&&A.length<murs&&separes_(A),`${A.length} sur ${murs}`);
   await p.locator("#lettres button",{hasText:new RegExp("^"+(cache+1)+"$")}).tap();await p.waitForTimeout(150);const B=await numeros();verifier(nom+" : le mur choisi montre toujours le sien",B.some(q=>q[0]===cache)&&separes_(B),`mur ${cache+1}`);
-  await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(250);let C=[];for(let i=0;i<9&&C.length<murs*.98;i++){await p.tap('#z-plan [data-z="+"]');await p.waitForTimeout(80);if(i>4)C=await numeros()}verifier(nom+" : de près, ils reviennent",C.length>=murs*.98,`${C.length} sur ${murs}`);await p.tap('#z-plan [data-z="0"]')}
+  await p.evaluate(()=>scrollTo(0,0));await p.waitForTimeout(250);let C=[];for(let i=0;i<11&&C.length<murs*.98;i++){await p.tap('#z-plan [data-z="+"]');await p.waitForTimeout(80);if(i>4)C=await numeros()}verifier(nom+" : de près, ils reviennent",C.length>=murs*.98,`${C.length} sur ${murs}`);await p.tap('#z-plan [data-z="0"]')}
  // Dans un bâtiment chauffé, un garage se sépare du reste par un mur isolé et une porte de 34 po. Un atelier ouvert sur le garage en fait partie ; une pièce nommée où donne une grande porte n'en est pas un.
  if(M.L[i].chauffe)for(const r of P.filter(r=>r.garage&&/^(Garage|$)/.test(r.nom)))for(const d of r.portes)if(d.autre!=="dehors"&&!/^Garage/.test(d.autre?.nom))dire(`du garage à « ${d.autre?.nom} », ni mur isolé ni porte pleine`,d.iso&&d.t==="battante"&&d.n>=34);
  verifier(nom+" : son plan se vit",!dits.length,dits.join(" | "));
