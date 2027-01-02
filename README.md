@@ -4,7 +4,7 @@
 
 <img src="page/affiche.jpg" alt="Une maison à garage, finie, devant la forêt d'automne, dessinée par l'outil" width="480">
 
-On dessine le contour d'une maison au doigt ou à la souris, ou l'on choisit parmi deux cents modèles (bungalows, maisons à étages, immeubles de 2 à 65 logements, chalets, garages et dépendances, petits commerces, agrandissements), qu'on trouve en écrivant « trois chambres sur dalle » ou « 24 × 30 », on entre les cotes en pieds, pouces et fractions, et la page donne la charpente :
+On dessine le contour d'une maison au doigt ou à la souris, ou l'on choisit parmi deux cents modèles (bungalows, maisons à étages, immeubles de 2 à 65 logements, chalets, garages et dépendances, petits commerces, agrandissements), qu'on trouve en écrivant « trois chambres sur dalle » ou « 28 × 40 », on entre les cotes en pieds, pouces et fractions, et la page donne la charpente :
 
 - murs, planchers de poutrelles, escaliers et toit, d'un à trois étages, avec ou sans sous-sol, à angle droit ou en biais ;
 - jusqu'à six escaliers par étage, droits, en L ou en U : chacun a sa trémie dans le plancher, et sa cage continue d'un étage à l'autre ; les issues d'un étage de trois logements ou plus se comptent ;
@@ -17,6 +17,7 @@ On dessine le contour d'une maison au doigt ou à la souris, ou l'on choisit par
 - portes et ouvertures des murs intérieurs, posées du doigt sur le plan : battante, double, pliante, escamotable, coulissante, passage libre ou passe-plat, avec le côté, les pentures et les distances ;
 - pièces nommées, avec leur superficie ; un garage peut rester sans chauffage, et l'isolant ne se compte que là où il en faut ;
 - toit en fermes à deux, trois ou quatre versants, noues comprises : fermes maîtresses, empannons, fermes de noue et étriers, avec le repère de chaque ferme sur le plan ; ou d'un seul versant en chevrons, avec des murs qui montent jusqu'à lui ;
+- toit d'un agrandissement ou d'un étage plus bas, appuyé contre le mur : la page choisit les chevrons, 2 × 8 ou 2 × 10, aux 24 ou aux 16 po, d'après leur portée et la neige de la municipalité, et le dit quand il faut un mur porteur dessous ;
 - deux pentes différentes sous un même faîte, entre deux pignons : la page dit où le faîte tombe, et les fermes, les murs de pignon, les bardeaux et la commande suivent ;
 - toit plat au dernier étage, quelle que soit sa forme : fermes à membrures parallèles ou poutrelles en I, pontage et parapet à la hauteur voulue ; la page dit où il faut un mur porteur ou une poutre, et ce qu'elle ne compte pas : la pente vers les drains, les drains et la pose de la membrane ;
 - un toit à mansarde : on règle la pente du bas, celle du haut et la place du bris ; les fermes, les pignons, les bardeaux de chaque pente et le solin du bris suivent, et la page avertit quand la corniche couvrirait les fenêtres ;
