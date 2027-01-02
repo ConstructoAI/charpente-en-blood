@@ -289,7 +289,7 @@ fn poser_ferme(mut out: Vec<Piece>, t: Toit, p: Plan2, w: f32, e0: f32, e1: f32,
 
 /// Les lignes du toit vues de dessus.
 @repr(u32) @derive(Copy, Eq, Show)
-pub enum Ligne2 { Faite, Aretier, Noue }
+pub enum Ligne2 { Faite, Aretier, Noue, Bris }
 
 @repr(C) @derive(Copy)
 pub struct Arete {
@@ -327,6 +327,11 @@ pub fn aretes(c: Vec<Cote>, h: Toiture) -> Vec<Arete> {
     for r in h.traces {
         let a = c[r.a.to_u64()]
         let b = c[r.b.to_u64()]
+        // Le bris d'une mansarde, entre deux pans d'un même versant.
+        if r.bris {
+            out.push(Arete { x0: r.x0, y0: r.y0, t0: r.t0, x1: r.x1, y1: r.y1, t1: r.t1, sorte: .Bris, coin: 0 })
+            continue
+        }
         if a.fixe() || b.fixe() || a.ux * b.ux + a.uy * b.uy > 0.99999 { continue }
         let q = Arete { x0: r.x0, y0: r.y0, t0: r.t0, x1: r.x1, y1: r.y1, t1: r.t1, sorte: .Aretier, coin: if r.t0 < 0.01 { 1 } else { 0 } }
         if q.longueur() < 1.0 { continue }
@@ -504,6 +509,7 @@ pub fn poser_toit(mut out: Vec<Piece>, t: Toit, c: Vec<Cote>, h: Toiture, rang0:
                 poser_arete(mut out, t, r, depart, fin, 0.0, L10, .Noue, rang)
                 rang += 1
             }
+            .Bris => {}
         }
     }
 

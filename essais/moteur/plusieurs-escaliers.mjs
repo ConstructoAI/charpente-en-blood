@@ -49,7 +49,7 @@ for(let k=0;k<NP;k++){
  for(let i=0;i<P.length;i++){const p=P[i];
   for(let j=i+1;j<P.length;j++){const r=P[j];if(Math.abs(p[0]-r[0])<w-.03&&Math.min(p[2],r[2])-Math.max(p[1],r[1])>=.1){dire("deux poutrelles à la même place",`${p.map(f)} × ${r.map(f)} | ${cas}`);break}}
   for(const c of H)if(Math.min(p[2],c[1])-Math.max(p[1],c[0])>.1&&Math.min(p[0]+demi,c[3])-Math.max(p[0]-demi,c[2])>.06)dire(proche?"trop proches : une poutrelle dans un chevêtre":"une poutrelle dans un chevêtre",`${p.map(f)} × ${c.map(f)} | ${cas}`);
-  for(const{v:t}of T)if(Math.min(p[2],t[1])-Math.max(p[1],t[0])>.1&&Math.min(p[0]+demi,t[3])-Math.max(p[0]-demi,t[2])>.06)dire("une poutrelle dans une trémie",`${p.map(f)} × ${t.map(f)} | ${cas}`)}
+  for(const{v:t}of T)if(Math.min(p[2],t[1])-Math.max(p[1],t[0])>.1&&Math.min(p[0]+demi,t[3])-Math.max(p[0]-demi,t[2])>.06)dire(proche?"trop proches : une poutrelle dans une trémie":"une poutrelle dans une trémie",`${p.map(f)} × ${t.map(f)} | ${cas}`)}
  H.forEach((c,i)=>{H.forEach((d,j)=>{if(j>i&&Math.min(c[1],d[1])-Math.max(c[0],d[0])>.06&&Math.min(c[3],d[3])-Math.max(c[2],d[2])>.06)dire(proche?"trop proches : deux chevêtres à la même place":"deux chevêtres à la même place",`${c.map(f)} × ${d.map(f)} | ${cas}`)});for(const{v:t}of T)if(Math.min(c[1],t[1])-Math.max(c[0],t[0])>.06&&Math.min(c[3],t[3])-Math.max(c[2],t[2])>.06)dire("un chevêtre dans une trémie",`${c.map(f)} × ${t.map(f)} | ${cas}`)});
  // De chaque côté d'une trémie, au droit de chaque point de sa longueur : deux poutrelles où il y a la place, une là où il n'y en a que pour une.
  for(const{v:t}of T)for(const[bord,s]of[[t[2],-1],[t[3],1]]){let manque=0,total=0;

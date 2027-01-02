@@ -105,13 +105,13 @@ function finir(nom,a,V,graine){finies++;
     const dans=q=>{const c=sommets(q).map(p=>[(p[0]-V.x)*u[0]+(p[1]-V.y)*u[1],(p[0]-V.x)*b[0]+(p[1]-V.y)*b[1],p[2]-V.zp]);return[0,1,2].flatMap(j=>[Math.min(...c.map(p=>p[j])),Math.max(...c.map(p=>p[j]))])},vitres=f.filter(q=>q.genre==="Vitre"&&q.bas[2]>V.zp).map(dans).filter(v=>Math.abs((v[0]+v[1])/2-face)<8);
     if(!fl){if(vitres.length)faute("une vitre sans fenêtre");continue}
     const g=Math.min(...vitres.map(v=>v[2])),d=Math.max(...vitres.map(v=>v[3])),bas=Math.min(...vitres.map(v=>v[4])),haut=Math.max(...vitres.map(v=>v[5]));if(!vitres.length||Math.abs(g-(V.w-fl)/2-3.1)>.2||Math.abs(d-(V.w+fl)/2+3.1)>.2||Math.abs(bas-fa-3.1)>.2||Math.abs(haut-fa-fh+3.1)>.2)faute("la vitre va de",[g,d,bas,haut].map(v=>v.toFixed(1)).join(),"dans une ouverture de",[(V.w-fl)/2,(V.w+fl)/2,fa,fa+fh].join())}
-  // Rien de fini dans le bois de la pièce, sauf la tablette d'une fenêtre : ses bouts y entrent, cachés derrière le gypse, comme à tous les étages.
-  const bois=m.P.filter(q=>(q.genre==="Ferme"||q.mur>=MURS_DU_GRENIER&&q.mur<2000)&&q.haut[2]>V.zt),neuf=f.filter(q=>DEDANS.has(q.genre)&&q.bas[2]>V.zt+1&&!(q.genre==="Boiserie"&&q.haut[2]-q.bas[2]<.8)),c=recouvrements([...bois,...neuf],.12).filter(t=>t.paire.some(q=>neuf.includes(q))&&t.paire.some(q=>bois.includes(q)));if(c.length)faute("dans le bois :",c.length,c.slice(0,3).map(t=>genresDe(t)+" de "+t.p.toFixed(2)).join(" ; "))}
+  // Rien de fini dans le bois de la pièce.
+  const bois=m.P.filter(q=>(q.genre==="Ferme"||q.mur>=MURS_DU_GRENIER&&q.mur<2000)&&q.haut[2]>V.zt),neuf=f.filter(q=>DEDANS.has(q.genre)&&q.bas[2]>V.zt+1),c=recouvrements([...bois,...neuf],.12).filter(t=>t.paire.some(q=>neuf.includes(q))&&t.paire.some(q=>bois.includes(q)));if(c.length)faute("dans le bois :",c.length,c.slice(0,3).map(t=>genresDe(t)+" de "+t.p.toFixed(2)).join(" ; "))}
 
 // ── Des cas réglés ──
 const FEN=[36,48,30];
 for(const S of[8,9.5,12,16])for(const pi of[24,28,34,40]){const c=rect(0,0,36*12,pi*12),o=OPT({pente:S/12,sorte:0}),V=grenierDe(c,[0,1,0,1],grenier(o));if(!V.fait){if(V.raison!==7)dire(`${S}/12 sur ${pi} pi`,"raison",V.raison);continue}
-  const nom=`${S}/12 sur ${pi} pi`,base={contour:c,pignons:[0,1,0,1],options:o};{const r=verifier(nom,base,{f:[FEN,FEN]});if(r)finir(nom,{...base,options:r.avec},r.V,S*10+pi)}verifier(nom+", de 8 à 22 pi",base,{de:96,a:264});verifier(nom+", à l'ouest",base,{de:0,a:200,f:[FEN,FEN]});
+  const nom=`${S}/12 sur ${pi} pi`,base={contour:c,pignons:[0,1,0,1],options:o};{const r=verifier(nom,base,{f:[FEN,FEN]});if(r)finir(nom,{...base,options:r.avec},r.V,S+pi)}verifier(nom+", de 8 à 22 pi",base,{de:96,a:264});verifier(nom+", à l'ouest",base,{de:0,a:200,f:[FEN,FEN]});
   if(S%4===0)verifier(nom+", nord-sud",{contour:rect(0,0,pi*12,36*12),pignons:[1,0,1,0],options:o},{de:200,a:36*12,f:[FEN,[24,30,36]]});
   verifier(nom+", étroite",base,{large:96,haut:84,f:[null,[30,36,36]]});verifier(nom+", entrait de 2 × 12",base,{entrait:11.25,arbaletrier:9.25,haut:V.hautMax>90?84:78})}
 
