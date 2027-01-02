@@ -54,6 +54,10 @@ const NOTE_PENTE='La charpente est de niveau : la pente vers les drains, de 2 % 
 // Ce que le plan ne fait pas, dit sous les réglages.
 const aPrevoir=q=>['Pente de 2 % au moins (1 : 50) vers les drains (9.26.3.1.) : la charpente est de niveau, et ni l’isolant en pente, ni les cales ne sont comptés.','Drains et trop-pleins : à placer avec le plombier.',...(mesure(q,'h')?['Neige : elle s’accumule contre le parapet. À remettre au fabricant, avec sa hauteur.']:[]),
   'Membrane, relevés et solins : à commander à part, chez le couvreur. La commande en donne les mesures.','Hauteur, entraxe, portée, membrures et attaches : à confirmer par le fabricant de la charpente et son ingénieur.'];
+// Ce que le plan garde sans le bâtir, tant que le toit est plat : des lucarnes, une pièce dans le toit, deux pentes ou une mansarde, un plafond en pente.
+function attente({lucarnes=0,grenier,pentes,plafond}){
+  const L=[...(lucarnes?[lucarnes>1?`les ${lucarnes} lucarnes`:'la lucarne']:[]),...(grenier?['la pièce dans le toit']:[]),...(pentes?[pentes.f>1?'la mansarde':'les deux pentes']:[]),...(plafond?['le plafond en pente']:[])],n=L.length>1||/^les/.test(L[0]),p=n?'les':(L[0]||'').slice(0,2);
+  return L.length?`Sous un toit plat, ${L.length>1?L.slice(0,-1).join(', ')+' et '+L.at(-1):L[0]} ne se ${n?'bâtissent':'bâtit'} pas et ne se ${n?'comptent':'compte'} pas. Le plan ${p} garde, et un toit en pente ${p} ramène.`:''}
 // Ce que la pente demande d'épaisseur, sur la distance qui sépare un drain du bord le plus loin.
 const monte=d=>d*PENTE;
 
@@ -67,6 +71,6 @@ function feuilles(l,h){
   return bandes?{n:Math.ceil(l/8/bandes-.001),bandes}:{n:Math.ceil(l/4-.001)*Math.ceil(h/96-.001),bandes:0}}
 const ditBandes=({bandes},h)=>bandes>1?`${bandes} bandes de ${po(h)} par feuille`:bandes?'une bande par feuille, le reste à réemployer':'posées debout';
 
-const api={NUMERO,PORTEE,NB,AJOUREE,EN_I,BORNES,OFFICE,ENTRAXES,PENTE,SANS_LIMITE,lire,mesure,propose,options,resultat,sans,mieux,compter,po,long,entraxe,nom,nomme,ditParapet,decrire,resumer,composer,RESTE,NOTE_ISOLANT,NOTE_PENTE,aPrevoir,monte,auPontage,feuilles,ditBandes};
+const api={NUMERO,PORTEE,NB,AJOUREE,EN_I,BORNES,OFFICE,ENTRAXES,PENTE,SANS_LIMITE,lire,mesure,propose,options,resultat,sans,mieux,compter,po,long,entraxe,nom,nomme,ditParapet,decrire,resumer,composer,RESTE,NOTE_ISOLANT,NOTE_PENTE,aPrevoir,attente,monte,auPontage,feuilles,ditBandes};
 if(typeof module!=='undefined')module.exports=api;else racine.ToitPlat=api;
 })(typeof window!=='undefined'?window:globalThis);
