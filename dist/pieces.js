@@ -44,6 +44,8 @@ function commun(A,B){let s=0;
     const au=(t,g,d,y)=>t[g]+(t[d]-t[g])*(y-t.y0)/(t.y1-t.y0),q=[[au(a,'a0','a1',lo),lo],[au(a,'b0','b1',lo),lo],[au(a,'b0','b1',hi),hi],[au(a,'a0','a1',hi),hi]];
     const r=rogner(rogner(q,[b.a1,b.y1],[b.a0,b.y0]),[b.b0,b.y0],[b.b1,b.y1]);if(r.length>2)s+=lacet(r)}
   return s}
+// La boîte qui contient une liste de trapèzes : deux boîtes qui ne se croisent pas n'ont rien en commun.
+const etendue=T=>{const b=[1e9,1e9,-1e9,-1e9];for(const t of T){b[0]=Math.min(b[0],t.a0,t.a1);b[1]=Math.min(b[1],t.y0);b[2]=Math.max(b[2],t.b0,t.b1);b[3]=Math.max(b[3],t.y1)}return b},separees=(a,b)=>a[0]>=b[2]||b[0]>=a[2]||a[1]>=b[3]||b[1]>=a[3];
 // Un rectangle droit {x0, y0, x1, y1}, comme une trémie, en trapèzes.
 const boite=b=>[{y0:b.y0,y1:b.y1,a0:b.x0,a1:b.x0,b0:b.x1,b1:b.x1}];
 
@@ -145,8 +147,8 @@ const deplacer=(A,f)=>A.map(a=>({...a,c:a.c.map(f),t:a.t.map(t=>({y0:f(t.y0,1),y
 // d'avant, `pieces` celles de maintenant. Le nom d'une pièce qui n'existe plus reste en réserve, derrière les autres : il revient si son mur revient.
 // Rend la même liste `L` quand rien ne change, pour que l'historique n'y voie pas un changement.
 function suivre(L,A,pieces,M){
-  if(!L?.length)return L;const S=pieces.map(p=>p.t.map(t=>({y0:t.y0/M[1],y1:t.y1/M[1],a0:t.a0/M[0],a1:t.a1/M[0],b0:t.b0/M[0],b1:t.b1/M[0]}))),aires=S.map(aireDe),F=[],au=q=>[q[0]*M[0],q[1]*M[1]];
-  A.forEach((a,i)=>{const aire=aireDe(a.t),q=au(L[a.e]?.p||a.c);pieces.forEach((p,j)=>{const c=commun(a.t,S[j]);if(c>=.3*Math.min(aire,aires[j])&&c>0)F.push({i,j,c,n:c/(aire+aires[j]-c)+(dans(p,q)?.25:0),la:c/aire})})});
+  if(!L?.length)return L;const S=pieces.map(p=>p.t.map(t=>({y0:t.y0/M[1],y1:t.y1/M[1],a0:t.a0/M[0],a1:t.a1/M[0],b0:t.b0/M[0],b1:t.b1/M[0]}))),aires=S.map(aireDe),B=S.map(etendue),F=[],au=q=>[q[0]*M[0],q[1]*M[1]];
+  A.forEach((a,i)=>{const aire=aireDe(a.t),b=etendue(a.t),q=au(L[a.e]?.p||a.c);pieces.forEach((p,j)=>{if(separees(b,B[j]))return;const c=commun(a.t,S[j]);if(c>=.3*Math.min(aire,aires[j])&&c>0)F.push({i,j,c,n:c/(aire+aires[j]-c)+(dans(p,q)?.25:0),la:c/aire})})});
   // Une pièce sans nom garde aussi sa place : sans cela, un mur poussé loin donnerait à sa voisine le nom de celle qui rapetisse.
   const pris=new Set(),de=pieces.map(()=>-1),actifs=pieces.map(()=>-1);for(const{i,j}of F.sort((a,b)=>b.n-a.n))if(!pris.has(i)&&de[j]<0){pris.add(i);de[j]=i;actifs[j]=L[A[i].e]?A[i].e:-1}
   // Réunie à une pièce sans nom, une pièce lui donne le sien.
@@ -173,7 +175,9 @@ const jusquau=(N,h,i,de,a,s,haut)=>{const t=aireMur(N,h,-1,i,de,a);return haut?M
 // Les ouvertures d'un mur, entre deux points : leur aire, et la largeur de celles qui partent du plancher.
 function percees(N,z,i,de,a){let s=0,l=0;for(const b of z<0?N.baies:N.portes){if(b.hors||(z<0?b.i!==i:b.c!==z))continue;const w=Math.min(a,b.a+b.l)-Math.max(de,b.a);if(w>0){s+=w*(b.tete-b.bas);if(!b.bas)l+=w}}return{s,l}}
 // Les portes et les fenêtres du contour qui donnent dans une pièce ; une pièce où l'on entre par une porte de garage ; les pièces de part et d'autre d'une porte intérieure.
-const devant=(f,b)=>Math.min(f.a,b.a+b.l)-Math.max(f.de,b.a)>b.l/2,dehors=(p,N)=>N.baies.filter(b=>!b.hors&&p.faces.some(f=>f.z<0&&f.i===b.i&&devant(f,b))),garage=(p,N)=>dehors(p,N).some(b=>b.t==='garage'),
+const devant=(f,b)=>Math.min(f.a,b.a+b.l)-Math.max(f.de,b.a)>b.l/2,dehors=(p,N)=>N.baies.filter(b=>!b.hors&&p.faces.some(f=>f.z<0&&f.i===b.i&&devant(f,b))),
+ // Une porte de garage à cheval sur la limite d'un garage plus bas ne se compte pas, mais dit encore que la pièce en est un.
+ garage=(p,N)=>N.baies.some(b=>b.t==='garage'&&(!b.hors||b.limite)&&p.faces.some(f=>f.z<0&&f.i===b.i&&devant(f,b))),
  deChaque=(P,b)=>[0,2].map(i=>P.pieces.find(p=>p.faces.some(f=>f.z===b.c&&f.i===i&&devant(f,b)))||null);
 // D'une face à l'autre, en pieds carrés et en pieds : plancher et plafond sans les trémies, murs sans les ouvertures, plinthes sans ce qui part du plancher.
 // Un mur existant n'a rien à recevoir. `trous` : les trémies de son plancher ; `vides` : celles de son plafond ; `haut` : voir `jusquau`.

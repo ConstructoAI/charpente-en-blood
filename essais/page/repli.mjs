@@ -4,7 +4,7 @@ const verifier=(quoi,ok,d="")=>console.log(ok?"juste ":"ERREUR",quoi,ok?"":"| "+
 const {p,fin}=await ouvrir({w:390,h:760,theme:process.argv[2]||"light",port:8471});const pause=ms=>p.waitForTimeout(ms);
 const mesures=()=>p.evaluate(()=>{const r=e=>document.querySelector(e).getBoundingClientRect(),f=r(".fixe"),l=r("#p-plan");return{y:scrollY,bloc:f.height,vu:f.bottom,plan:l.height,haut:l.top,page:document.documentElement.scrollHeight,petit:document.body.dataset.petit!=null,bouton:!document.querySelector("#t-plan").hidden}});
 const aller=async y=>{await p.evaluate(y=>scrollTo(0,y),y);await pause(260);return mesures()};
-await p.evaluate(()=>scrollTo(0,0));await p.click('[data-a="modeles"]');await pause(200);await p.click('#pr-modeles [data-i="1"]');await pause(900);if(await p.isVisible("#avis .fermer"))await p.locator("#avis .fermer").click();
+await p.evaluate(()=>scrollTo(0,0));await p.click('[data-a="modeles"]');await pause(200);await p.click('#pr-modeles [data-i="1"]');await pause(900);if(await p.isVisible("#avis .fermer"))await p.locator("#avis .fermer").click({timeout:3000}).catch(()=>{});
 const a=await aller(0);verifier("en haut, le dessin est entier",a.plan>380&&!a.petit&&!a.bouton,JSON.stringify(a));await p.screenshot({path:"repli-0.png"});
 const b=await aller(130);await p.screenshot({path:"repli-1.png"});verifier("à mi-chemin, il a commencé à se resserrer",b.plan<a.plan&&b.plan>220,JSON.stringify(b));
 const c=await aller(700);await p.screenshot({path:"repli-2.png"});

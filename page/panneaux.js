@@ -1,5 +1,5 @@
 // Le découpage des panneaux : où va chaque feuille de 4 × 8 sur les murs, les planchers et le toit, et quels morceaux sortent de quelle feuille. Tout part
-// des panneaux que le moteur a posés ; rien ici ne change la commande.
+// des panneaux que le moteur a posés. La commande s'en sert pour ne jamais compter moins de feuilles de plancher et de toit que le plan n'en demande.
 (function(racine){
 'use strict';
 // Une feuille, en pouces, et le trait de scie.
@@ -172,8 +172,8 @@ function caser(R,m,F){const s=surfaceDe(m);
 const coucher=({q,P,x,y},m)=>{q.reste-=surfaceDe(m);q.P.push({m,x,y,y0:y,y1:y+m.w,Y:P.Y.map(v=>v+y),poly:P.poly.map(p=>p.map(([i,j])=>[x+i,y+j]))})};
 // Le rangement des planchers et du toit : les plus grands d'abord, chacun dans la première feuille où il tient, les petits dans les chutes des grands. Le
 // fil reste toujours dans le même sens. `tourner` : un demi-tour est permis. De quelques façons de s'y prendre, on garde celle qui prend le moins de
-// feuilles.
-function aligner(M,{tourner=true}={}){
+// feuilles ; `assez` : la première qui n'en prend pas plus que ce nombre suffit.
+function aligner(M,{tourner=true,assez=0}={}){
  const L=M.map(m=>({m,s:surfaceDe(m),F:formes(m,tourner&&m.biais)})),
   essai=(ordre,vers)=>{const R=[];
    for(const{m,F}of[...L].sort(ordre)){let ici=caser(R,m,F);
@@ -182,8 +182,14 @@ function aligner(M,{tourner=true}={}){
     coucher(ici,m)}
    return R},
   ordres=[(a,b)=>b.s-a.s,(a,b)=>abs(b.m.w-a.m.w)>.1?b.m.w-a.m.w:b.m.h-a.m.h,(a,b)=>b.m.h*b.m.w-a.m.h*a.m.w||b.s-a.s,(a,b)=>b.m.h-a.m.h||b.s-a.s],mini=Math.ceil(L.reduce((s,o)=>s+o.s,0)/(LARGE*LONG));
- let mieux=null;for(const vers of tourner?[1,0]:[0])for(const o of ordres){if(mieux?.length===mini)break;const R=essai(o,vers);if(!mieux||R.length<mieux.length)mieux=R}
+ let mieux=null;for(const vers of tourner?[1,0]:[0])for(const o of ordres){if(mieux?.length<=max(mini,assez))break;const R=essai(o,vers);if(!mieux||R.length<mieux.length)mieux=R}
  return(mieux||[]).map(q=>({P:q.P}))}
+// Le nombre de feuilles de ce rangement, sans le refaire tant que les morceaux sont les mêmes : d'un calcul à l'autre, un plancher ou un toit change peu.
+// Au plus `assez`, ou le plus petit trouvé.
+const comptes=new Map();
+function compter(M,{tourner=true,assez=0}={}){if(!M.length)return 0;const c=+tourner+M.map(m=>(m.rive??'')+':'+m.poly.flat(2).map(v=>Math.round(v*32)).join()).join(';');let r=comptes.get(c);
+ if(!r||r.n>assez&&!r.sur){const n=aligner(M,{tourner,assez}).length;r={n,sur:n>assez}}
+ comptes.delete(c);comptes.set(c,r);if(comptes.size>16)comptes.delete(comptes.keys().next().value);return r.n}
 
 // ── Les marques ── Une feuille entière n'en porte pas. Les morceaux pareils ont la même, dans l'ordre où on les rencontre : P, S ou T pour un morceau à
 // couper, D pour une feuille entière à découper autour d'une ouverture. `miroir` : taillé pour l'autre main, c'est encore le même morceau, retourné.
@@ -338,6 +344,6 @@ function coter(m,S){const C=[],h=m.h,w=m.w,loin=(v,l)=>!l.some(u=>abs(u-v)<.3),P
  for(const q of P)if(!bord(q)&&q[0]>.3&&q[0]<h-.3){if(loin(q[0],C.filter(c=>'bh'.includes(c.bord)).map(c=>c.v)))mettre(q[1]<w/2?'b':'h',q[0],q);if(loin(q[1],C.filter(c=>'gd'.includes(c.bord)).map(c=>c.v)))mettre(q[0]<h/2?'g':'d',q[1],q)}
  return C}
 
-const api={dessiner,LARGE,LONG,TRAIT,MUR,TOIT,PLANCHER,taille,lire,surMur,vides,mur,ranger,enPlan,aire,surface,tour,plancher,versants,aligner,ouvertures,entiere,marquer,motifs,bilan};
+const api={dessiner,LARGE,LONG,TRAIT,MUR,TOIT,PLANCHER,taille,lire,surMur,vides,mur,ranger,enPlan,aire,surface,tour,plancher,versants,aligner,compter,ouvertures,entiere,marquer,motifs,bilan};
 if(typeof module!=='undefined')module.exports=api;else racine.Panneaux=api;
 })(typeof window!=='undefined'?window:globalThis);

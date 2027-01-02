@@ -10,7 +10,7 @@ const {p,cote,fin}=await ouvrir({port:8350,w:390,h:844}),t=async s=>(await p.tex
  choisir=async(g,x)=>{await p.tap(`#${g} [data-x="${x}"]`);await p.waitForTimeout(350)},mur=async n=>{await p.locator("#lettres button",{hasText:new RegExp("^"+n+"$")}).first().tap();await p.waitForTimeout(150)};
 await p.tap('[data-n="Rectangle"]');await cote("40");await cote("28");if(await p.isVisible("#clavier"))await p.tap("#k-fermer");
 // Un étage au-dessus : son plancher a besoin d'un appui.
-await p.tap('#b-n [data-x="2"]');await p.waitForTimeout(400);if(await p.isVisible("#avis"))await p.locator("#avis .fermer").tap();
+await p.tap('#b-n [data-x="2"]');await p.waitForTimeout(400);if(await p.isVisible("#avis"))await p.locator("#avis .fermer").tap({timeout:3000}).catch(()=>{});
 await p.evaluate(()=>scrollTo(0,0));await p.tap('#n-plan [data-n="0"]');await p.waitForTimeout(200);await p.tap('#outils [data-vue="cloisons"]');await p.waitForTimeout(250);
 await tracer(await ou(.03,.5),await ou(.97,.5));verifier("un mur d'un bout à l'autre",(await plan()).niveaux[0].cloisons?.length===1,JSON.stringify((await plan()).niveaux[0].cloisons));
 await mur("1");await choisir("cl-role",1);verifier("porteur : aucune colonne",await colonnes()===0);const office=/Appui intérieur/.test(await corps());

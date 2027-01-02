@@ -25,8 +25,8 @@ const mesure=(q,c)=>q[c]??OFFICE[c];
 // Les enregistrements qui le demandent au module, à la suite des options.
 const options=(q,S)=>q?[NUMERO,q.f,pente(q,S)/12,q.de??0,q.a??0,...(q.f===CISEAUX?[]:[NUMERO,0,mesure(q,'cote'),q.f===PLATEAU?mesure(q,'montee'):0,0])]:[];
 
-// Ce que rend `c_plafond`. `sol` : la cote du plancher du dernier étage ; `murs` : les pignons sous la partie haute qui s'arrêtent à la hauteur du
-// niveau, par leur rang dans le contour.
+// Ce que rend `c_plafond`, ses hauteurs comptées du plancher du dernier étage. `sol` : la cote de ce plancher, pour la coupe ; `murs` : les
+// pignons sous la partie haute qui s'arrêtent à la hauteur du niveau, par leur rang dans le contour.
 function resultat(v,sol=0){
   const c=['raison','forme','pente','de','a','long','portee','debut','fin','plat','milieu','haut','fermes','plates','plan','aire','cloisons','bout','charnieres','x','y','ux','uy','etendue'],r=Object.fromEntries(c.map((n,i)=>[n,v[i]]));
   return{...r,sol,pente:v[2]*12,murs:[v[24],v[25]].filter(m=>m>=0&&m<1000),demande:v[26],toit:v[27]*12,
@@ -48,6 +48,7 @@ function refus(R,q,S){
     7:`À ${ditPente(pente(q,S))}, il serait aussi raide que le toit, à ${ditPente(S)} : donnez-lui au plus ${ditPente(S-.5)}.`,
     8:q.f===PLATEAU?'Le plateau toucherait le toit : il monte trop, ou commence trop près du mur.':'Il ne resterait pas 8 po entre les membrures au milieu des fermes : la portée est trop courte, ou les deux pentes se ressemblent trop.',
     9:q.f===PLATEAU?'Le plateau n’a pas la place de redevenir plat avant le milieu : montez-le moins, ou plus raide, ou réduisez la partie plate.':'La partie plate devant les murs prend toute la portée : réduisez-la.',
+    11:'Il faut la même pente des deux côtés du faîte : mettez « Pentes des versants » à « Égales », ou gardez ce plafond plat.',
     10:`Aucune ferme ne tombe entre ces deux distances : l’aile a ${long(R.long)} de long.`}[R.raison]||'Ce toit ne le permet pas.';
   return`Plafond ${FORMES[q.f]} impossible ici, il reste plat. ${dit}`}
 
@@ -58,7 +59,7 @@ const tout=R=>R.cloisons===0;
 const lier=t=>t.replace(/(\d) (?=pi|po|\d+\/)|(pi) (?=\d)/g,'$1$2\u00a0');
 const etendue=R=>tout(R)?'sur toute l’aile':R.de<.05?`jusqu’à ${long(R.a)} du bout ${bout(R)}`:`de ${long(R.de)} à ${long(R.a)} du bout ${bout(R)}`;
 const titre=R=>`Plafond ${FORMES[R.forme]} à ${ditPente(R.pente)} sous un toit à ${ditPente(R.toit)}`;
-const hauteurs=R=>`au milieu, ${long(R.milieu-R.sol)} du plancher au dessous des fermes ; aux murs, ${long(R.plat-R.sol)}`;
+const hauteurs=R=>`au milieu, ${long(R.milieu)} du plancher au dessous des fermes ; aux murs, ${long(R.plat)}`;
 function decrire(R){return`${R.fermes} ferme${R.fermes>1?'s':''} ${etendue(R)} : ${hauteurs(R)}.`}
 // La cloison d'aplomb qui ferme la partie haute là où le plafond redevient plat.
 const aire=R=>`${nombre(Math.round(R.bout*10)/10)} pi²`;

@@ -46,7 +46,7 @@ const AUX_BOISERIES: u64 = 7
 
 /// L'ouvrage en cours : ses pièces et, pour chaque temps, le numéro du lot en cours. Les pièces d'un lot arrivent ensemble.
 /// `dehors` : les volumes des terrasses, que le perron ne traverse pas.
-struct Atelier { out: Vec<Piece>, lots: [u32; 8], choix: Choix, dehors: Vec<Emprise> }
+struct Atelier { out: Vec<Piece>, lots: [u32; 8], choix: Choix, dehors: Vec<Emprise>, sur_le_toit: Vec<Emprise> }
 
 fn Atelier.lot(mut f: Atelier, temps: u64) { f.lots[temps] += 1 }
 
@@ -123,9 +123,11 @@ fn Piece.grossie(q: Piece, e: f32) -> Piece {
 /// dernier étage.
 pub fn finir(
     pieces: [Piece], niv: Vec<Niveau>, baies: [Baie], sortes: [u32], r: Reglages, choix: Choix, interieurs: [Cloison], escaliers: [Escalier], terrasses: Vec<Terrasse>, voute: Voute,
+    lucarnes: Vec<Lucarne>,
 ) -> Vec<Piece> {
-    let f = Atelier { out: Vec.with_capacity<Piece>(1536), lots: [0; 8], choix, dehors: [] }
+    let f = Atelier { out: Vec.with_capacity<Piece>(1536), lots: [0; 8], choix, dehors: [], sur_le_toit: [] }
     for t in terrasses { for e in t.emprises() { f.dehors.push(e) } }
+    for t in lucarnes { if t.batie { f.sur_le_toit.push(t.emprise()) } }
     let seuls = versants_uniques(niv, r)
     finir_toits(mut f, pieces, r, seuls)
     finir_a_plat(mut f, niv, r)
@@ -133,6 +135,7 @@ pub fn finir(
     finir_murs(mut f, pieces, niv, r, seuls)
     finir_dessous(mut f, niv, r)
     finir_dedans(mut f, pieces, niv, baies, sortes, r, interieurs, escaliers, seuls, voute)
+    finir_lucarnes(mut f, lucarnes)
     engazonner(mut f, niv[0].c, r.sol())
     for q in mut f.out {
         let e = q.etape.to_u64() - ETAPES
@@ -528,6 +531,9 @@ fn poser_faitage(mut f: Atelier, l: Vec<Bord>, i: u64) {
     if std.f32.abs(m) > 0.02 || b.long() < 150.0 || r < 0.1 { return }
     let (x, y) = (b.x0 + ux * b.long() * 0.36 - arriere.px / r * 26.0, b.y0 + uy * b.long() * 0.36 - arriere.py / r * 26.0)
     let p = Plan2 { o: v3(x, y, arriere.en(x, y)), u: v3(ux, uy, 0.0), e: v3(-uy, ux, 0.0) }
+    // Une lucarne prend peut-être sa place.
+    let m = Emprise { c: [(x - 9.0, y - 9.0), (x + 9.0, y - 9.0), (x + 9.0, y + 9.0), (x - 9.0, y + 9.0)], z0: p.o.z, z1: p.o.z + 21.0 }
+    for e in f.sur_le_toit { if e.croise(m, -6.0) { return } }
     f.mettre(AU_TOIT, caisse(p, -6.0, 6.0, -6.0, 6.0, -8.0, 19.0, .Ferrure), 0)
     f.mettre(AU_TOIT, caisse(p, -8.5, 8.5, -8.5, 8.5, 9.0, 21.0, .Ferrure), 0)
 }
@@ -544,6 +550,7 @@ fn repere_fini(c: Cote, z: f32) -> Plan2 { Plan2 { o: v3(c.x, c.y, z), u: v3(c.u
 /// Le revêtement : chaque panneau mural est repris au dehors. Les morceaux droits qui se suivent n'en font qu'un.
 fn finir_murs(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, r: Reglages, seuls: Vec<SeulVersant>) {
     let matiere = f.choix.mur + 256 * f.choix.pose + 512 * f.choix.base
+    let comble = comble_de(niv, r)
     let l: Vec<Carreau> = []
     for i in 0..pieces.len() {
         let q = pieces[i]
@@ -566,7 +573,7 @@ fn finir_murs(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, r: Reglages, se
             // d'un seul versant, où le soffite monte, il va un peu plus haut.
             let haut = t.z1 - r.cote(k)
             if haut > r.plan_de(k).haut_murs() + 0.5 && (k + 1 >= r.niveaux || haut < r.montee(k) - 0.2) {
-                let ecart = -1.4 * std.f32.max(r.plan.pente, r.pente_basse)
+                let ecart = -1.4 * (if comble.forme > 0 && k + 1 >= r.niveaux { comble.raideur(c.ux, c.uy) } else { std.f32.max(r.plan.pente, r.pente_basse) })
                 for o in seuls { if o.niveau == k && o.deborde && o.dessus.vers_dehors(c.ux, c.uy) > 0.02 { ecart = 1.4 * o.dessus.raideur() } }
                 // Sous un toit plat, il couvre aussi le parapet.
                 if r.plat.actif && k + 1 >= r.niveaux { ecart = r.plat.parapet }
@@ -907,7 +914,7 @@ pub fn Ambiance.accueillir(mut a: Ambiance, v: Vue, prismes: [Prisme]) {
     for i in 0..prismes.len() {
         if prismes[i].genre.fini() { n += 1.0 }
         if prismes[i].genre == .Gazon { a.finie = true }
-        if prismes[i].genre == .Vitre && a.jours.to_u64() < VITRES_MAX {
+        if prismes[i].genre == .Vitre && (prismes[i].reserve[0] & 0xff) != SANS_PIECE && a.jours.to_u64() < VITRES_MAX {
             a.vitres[a.jours.to_u64()] = i.to_u32()
             a.jours += 1
         }

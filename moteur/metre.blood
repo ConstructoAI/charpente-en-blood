@@ -114,7 +114,8 @@ pub fn debiter(longueurs: Vec<f32>, format: f32) -> [u32; 6] {
 @inline
 fn a_couper(q: Piece, partie: u32) -> bool {
     match partie {
-        0 => q.genre is .Lisse | .Sabliere | .Appui | .PetitPoteau | .Huisserie | .Linteau | .Blocage
+        // La solive de bout d'un grenier est un 2 × N ordinaire ; celle d'un plancher se vend au pied.
+        0 => q.genre is .Lisse | .Sabliere | .Appui | .PetitPoteau | .Huisserie | .Linteau | .Blocage || q.genre == .Rive && q.mur == PLANCHER_DU_GRENIER
         1 => q.genre is .Chevron | .Aretier | .Noue | .Faitiere | .Traverse | .Bordure
         2 => q.genre == .Assise
         3 => q.genre is .Limon | .Marche | .CadrePalier

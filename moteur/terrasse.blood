@@ -1227,6 +1227,7 @@ const BARDEAU: f32 = 1.5
 /// Le dessous et le dessus d'un toit à l'aplomb d'un point, s'il y passe : au-dedans des murs, du plafond au versant ; sous l'avant-toit, son
 /// épaisseur. Pour un toit d'un seul versant, le versant peut monter partout : on en retient le haut.
 fn Couvert.passe_en(o: Couvert, x: f32, y: f32) -> Option<(f32, f32)> {
+    if o.t.comble.forme > 0 { return o.pans_en(x, y) }
     if dedans(o.brut, x, y) {
         let d: f32 = 1.0e9
         for q in o.brut {
@@ -1499,8 +1500,9 @@ fn Terrasse.detailler(t: Terrasse, mut l: Vec<f32>, pieces: Vec<Piece>) {
 
 // ── Les quantités ───────────────────────────────────────────────────────────────────────────
 
-/// Vrai pour une pièce de terrasse : le relevé de la charpente ne la compte pas, `bois_de_terrasse` s'en charge.
-@inline pub fn Genre.dehors(g: Genre) -> bool { g.numero() >= PREMIER_DEHORS }
+/// Vrai pour une pièce de terrasse, puis pour une pièce de lucarne : le relevé de la charpente ne les compte pas, `bois_de_terrasse` s'en charge.
+@inline pub fn Genre.dehors(g: Genre) -> bool { g.numero() >= PREMIER_DEHORS && g.numero() < PREMIER_LUCARNE }
+@inline pub fn Genre.de_lucarne(g: Genre) -> bool { g.numero() >= PREMIER_LUCARNE }
 
 /// Épaisseur nominale du bois d'une pièce de terrasse, en pouces ; 0 pour un pieu, un pilier ou une dalle.
 fn Genre.epaisseur(g: Genre) -> f32 {
@@ -1513,12 +1515,12 @@ fn Genre.epaisseur(g: Genre) -> f32 {
     }
 }
 
-/// Les pièces de terrasse des numéros de `de` à `a` exclu, regroupées : genre, épaisseur et largeur nominales, longueur de coupe arrondie au
+/// Les pièces de terrasse ou de lucarne des numéros de `de` à `a` exclu, regroupées : genre, épaisseur et largeur nominales, longueur de coupe arrondie au
 /// seizième, nombre. Par genre, puis des plus longues aux plus courtes. Une pièce sans largeur nominale complète sa voisine : elle ne compte pas.
 pub fn bois_de_terrasse(pieces: [Piece], de: u32, a: u32) -> Vec<[f32; 5]> {
     let l: Vec<[f32; 5]> = []
     for q in pieces {
-        if !q.genre.dehors() || q.nominal == 0 || !q.des_murs(de, a) { continue }
+        if !(q.genre.dehors() || q.genre.de_lucarne()) || q.nominal == 0 || !q.des_murs(de, a) { continue }
         let w: [f32; 5] = [q.genre.numero().to_f32(), q.genre.epaisseur(), q.nominal.to_f32(), std.f32.round(q.longueur * 16.0) / 16.0, 1.0]
         let deja = false
         for o in mut l {
@@ -1541,7 +1543,7 @@ pub fn achat_de_terrasse(pieces: [Piece], de: u32, a: u32) -> Vec<[f32; 10]> {
         let l: Vec<f32> = []
         let pieds: f32 = 0.0
         for q in pieces {
-            if !q.genre.dehors() || q.nominal != n || q.genre.epaisseur() != e || !q.des_murs(de, a) { continue }
+            if !(q.genre.dehors() || q.genre.de_lucarne()) || q.nominal != n || q.genre.epaisseur() != e || !q.des_murs(de, a) { continue }
             l.push(q.longueur)
             pieds += q.longueur / 12.0
         }

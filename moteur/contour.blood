@@ -203,16 +203,19 @@ pub fn trapezes(c: Vec<Cote>) -> Vec<[(f32, f32); 4]> {
 @derive(Copy)
 pub struct Gene { pub x0: f32, pub y0: f32, pub x1: f32, pub y1: f32, pub demi: f32 }
 
+/// Distance d'un point au bord de l'obstacle.
+fn Gene.ecart(g: Gene, x: f32, y: f32) -> f32 {
+    let (dx, dy) = (g.x1 - g.x0, g.y1 - g.y0)
+    let l2 = std.f32.max(dx * dx + dy * dy, 0.01)
+    let s = std.f32.min(std.f32.max(((x - g.x0) * dx + (y - g.y0) * dy) / l2, 0.0), 1.0)
+    let (ex, ey) = (x - g.x0 - dx * s, y - g.y0 - dy * s)
+    std.f32.sqrt(ex * ex + ey * ey) - g.demi
+}
+
 /// Distance d'un point au mur ou à l'obstacle le plus proche.
 fn degagement(c: Vec<Cote>, genes: Vec<Gene>, x: f32, y: f32) -> f32 {
     let r = distance(c, x, y)
-    for g in genes {
-        let (dx, dy) = (g.x1 - g.x0, g.y1 - g.y0)
-        let l2 = std.f32.max(dx * dx + dy * dy, 0.01)
-        let s = std.f32.min(std.f32.max(((x - g.x0) * dx + (y - g.y0) * dy) / l2, 0.0), 1.0)
-        let (ex, ey) = (x - g.x0 - dx * s, y - g.y0 - dy * s)
-        r = std.f32.min(r, std.f32.sqrt(ex * ex + ey * ey) - g.demi)
-    }
+    for g in genes { r = std.f32.min(r, g.ecart(x, y)) }
     r
 }
 
@@ -222,13 +225,22 @@ pub fn coeur(c: Vec<Cote>, genes: Vec<Gene>) -> (f32, f32, f32) {
     let (xd, yd) = origine_de(c)
     let meilleur = (0.0f32, 0.0f32, 0.0f32)
     let pas: f32 = 6.0
+    // L'obstacle qui vient d'écarter un point écarte presque toujours le suivant : on l'essaie d'abord, et un seul suffit. Sur un étage de
+    // 286 pi et de deux cents murs, mesurer chaque point à tous prendrait à lui seul les deux tiers du calcul.
+    let gene: u64 = 0
     let y: f32 = yd + 3.0
     while y < ym {
         let x: f32 = xd + 3.0
         while x < xm {
-            if dedans(c, x, y) {
-                let d = degagement(c, genes, x, y)
-                if d > meilleur.2 + 0.5 { meilleur = (x, y, d) }
+            let seuil = meilleur.2 + 0.5
+            if (genes.len() == 0 || genes[gene].ecart(x, y) > seuil) && dedans(c, x, y) {
+                let d = distance(c, x, y)
+                for i in 0..genes.len() {
+                    if d <= seuil { break }
+                    d = std.f32.min(d, genes[i].ecart(x, y))
+                    if d <= seuil { gene = i }
+                }
+                if d > seuil { meilleur = (x, y, d) }
             }
             x += pas
         }

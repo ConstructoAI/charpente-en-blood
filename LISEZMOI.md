@@ -32,7 +32,7 @@ node essais/page/hasard.mjs 1 50  # cinquante maisons tirées au hasard ; une gr
 node essais/moteur/tout.mjs      # le moteur, sans navigateur, une dizaine de minutes
 ```
 
-Deux copies du projet peuvent s'essayer en même temps : `DECALE=100 node essais/page/tout.mjs` décale les ports de l'une.
+Deux copies du projet peuvent s'essayer en même temps : `DECALE=100 node essais/page/tout.mjs` décale les ports de l'une. Avec `SOBRE=1`, l'image 3D n'occupe qu'un cœur au lieu de tous : plusieurs essais passent alors à la fois sans se ralentir.
 
 Les images et les PDF produits vont dans `essais/images/`.
 
