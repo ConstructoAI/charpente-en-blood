@@ -124,13 +124,15 @@ function marques(F,cotes){
 
 // Place une étiquette par suite, sans qu'elles se touchent. `P` passe d'un point du plan à l'écran ; `taille` donne la largeur et la hauteur d'un
 // texte ; `pris`, les rectangles déjà occupés ; `dehors`, l'espace libre le long des murs, à l'écran. Les petits empannons se nomment au dehors,
-// près du coin, sur une deuxième ou une troisième colonne quand la première est prise.
+// près du coin, sur une deuxième ou une troisième colonne quand la première est prise. Les autres vont sur la ferme du milieu ; si tout y est pris, sur la
+// plus proche de la même suite où il reste de la place, et à défaut là où elles couvrent le moins.
 function etiqueter(S,P,taille,pris=[],dehors=4){
-  const r=[],boites=pris.map(b=>[...b]),touche=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+  const r=[],boites=pris.map(b=>[...b]),couvre=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
   const ordre=[...S].sort((a,b)=>b.n-a.n||b.milieu.portee-a.milieu.portee);
-  for(const s of ordre){const f=s.milieu,t=s.repere+(s.n>1?` (${s.n})`:''),[w,h]=taille(t),petite=s.sorte===EMPANNON&&s.n<4||s.sorte===FAITIER,en=v=>[f.a[0]+(f.b[0]-f.a[0])*v,f.a[1]+(f.b[1]-f.a[1])*v],A=P(f.a),B=P(f.b),l=Math.hypot(B[0]-A[0],B[1]-A[1])||1,e=(Math.abs(B[0]-A[0])*w+Math.abs(B[1]-A[1])*h)/l,hors=k=>-(dehors+e/2+k*(e+3))/l;
-    const ou=(petite?[hors(0),hors(1),hors(2),hors(3),.5]:s.sorte===EMPANNON?[.5,.4,.6]:[.3,.7,.22,.78,.4,.6,.5,.14,.86]).concat([.5]);let choix=null;
-    for(const v of ou){const[x,y]=P(en(v)),b=[x-w/2-1,y-h/2-1,x+w/2+1,y+h/2+1];if(!choix)choix={x,y,b};if(!boites.some(o=>touche(o,b))){choix={x,y,b,libre:true};break}}
+  for(const s of ordre){const f=s.milieu,t=s.repere+(s.n>1?` (${s.n})`:''),[w,h]=taille(t),petite=s.sorte===EMPANNON&&s.n<4||s.sorte===FAITIER,en=(f,v)=>P([f.a[0]+(f.b[0]-f.a[0])*v,f.a[1]+(f.b[1]-f.a[1])*v]),A=P(f.a),B=P(f.b),l=Math.hypot(B[0]-A[0],B[1]-A[1])||1,e=(Math.abs(B[0]-A[0])*w+Math.abs(B[1]-A[1])*h)/l,hors=k=>-(dehors+e/2+k*(e+3))/l;
+    const ou=(petite?[hors(0),hors(1),hors(2),hors(3),.5]:s.sorte===EMPANNON?[.5,.4,.6]:[.3,.7,.22,.78,.4,.6,.5,.14,.86]).concat([.5]),[mx,my]=en(f,.5),loin=o=>{const[x,y]=en(o,.5);return Math.hypot(x-mx,y-my)},
+     voisines=petite||s.sorte===EMPANNON?[]:s.fermes.filter(o=>o!==f).sort((a,b)=>loin(a)-loin(b));let choix=null,moins=Infinity;
+    for(const o of[f,...voisines]){for(const v of ou){const[x,y]=en(o,v),b=[x-w/2-1,y-h/2-1,x+w/2+1,y+h/2+1],c=boites.reduce((t,q)=>t+couvre(q,b),0);if(!choix||c<moins){moins=c;choix={x,y,b,libre:!c}}if(!c)break}if(!moins)break}
     boites.push(choix.b);r.push({...s,texte:t,x:choix.x,y:choix.y,w,h,serre:!choix.libre})}
   return r}
 

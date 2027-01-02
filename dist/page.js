@@ -278,7 +278,7 @@ const hautsDuToit=T=>T.sortes.flatMap((s,i)=>{if(s!==3)return[];const c=cote_(T,
 function flecheToit(T){const c=hautsDuToit(T).sort((a,b)=>b.l*b.h-a.l*a.h)[0];if(!c)return null;const{n,h}=c,m=[0,1].map(k=>(c.p[k]+c.q[k])/2);
  return{de:m.map((v,k)=>v+n[k]*h*.3),a:m.map((v,k)=>v+n[k]*h*.72)}}
 // Les flèches d'un toit, chacune avec sa pente : une seule sous un versant unique, deux quand les pentes des deux versants diffèrent, aucune ailleurs.
-const flechesDe=T=>{const F=flecheToit(T);return F?[{...F,pente:`${T.pente}/12`}]:Pentes.fleches(T.profil)};
+const flechesDe=(T,cadres)=>{const F=flecheToit(T);return F?[{...F,pente:`${T.pente}/12`}]:Pentes.fleches(T.profil,cadres,cadres&&etiquettesMurs())};
 // Jusqu'où monte un toit bas devant le mur de rang `i`, entre deux points de ce mur : en pouces au-dessus du plancher de son niveau. -Infinity s'il ne passe pas là.
 function toitDevant(N,i,g,d,toits){
  const P=N.contour,A=[P[i*2],P[i*2+1]],j=(i+1)%N.n,l=Math.hypot(P[j*2]-A[0],P[j*2+1]-A[1]),u=[(P[j*2]-A[0])/l,(P[j*2+1]-A[1])/l],long=p=>(p[0]-A[0])*u[0]+(p[1]-A[1])*u[1],loin=p=>Math.abs((p[0]-A[0])*u[1]-(p[1]-A[1])*u[0]);let haut=-Infinity;
@@ -630,8 +630,10 @@ function dessiner(){
    const c=!niv_&&surPoutrelles()?D.coeurHors(r.pts,surPoutrelles()):null;if(c)svg.append(el('text',{class:'dit-dalle',x:X(c.p[0]),y:Y(c.p[1])+4},c.d*G.z>44?'Dalle sur le sol':'Dalle'))}
   // Le toit attend qu'on lâche le mur qu'on tire.
   else if((m==='contour'||m==='toit')&&(!etire?.garde||etire.quoi==='luc'))for(const T of bati.toits){if(T.niveau!==niv_||T.plat)continue;svg.append(el('path',{class:'corniche',d:chemin(T.bords.map(pt),true)}));for(const [x0,y0,x1,y1,s] of T.lignes)svg.append(el('line',{class:'toit',x1:X(x0),y1:Y(y0),x2:X(x1),y2:Y(y1),'stroke-dasharray':s===2?'2 4':'7 4'}));
-   for(const F of flechesDe(T)){const[a,b]=[F.de,F.a].map(pt),l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,e=[(b[0]-a[0])/l,(b[1]-a[1])/l],c=s=>[b[0]-e[0]*9-e[1]*5*s,b[1]-e[1]*9+e[0]*5*s],q=.14*l,o=Math.abs(e[0])>.7?[0,-9]:[20,4],x=a[0]+e[0]*q+o[0],y=a[1]+e[1]*q+o[1],t=F.pente.length*3.4;
-    svg.append(el('path',{class:'pente',d:`M${a} L${b} M${c(1)} L${b} L${c(-1)}`}),el('text',{class:'dit-pente',x,y},F.pente));(G.fleches||=[]).push([x-t,y-11,x+t,y+4],[Math.min(a[0],b[0])-3,Math.min(a[1],b[1])-3,Math.max(a[0],b[0])+3,Math.max(a[1],b[1])+3])}}}
+   const fleche=F=>{const[a,b]=[F.de,F.a].map(pt),l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,e=[(b[0]-a[0])/l,(b[1]-a[1])/l],c=s=>[b[0]-e[0]*9-e[1]*5*s,b[1]-e[1]*9+e[0]*5*s],q=.14*l,o=Math.abs(e[0])>.7?[0,-9]:[20,4],x=a[0]+e[0]*q+o[0],y=a[1]+e[1]*q+o[1],t=F.pente.length*3.4;
+     return{a,b,c,x,y,cadres:[[x-t,y-11,x+t,y+4],[Math.min(a[0],b[0])-3,Math.min(a[1],b[1])-3,Math.max(a[0],b[0])+3,Math.max(a[1],b[1])+3]]}};
+   for(const F of flechesDe(T,F=>fleche(F).cadres)){const{a,b,c,x,y,cadres}=fleche(F);
+    svg.append(el('path',{class:'pente',d:`M${a} L${b} M${c(1)} L${b} L${c(-1)}`}),el('text',{class:'dit-pente',x,y},F.pente));(G.fleches||=[]).push(...cadres)}}}
  // Les murs à bâtir, en dedans de la ligne ; un mur existant les interrompt et se dessine au dehors, gris et hachuré.
  const nu=i=>!!r.nus?.[r.cote[i]],trace_=()=>{if(!E.some((_,i)=>nu(i)))return d;let t='';for(let i=0;i<n;i++)if(!nu(i)&&nu((i+n-1)%n)){const P=[E[i]];for(let j=i;!nu(j);j=(j+1)%n)P.push(E[(j+1)%n]);t+=chemin(P)}return t};
  svg.append(el('path',{class:faux?'mur faux':'mur',d:trace_(),'stroke-width':ep*2,'clip-path':'url(#dedans)'}));
@@ -2215,7 +2217,7 @@ function ajouterLuc(){
     const g=L.sort((p,q)=>q[1]-q[0]-p[1]+p[0])[0];if(!g)continue;a=de_(g)}
    poser(k,{lucarnes:[...L,{...base,a,r:R.v.r,h:R.v.h}]});ter_=null;etat.mur=M.m;luc_={k,mur:M.m,j:L.length};etat.vue='toit';calculer();memoriser();
    if(!L.length&&!bati.lucs.some(T=>T.k!==k))annoncer(lucsDuGrenier().length?Grenier.LUCARNE.pose:'Lucarne posée par-dessus le toit : sous elle, le revêtement reste entier et le comble n’est pas habité. Glissez-la, ou touchez ses mesures.');return}}
- annoncer(murs.length?'Il ne reste pas de place pour une autre lucarne sur ce toit : elle toucherait le faîte, un arêtier, une noue, une rive ou une voisine.':'Aucun versant de ce niveau ne peut porter une lucarne.')}
+ annoncer(k===bati.der&&Pentes.estMansarde(bati.pentes)?'L’outil ne pose pas de lucarne sous une mansarde, dont les versants changent de pente. Pour en poser une, mettez « Pentes des versants » à « Égales ».':murs.length?'Il ne reste pas de place pour une autre lucarne sur ce toit : elle toucherait le faîte, un arêtier, une noue, une rive ou une voisine.':'Aucun versant de ce niveau ne peut porter une lucarne.')}
 // Pendant qu'on la glisse : le long de son mur, vers le faîte, ou sur un autre versant. Elle s'arrête où le toit finit, et garde la dernière place où elle tient.
 function glisserLuc(t,o){
  const T=t.T,V=t.garde.bati,N=V.ici,n=etat.niv,z=t.G.z,l=T.v.l,s=v=>Math.round(v/o.pas)*o.pas,seizieme=v=>Math.round(v*16)/16,
