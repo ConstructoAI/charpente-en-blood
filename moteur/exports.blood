@@ -380,8 +380,9 @@ pub fn c_poutrelles(contour: [f32], cloisons: [f32], escaliers: [f32], options: 
     let r = lire_reglages(options)
     let appuis = qui_portent(lire_cloisons(cloisons), lire_saisies(options), r, cotes_des_niveaux(r, contour.len() / 2))
     let (c, f) = (cotes(contour, rien), r.plancher(niveau))
-    let s = solivage(c, f, tremies(r, lire_escaliers(escaliers), niveau), porteurs_sous(r, appuis, niveau))
-    let a_prevoir = s.a_prevoir(f, interieur_de(c, if niveau == 0 && r.sous_sol { r.ep_beton - r.debord_beton } else { r.plan.ep }))
+    let porteurs = porteurs_sous(r, appuis, niveau)
+    let s = solivage(c, f, tremies(r, lire_escaliers(escaliers), niveau), porteurs)
+    let a_prevoir = s.a_prevoir(f, interieur_de(c, if niveau == 0 && r.sous_sol { r.ep_beton - r.debord_beton } else { r.plan.ep }), porteurs)
     let k: u64 = 0
     for groupe in 0..2u32 {
         let n: u32 = 0
