@@ -79,5 +79,24 @@ M.ajouter('Chalets et petites maisons',[
        mur(10.7,23.95,28,23.95,[['battante',32,.6,1],['battante',30,6.85,1]]),mur(14.6042,20.15,28,20.15,[['pliante',48,6.6]],{c:[0,1]}),mur(14.75,10.8542,14.75,20.15,[],{c:[0,1]}),mur(10.7,11,14.75,11,[['libre',34,.42]]),mur(14.75,17.9,28,17.9,[['pliante',48,.7]]),mur(20.2,17.9,20.2,20.15),
        mur(14.9,23.95,14.9,34),mur(17.25,23.95,17.25,34,[['coulissante',60,3.6]])],
       pieces:[['Cuisine et salon',20,8],['Chambre principale',5,6],['Garde-robe',4,13],['Salle de bain',5,17],['Garde-robe 2',4,21],['Chambre 2',5,28],['Entrée et corridor',18,22],['Garde-manger',17,19],['Vestiaire',24,19],['Buanderie et mécanique',13,29],['Garde-robe 3',16,29],['Chambre 3',22,29]],balcons:[[0,0,36,8],[1,0,24,8]]}}},
+ {nom:'Chalet au bord de l’eau',dit:'36 × 26 pi sur dalle, séjour au centre sous un plafond en ciseaux, deux chambres et deux salles de bain',cadre:[36,26],v:[36,26,0,0],bat:{n:1,ss:0},pig:[0,1,0,1],reglages:{S:7,plafond:{f:1,p:3.5,de:135,a:297}},niveaux:{
+   0:{baies:[fen(0,3.3,60,20),fen(0,11.9,36,12),porte(0,15.48,60.5),fen(0,21.1,36,12),fen(0,27.7,60,20),fen(1,4,48),fen(1,15.6,30,54),porte(2,4.8),fen(2,13,48,44),fen(2,19,48,44),fen(3,2,30,54),fen(3,7.9,30,54),fen(3,18,48)],
+      murs:[mur(11.25,0,11.25,26,[['battante',30,10.68,1],['battante',32,19.6,1]]),mur(24.75,0,24.75,26,[['battante',30,10.68,0],['libre',48,19.8]]),mur(0,14.15,11.25,14.15,[['battante',30,7.54,1]]),mur(24.75,14.15,36,14.15,[['battante',30,.4,1]]),
+       mur(0,19.55,11.25,19.55),mur(24.75,19.55,36,19.55,[['battante',30,3,0]]),mur(0,11.75,7.8458,11.75,[['coulissante',60,.9]],{c:[1,0]}),mur(7.7,11.75,7.7,14.15),mur(28.1542,11.75,36,11.75,[['coulissante',60,1.4]],{c:[0,1]}),mur(28.3,11.75,28.3,14.15),mur(33.25,19.55,33.25,26,[['pliante',48,.9]])],
+      pieces:[['Cuisine et salon',18,12],['Chambre',5,6],['Garde-robe',4,13],['Salle de bain',5,17],['Buanderie et mécanique',5,23],['Chambre 2',31,6],['Garde-robe 2',32,13],['Salle de bain 2',31,17],['Entrée',28,23],['Vestiaire',34.5,23]],balcons:[[0,4,28,12]]}}},
+ {nom:'Refuge',dit:'14 × 18 pi sur poutrelles, une seule pièce sous un toit raide de 12/12, petite galerie en façade',cadre:[14,18],v:[14,18,0,0],bat:{n:1,ss:0},pig:[1,0,1,0],reglages:{S:12,sol:{t:1,prof:9.5,ep:16,portee:16},corniche:{egout:12,rive:12}},niveaux:{
+   0:{baies:[fen(0,1.3,36,24),porte(0,5.4),fen(0,9.7,36,24),fen(1,6,60),fen(2,5,48,44),fen(3,7,60)],pieces:[['Séjour et couchettes',7,9]],balcons:[[0,0,14,6]]}}},
+ {nom:'Camp de pêche',dit:'16 × 24 pi sur poutrelles, murs en 2 × 4 ; pièce commune, dortoir, tambour pour les agrès, salle d’eau, galerie',cadre:[16,24],v:[16,24,0,0],bat:{n:1,ss:0,chauffe:0,murs:3.5},pig:[1,0,1,0],reglages:{S:6,sol:{t:1,prof:11.875,ep:16,portee:16}},niveaux:{
+   0:{baies:[fen(0,1.3,48,24),porte(0,6.4),fen(0,10.7,48,24),fen(1,4,60),porte(1,14),fen(1,20,24,54),fen(2,8.5,48),fen(3,4,48),fen(3,15,48)],
+      murs:[mur(0,13,16,13,[['battante',30,5.6,3],['battante',30,10.6,0]]),mur(9.75,13,9.75,24),mur(9.75,18.2,16,18.2,[['battante',30,.6,1]])],
+      pieces:[['Cuisine et salon',8,6],['Dortoir',5,19],['Tambour',13,15.5],['Salle d’eau',13,21]],balcons:[[0,0,16,8]]}}},
+ {nom:'Mini-maison de 24 pi',dit:'24 × 16 pi sur dalle, une chambre, séjour de toute la profondeur, toit de 12/12, terrasse en façade',cadre:[24,16],v:[24,16,0,0],bat:{n:1,ss:0},pig:[0,1,0,1],reglages:{S:12,corniche:{egout:12,rive:12}},niveaux:{
+   0:{baies:[fen(0,1.2,30,12),porte(0,4.2,60.5),fen(0,9.75,30,12),fen(0,15.9,60),fen(1,3,48),fen(2,6.6,30,54),porte(2,15.8),fen(3,4,48,44),fen(3,10.5,48)],
+      murs:[mur(13.15,0,13.15,16,[['battante',30,6,0],['battante',30,9.25,0]]),mur(13.15,9.4,24,9.4,[['battante',30,7.15,1]]),mur(20,9.4,20,16),mur(8.7542,13,13.15,13,[['pliante',36,.74]],{c:[0,1]}),mur(8.9,13,8.9,16)],
+      pieces:[['Cuisine et salon',6,8],['Chambre',18,5],['Salle de bain',16,13],['Garde-robe',22,13],['Buanderie et mécanique',11,14.5]],balcons:[[0,0,13.6,8]]}}},
+ {nom:'Mini-maison et galerie',dit:'14 × 32 pi sur dalle, une chambre, entrée de côté, galerie sur toute la façade',cadre:[14,32],v:[14,32,0,0],bat:{n:1,ss:0},pig:[1,0,1,0],reglages:{S:9},niveaux:{
+   0:{baies:[fen(0,1.2,30,12),porte(0,4.48,60.5),fen(0,10.3,30,12),fen(1,4,60,20),porte(1,14.1),fen(1,25,48),fen(2,4.5,60),fen(3,3,48),fen(3,14.6,30,54),fen(3,20.5,60,44)],
+      murs:[mur(0,13.56,14,13.56,[['libre',34,9.74]]),mur(0,22.6,14,22.6,[['coulissante',60,.4],['battante',30,9.99,1]]),mur(9.95,13.56,9.95,22.6,[['battante',30,1.4,3],['battante',32,5.49,2]]),mur(0,18.9,9.95,18.9),mur(6.4,18.9,6.4,22.6)],
+      pieces:[['Cuisine et salon',7,7],['Entrée',11.8,18],['Salle de bain',5,16],['Garde-robe',3,20.7],['Buanderie et mécanique',8,20.7],['Chambre',7,27]],balcons:[[0,0,14,8]]}}},
 ]);
 })(globalThis);
