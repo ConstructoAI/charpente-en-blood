@@ -17,6 +17,7 @@ On dessine le contour d'une maison au doigt ou à la souris, ou l'on choisit par
 - pièces nommées, avec leur superficie ; un garage peut rester sans chauffage, et l'isolant ne se compte que là où il en faut ;
 - toit en fermes à deux, trois ou quatre versants, noues comprises : fermes maîtresses, empannons, fermes de noue et étriers, avec le repère de chaque ferme sur le plan ; ou d'un seul versant en chevrons, avec des murs qui montent jusqu'à lui ;
 - deux pentes différentes sous un même faîte, entre deux pignons : la page dit où le faîte tombe, et les fermes, les murs de pignon, les bardeaux et la commande suivent ;
+- un toit à mansarde : on règle la pente du bas, celle du haut et la place du bris ; les fermes, les pignons, les bardeaux de chaque pente et le solin du bris suivent, et la page avertit quand la corniche couvrirait les fenêtres ;
 - plafond du dernier étage plat, en ciseaux, cathédrale ou à plateau, sous un toit à deux versants, sur toute l'aile ou une partie : pente choisie, hauteur libre au milieu, gypse et isolant comptés selon la pente ;
 - poutrelles ajourées en 2 × 4, avec leur ouverture centrale alignée pour passer les conduits, ou poutrelles en I ; doubles à la cage d'escalier ;
 - terrasses, galeries et balcons de bois traité, fixés à la maison ou autoportants : pieux, escalier et garde-corps compris, avec leur commande et une fiche qui place chaque pieu depuis les deux coins du mur ;

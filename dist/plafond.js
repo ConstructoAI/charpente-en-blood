@@ -48,7 +48,7 @@ function refus(R,q,S){
     7:`À ${ditPente(pente(q,S))}, il serait aussi raide que le toit, à ${ditPente(S)} : donnez-lui au plus ${ditPente(S-.5)}.`,
     8:q.f===PLATEAU?'Le plateau toucherait le toit : il monte trop, ou commence trop près du mur.':'Il ne resterait pas 8 po entre les membrures au milieu des fermes : la portée est trop courte, ou les deux pentes se ressemblent trop.',
     9:q.f===PLATEAU?'Le plateau n’a pas la place de redevenir plat avant le milieu : montez-le moins, ou plus raide, ou réduisez la partie plate.':'La partie plate devant les murs prend toute la portée : réduisez-la.',
-    11:'Il faut la même pente des deux côtés du faîte : mettez « Pentes des versants » à « Égales », ou gardez ce plafond plat.',
+    11:'Il faut deux versants d’une seule et même pente : mettez « Pentes des versants » à « Égales », ou gardez ce plafond plat.',
     10:`Aucune ferme ne tombe entre ces deux distances : l’aile a ${long(R.long)} de long.`}[R.raison]||'Ce toit ne le permet pas.';
   return`Plafond ${FORMES[q.f]} impossible ici, il reste plat. ${dit}`}
 

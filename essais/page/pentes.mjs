@@ -65,7 +65,7 @@ await toucher('#b-toit [data-x="4"]');await avis();dit("sous des croupes : "+awa
 await toucher('#b-toit [data-x="1"]');await avis();dit("sous un seul versant : "+await t("#n-pentes"),/Ce toit n’a qu’un versant : choisissez 2 versants\.$/.test(await t("#n-pentes")));
 await toucher('#b-toit [data-x="2"]');await avis();await glisser("S",6);dit("deux versants : tout revient",/^Le faîte tombe à 11 pi 2 3\/8 po/.test(await t("#n-pentes")),await t("#n-pentes"));
 // Avec un plafond en pente : il reste plat, et sa note dit quoi faire.
-await toucher('#b-plafond [data-x="1"]');await avis();dit("un plafond en ciseaux veut deux pentes pareilles : "+await t("#n-plafond"),/impossible ici, il reste plat.*Il faut la même pente des deux côtés du faîte/.test(await t("#n-plafond"))&&(await F()).every(l=>!/ciseaux/.test(l)));await toucher('#b-plafond [data-x="0"]');
+await toucher('#b-plafond [data-x="1"]');await avis();dit("un plafond en ciseaux veut deux pentes pareilles : "+await t("#n-plafond"),/impossible ici, il reste plat.*Il faut deux versants d’une seule et même pente/.test(await t("#n-plafond"))&&(await F()).every(l=>!/ciseaux/.test(l)));await toucher('#b-plafond [data-x="0"]');
 
 // ── Les pignons d'un trait ── « Suivre le toit » mène le mur sous le toit, sa pointe sous le faîte.
 await p.evaluate(()=>scrollTo(0,0));await p.tap('#outils [data-vue="contour"]');await p.waitForTimeout(300);await p.locator("#lettres button",{hasText:/^B$/}).first().click();await p.waitForTimeout(300);
@@ -88,6 +88,16 @@ dit("la fiche du fabricant : ses deux pentes et son faîte",/Deux pentes : 6\/12
 dit("le modèle dit ses deux pentes",/Pentes 6\/12 et 4\/12/.test(m),m.match(/Pentes? \d.{0,60}/g)?.slice(0,4).join(" ; "));dit("la coupe aussi",/de pentes? de 6\/12 et 4\/12|pentes de 6\/12 et 4\/12/.test(m),m.match(/pentes? de.{0,50}/g)?.slice(0,4).join(" ; "));dit("et où tombe le faîte",/faîte à 11 pi 2 3\/8 po du mur A, panneau/.test(m)&&/Faîte à 11 pi 2 3\/8 po du bout gauche/.test(m),m.match(/[Ff]aîte à.{0,50}/g)?.join(" ; "));dit("aucun nombre absurde",!/NaN|undefined|Infinity/.test(m));
 const xl=motsXlsx(await fichier("#c-excel",".xlsx"));dit("le classeur : la ferme et ses deux pentes",/Ferme F1, portée de 28 pi/.test(xl)&&/pentes 6\/12 et 4\/12/.test(xl)&&!/NaN|undefined/.test(xl));
 const dx=net((await fichier("#c-dxf",".dxf")).toString("latin1"));dit("le DXF : les deux pentes sous le titre du toit",/Pente 6\/12 et 4\/12/.test(dx)&&!/NaN|undefined/.test(dx),dx.match(/Pente.{0,40}/)?.[0]);
+
+// ── Un et trois étages ── La coupe pose le même toit au-dessus du dernier plancher : sous deux pentes, le faîte est plus bas de 16,8 po que sous 6/12
+// partout, au rez-de-chaussée comme au troisième, et ni la note, ni les fermes, ni les bardeaux ne changent.
+{const haut=t=>{const m=/(\d+) pi(?: (\d+(?: \d+\/\d+)?|\d+\/\d+) po)? du sol au faîte/.exec(t);return m?12*m[1]+(m[2]||"").split(" ").filter(Boolean).reduce((s,v)=>s+(v.includes("/")?v.split("/")[0]/v.split("/")[1]:+v),0):NaN},R={};
+ for(const n of[1,3])for(const[nom,pentes]of[["égales",null],["deux",{f:1,p:4}]]){
+  const u=await p.evaluate(([n,pentes])=>Partage.lien({nom:"Étages",plan:{forme:{d:[0,1,2,3],l0:[480,336,480,336],v:[480,336,null,null]},pig:[0,1,0,1],S:6,pentes,corniche:{egout:16,rive:16},bat:{n,ss:0,et:1}}}),[n,pentes]);
+  await p.goto("about:blank");await p.goto(u);await p.waitForFunction(()=>/Plan reçu/.test(document.querySelector("#avis")?.textContent));await p.waitForTimeout(600);
+  const m=motsPdf(await fichier("#f-pdf",".pdf")),l=await lignes("#q-achat tr");R[nom+n]={h:haut(m),toit:l.filter(q=>/^(Ferme|Bardeaux|Faîtière|Larmier)/.test(q)).join("\n"),note:await t("#n-pentes")};if(/NaN|undefined|Infinity/.test(m+l))dit(`${nom}, ${n} étage(s) : aucun nombre absurde`,false)}
+ for(const n of[1,3]){const e=R["égales"+n].h-R["deux"+n].h;dit(`${n} étage${n>1?"s":""} : le faîte à ${R["deux"+n].h} po du sol, ${e.toFixed(1)} plus bas`,Math.abs(e-(84-336*(.5*4/12)/(.5+4/12)))<.6,`${R["égales"+n].h} sous 6/12 partout`)}
+ dit("à trois étages, le même toit qu'à un",R.deux1.toit===R.deux3.toit&&R.deux1.note===R.deux3.note&&/Ferme/.test(R.deux3.toit)&&R.deux3.h-R.deux1.h>190,`${R.deux3.note} // ${R.deux3.toit}`)}
 
 // ── Les largeurs de téléphone ──
 for(const w of[320,360,390,412])for(const theme of["light","dark"]){await p.setViewportSize({width:w,height:800});await p.emulateMedia({colorScheme:theme});await p.waitForTimeout(300);

@@ -88,10 +88,10 @@ function bordereau(D,m){
     gypse(e?ou:'',n.perimetreInt-g_.long,d-g_.faces/2,n.plafond-g_.plafond);if(g_.long+g_.faces+g_.plafond>.5)gypse(' du garage',g_.long,g_.faces/2,g_.plafond);
   }
   if(m.pignons.aire>0)calque('3.08.01','',{surface_murs_pignon:m.pignons.aire,perimetre_pignon:m.pignons.perimetre});
-  // Chaque toit a sa pente.
-  const total=f=>somme(m.toits,f),facia=T=>T.egouts+T.rives,S=T=>T.aire/PENTE[T.pente];
-  calque('3.09.01','',...m.toits.map(T=>({surface_toiture:S(T),pente:T.pente,longueur_facia:facia(T)})));
-  calque('3.13.01','',...m.toits.map(T=>({surface_toiture:S(T),pente:T.pente,longueur_facia:facia(T),longueur_faite:T.faite+T.aretiers,longueur_noue:T.noues,longueur_bas_toiture:T.egouts})));
+  // Chaque toit a sa pente. Le barème s'arrête à 12/12 : le bas d'une mansarde y entre à 12/12, avec ce qu'il faut de plan pour redonner son aire réelle.
+  const total=f=>somme(m.toits,f),facia=T=>T.egouts+T.rives,P=T=>Math.min(12,T.pente),S=T=>T.aire/PENTE[P(T)],raides=[...new Set(m.toits.map(T=>T.pente).filter(p=>p>12))].map(p=>p+'/12').join(' et '),suite=c=>raides&&`${D.calques[c][0]}, ${raides} compté à son aire réelle`;
+  calque('3.09.01',suite('3.09.01'),...m.toits.map(T=>({surface_toiture:S(T),pente:P(T),longueur_facia:facia(T)})));
+  calque('3.13.01',suite('3.13.01'),...m.toits.map(T=>({surface_toiture:S(T),pente:P(T),longueur_facia:facia(T),longueur_faite:T.faite+T.aretiers,longueur_noue:T.noues,longueur_bas_toiture:T.egouts})));
   calque('3.22.01','',{nb_ouvertures_total:somme(m.niveaux,n=>n.fenetres.length+n.portes.length)});
   calque('3.28.00','',{longueur_depart:m.depart,longueur_facia:total(facia),perimetre_soffite:total(T=>T.egouts),surface_fourrure:m.revetement});
   const R=m.reponses||{};calque('3.00.01','',{surface_toit_vraie:total(T=>T.aire),toit_tole:0,galerie_sur_equerre:0,...(R.canexel!=null?{canexel:R.canexel}:{}),...(R.trappes!=null?{nb_trappes:R.trappes}:{})});
