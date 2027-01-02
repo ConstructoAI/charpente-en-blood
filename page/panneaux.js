@@ -334,7 +334,7 @@ function dessiner(d,p,{entete,couper,M,W,GRIS,MARINE,ROUGE,ECHELLES,Pdf,D}){
  if(X.toit){const G=X.toit;ouvrir('Panneaux du toit',G.nom);compter(G,'');
   const dire=echelle=>`Chaque versant à plat, vu du dehors, le bas de la pente en bas, à l’échelle de ${echelle} po = 1 pi. Feuilles en travers des fermes, un rang sur deux décalé. Sans marque, une feuille entière ; T, un morceau à couper.`,
    [pieds,echelle]=echelleDe(max(...G.versants.map(V=>{const[a,,b]=borner(V.M.flatMap(m=>[[m.x0,0],[m.x0+m.h,0]]));return b-a})),z=>hauteur(G.versants.map(V=>dessinVersant(V,z)))-12,sous_(dire('3/32')));
-  ecrire(dire(echelle));y+=6;etaler(G.versants.map(V=>dessinVersant(V,pieds/12)));sansPlace(G.versants.flatMap(V=>V.muets.map(m=>({...m,faite:m.y0>max(...V.M.map(n=>n.y0))-.5}))),m=>m.faite?'au faîte':'au bord du versant');lisieres(G.versants);coupe(G,1)}
+  ecrire(dire(echelle));y+=6;etaler(G.versants.map(V=>dessinVersant(V,pieds/12)));sansPlace(G.versants.flatMap(V=>V.muets.map(m=>({...m,haut:m.y0>max(...V.M.map(n=>n.y0))-.5&&(V.bris?'au bris':'au faîte')}))),m=>m.haut||'au bord du versant');lisieres(G.versants);coupe(G,1)}
 
  // ── Les lucarnes ── Leurs faces et leurs joues, puis leurs versants : deux panneaux, donc deux partages, à la suite l'un de l'autre.
  for(const[i,G]of(X.lucarnes||[]).entries()){const murs=G.versants[0].debout;
