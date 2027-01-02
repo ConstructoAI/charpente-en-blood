@@ -594,21 +594,21 @@ fn percer(f: Plancher, r: Rang, trous: Vec<Carre>, bords: Vec<BordPorte>, appuis
 }
 
 /// Où un rang passe sur les murs porteurs du dessous, et leur demi-épaisseur. Deux murs porteurs dans la même ligne, de part et d'autre d'un
-/// mur d'équerre, se rejoignent par leurs sablières : le rang qui tombe entre les deux, au-dessus de ce mur, y porte aussi.
+/// mur d'équerre, porteur ou non, se rejoignent par leurs sablières : le rang qui tombe entre les deux, au-dessus de ce mur, y porte aussi.
 fn sur_les_murs(f: Plancher, porteurs: Vec<Cloison>, p: f32) -> Vec<(f32, f32)> {
     let out: Vec<(f32, f32)> = []
     for w in porteurs {
         let (a, u) = tourner(f.sens, w.x0, w.y0)
         let (b, v) = tourner(f.sens, w.x1, w.y1)
         if std.f32.abs(v - u) < 6.0 { continue }
-        let (bout, fin) = if v > u { (b, v) } else { (a, u) }
+        let (bout, fin, bute) = if v > u { (b, v, w.bute[1]) } else { (a, u, w.bute[0]) }
         if p >= std.f32.min(u, v) - 2.0 && p <= fin + 2.0 { out.push((a + (p - u) / (v - u) * (b - a), w.prof * 0.5)) }
-        if p <= fin + 2.0 || p > fin + JOINT_DE_MURS { continue }
+        if !bute || p <= fin + 2.0 || p > fin + JOINT_DE_MURS { continue }
         for s in porteurs {
             let (c, q) = tourner(f.sens, s.x0, s.y0)
             let (d, r) = tourner(f.sens, s.x1, s.y1)
-            let (depart, debut) = if r > q { (c, q) } else { (d, r) }
-            if std.f32.abs(r - q) < 6.0 || debut > fin + JOINT_DE_MURS || p >= debut - 2.0 || std.f32.abs(depart - bout) > 0.5 { continue }
+            let (depart, debut, joint) = if r > q { (c, q, s.bute[0]) } else { (d, r, s.bute[1]) }
+            if !joint || std.f32.abs(r - q) < 6.0 || debut > fin + JOINT_DE_MURS || p >= debut - 2.0 || std.f32.abs(depart - bout) > 0.5 { continue }
             out.push((bout, std.f32.min(w.prof, s.prof) * 0.5))
         }
     }

@@ -68,7 +68,7 @@ M.ajouter('Agrandissements',[
  {nom:'Salle familiale',dit:'20 × 16 pi, contre la maison existante ; plafond en ciseaux, rangement, porte-patio et terrasse',cadre:[20,16],v:[20,16,0,0],bat:{n:1,ss:0},reglages:{plafond:{f:1},sol:{...PLANCHER,portee:20}},niveaux:{
    0:{exi:[null,null,1,null],hauts:[{t:1},null,null,null],baies:[fen(0,1.5,48,24),fen(0,7,72,24),fen(0,14.5,48,24),porte(1,5,60.5),fen(3,8.2,60)],balcons:[[1,2,12,10,{esc:2}]],
       murs:[mur(2.75,9.85,2.75,16,[['coulissante',60,.55]],{c:[0,1]}),mur(0,9.85,2.896,9.85,[],{c:[1,0]})],pieces:[['Salle familiale',11,8],['Rangement',1.6,13]]}}},
- {nom:'Suite des maîtres',dit:'20 × 20 pi, contre la maison existante ; une chambre, garde-robe et salle de bain, toit en croupe',cadre:[20,20],v:[20,20,0,0],bat:{n:1,ss:0},pig:[0,0,0,0],reglages:{sol:{...PLANCHER,portee:20}},niveaux:{
+ {nom:'Suite principale',dit:'20 × 20 pi, contre la maison existante ; une chambre, garde-robe et salle de bain, toit en croupe',cadre:[20,20],v:[20,20,0,0],bat:{n:1,ss:0},pig:[0,0,0,0],reglages:{sol:{...PLANCHER,portee:20}},niveaux:{
    0:{exi:[null,null,1,null],baies:[fen(0,2.5,60),fen(0,12.5,60),fen(1,6.3,48),fen(1,14.5,36,48),fen(3,9.7,48)],
       murs:[mur(0,12,20,12,[['battante',30,3.9,1],['battante',30,7.88,0]]),mur(7.6,12,7.6,20),mur(11.8,12,11.8,20,[['battante',30,2.6,0]])],
       pieces:[['Chambre principale',10,6],['Corridor',9.7,16],['Garde-robe',4,16],['Salle de bain',15.6,16]]}}},

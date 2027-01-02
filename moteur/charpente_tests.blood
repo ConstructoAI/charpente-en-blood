@@ -487,15 +487,16 @@ test "entre deux murs porteurs d'une même ligne, la poutrelle couchée sur le m
     let trous: Vec<Carre> = []
     for sens in 0..2u32 {
         let f = Plancher { sorte: 1, prof: 14.0, entraxe: 24.0, sens, portee: 168.0 }
-        // L'écart entre les deux murs, leur décalage d'une ligne à l'autre, et les appuis qui manquent.
-        let cas: [(f32, f32, u64); 5] = [(0.0, 0.0, 0), (3.5, 0.0, 0), (5.5, 0.0, 0), (5.5, 24.0, 1), (12.0, 0.0, 1)]
-        for (ecart, decale, attendu) in cas {
+        // L'écart entre les deux murs, leur décalage d'une ligne à l'autre, jusqu'où va le mur d'équerre qui les sépare, et les appuis qui manquent.
+        let cas: [(f32, f32, f32, u64); 7] = [(0.0, 0.0, 0.0, 0), (3.5, 0.0, 282.5, 0), (5.5, 0.0, 282.5, 0), (5.5, 0.0, 100.0, 1), (5.5, 0.0, 0.0, 1), (5.5, 24.0, 282.5, 1), (12.0, 0.0, 282.5, 1)]
+        for (ecart, decale, jusque, attendu) in cas {
             let (g, d) = (144.0 - ecart * 0.5, 144.0 + ecart * 0.5)
             let murs: Vec<Cloison> = []
             for (p0, p1, x) in [(5.5f32, g, 144.0f32), (d, 282.5f32, 144.0f32 + decale)] {
                 murs.push(if sens == 1 { Cloison { x0: p0, y0: x, x1: p1, y1: x, prof: 5.5, porteur: true } } else { Cloison { x0: x, y0: p0, x1: x, y1: p1, prof: 5.5, porteur: true } })
             }
-            assert solivage(c, f, trous, murs).appuis.len() == attendu
+            if jusque > 0.0 { murs.push(if sens == 1 { Cloison { x0: 144.0, y0: 5.5, x1: 144.0, y1: jusque, prof: ecart, porteur: false } } else { Cloison { x0: 5.5, y0: 144.0, x1: jusque, y1: 144.0, prof: ecart, porteur: false } }) }
+            assert solivage(c, f, trous, porteurs_sous(Reglages { poteaux: [92.625; 3], plan: Plan { poteau: 92.625, entraxe: 16.0, pente: 0.5 }, f, niveaux: 2 }, murs, 1)).appuis.len() == attendu
         }
     }
 }

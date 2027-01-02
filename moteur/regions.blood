@@ -513,7 +513,7 @@ pub fn ebauches(niv: Vec<Niveau>, r: Reglages) -> Vec<Ebauche> {
 /// Tous les toits de la maison, les bas d'abord.
 pub fn couverts(niv: Vec<Niveau>, r: Reglages) -> Vec<Couvert> {
     let out: Vec<Couvert> = []
-    for e in ebauches(niv, r) { out.push(if r.plat.actif && e.niveau + 1 == r.niveaux { couvrir_a_plat(e, r.plat) } else { mettre_en_fermes(couvrir_ebauche(e, niv[e.source.to_u64()].drapeaux), r.recul) }) }
+    for e in ebauches(niv, r) { out.push(if r.plat.actif && e.niveau + 1 == r.niveaux { couvrir_a_plat(e, r.plat) } else { elargir_les_chevrons(mettre_en_fermes(couvrir_ebauche(e, niv[e.source.to_u64()].drapeaux), r.recul)) }) }
     mettre_les_pentes(mut out, r)
     mettre_les_plafonds(mut out, niv, r)
     out
@@ -541,6 +541,12 @@ fn mettre_en_fermes(move o: Couvert, recul: f32) -> Couvert {
         o.t = t
         o.d = d
     }
+    o
+}
+
+/// Un toit sans ferme, tout en chevrons : ceux que la portée et la neige demandent, en 2 × 10 au besoin.
+fn elargir_les_chevrons(move o: Couvert) -> Couvert {
+    if o.p.chevron > L8 && o.t.mixte && trouver_fermes(o.c, o.h, o.t.ep).len() == 0 { o.t = o.t.elargi(o.p.chevron) }
     o
 }
 

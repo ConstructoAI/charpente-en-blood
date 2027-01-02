@@ -19,8 +19,9 @@ let cotes=0,simples=0;for(let k=0;k<N/4;k++){const a=24*(14+R(10)),b=24*(12+R(7)
   const couvre=p=>{let x=s0;for(const q of S.poutrelles.filter(q=>Math.abs(q[0]-p)<.1).sort((u,v)=>u[1]-v[1]))if(q[1]<=x+8)x=Math.max(x,q[2]);return x>=s1-8};cotes++;if(!couvre(bord+w*d)||!couvre(bord+w*(3*d+.02)))simples++}}}
 console.log("côtés de cage",cotes,"sans poutrelles jumelées",simples);vus+=simples;
 // Une poutrelle couchée au-dessus d'un mur porteur qui va dans son sens y est portée : ni appui à prévoir ni poutre, même là où la ligne
-// d'appui s'interrompt contre ce mur. Un mur qui ne porte pas, ou qui s'arrête avant cette ligne, n'y change rien.
+// d'appui s'interrompt contre ce mur. Un mur qui ne porte pas suffit, s'il joint les deux murs porteurs de cette ligne : leurs sablières s'y
+// rejoignent. Un mur qui s'arrête avant elle n'y change rien.
 {const o=OPT({sorte:0,portee:192,s0:1,s1:1,niveaux:2,etages:2}),contour=[0,0,480,0,480,312,0,312],plan=(porte,y0=MUR,y1=312-MUR)=>[[MUR,160,317.25,160,5.5,1,0],[322.75,160,480-MUR,160,5.5,1,0],[320,y0,320,y1,5.5,porte,0]].flat();
- const compte=l=>[solivage(contour,l,[],o,1).appuis.length,maison({contour,cloisons:l,options:o}).P.filter(q=>q.genre==="Poutre").length].join(),eu=[plan(1),plan(0),plan(1,200),plan(1,MUR,100)].map(compte).join(" | "),voulu="0,0 | 1,1 | 1,1 | 1,1";
+ const compte=l=>[solivage(contour,l,[],o,1).appuis.length,maison({contour,cloisons:l,options:o}).P.filter(q=>q.genre==="Poutre").length].join(),eu=[plan(1),plan(0),plan(1,200),plan(1,MUR,100)].map(compte).join(" | "),voulu="0,0 | 0,0 | 1,1 | 1,1";
  console.log("poutrelle couchée au-dessus d'un mur porteur :",eu===voulu?"juste":eu+" au lieu de "+voulu);if(eu!==voulu)vus++}
 if(vus)process.exit(1);

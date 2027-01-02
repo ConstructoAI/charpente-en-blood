@@ -105,8 +105,23 @@ pub fn porteurs_sous(r: Reglages, interieurs: [Cloison], k: u32) -> Vec<Cloison>
     let l: Vec<Cloison> = []
     if k == 0 && !r.sous_sol { return l }
     let dessous = if k == 0 { SOUS_SOL } else { k - 1 }
-    for q in interieurs { if q.porteur && q.niveau == dessous { l.push(q) } }
+    for q in interieurs {
+        if !q.porteur || q.niveau != dessous { continue }
+        let m = q
+        m.bute = [false, false]
+        for v in interieurs { if v.niveau == dessous && v.poutre is .None { for e in 0..2u64 { if v.croise(q, e == 1) { m.bute[e] = true } } } }
+        l.push(m)
+    }
     l
+}
+
+/// Vrai si ce mur passe d'équerre au bout d'un autre, contre lui.
+fn Cloison.croise(v: Cloison, q: Cloison, arrivee: bool) -> bool {
+    let (x, y) = if arrivee { (q.x1, q.y1) } else { (q.x0, q.y0) }
+    let (m, c) = (mur_de(v, 0), mur_de(q, 0).c)
+    if std.f32.abs(m.c.ux * c.ux + m.c.uy * c.uy) > 0.02 { return false }
+    let (s, t) = m.c.mesurer(x, y)
+    std.f32.abs(t - v.prof * 0.5) < v.prof * 0.5 + 0.5 && s > -0.5 && s < m.c.long + 0.5
 }
 
 /// Le milieu de la plus grande pièce d'un niveau, et son dégagement.
@@ -192,7 +207,7 @@ fn pans_de(m: Mur, k: u32, niv: Vec<Niveau>, toits: Vec<Couvert>, r: Reglages) -
     for o in toits {
         if o.niveau != k { continue }
         let t = o.t
-        let sous_toit = if o.seul { t.base - L10 * t.biais } else if t.mixte { t.base - L8 * t.biais } else { t.zt }
+        let sous_toit = if o.seul { t.base - L10 * t.biais } else if t.mixte { t.base - t.chevron * t.biais } else { t.zt }
         for q in o.brut {
             if !(q.butee is .Aucune | .Rampant) { continue }
             let monte = q.pignon || q.butee == .Rampant
@@ -304,7 +319,7 @@ fn garnir_rampants(mut out: Vec<Piece>, o: Couvert, c: Vec<Cote>, p: Plan, no0: 
                 for j in 0..2u64 {
                     let z = t.base + t.s * (r.t0 + pente * (s + (j.to_f32() * 2.0 - 1.0) * EP * 0.5 - s0))
                     // Le chevron borde le mur ; ou bien il y monte, et c'est une lambourde qui le reçoit.
-                    hauts[j] = std.f32.min(hauts[j], if o.seul { t.dessous_du_versant(z, en_face) } else if en_face < 0.02 { z - L8 * t.biais } else { z - 0.06 - std.f32.max(EP * t.s + L10 * std.f32.sqrt(1.0 + pente * pente * t.s * t.s), p.ep * en_face * t.s + L8 * t.biais) })
+                    hauts[j] = std.f32.min(hauts[j], if o.seul { t.dessous_du_versant(z, en_face) } else if en_face < 0.02 { z - t.chevron * t.biais } else { z - 0.06 - std.f32.max(EP * t.s + t.arete * std.f32.sqrt(1.0 + pente * pente * t.s * t.s), p.ep * en_face * t.s + t.chevron * t.biais) })
                 }
             }
             let pieds = m.pied_sur(s + depart, t.zt)

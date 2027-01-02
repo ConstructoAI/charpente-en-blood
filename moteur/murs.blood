@@ -13,6 +13,9 @@ pub struct Plan {
     pub ep: f32 = L6
     /// Vrai si le linteau d'un mur porteur se colle sous la sablière ; sinon, il se pose à l'ouverture.
     pub linteau_haut: bool = false
+    /// Chevrons d'un toit sans ferme : leur entraxe, 24 ou 16 po, puis la largeur de ceux qui montent contre un mur, en 2 × 8 ou en 2 × 10.
+    pub chevrons: f32 = 24.0
+    pub chevron: f32 = L8
     /// Le dessous de la vraie sablière, pour un mur qu'on monte d'abord plus haut que nature ; 0 : celui des poteaux.
     pub sous: f32 = 0.0
 }
@@ -68,6 +71,21 @@ pub fn lire_linteaux(o: [f32]) -> bool {
         i += 5
     }
     haut
+}
+
+/// Le premier nombre de l'enregistrement des chevrons, à la suite des 28 options.
+const NUMERO_CHEVRONS: f32 = 851968.0
+
+/// Les chevrons d'un toit sans ferme : aux 24 po et, contre un mur, en 2 × 8 d'office ; aux 16 po, en 2 × 10, quand la portée et la neige
+/// le demandent.
+pub fn lire_chevrons(o: [f32]) -> (f32, f32) {
+    let r: (f32, f32) = (24.0, L8)
+    let i: u64 = 28
+    while i + 5 <= o.len() {
+        if o[i] == NUMERO_CHEVRONS { r = (if o[i + 1] == 16.0 { 16.0 } else { 24.0 }, if o[i + 2] == 10.0 { L10 } else { L8 }) }
+        i += 5
+    }
+    r
 }
 
 /// Dessous du linteau d'une ouverture dont la tête est à `tete`, dans un mur dont la sablière commence à `sous`. Posé à l'ouverture, il en fait

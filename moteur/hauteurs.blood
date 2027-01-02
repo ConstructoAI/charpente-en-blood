@@ -561,7 +561,7 @@ fn Couvert.sous_la_ligne(o: Couvert, k: u64, l: (Trait, u64), s: f32) -> f32 {
     let en_face = std.f32.abs(v.ux * q.ux + v.uy * q.uy)
     let pente = l.0.pente() * t.s
     let z = t.base + t.s * l.0.en(s)
-    if en_face < 0.02 { z - L8 * t.biais } else { z - 0.06 - std.f32.max(EP * t.s + L10 * std.f32.sqrt(1.0 + pente * pente), t.ep * en_face * t.s + L8 * t.biais) }
+    if en_face < 0.02 { z - t.chevron * t.biais } else { z - 0.06 - std.f32.max(EP * t.s + t.arete * std.f32.sqrt(1.0 + pente * pente), t.ep * en_face * t.s + t.chevron * t.biais) }
 }
 
 /// Pour chaque mur du niveau `k`, le contour puis l'intérieur, le profil qui monte juste sous la charpente du toit ; sous des fermes ou sous
