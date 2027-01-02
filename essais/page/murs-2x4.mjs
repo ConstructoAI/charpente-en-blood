@@ -50,7 +50,7 @@ await p.tap('#b-chauffe [data-x="1"]');await p.waitForTimeout(250);{const C=awai
 await p.reload();await p.waitForTimeout(900);verifier("rouvert : toujours en 2 × 4",await mur()==="2 × 4"&&piece(await rangs("#q-corps"),"Poteaux")[0]===73);
 const lien=murs=>p.evaluate(async murs=>{const q=JSON.parse(localStorage.getItem("charpente-2"));return"plan="+await Partage.emballer({nom:"Envoi "+murs,plan:{...q,bat:{...q.bat,murs}}})},murs),ouvrirLien=async l=>{await p.evaluate(l=>{location.hash=l},l);await p.waitForFunction(()=>!location.hash,null,{timeout:15000});await p.waitForTimeout(400)};
 const bon=await lien(3.5),absurde=await lien(4.25);await mettre(5.5);await ouvrirLien(bon);verifier("reçu par un lien : en 2 × 4",await mur()==="2 × 4"&&plat(await p.textContent("#p-nom")).startsWith("Envoi 3.5"),await mur());await ouvrirLien(absurde);verifier("une épaisseur absurde redevient 5 1/2 po",await mur()==="2 × 6"&&await enregistre()===5.5,String(await enregistre()));
-await mettre(3.5);await p.evaluate(()=>scrollTo(0,0));if(await p.isVisible("#avis .fermer"))await p.tap("#avis .fermer");await p.tap('#z-retour [data-r="-1"]');await p.waitForTimeout(200);verifier("le changement s'annule",await mur()==="2 × 6",await mur());
+await mettre(3.5);await p.evaluate(()=>scrollTo(0,0));if(await p.isVisible("#avis .fermer"))await p.tap("#avis .fermer",{timeout:3000}).catch(()=>{});await p.tap('#z-retour [data-r="-1"]');await p.waitForTimeout(200);verifier("le changement s'annule",await mur()==="2 × 6",await mur());
 
 // ── Ce que des 2 × 4 ne peuvent pas porter ──
 await poser(rect(432,336),niveaux(null,{rec:[2,0,0,0]}),{n:2,murs:3.5},{E:24,sol:{t:1,prof:11.875,ep:16,portee:16}});let Q=await code();

@@ -25,14 +25,14 @@ const c=await p.context().newCDPSession(p),ou=async(a,o)=>{const b=await p.locat
  reperes=()=>p.evaluate(()=>[...document.querySelectorAll("#plan .charge")].map(g=>{const b=g.querySelector(".prise_").getBoundingClientRect();return{x:b.x+13,y:b.y+13,grave:g.classList.contains("grave"),pied:!!g.querySelector(".pied"),nom:g.getAttribute("aria-label")}}));
 await p.tap('[data-n="Rectangle"]');await cote("40");await cote("28");if(await p.isVisible("#clavier"))await p.tap("#k-fermer");
 verifier("une maison sur dalle n'a que les côtés de ses grandes ouvertures",!await p.isVisible("#charges")||(await li("#charges-liste")).every(l=>/^Côté/.test(l)),(await li("#charges-liste")).join(" / "));
-await p.tap('#b-ss [data-x="1"]');await p.waitForTimeout(500);if(await p.isVisible("#avis"))await p.locator("#avis .fermer").tap();
+await p.tap('#b-ss [data-x="1"]');await p.waitForTimeout(500);if(await p.isVisible("#avis"))await p.locator("#avis .fermer").tap({timeout:3000}).catch(()=>{});
 let l=await li("#charges-liste");verifier("la poutre du sous-sol : deux bouts dans le béton, des colonnes sur semelles",l.filter(l=>/^Bout de la poutre d’appui.*mur de béton/.test(l)).length===2&&l.some(l=>/^Colonne de la poutre d’appui du plancher du rez-de-chaussée, \d fois : une semelle de \d+ × \d+ × \d+ po\.$/.test(l)),l.join(" / "));
 verifier("tout va au sol",/suivies jusqu’au sol$/.test(await t("#charges-titre")),await t("#charges-titre"));
 await vue(3,"cloisons");let R=await reperes();const pieds=R.filter(r=>r.pied).length;verifier("au sous-sol, chaque colonne a sa semelle",pieds>=3&&!R.some(r=>r.grave),json(R));
 const A=await t("#q-achat");verifier("les semelles sont dans la commande, avec leur béton",new RegExp(`Semelle de colonne, \\d+ × \\d+ × \\d+ po.*?${pieds}`).test(A)&&/Béton des semelles de colonne/.test(A)&&/Semelle des murs/.test(A),A.slice(A.indexOf("Béton du"),A.indexOf("Béton du")+500));
 await p.screenshot({path:"charges-1.png"});await p.touchscreen.tap(R.find(r=>r.pied).x,R.find(r=>r.pied).y);await p.waitForTimeout(400);verifier("toucher un repère dit ce que c'est",/^Colonne de la poutre d’appui.* : une semelle de \d+/.test(await t("#stat")),await t("#stat"));
 // Un étage de plus, porté par une poutre du rez-de-chaussée : rien dessous, au sous-sol.
-await p.evaluate(()=>scrollTo(0,0));await p.tap('#b-n [data-x="2"]');await p.waitForTimeout(500);if(await p.isVisible("#avis"))await p.locator("#avis .fermer").tap();
+await p.evaluate(()=>scrollTo(0,0));await p.tap('#b-n [data-x="2"]');await p.waitForTimeout(500);if(await p.isVisible("#avis"))await p.locator("#avis .fermer").tap({timeout:3000}).catch(()=>{});
 await vue(0,"cloisons");await tracer(await ou(.03,.3),await ou(.97,.3));await p.locator("#lettres button",{hasText:/^1$/}).first().tap();await p.waitForTimeout(200);await p.tap('#cl-role [data-x="2"]');await p.waitForTimeout(500);
 l=await li("#charges-liste");verifier("les colonnes de la poutre n'ont rien dessous",l.some(l=>/^Colonne de la poutre 1 du rez-de-chaussée, \d fois : rien dessous ; il faut un mur porteur, une poutre ou un poteau\.$/.test(l)),l.join(" / "));
 verifier("et le Code le dit aussi",(await li("#code-liste")).some(l=>/^Colonne de la poutre 1.*rien dessous/.test(l))&&/à corriger/.test(await t("#code-titre")),await t("#code-titre"));

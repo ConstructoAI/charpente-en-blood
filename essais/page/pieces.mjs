@@ -162,7 +162,7 @@ if (partie(6)) {
   const mur = (x0, y0, x1, y1, portes = [], o = {}) => ({ x0, y0, x1, y1, portes, ...o }), base = M_.plan({ cadre: [40, 26], v: [40, 26, 0, 0], bat: { n: 1, ss: 0 }, pig: [0, 1, 0, 1], niveaux: { 0: {
     baies: [{ m: 0, a: 48, l: 60, bas: 36 }, { m: 0, a: 300, l: 38.5, bas: 0 }, { m: 2, a: 72, l: 48, bas: 36 }, { m: 2, a: 320, l: 60, bas: 36 }],
     murs: [mur(20, 0, 20, 26, [], { p: 1, e: 5.5 }), mur(0, 13, 20, 13, [["battante", 30, 8]]), mur(20, 10, 40, 10, [["libre", 36, 6]])] } } });
-  const plan = () => p.evaluate(() => JSON.parse(localStorage.getItem("charpente-2"))), gardees = async () => (await plan()).niveaux[0].pieces, avis = async () => { if (await p.isVisible("#avis .fermer")) await p.locator("#avis .fermer").click() };
+  const plan = () => p.evaluate(() => JSON.parse(localStorage.getItem("charpente-2"))), gardees = async () => (await plan()).niveaux[0].pieces, avis = async () => { if (await p.isVisible("#avis .fermer")) await p.locator("#avis .fermer").click({timeout:3000}).catch(()=>{}) };
   const ecrire = async q => { await p.evaluate(async d => { location.hash = "plan=" + await Partage.emballer(d) }, { nom: "Essai", plan: q }); await p.waitForFunction(() => !location.hash); await pause(700); await avis() };
   // Le tableau « Par pièce » : {nom: [plancher, plafond, murs, plinthes]}.
   const lire = q => q.$$eval("#q-par-piece tr:not(.groupe):not(.suite)", T => T.map(r => [...r.children].map(c => c.textContent.replace(/[\u00a0\u202f\s]/g, c.tagName === "TH" ? " " : "")))).then(T => Object.fromEntries(T.map(([n, ...v]) => [n.trim(), v.map(Number)])));

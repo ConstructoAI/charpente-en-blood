@@ -11,7 +11,7 @@ const ouvre=async(q,{w=1280,h=900,dpr=1,theme="light",avant,url="/"}={})=>{const
  await c.addInitScript(FAUX);await c.addInitScript(()=>{if(!localStorage.getItem("charpente-entreprise"))localStorage.setItem("charpente-entreprise",'{"images":"0"}')});if(avant)await c.addInitScript(avant);await faireParler(c);
  const p=await c.newPage(),fin=()=>c.close();p.on("pageerror",e=>verifier("aucune erreur de la page",false,e.stack));p.on("crash",()=>{console.log("ERREUR le navigateur a manqué de mémoire");process.exit(1)});await p.goto(lieu+(q?adresse(q):url));await p.waitForTimeout(900);
  const lus=()=>releve(p),garde=async()=>{await p.waitForTimeout(450);return p.evaluate(()=>{const q=JSON.parse(localStorage.getItem("charpente-projets"));return JSON.stringify(q.P[q.courant].plan.niveaux.map(n=>({esc:n.esc,...(n.escs?{escs:n.escs}:{})})))})};
- const t=async s=>net(await p.textContent(s)),niveau=async k=>{await p.click(`#n-plan [data-n="${k}"]`);await p.waitForTimeout(150)},voir=async()=>{await p.click('[data-vue="escalier"]');await p.waitForTimeout(150)},fermer=async()=>{if(await p.isVisible("#avis .fermer"))await p.click("#avis .fermer")};
+ const t=async s=>net(await p.textContent(s)),niveau=async k=>{await p.click(`#n-plan [data-n="${k}"]`);await p.waitForTimeout(150)},voir=async()=>{await p.click('[data-vue="escalier"]');await p.waitForTimeout(150)},fermer=async()=>{if(await p.isVisible("#avis .fermer"))await p.click("#avis .fermer",{timeout:3000}).catch(()=>{})};
  await fermer();return{p,c,fin,lus,garde,t,niveau,voir,fermer}};
 // Une image à regarder ensuite : sur un poste chargé, elle peut manquer sans que l'essai échoue.
 const photo=(p,path)=>p.screenshot({path}).catch(()=>console.log("image manquée :",path));
