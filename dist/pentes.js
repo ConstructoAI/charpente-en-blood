@@ -68,7 +68,8 @@ function refus(R,q,S){
     5:'Il faut une aile rectangulaire, à deux versants entre deux pignons.',
     6:'Ce toit s’appuie contre un bâtiment existant.',
     7:`Les deux versants sont à ${ditPente(S)} : c’est le toit ordinaire, avec le faîte au milieu.`,
-    8:'Le faîte tomberait à moins de 2 pi d’un mur : rapprochez les deux pentes l’une de l’autre.'}[R.raison]||'Ce toit ne le permet pas.';
+    8:'Le faîte tomberait à moins de 2 pi d’un mur : rapprochez les deux pentes l’une de l’autre.',
+    9:'Ce toit est plat : choisissez 2 versants.'}[R.raison]||'Ce toit ne le permet pas.';
   return R.raison===7?dit:`Deux pentes impossibles ici : le toit garde ${ditPente(S)} des deux côtés. ${dit}`}
 
 const api={DEUX,NUMERO,NB,FORMES,BORNES,lire,offerte,options,resultat,pans,pentes,ditPente,phrase,rampants,versants,decrire,ou,parPente,note,fleches,refus};
