@@ -115,8 +115,6 @@ const LUCARNE={pose:'Lucarne posée par-dessus le toit : elle ne s’ouvre pas s
   fiche:'Elle se bâtit par-dessus le toit, qui reste entier sous elle : elle ne s’ouvre pas sur le grenier, ne l’éclaire pas et n’y sert pas de sortie. Ne coupez aucune ferme pour l’ouvrir : une lucarne ouverte se conçoit avec le fabricant, avant la fabrication.',
   fermes:'Les lucarnes sont posées par-dessus le toit : aucune ne s’ouvre sur le grenier, et aucune ferme ne se coupe pour elles.'};
 const ditLucarnes=N=>!N.length?'':N.length>1?`Lucarnes ${N.slice(0,-1).join(', ')} et ${N.at(-1)} : posées par-dessus le toit, elles ne s’ouvrent pas sur le grenier, ne l’éclairent pas et n’y servent pas de sortie.`:`Lucarne ${N[0]} : posée par-dessus le toit, elle ne s’ouvre pas sur le grenier, ne l’éclaire pas et n’y sert pas de sortie.`;
-// Un autre toit, ou un plafond en pente, vient d'ôter son grenier au plan. `ou` : « sous un toit plat », par exemple.
-const perdu=ou=>`Pas de grenier ${ou} : il sort du plan et de la commande. Ses mesures sont gardées.`;
 
 const tout=R=>R.plates===0;
 const etendue=R=>tout(R)?'sur toute l’aile':R.de<2?`jusqu’à ${long(R.a)} du bout ${bout(R)}`:`de ${long(R.de)} à ${long(R.a)} du bout ${bout(R)}`;
@@ -143,6 +141,6 @@ const mesures=R=>{const S=surfaces(R);return{plancher:S.piece,plafond:S.rampants
 function surfaces(R){if(!R?.fait)return null;const A=R.aires,f=R.fenetres.reduce((s,f)=>s+(f?f[0]*f[1]/144:0),0),n=R.sortes.filter(t=>t!==1).length;
   return{plancher:A.plancher,piece:A.piece,genoux:A.genoux,rampants:A.rampants,plafond:A.plafond,bouts:n*A.bout-f,traits:(2-n)*A.bout,fenetres:f}}
 
-const api={NUMERO,NB,MURS,PLANCHER,BORNES,ENTRAITS,FENETRE,FENETRE_D_OFFICE,lire,options,ouvertures,voulue,resultat,libre,largeurA,aireA,aireDebout,debout,admet,fenetres,longueur,plancher,couvre,porte,visite,refus,LUCARNE,ditLucarnes,perdu,titre,hauteurs,decrire,etendue,bout,bouts,du,a_,ditFenetre,ditBouts,aRegler,notes,mesures,surfaces,long,pente,lier};
+const api={NUMERO,NB,MURS,PLANCHER,BORNES,ENTRAITS,FENETRE,FENETRE_D_OFFICE,lire,options,ouvertures,voulue,resultat,libre,largeurA,aireA,aireDebout,debout,admet,fenetres,longueur,plancher,couvre,porte,visite,refus,LUCARNE,ditLucarnes,titre,hauteurs,decrire,etendue,bout,bouts,du,a_,ditFenetre,ditBouts,aRegler,notes,mesures,surfaces,long,pente,lier};
 if(typeof module!=='undefined')module.exports=api;else racine.Grenier=api;
 })(typeof window!=='undefined'?window:globalThis);

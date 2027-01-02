@@ -148,7 +148,7 @@ await import("../../page/modeles.js");if(fait("etages")){const dits=[];for(const
  dit("la pièce est la même à un, deux et trois étages",dits[0].startsWith("15 fermes de grenier sur toute l’aile")&&new Set(dits).size===1,dits.join(" // "))}
 
 // ── Ses voisins ── Une lucarne se bâtit par-dessus le toit sans s'ouvrir sur lui. Deux pentes, une mansarde, un toit plat ou un plafond en pente le font sortir du
-// plan : la page le dit, « Annuler » le rend, et ses mesures sont gardées.
+// plan, avec les lucarnes et le plafond en pente qu'ils ne permettent pas non plus : un seul message les nomme tous, « Annuler » les rend, et leurs mesures sont gardées.
 if(fait("voisins")){
  const plan={...globalThis.Maisons.plan({cadre:[36,28],v:[36,28,0,0],pig:[0,1,0,1],bat:{n:1,ss:0},niveaux:{}}),S:10,grenier:{large:168}},bati_=/^17 fermes de grenier/,
   rendre=async()=>{await p.evaluate(()=>document.querySelectorAll("#avis button")[0].click());await p.waitForTimeout(400)},
@@ -160,15 +160,26 @@ if(fait("voisins")){
  await toucher("#l-pareille");await avis();dit("deux lucarnes, au pluriel",/ Lucarnes L1 et L2 : posées par-dessus le toit, elles ne s’ouvrent pas sur le grenier, ne l’éclairent pas et n’y servent pas de sortie\.$/.test(await note()),await note());
  const F=motsPdf(await fichier("#f-pdf",".pdf"));dit("les fiches ne disent plus que le comble est vide",!comble.test(F)&&/elle ne s’ouvre pas sur le grenier, ne l’éclaire pas et n’y sert pas de sortie/.test(F),F.match(/.{80}comble n.est pas habit.{20}/)?.[0]??"phrase absente");
  dit("le fabricant des fermes le sait",/Les lucarnes sont posées par-dessus le toit : aucune ne s’ouvre sur le grenier, et aucune ferme ne se coupe pour elles\./.test(F));
- for(const[nom,s,x,sous,lu]of[["deux pentes","#b-pentes",1,"deux pentes",/impossible ici.*l’un de ceux-ci est plus raide que l’autre\. Pour l’avoir, choisissez « Égales » sous « Pentes des versants »\.$/],["une mansarde","#b-pentes",2,"une mansarde",/impossible ici.*L’outil ne loge pas encore de pièce sous une mansarde\. Pour l’avoir, choisissez « Égales »/],["des croupes","#b-toit",4,"ce toit",/a une croupe/],["un plafond en ciseaux","#b-plafond",1,"",/impossible ici\. Le plafond en pente demande les mêmes fermes/]]){
-  await toucher(`${s} [data-x="${x}"]`);a=await t("#avis span");dit(`sous ${nom} : ${a}`,a.endsWith(`Pas de grenier ${sous?"sous "+sous:"au-dessus d’un plafond en pente"} : il sort du plan et de la commande. Ses mesures sont gardées.`)&&await p.isVisible("#avis"));
-  dit("  la raison, et quoi faire",lu.test(await note())&&!(await fermes()).some(l=>/grenier/.test(l)),await note());await rendre();dit("  « Annuler » le rend",bati_.test(await note())&&(await garde()).grenier.large===168,await note())}
- await bout("B",0);a=await t("#avis span");dit("le mur B mis en croupe depuis sa fiche : "+a,a.endsWith("Pas de grenier sous ce toit : il sort du plan et de la commande. Ses mesures sont gardées.")&&/a une croupe/.test(await note()),await note());
- await rendre();dit("  « Annuler » le rend",bati_.test(await note()),await note());
- await toucher('#b-toit [data-x="0"]');await rendre();dit("un toit plat annulé : il revient",bati_.test(await note())&&await p.isVisible("#l-grenier"),await note());
- await toucher('#b-toit [data-x="0"]');a=await t("#avis span");dit("sous un toit plat : "+a,a.endsWith("Pas de grenier sous un toit plat : il sort du plan et de la commande. Ses mesures sont gardées."));
- dit("  sa rangée se cache, sa demande reste",!await p.isVisible("#l-grenier")&&!await p.isVisible("#d-grenier")&&(await garde()).grenier?.large===168&&!(await fermes()).some(l=>/grenier/.test(l)));await avis();
- await toucher('#b-toit [data-x="2"]');await avis();dit("  un toit en pente le ramène, à 14 pi",bati_.test(await note())&&/une pièce de 14 pi sur/.test(await note()),await note());
+ // Un message, et un seul : ce qui vient d'être annoncé, puis tout ce qui sort.
+ const DEUX="le grenier et les lucarnes L1 et L2",sort=(ou,quoi)=>`${ou}, ${quoi} ${/^les| et |, /.test(quoi)?"sortent":"sort"} du plan et de la commande. ${/^les| et |, /.test(quoi)?"Leurs":"Ses"} mesures sont gardées.`,
+  // Ce que la page garde de bâti : les lucarnes dont le contour se dessine, et le grenier de la commande.
+  baties=()=>p.evaluate(()=>document.querySelectorAll("#plan .lucarne:not(.refusee)").length),revenu=async()=>bati_.test(await note())&&/Lucarnes L1 et L2 :/.test(await note())&&await baties()===2&&(await garde()).grenier.large===168;
+ dit("au départ, le grenier et deux lucarnes",await revenu(),`${await baties()} lucarnes, ${await note()}`);
+ for(const[nom,s,x,ou,quoi,lu]of[["deux pentes","#b-pentes",1,"Sous deux pentes","le grenier",/impossible ici.*l’un de ceux-ci est plus raide que l’autre\. Pour l’avoir, choisissez « Égales » sous « Pentes des versants »\.$/],["une mansarde","#b-pentes",2,"Sous une mansarde",DEUX,/impossible ici.*L’outil ne loge pas encore de pièce sous une mansarde\. Pour l’avoir, choisissez « Égales »/],["un seul versant","#b-toit",1,"Sous un seul versant",DEUX,/Il faut un toit à deux versants/],["un plafond en ciseaux","#b-plafond",1,"Au-dessus d’un plafond en pente","le grenier",/impossible ici\. Le plafond en pente demande les mêmes fermes/]]){
+  await toucher(`${s} [data-x="${x}"]`);a=await t("#avis span");dit(`${nom} : ${a}`,await p.isVisible("#avis")&&(a===sort(ou,quoi)||nom==="un seul versant"&&/^Pente ramenée de 10\/12 à 3\/12 : .*\. Sous un seul/.test(a)&&a.endsWith(sort(ou,quoi))),sort(ou,quoi));
+  dit("  la raison, et quoi faire",lu.test(await note())&&!(await fermes()).some(l=>/grenier/.test(l)),await note());dit("  ce qui est nommé n'est plus bâti",await baties()===(quoi===DEUX?0:2),await baties());await rendre();dit("  « Annuler » rend tout",await revenu(),`${await baties()} lucarnes, ${await note()}`)}
+ // Des croupes : le grenier, et la lucarne qu'une croupe couperait, s'il y en a une. Le message dit ce que le plan montre.
+ for(const[nom,faire]of[["des croupes",()=>toucher('#b-toit [data-x="4"]')],["le mur B mis en croupe depuis sa fiche",()=>bout("B",0)]]){await faire();a=await t("#avis span");const n=await baties();dit(`${nom} : ${a}`,a===sort("Sous ce toit",["le grenier","le grenier et la lucarne "+(a.match(/L\d/)?.[0]??"?"),DEUX][2-n])&&/a une croupe/.test(await note()),`${n} lucarnes restent`);
+  await rendre();dit("  « Annuler » rend tout",await revenu(),`${await baties()} lucarnes, ${await note()}`)}
+ await toucher('#b-toit [data-x="0"]');a=await t("#avis span");dit("un toit plat : "+a,a===sort("Sous un toit plat",DEUX)&&await baties()===0);await rendre();dit("  « Annuler » rend tout",await revenu()&&await p.isVisible("#l-grenier"),await note());
+ await toucher('#b-toit [data-x="0"]');await avis();dit("  sa rangée se cache, sa demande reste",!await p.isVisible("#l-grenier")&&!await p.isVisible("#d-grenier")&&(await garde()).grenier?.large===168&&!(await fermes()).some(l=>/grenier/.test(l)));
+ dit("  la note qui reste sous « Versants du toit » les nomme aussi",/^Sous un toit plat, les 2 lucarnes et la pièce dans le toit ne se bâtissent pas/.test(await t("#n-toit")),await t("#n-toit"));
+ await toucher('#b-toit [data-x="2"]');await avis();dit("  un toit en pente ramène tout, à 14 pi",await revenu()&&/une pièce de 14 pi sur/.test(await note()),await note());
+ // Le grenier d'un bout, un plafond en ciseaux de l'autre, et une lucarne ; puis deux pentes et une lucarne, sans grenier ; puis une lucarne seule.
+ const L=q=>{const r=JSON.parse(JSON.stringify({...plan,...q}));r.niveaux[0].lucarnes=[{m:0,a:186,l:60,p:1,r:24,h:54}];return r},nu={grenier:undefined};
+ for(const[nom,q,s,ou,quoi]of[["grenier, plafond en pente et lucarne sous un toit plat",{grenier:{large:168,de:0,a:180},plafond:{f:1,p:5,de:216,a:432}},'#b-toit [data-x="0"]',"Sous un toit plat","le grenier, le plafond en pente et la lucarne L1"],["deux pentes et lucarne sous un toit plat",{...nu,pentes:{f:1,p:6}},'#b-toit [data-x="0"]',"Sous un toit plat","les deux pentes et la lucarne L1"],["une lucarne seule sous une mansarde",nu,'#b-pentes [data-x="2"]',"Sous une mansarde","la lucarne L1"]]){
+  await ecrire(L(q));const avant=await baties();await toucher(s);a=await t("#avis span");dit(`${nom} : ${a}`,avant===1&&a===sort(ou,quoi),`${avant} lucarne au départ ; voulu : ${sort(ou,quoi)}`);await rendre();dit("  « Annuler » la rend",await baties()===1)}
+ await ecrire(L(nu));await toucher('#b-pentes [data-x="1"]');dit("rien ne sort : aucune annonce",!await p.isVisible("#avis")&&await baties()===1,await t("#avis span"));
  await ecrire({...globalThis.Maisons.plan({cadre:[140,28],v:[140,28,0,0],pig:[0,1,0,1],bat:{n:1,ss:0},niveaux:{}}),S:10,grenier:{large:168}});dit("un long grenier : les milliers de son aire se séparent",/ 2,1 m de haut sur 1 \d{3} pi²\./.test(await note()),await note())}
 
 // ── Les largeurs de téléphone ── Réglé en entier : une partie de l'aile et ses deux fenêtres, puis refusé.

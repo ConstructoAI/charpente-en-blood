@@ -1967,17 +1967,17 @@ function penteSeule(oui){
  if(oui&&etat.S>3){const H=hautsDe(),T=H.find(g=>g.L.some(l=>etat.pig?.[l]===3))||H[0];pente_=etat.S;etat.S=3;dit.push(`Pente ramenée de ${pente_}/12 à 3/12 : sur ${D.pieds(Math.round(T.p))}, un seul versant monterait de ${D.pieds(Math.round(T.p*pente_/12))}. Réglez-la au besoin.`)}
  else if(!oui&&pente_&&etat.S===3){etat.S=pente_;pente_=null}
  if(l.length)dit.push(`${l.length>1?`Les murs porteurs ${liste(l)} montent`:`Le mur porteur ${l[0]} monte`} jusqu’aux chevrons.`);if(dit.length)annoncer(dit.join(' '))}
-$('b-toit').onclick=e=>{const b=e.target.closest('button');if(!b||!bati)return;const avait=bati.grenier.fait,v=+b.dataset.x,k=bati.der,bas=new Set(bati.toits.filter(T=>T.bas).map(T=>T.niveau));
- if(!v){if(etat.plat)return;etat.plat=plat_||{};penteSeule(false);calculer();memoriser();sansGrenier(avait);return}
+$('b-toit').onclick=e=>{const b=e.target.closest('button');if(!b||!bati)return;const avant=auToit(),v=+b.dataset.x,k=bati.der,bas=new Set(bati.toits.filter(T=>T.bas).map(T=>T.niveau));
+ if(!v){if(etat.plat)return;etat.plat=plat_||{};penteSeule(false);calculer();memoriser();misDeCote(avant);return}
  // D'un toit plat à un autre : celui qu'on avait avant revient tel quel, sans tourner.
  const de=etat.plat?0:1;if(etat.plat){plat_=etat.plat;etat.plat=null;calculer()}
  if(v===1){const B=hautsDe(),p=pignonsDe(k),j=B.findIndex(g=>g.L.some(l=>p[l]===3)),g=B[(j<0?0:j+de)%B.length];if(!g)return;etat.pig=resolu.L.map((_,l)=>g.L.includes(l)?3:0)}
  else if(v===3){const B=finsDe(k),p=pignonsDe(k),i=versants()===3?B.findIndex(g=>!g.some(l=>p[l])):-1,g=B[(i<0?0:i+de)%B.length];if(!g)return;const q=usageDe(k);for(const l of g)q[l]=0;etat.pig=q}
  else{etat.pig=v===4?resolu.L.map(()=>0):null;for(const n of bas)poser(n,{pig:v===4?resolu.L.map(()=>0):null})}
- penteSeule(v===1);calculer();memoriser();sansGrenier(avait)};
-$('pignon').onclick=e=>{const b=e.target.closest('button');if(!b)return;const avait=bati.grenier.fait;manuel();const k=etat.niv,N=bati.ici,v=+b.dataset.x,l=etat.mur,j=N.rang[l],q=(k===bati.der?etat.pig:etat.niveaux[k].pig||pignonsDe(k)).slice();
+ penteSeule(v===1);calculer();memoriser();misDeCote(avant)};
+$('pignon').onclick=e=>{const b=e.target.closest('button');if(!b)return;const avant=auToit();manuel();const k=etat.niv,N=bati.ici,v=+b.dataset.x,l=etat.mur,j=N.rang[l],q=(k===bati.der?etat.pig:etat.niveaux[k].pig||pignonsDe(k)).slice();
  if(v===3)q.fill(0);else for(let m=0;m<q.length;m++)if(q[m]===3)q[m]=0;
- if(v===1)for(const i of[(j+1)%N.n,(j+N.n-1)%N.n])for(const m of groupe(k,N.c.noms[i]))q[m]=0;for(const m of groupe(k,l))q[m]=v;if(k===bati.der){etat.pig=q;penteSeule(v===3)}else poser(k,{pig:q});calculer();memoriser();sansGrenier(avait)};
+ if(v===1)for(const i of[(j+1)%N.n,(j+N.n-1)%N.n])for(const m of groupe(k,N.c.noms[i]))q[m]=0;for(const m of groupe(k,l))q[m]=v;if(k===bati.der){etat.pig=q;penteSeule(v===3)}else poser(k,{pig:q});calculer();memoriser();misDeCote(avant)};
 // À bâtir ou existant. Aux autres niveaux, un mur dans le même plan suit celui du rez-de-chaussée, à moins qu'on dise le contraire.
 $('existant').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(choisie||cible)fermerClavier();const k=etat.niv,v=+b.dataset.x,x_=Array.from({length:resolu.L.length},(_,i)=>etat.niveaux[k].exi?.[i]??null);for(const i of groupe(k,etat.mur))x_[i]=v;poser(k,{exi:x_});calculer();memoriser()};
 $('b-recul').onclick=()=>clavier({recul:etat.mur});
@@ -3274,7 +3274,7 @@ const resumeEntete=()=>{$('i-resume').textContent=[entreprise().nom,etat.infos.c
 for(const g of document.querySelectorAll('[data-perte]'))g.onclick=e=>{const b=e.target.closest('button');if(!b)return;etat.perte={...etat.perte,[g.dataset.perte]:+b.dataset.x};montrer();if(etat.forme)quantites();memoriser()};
 
 // ── Réglages de construction ──
-const choix=(id,f)=>$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;if(choisie||cible)fermerClavier();const avait=OTE.has(id)&&bati?.grenier.fait;f(+b.dataset.x);montrer();calculer();memoriser();sansGrenier(avait)};
+const choix=(id,f)=>$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;if(choisie||cible)fermerClavier();const avant=OTE.has(id)&&auToit();f(+b.dataset.x);montrer();calculer();memoriser();misDeCote(avant)};
 for(const[g,c]of[['s-t','t'],['s-prof','prof'],['s-ep','ep'],['s-conduit','conduit']])choix(g,v=>{etat.sol={...etat.sol,[c]:v};if(c==='t'&&etat.forme)etat.vue=sorteDe(etat.niv)?'poutrelles':'contour'});
 choix('s-sens',v=>poser(etat.niv,{sens:v}));choix('E',v=>etat.E=v);$('H').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(+b.dataset.x){if(choisie||cible)fermerClavier();poser(etat.niv,{H:+b.dataset.x});montrer();calculer();memoriser()}else clavier({H:1})};$('b-H').onclick=()=>clavier({H:1});$('b-dg').onclick=()=>clavier({dg:1});
 // Un étage neuf arrive avec son escalier, placé là où il ne gêne rien ; il se déplace ensuite du doigt.
@@ -3299,12 +3299,18 @@ choix('b-etendue',v=>{const{de,a,...q}=etat.plafond;etat.plafond=v?{...q,...(san
 for(const[g,c]of[['b-pde','de'],['b-pa','a'],['b-cote','cote'],['b-montee','montee']])$(g).onclick=()=>clavier({plafond:c});
 // Les pignons sous la partie haute montent d'un trait jusqu'au toit, comme « Suivre le toit » le fait pour un mur.
 $('b-charniere').onclick=()=>{if(choisie||cible)fermerClavier();const k=bati.der,L=pignonsBas();if(!L.length)return;const h=Array.from({length:resolu.L.length},(_,i)=>L.includes(i)?{t:1}:etat.niveaux[k].hauts?.[i]??null);poser(k,{hauts:h});montrer();calculer();memoriser();annoncer(`${L.length>1?'Les murs':'Le mur'} ${liste(L.map(D.lettre))} ${L.length>1?'montent':'monte'} d’un trait jusqu’au toit : plus de charnière sous le plafond.`)};
-// Un autre toit, ou un plafond en pente, peut ôter son grenier au plan : on le dit tout de suite, à la suite de ce qui vient d'être annoncé, et « Annuler » le rend.
+// Un autre toit, ou un plafond en pente, peut mettre de côté ce que le toit portait : son grenier, son plafond en pente, ses deux pentes ou sa mansarde, ses lucarnes.
+// Un seul message nomme tout ce qui sort, à la suite de ce qui vient d'être annoncé, et « Annuler » le rend. `auToit()` : ce qui est bâti avant le geste.
 // `OTE` : les choix qui le peuvent, en plus des versants du toit et du pignon d'un mur. Un réglage du grenier lui-même a déjà sa note, juste dessous.
-const OTE=new Set(['b-n','b-pentes','b-plafond']);
-function sansGrenier(avait){
- if(!avait||!etat.grenier||bati.grenier.fait)return;const f=bati.pentes?.forme,ou=bati.plat?'sous un toit plat':f?Pentes.estMansarde(bati.pentes)?'sous une mansarde':'sous deux pentes':bati.grenier.raison===11?'au-dessus d’un plafond en pente':'sous ce toit',deja=annoncer.frais&&!$('avis').hidden?$('avis').firstElementChild.textContent+' ':'';
- annoncer(deja+Grenier.perdu(ou),'Annuler',()=>revenir(passe,futur))}
+const OTE=new Set(['b-n','b-pentes','b-plafond']),auToit=()=>bati&&{grenier:bati.grenier.fait,plafond:bati.plafond.forme,pentes:bati.pentes?.forme,lucs:lucB().map(T=>T.no)};
+function misDeCote(avant){
+ if(!avant||!bati)return;const f=bati.pentes?.forme,P=bati.lucs.filter(T=>!T.batie&&avant.lucs.includes(T.no)).map(T=>T.no),
+  L=[...(avant.grenier&&etat.grenier&&!bati.grenier.fait?['le grenier']:[]),...(avant.plafond&&etat.plafond&&!bati.plafond.forme?['le plafond en pente']:[]),
+   ...(avant.pentes&&etat.pentes&&!f?[avant.pentes===Pentes.MANSARDE?'la mansarde':'les deux pentes']:[]),...(P.length?[`${P.length>1?'les lucarnes':'la lucarne'} ${liste(P)}`]:[])];
+ if(!L.length)return;const n=L.length>1||/^les/.test(L[0]),
+  ou=bati.plat?'Sous un toit plat':f?Pentes.estMansarde(bati.pentes)?'Sous une mansarde':'Sous deux pentes':versants()===1?'Sous un seul versant':avant.grenier&&etat.grenier&&bati.grenier.raison===11?'Au-dessus d’un plafond en pente':'Sous ce toit',
+  deja=annoncer.frais&&!$('avis').hidden?$('avis').firstElementChild.textContent+' ':'';
+ annoncer(`${deja}${ou}, ${liste(L)} ${n?'sortent':'sort'} du plan et de la commande. ${n?'Leurs':'Ses'} mesures sont gardées.`,'Annuler',()=>revenir(passe,futur))}
 // La pièce dans le toit garde ses mesures quand on la retire puis la remet, dans la même visite.
 let grenier_=null;
 choix('b-grenier',v=>{if(!v)grenier_=etat.grenier||grenier_;etat.grenier=v?etat.grenier||grenier_||{}:null});choix('b-entrait',v=>{const{e,...q}=etat.grenier;etat.grenier=v?{...q,e:v}:q});
