@@ -570,7 +570,7 @@ function dessiner(){
  // Le niveau affiché ; ses murs gardent les lettres du rez-de-chaussée. Quand il n'a pas la même forme, le contour de l'autre paraît dessous.
  const niv_=etat.niv,r=forme_(),n=r.pts.length,vise=i=>cible?.cote===i||cible?.recul===i,textes=r.L.map((v,i)=>petit||m==='escalier'?'':cible?.cote===r.cote[i]&&k.touche?D.plan(saisie()):(r.etat[i]==='est'?'≈ ':'')+D.plan(v+(niv_?0:gain(r.cote[i])))),
   autre=niv_?formes[appuiDe(niv_)]:[formes[1],formes[SS]].sort(()=>m==='poutrelles'?-1:0).find(f=>f&&!f.aligne),fond=autre&&autre!==r&&!(autre.aligne&&r.aligne)?autre.pts:null;
- const bas=petit||document.body.dataset.clavier!=null?0:out.offsetHeight+16,vide=petit?35:46;G=D.mettre(r,textes,w,h,{petit,fixe:etire?.G,mg:petit&&plusieurs()?$('n-plan').offsetWidth-16:0,mb:bas?bas+(m==='escalier'?44:32):vide,bas,mt:bas?58:vide,obstacles:petit?[[w-58,0,w,54],...(plusieurs()?[[0,0,$('n-plan').offsetWidth+12,h]]:[])]:bas?[[w-(loupes.plan.k>1?182:140),0,w,50],...(photo?[[w-54,50,w,104]]:[]),...(plusieurs()?[[0,0,$('n-plan').offsetWidth+12,50]]:[])]:[],loupe:petit?null:loupes.plan,avec:[...(fond||[]),...coinsTer()],evite:platesTer(tersVues()),mur:niv_===SS?5.5:epDe(niv_)});const{X,Y,E,ep}=G,d=chemin(E,true),seg=i=>[E[i],E[(i+1)%n]],pt=p=>[X(p[0]),Y(p[1])],
+ const bas=petit||document.body.dataset.clavier!=null?0:out.offsetHeight+16,vide=petit?35:46;G=D.mettre(r,textes,w,h,{petit,fixe:etire?.G,mg:petit&&plusieurs()?$('n-plan').offsetWidth-16:0,mb:bas?bas+(m==='escalier'||m==='toit'&&lucsVues().length?44:32):vide,bas,mt:bas?58:vide,obstacles:petit?[[w-58,0,w,54],...(plusieurs()?[[0,0,$('n-plan').offsetWidth+12,h]]:[])]:bas?[[w-(loupes.plan.k>1?182:140),0,w,50],...(photo?[[w-54,50,w,104]]:[]),...(plusieurs()?[[0,0,$('n-plan').offsetWidth+12,50]]:[])]:[],loupe:petit?null:loupes.plan,avec:[...(fond||[]),...coinsTer()],evite:[...platesTer(tersVues()),...(m==='toit'?lucsVues().map(T=>boiteDe(T.contour)):[])],mur:niv_===SS?5.5:epDe(niv_)});const{X,Y,E,ep}=G,d=chemin(E,true),seg=i=>[E[i],E[(i+1)%n]],pt=p=>[X(p[0]),Y(p[1])],
   // Le cadre à l'écran de quelques points du plan, donnés en pouces : x, y, x, y…
   boite_=(...v)=>{const x=v.filter((_,i)=>i%2===0).map(X),y=v.filter((_,i)=>i%2).map(Y);return[Math.min(...x),Math.min(...y),Math.max(...x),Math.max(...y)]};
  if(photo?.vu&&['contour','cloisons','escalier'].includes(m)){if(!etire?.garde&&!resolu.erreurs.length&&!r.erreurs.length&&photo.n===n){const de=photo.tires?.get(cleForme(r));if(de&&de!==photo.de){photo.de=de;garderPhoto(niv_)}photo.M=Calque.caler(photo.de,photo.i.map(i=>r.pts[i]))||photo.M}const M=photo.M,z=G.z;placerPhoto(M&&[M[0]*z,-M[1]*z,M[2]*z,-M[3]*z,X(M[4]),Y(M[5])])}else placerPhoto(null);
@@ -613,7 +613,7 @@ function dessiner(){
  if(pret&&m==='cloisons'&&!pose)prisesBaies(pt);
  if(pret&&m!=='toit')for(const b of bati.portes)tracerPorte(b,pt,m!=='poutrelles'&&m!=='escalier');
  // Les mesures de la lucarne choisie prennent leur place avant les repères des fermes, qui les évitent.
- const mesures=pret&&m==='toit'?numerosLuc(pt,w,h-bas,petit,bas):null;if(mesures)tracerFermes(pt,mesures.pris);if(pret&&(m==='toit'||m==='contour'))tracerLucs(m,pt);
+ const mesures=pret&&m==='toit'?numerosLuc(pt,w,h-bas,petit,bas):null;if(mesures)tracerFermes(pt,mesures.pris,mesures.siennes);if(pret&&(m==='toit'||m==='contour'))tracerLucs(m,pt);
  if(m!=='cloisons'&&m!=='escalier')for(let i=0;i<n;i++){const[p,q]=seg(i);svg.append(el('line',{class:'prise',x1:p[0],y1:p[1],x2:q[0],y2:q[1],'data-mur':r.cote[i],...(m==='contour'&&pret?{style:'cursor:'+tendu(q[0]-p[0],q[1]-p[1])}:{})}))}
  if(pret&&m==='contour'){const tire=!petit&&!propre_(niv_);if(tire)coins(r);prisesBaies(pt,tire)}
  G.places.forEach((m,i)=>{const g=el('g',{'data-mur':m.i,style:'cursor:pointer'});pastille(g,m.gx,m.gy,m.nom,vise(m.i),G.R);
@@ -647,12 +647,13 @@ function tracerCharges(m,pt){
   if(d)g.append(el('rect',{class:'pied',x:x-d,y:y-d,width:2*d,height:2*d}));
   g.append(el('rect',{class:'case',x:x-t,y:y-t,width:2*t,height:2*t}),el('path',{class:'croix',d:`M${x-t} ${y-t}L${x+t} ${y+t}M${x-t} ${y+t}L${x+t} ${y-t}`}),el('rect',{class:'prise_',x:x-13,y:y-13,width:26,height:26}));g.charge={...q,m};svg.append(g)}}
 // Le plan de montage : une ligne par ferme, les maîtresses en orange, une étiquette par suite. Toucher une étiquette montre le modèle. `libres` : où rien ne s'écrit.
+// `caches` : la place des lucarnes et de leurs mesures ; faute d'en trouver une autre, l'étiquette attend qu'on s'approche.
 let modele_=null;
-function tracerFermes(pt,libres){
+function tracerFermes(pt,libres,caches=[]){
  const g=el('g',{class:'fermes'}),F=bati.dispo.filter(f=>bati.toits[f.toit].niveau===etat.niv),fort=f=>Fermes.maitresse(f);if(!F.some(f=>f.repere===modele_))modele_=null;
  for(const f of[...F].sort((a,b)=>fort(a)-fort(b))){const a=pt(f.a),b=pt(f.b);g.append(el('line',{class:(fort(f)?'maitresse':f.sorte===Fermes.NOUE?'noue':f.sorte>=Fermes.EMPANNON?'empannon':'ferme')+(modele_&&f.repere===modele_?' vise':''),x1:a[0],y1:a[1],x2:b[0],y2:b[1]}))}
  const pris=G.places.flatMap(m=>{const r=[[m.gx-G.R,m.gy-G.R,m.gx+G.R,m.gy+G.R]];if(m.texte){const l=m.texte.length*8.4,x=m.col?m.tx-l/2:m.tx;r.push([x,m.ty-15,x+l,m.ty+4])}return r}).concat(libres).concat(G.fleches||[]);
- for(const e of Fermes.etiqueter(Fermes.suites(F),pt,t=>[t.length*7.2+8,19],pris)){const q=el('g',{class:'repere'+(e.repere===modele_?' vise':'')+(Fermes.SORTES[e.sorte].lettre==='FM'?' maitresse':''),'data-ferme':e.repere,style:'cursor:pointer'});q.append(el('rect',{x:e.x-e.w/2,y:e.y-e.h/2,width:e.w,height:e.h,rx:3}),el('text',{x:e.x,y:e.y+5,'text-anchor':'middle'},e.texte));g.append(q)}
+ for(const e of Fermes.etiqueter(Fermes.suites(F),pt,t=>[t.length*7.2+8,19],pris)){if(e.repere!==modele_&&caches.some(b=>Math.min(e.x+e.w/2,b[2])-Math.max(e.x-e.w/2,b[0])>2&&Math.min(e.y+e.h/2,b[3])-Math.max(e.y-e.h/2,b[1])>2))continue;const q=el('g',{class:'repere'+(e.repere===modele_?' vise':'')+(Fermes.SORTES[e.sorte].lettre==='FM'?' maitresse':''),'data-ferme':e.repere,style:'cursor:pointer'});q.append(el('rect',{x:e.x-e.w/2,y:e.y-e.h/2,width:e.w,height:e.h,rx:3}),el('text',{x:e.x,y:e.y+5,'text-anchor':'middle'},e.texte));g.append(q)}
  // Les flèches de pente passent par-dessus les fermes : leurs mots se lisent.
  svg.append(g,...svg.querySelectorAll('.pente,.dit-pente'))}
 const ditFermes=()=>{const m=modele_&&bati.modeles.find(m=>m.repere===modele_),F=bati.dispo.filter(f=>bati.toits[f.toit].niveau===etat.niv);return m?`${Fermes.SORTES[m.sorte].nom} ${m.repere}, ${m.n} fois : ${Fermes.decrire(m)}.`:`${F.length} fermes${detailFermes(F,[9,10,11,3,4,1,7])}. Touchez un repère.`};
@@ -1942,7 +1943,7 @@ const etiquettesMurs=()=>G.places.flatMap(m=>{const R=G.R,l=m.texte?m.texte.leng
 // Pour écrire dans le dessin, de `w` par `h` : rend une fonction qui donne la place la moins encombrée d'une étiquette de `l` par `t`, parmi des points donnés dans
 // l'ordre où on les préfère. Chaque place donnée s'ajoute à `pris`.
 const placeur=(w,h,pris)=>{const commun=B=>pris.reduce((s,q)=>s+Math.max(0,Math.min(B[2],q[2])-Math.max(B[0],q[0])+3)*Math.max(0,Math.min(B[3],q[3])-Math.max(B[1],q[1])+3),0);
- return(L,l,t)=>{let m=null;L.forEach((p,i)=>{const c=[borne(p[0],l/2+3,w-l/2-3),borne(p[1],t/2+3,h-t/2-3)],B=[c[0]-l/2,c[1]-t/2,c[0]+l/2,c[1]+t/2],n=commun(B)+i*6;if(!m||n<m.n)m={n,c,B}});pris.push(m.B);return m.c}};
+ return(L,l,t)=>{let m=null;L.forEach((p,i)=>{const c=[borne(p[0],l/2+3,w-l/2-3),borne(p[1],t/2+3,h-t/2-3)],B=[c[0]-l/2,c[1]-t/2,c[0]+l/2,c[1]+t/2],n=commun(B)+i*6;if(!m||n<m.n)m={n,c,B,i}});pris.push(m.B);m.c.rang=m.i;return m.c}};
 // Le numéro de chaque terrasse, dans sa plate-forme, et les mesures de celle qu'on a choisie : elles évitent les lettres et les cotes des murs.
 function numerosTer(pt,w,h,petit,cotes_,bas){
  // Au téléphone, les boutons des niveaux et du zoom couvrent les deux coins du haut.
@@ -2072,18 +2073,24 @@ function tracerLucs(m,pt){
   trait('joue',T.g,T.jg);trait('joue',T.d,T.jd);trait('face',T.g,T.d);svg.append(g)}}
 // Le numéro de chaque lucarne, et les mesures de celle qu'on a choisie, à l'écart des lettres et des cotes des murs. Rend les places prises, et de quoi écrire.
 function numerosLuc(pt,w,h,petit,bas){
- const pris=(bas?[[w-140,0,w,54],...(plusieurs()?[[0,0,$('n-plan').offsetWidth+12,54]]:[])]:[]).concat(etiquettesMurs()),placer=placeur(w,h,pris),L=lucsVues(),faits=[];
+ const pris=(bas?[[w-140,0,w,54],...(plusieurs()?[[0,0,$('n-plan').offsetWidth+12,54]]:[])]:[]).concat(etiquettesMurs()),placer=placeur(w,h,pris),L=lucsVues(),faits=[],avant=pris.length;
  for(const T of[...L].sort((a,b)=>(b===lucElue())-(a===lucElue()))){const elue_=T===lucElue(),P=(s,y)=>pt(surLeToit(T,s,y)),l=T.l,fond=T.fond;
   if(elue_)pris.push([-400,-400,0,h+400],[w,-400,w+400,h+400]);const c=placer([[.5,.35],[.5,.15],[.5,.55],[.3,.3],[.7,.3]].map(([f,g])=>P(T.a+l*f,T.r+fond*g)),24,22),g=el('g',{class:'numero luc'+(elue_?' elu':'')+(T.batie?'':' refus'),'data-luc':T.j,...(elue_?{'data-tenue':''}:{}),style:'cursor:grab'});
-  g.append(el('rect',{x:c[0]-12,y:c[1]-11,width:24,height:22}),el('text',{x:c[0],y:c[1]+4.8,'text-anchor':'middle'},T.no));faits.push(g);pris.push(boiteDe(T.contour.map(pt)));
-  if(elue_&&!petit&&!etire){const o=15/G.z;
-   for(let[champ,p,q]of[['l',P(T.a,T.r-T.egout-o),P(T.a+l,T.r-T.egout-o)],...(T.a>6?[['a',P(0,T.r),P(T.a,T.r)]]:[]),...(T.r>=6?[['r']]:[])]){
-    // Le recul se cote du côté où la place est libre ; son étiquette se met au large.
-    const vu=cible?.luc===T.j&&cible.champ===champ,t=D.plan(vu&&k.touche?saisie():valeurLuc(T,champ)),L=t.length*7.7+12,court=champ==='r',x_=s=>s>0?T.a+l+T.egout+o:T.a-T.egout-o,d=(L/2+8)/G.z,
-     u=placer(court?[1,-1].flatMap(s=>[0,16,-16].map(e=>{const m=P(x_(s)+s*d,T.r/2);return[m[0],m[1]+e]})):[.5,.3,.7,.12,.88,...(champ==='l'?[-.8,1.8]:[])].flatMap(f=>[0,18].map(e=>[p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f+(champ==='l'?e:0)])),L,26),b=el('g',{'data-luc':T.j,'data-champ':champ,style:'cursor:pointer'});
-    if(court){const[g,d]=[-1,1].map(s=>P(x_(s),T.r/2)),s=Math.hypot(u[0]-g[0],u[1]-g[1])<Math.hypot(u[0]-d[0],u[1]-d[1])?-1:1;p=P(x_(s),0);q=P(x_(s),T.r)}
-    b.append(el('line',{class:'jauge',x1:p[0],y1:p[1],x2:q[0],y2:q[1]}),el('rect',{class:vu?'cote vise':'cote',x:u[0]-L/2,y:u[1]-13,width:L,height:26,rx:5}),el('text',{x:u[0],y:u[1]+6,'text-anchor':'middle'},t));faits.push(b)}}}
- return{pris,ecrire:()=>svg.append(...faits)}}
+  g.append(el('rect',{x:c[0]-12,y:c[1]-11,width:24,height:22}),el('text',{x:c[0],y:c[1]+4.8,'text-anchor':'middle'},T.no));faits.push(g);pris.push(boiteDe(T.contour.map(pt)))}
+ // Les mesures de la lucarne choisie, à l'écart de ses voisines. Chacune a plusieurs lignes où se coter : devant ou derrière pour la largeur, plus ou moins haut sur le
+ // toit pour la distance du coin, d'un côté ou de l'autre pour le recul. La première où l'étiquette a sa place l'emporte, et la ligne la suit.
+ const T=lucElue();if(T&&L.includes(T)&&!petit&&!etire){const po=n=>n/G.z,P=(s,y)=>pt(surLeToit(T,s,y)),l=T.l,bord=T.egout+po(17),long=Math.abs(T.u[0])>.5,traits=[],
+   // De `a` à `b` le long du mur, à `y` de lui : l'étiquette au milieu, sinon un peu plus loin sur la ligne.
+   ligne=(a,b,y,F=[.5,.3,.7,.12,.88])=>F.map(f=>({c:P(a+(b-a)*f,y),p:P(a,y),q:P(b,y)})),
+   // Le recul a le moins de choix : il passe d'abord, et la distance du coin, qui en a le plus, à la fin.
+   cotes={...(T.r>=6?{r:W=>[1,-1].flatMap(s=>{const x=s>0?T.a+l+bord:T.a-bord;return[0,-16,16,36].map(e=>({c:P(x+s*po((long?W/2:13)+8),T.r/2+po(e)),p:P(x,0),q:P(x,T.r)}))})}:{}),
+    l:()=>[...[T.r-bord,T.r-bord-po(18),T.r+T.fond+po(17)].flatMap(y=>ligne(T.a,T.a+l,y)),...ligne(T.a,T.a+l,T.r-bord,[-.8,1.8])],
+    ...(T.a>6?{a:()=>[0,30,60,90].flatMap(e=>ligne(0,T.a,T.r+po(e),[.5,.3,.12,0,.7,.88]))}:{})};
+  for(const champ in cotes){const vu=cible?.luc===T.j&&cible.champ===champ,t=D.plan(vu&&k.touche?saisie():valeurLuc(T,champ)),W=t.length*7.7+12,C=cotes[champ](W),u=placer(C.map(v=>v.c),W,26),{p,q}=C[u.rang],b=el('g',{'data-luc':T.j,'data-champ':champ,style:'cursor:pointer'});
+   traits.push(el('line',{class:'jauge',x1:p[0],y1:p[1],x2:q[0],y2:q[1]}));b.append(el('rect',{class:vu?'cote vise':'cote',x:u[0]-W/2,y:u[1]-13,width:W,height:26,rx:5}),el('text',{x:u[0],y:u[1]+6,'text-anchor':'middle'},t));faits.push(b)}
+  // Les lignes d'abord : aucune ne raye l'étiquette d'une autre.
+  faits.unshift(...traits)}
+ return{pris,siennes:pris.slice(avant),ecrire:()=>svg.append(...faits)}}
 function choisirLuc(j){const T=bati?.ici.Lu?.[j];if(!T)return;if(choisie||cible)fermerClavier();manie=ter_=null;etat.mur=T.src.m;luc_={k:etat.niv,mur:etat.mur,j};if(aToit())etat.vue='toit';fiche();dessiner();statut();memoriser();Barre.venir('s-murs')}
 // Le milieu d'un intervalle, au demi-pied.
 const de_=([a,b])=>Math.round((a+b)/12)*6;
