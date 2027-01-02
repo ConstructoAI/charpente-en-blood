@@ -125,12 +125,13 @@ const loin=(p,[x,y])=>Math.min(...p.faces.map(({s})=>{const a=s[2]-s[0],b=s[3]-s
 const gaine=p=>p.aire<GAINE||(p.etroit??=Math.min(rectangle(p).w,rectangle(p).h)<ETROIT);
 
 // Où écrire dans une pièce : au plus près de son cœur, sans toucher ses murs ni les boîtes `pris`. `X` et `Y` mènent du plan au dessin ; `T` : les textes à
-// essayer, du plus complet au plus court, [largeur, hauteur]. Rend {i: lequel, x, y: son centre}, ou rien quand aucun ne tient.
-function ecrire(p,X,Y,T,pris=[],jeu=3){
+// essayer, du plus complet au plus court, [largeur, hauteur] ; `pas` : de combien on se déplace pour trouver une place. Rend {i: lequel, x, y: son centre}, ou rien
+// quand aucun ne tient.
+function ecrire(p,X,Y,T,pris=[],jeu=3,pas=5){
   const S=p.faces.map(({s})=>[X(s[0]),Y(s[1]),X(s[2]),Y(s[3])]),c=rectangle(p).c,o=[X(c[0]),Y(c[1])],kx=X(1)-X(0),ky=Y(1)-Y(0),xs=S.flatMap(s=>[s[0],s[2]]),ys=S.flatMap(s=>[s[1],s[3]]),B=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)];
   const croise=(a,b)=>a[0]<b[2]&&b[0]<a[2]&&a[1]<b[3]&&b[1]<a[3],pres=pris.filter(q=>croise(q,B));
   for(let i=0;i<T.length;i++){const[w,h]=T[i],lx=B[2]-B[0]-w-2*jeu,ly=B[3]-B[1]-h-2*jeu;if(lx<0||ly<0)continue;
-    const nx=Math.min(24,Math.ceil(lx/5)),ny=Math.min(24,Math.ceil(ly/5)),L=[o];for(let a=0;a<=nx;a++)for(let b=0;b<=ny;b++)L.push([B[0]+jeu+w/2+(nx?lx*a/nx:lx/2),B[1]+jeu+h/2+(ny?ly*b/ny:ly/2)]);
+    const nx=Math.min(24,Math.ceil(lx/pas)),ny=Math.min(24,Math.ceil(ly/pas)),L=[o];for(let a=0;a<=nx;a++)for(let b=0;b<=ny;b++)L.push([B[0]+jeu+w/2+(nx?lx*a/nx:lx/2),B[1]+jeu+h/2+(ny?ly*b/ny:ly/2)]);
     L.forEach(q=>{q.d=Math.hypot(q[0]-o[0],q[1]-o[1])});
     for(const[x,y]of L.sort((a,b)=>a.d-b.d)){const K=[x-w/2-jeu,y-h/2-jeu,x+w/2+jeu,y+h/2+jeu];if(pres.some(q=>croise(K,q))||!dans(p,[(x-X(0))/kx,(y-Y(0))/ky])||S.some(s=>prise(...s,K)>0))continue;return{i,x,y}}}
   return null}

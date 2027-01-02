@@ -133,7 +133,9 @@ const rouges = async () => (await liste("#code-liste")).filter(l => l.faux).map(
 verifier("sans plan, pas de relevé", !await p.isVisible("#code") && !await p.isVisible(".limites"));
 // Aucun modèle n'a de point à corriger, et chaque point de la page a son article.
 const n = await p.evaluate(() => Maisons.LISTE.length);
-for (let i = 0; i < n; i++) { await ouvre(i); const nom = await t("#p-nom"), R = await rouges(), L = [...await liste("#code-liste"), ...await liste("#code-ok")], [ok, voir] = await compte(); verifier(`modèle ${nom} : rien à corriger`, !R.length, R.join(" | ")); verifier(`modèle ${nom} : chaque point a son article`, L.every(l => l.a && !/NaN|undefined|null/.test(l.t)), L.filter(l => !l.a).map(l => l.t).join(" | ")); verifier(`modèle ${nom} : le titre compte juste`, ok + voir === L.length, await t("#code-titre")) }
+// Les deux plus grands immeubles passent dans modeles.mjs, une seule fois.
+const grands = await p.evaluate(() => Maisons.LISTE.flatMap((m, i) => m.grand ? [i] : []));
+for (let i = 0; i < n; i++) { if (grands.includes(i)) continue; await ouvre(i); const nom = await t("#p-nom"), R = await rouges(), L = [...await liste("#code-liste"), ...await liste("#code-ok")], [ok, voir] = await compte(); verifier(`modèle ${nom} : rien à corriger`, !R.length, R.join(" | ")); verifier(`modèle ${nom} : chaque point a son article`, L.every(l => l.a && !/NaN|undefined|null/.test(l.t)), L.filter(l => !l.a).map(l => l.t).join(" | ")); verifier(`modèle ${nom} : le titre compte juste`, ok + voir === L.length, await t("#code-titre")) }
 // Un plan enfreint, son nombre, puis « Corriger » et « Annuler ».
 const corrige = async (quoi, i, f, avant, bouton, apres) => {
   await ouvre(i, f); await p.evaluate(() => { document.querySelector("#code").open = true }); const debut = await t("#code-titre"), L = (await liste("#code-liste")).find(l => avant.test(l.t)); verifier(quoi + " : signalé", !!L, debut + " | " + (await rouges()).join(" | ")); if (!L) return;
