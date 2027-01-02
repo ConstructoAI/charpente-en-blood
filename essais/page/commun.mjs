@@ -11,11 +11,15 @@ export const FAUX=()=>{const K='faux-db',lire=()=>JSON.parse(localStorage.getIte
  window.claude={use:async n=>n==='downloads'?{save:async({filename,data})=>{window.__fichiers.push({filename,b:btoa(Array.from(new Uint8Array(data),c=>String.fromCharCode(c)).join(''))});return{status:'saved'}}}:n==='user'?{id:async()=>'moi'}:n==='db'?{collection:p=>({doc:id=>({set:async v=>{const d=lire();d[id]=v;ecr(d);setTimeout(avertir,30)},delete:async()=>{const d=lire();delete d[id];ecr(d);setTimeout(avertir,30)}}),onSnapshot:(f)=>{ec.push(f);setTimeout(avertir,120);return()=>{}}})}:null}};
 // Le navigateur : celui de CHROME_PATH s'il est donné, comme sur un serveur ; sinon Chrome, là où il est installé.
 export const lancer=()=>chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:process.env.CANAL==="chromium"?undefined:"chrome"}),args:["--no-sandbox"]});
+// Sur un poste occupé, un navigateur met parfois des minutes à se fermer, ou ne se ferme jamais. On l'attend quinze secondes ; passé ce temps, ce qui le
+// relie à l'essai ne retient plus Node, qui s'arrête quand l'essai a fini et emporte ce navigateur.
+const liens=()=>process._getActiveHandles();
+async function fermer(b,miens){let fait=false;await Promise.race([b.close().catch(()=>{}).then(()=>{fait=true}),new Promise(r=>setTimeout(r,15000))]);if(!fait)for(const l of miens)l.unref?.()}
 export async function ouvrir({w=390,h=760,theme='light',port=8130,faux=true,dpr=2,url='/',avant,images=false}={}){
  // Deux copies du projet peuvent s'essayer en même temps : DECALE=100 décale les ports de l'une.
  port+=+(process.env.DECALE||0);
  const srv=http.createServer((q,r)=>{const f=path.join(R,decodeURIComponent(q.url.split("?")[0]).replace(/\/$/,"/index.html"));fs.readFile(f,(e,d)=>{if(e){r.writeHead(404).end();return}r.writeHead(200,{"content-type":T[path.extname(f)]||"application/octet-stream"}).end(d)})}).listen(port);
- const b=await lancer(),m=w<900,c=await b.newContext({viewport:{width:w,height:h},deviceScaleFactor:dpr,colorScheme:theme,hasTouch:m,isMobile:m,timezoneId:"America/Toronto",locale:"fr-CA",permissions:["clipboard-read","clipboard-write"]});
+ const avant_=new Set(liens()),b=await lancer(),miens=liens().filter(l=>!avant_.has(l)),m=w<900,c=await b.newContext({viewport:{width:w,height:h},deviceScaleFactor:dpr,colorScheme:theme,hasTouch:m,isMobile:m,timezoneId:"America/Toronto",locale:"fr-CA",permissions:["clipboard-read","clipboard-write"]});
  // Un poste très occupé met parfois plus de trente secondes à répondre : un essai n'échoue pas pour cela.
  c.setDefaultTimeout(120000);c.setDefaultNavigationTimeout(120000);
  // SOBRE=1 : un seul ouvrier pour l'image 3D, au lieu d'un par cœur. Plusieurs essais passent alors à la fois sans s'étouffer.
@@ -29,5 +33,5 @@ export async function ouvrir({w=390,h=760,theme='light',port=8130,faux=true,dpr=
  const cote=async(pi,po,f)=>{await touches(pi);if(po){await p.tap("[data-k=pipo]");await touches(po)}if(f)await p.tap(`#k-fractions [data-f="${f}"]`);await p.tap("#k-touches .suite")};
  // Un étage ou un sous-sol vient d'être ajouté : l'avis mène à son escalier.
  const voir=async()=>{await p.waitForTimeout(150);await p.locator("#avis .bouton.plein").click();await p.waitForTimeout(250)};
- return{p,b,c,touches,cote,voir,fin:async()=>{await b.close();srv.close()}};
+ return{p,b,c,touches,cote,voir,fin:async()=>{await fermer(b,miens);srv.close()}};
 }
