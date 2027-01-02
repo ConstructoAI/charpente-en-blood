@@ -49,10 +49,10 @@ function versants(R,lettres){const f=R.b[R.cime];return[0,1].map(i=>({mur:lettre
 // Où tombe le faîte, et de combien il monte.
 function decrire(R,lettres){const[a,b]=versants(R,lettres);return`Le faîte tombe à ${long(a.large)} du mur ${a.mur} et à ${long(b.large)} du mur ${b.mur}, au lieu du milieu. Il monte de ${long(R.h[R.cime])} au-dessus des égouts, qui sont à la même hauteur.`}
 const ou=(R,lettres)=>{const[a]=versants(R,lettres);return`faîte à ${long(a.large)} du mur ${a.mur}`};
-// L'aire de chaque pente, quand un même article en couvre plusieurs : « 6/12 : 622 pi² ; 4/12 : 934 pi² ». Rien pour un toit ordinaire. La dernière
+// L'aire de chaque pente, quand un même article en couvre plusieurs : « 6/12 : 622 pi² ; 4/12 : 934 pi², sans la perte ». Rien pour un toit ordinaire. La dernière
 // prend le reste de l'arrondi, pour que leur somme soit celle qu'on lit à côté.
 function parPente(toits,garde,nf){if(!toits.some(T=>T.profil))return;const P=toits.flatMap(T=>T.pans).filter(garde),L=pentes(P),A=L.map(p=>P.reduce((s,q)=>q.pente===p?s+q.aire:s,0)),r=A.map(Math.round);
-  if(L.length<2)return;r.push(Math.round(A.reduce((s,a)=>s+a,0))-r.slice(0,-1).reduce((s,a)=>s+a,0));r.splice(-2,1);return L.map((p,k)=>`${ditPente(p)} : ${nf(r[k])} pi²`).join(' ; ')}
+  if(L.length<2)return;r.push(Math.round(A.reduce((s,a)=>s+a,0))-r.slice(0,-1).reduce((s,a)=>s+a,0));r.splice(-2,1);return L.map((p,k)=>`${ditPente(p)} : ${nf(r[k])} pi²`).join(' ; ')+', sans la perte'}
 // Ce que le fabricant des fermes doit savoir de ce toit.
 function note(R,lettres){const[a,b]=versants(R,lettres);return`Deux pentes : ${ditPente(a.pente)} au-dessus du mur ${a.mur}, ${ditPente(b.pente)} au-dessus du mur ${b.mur}. Le faîte est à ${long(a.large)} du mur ${a.mur}, à l’horizontale et de la face extérieure. Entrait de niveau ; mêmes appuis et même dessus au droit des deux murs d’égout. Membrures, hauteur du talon et attaches : à confirmer par le fabricant et son ingénieur.`}
 // Une flèche par versant, pour le plan : de son point haut à son point bas, avec sa pente. `ou` : où la mettre le long du faîte, de 0 à 1.
