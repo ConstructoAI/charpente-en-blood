@@ -72,9 +72,20 @@ const poteau=({planchers,solives,toit=false})=>!toit&&planchers<=2&&solives<=po(
 // `dedans` : sous un mur porteur intérieur ; `ep` : l'épaisseur de ce qu'elle porte. Des solives de plus de 4,9 m l'élargissent en proportion.
 const FILANTES=[[0,250,350,450],[0,200,350,500]];
 function filante({planchers,solives=0,dedans=false,ep=8}){const w=FILANTES[dedans?1:0][planchers];if(!w)return null;const l=Math.ceil(w/25.4*Math.max(1,solives/po(4.9))-.01);return{l,ep:Math.max(4,Math.ceil((l-ep)/2-.01))}}
-// Portée d'un chevron de toit 2 × 10 d'épinette-pin-sapin no 1 ou 2, en pouces (tableaux 9.23.4.2.-F et -G), selon la neige et l'entraxe ; 0 au-delà de 3 kPa.
-const CHEVRON={12:[8.22,7.18,6.52,6.06,5.59],16:[7.47,6.52,5.82,5.27,4.84],24:[6.38,5.39,4.75,4.3,3.96]};
-const chevron=({S=3,entraxe=24}={})=>{const c=colonne(S);return c<0?0:po(CHEVRON[entraxe][c])};
+// Portée d'un chevron de toit 2 × `c` d'épinette-pin-sapin no 1 ou 2, en pouces, mesurée à l'horizontale entre ses appuis (tableaux 9.23.4.2.-F et -G), selon la
+// neige et l'entraxe ; 0 au-delà de 3 kPa.
+const CHEVRON={4:{12:[3.11,2.72,2.47,2.29,2.16],16:[2.83,2.47,2.24,2.08,1.96],24:[2.47,2.16,1.96,1.82,1.71]},6:{12:[4.9,4.28,3.89,3.61,3.4],16:[4.45,3.89,3.53,3.28,3.08],24:[3.89,3.4,3.08,2.86,2.66]},
+  8:{12:[6.44,5.62,5.11,4.74,4.46],16:[5.85,5.11,4.64,4.31,3.96],24:[5.11,4.41,3.89,3.52,3.23]},10:{12:[8.22,7.18,6.52,6.06,5.59],16:[7.47,6.52,5.82,5.27,4.84],24:[6.38,5.39,4.75,4.3,3.96]}};
+const chevron=({S=3,entraxe=24,c:large=10}={})=>{const c=colonne(S);return c<0?0:po(CHEVRON[large][entraxe][c])};
+// Portée libre de deux 2 × `c` au-dessus d'une fenêtre qui ne porte qu'un toit (tableau 9.23.12.3.-C), en pouces. `bout` : au pied d'un pignon, qui ne reçoit que
+// 0,6 m de toit ; sinon, des chevrons d'au plus 4,9 m s'y appuient. 0 au-delà de 3 kPa.
+const LINTEAUX={4:['2.55 2.23 2.02 1.88 1.77','1.27 1.11 1.01 .93 .87'],6:['4.01 3.50 3.18 2.96 2.78','1.93 1.66 1.48 1.35 1.25'],8:['5.27 4.61 4.18 3.88 3.66','2.35 2.02 1.80 1.64 1.52'],10:['6.37 5.76 5.34 4.96 4.67','2.88 2.47 2.20 2.01 1.84'],12:['7.38 6.67 6.21 5.87 5.61','3.34 2.87 2.56 2.33 2.09']};
+const linteauToit=({S=3,c=10,bout=false}={})=>{const i=colonne(S);return i<0?0:po(+LINTEAUX[c][bout?0:1].split(' ')[i])};
+// Des chevrons opposés aux 16 po sans appui au faîte : le nombre de clous de 3 po (76 mm, tige de 3,66 mm) qui attachent l'entrait à chacun (tableau 9.23.14.8.). Par
+// pente, de 1:3 à 1:1, pour des toits de 4 et de 6 m de large, puis sous 1, 1,5 et 2 kPa de neige. 0 quand le tableau ne s'applique pas ; une pente plus faible que 1:3
+// demande un appui au faîte.
+const ENTRAITS=[[1/3,4,5,7,6,8,10],[1/2.4,3,4,5,5,6,8],[1/2,3,4,5,4,5,7],[1/1.71,3,3,4,4,5,6],[1/1.5,2,3,4,3,4,5],[1/1.33,2,3,3,3,4,5],[1/1.2,2,2,3,3,3,4],[1,2,2,3,2,3,4]];
+const clousEntrait=({S=3,pente,large})=>{const r=ENTRAITS.filter(l=>l[0]<=pente+.002).at(-1),i=colonne(S),j=large<=po(4)?0:large<=po(6)?3:-1;return r&&i>=0&&i<3&&j>=0?r[1+i+j]:0};
 // Portée des solives d'une terrasse, en mètres, d'épinette-pin-sapin no 1 ou 2. Une plate-forme extérieure porte 1,9 kPa, ou la neige du toit si elle est plus grande
 // (9.4.2.3. 1)) : on prend donc la plus petite de la portée d'un plancher à entretoises (tableau 9.23.4.2.-A) et de celle d'un toit sous cette neige (tableaux
 // 9.23.4.2.-D et -E). Par hauteur de solive : les entraxes de 300, 400 et 600 mm, puis les mêmes pour 1, 1,5, 2, 2,5 et 3 kPa.
@@ -85,6 +96,6 @@ const solive=({S=3,h,entraxe})=>{const c=colonne(S),i=[12,16,24].indexOf(entraxe
 // Les localités où le contreventement demande plus que le revêtement d'usage (9.23.13.).
 const seisme=ville=>(VILLES.get(ville)?.Sa??0)>.7;
 
-const api={VILLES,AUTRE,saisir,neige,linteau,poteaux,hautPoteaux,appuiSolive,ISOLANT,VOLEE,beton,ancrage,boulons,poutre,appuiPoutre,semelle,filante,poteau,chevron,solive,seisme,po};
+const api={VILLES,AUTRE,saisir,neige,linteau,poteaux,hautPoteaux,appuiSolive,ISOLANT,VOLEE,beton,ancrage,boulons,poutre,appuiPoutre,semelle,filante,poteau,chevron,linteauToit,clousEntrait,solive,seisme,po};
 if(typeof module!=='undefined')module.exports=api;else racine.Normes=api;
 })(typeof window!=='undefined'?window:globalThis);

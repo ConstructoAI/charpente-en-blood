@@ -19,12 +19,13 @@ On dessine le contour d'une maison au doigt ou à la souris, ou l'on choisit par
 - deux pentes différentes sous un même faîte, entre deux pignons : la page dit où le faîte tombe, et les fermes, les murs de pignon, les bardeaux et la commande suivent ;
 - plafond du dernier étage plat, en ciseaux, cathédrale ou à plateau, sous un toit à deux versants, sur toute l'aile ou une partie : pente choisie, hauteur libre au milieu, gypse et isolant comptés selon la pente ;
 - poutrelles ajourées en 2 × 4, avec leur ouverture centrale alignée pour passer les conduits, ou poutrelles en I ; doubles à la cage d'escalier ;
+- lucarnes à pignon ou à un versant, bâties par-dessus le revêtement du toit : on les pose du doigt, la page refuse en clair celle qui ne tient pas et propose ce qui la ferait tenir ; elles entrent dans la commande et les plans de coupe, et une fiche donne leur traçage sur le toit, leurs coupes et leur liste de bois ;
 - terrasses, galeries et balcons de bois traité, fixés à la maison ou autoportants : pieux, escalier et garde-corps compris, avec leur commande et une fiche qui place chaque pieu depuis les deux coins du mur ;
 - poutres de bois ou de LVL sur colonnes, là où l'on ouvre un mur porteur ;
 - descente des charges : chaque charge concentrée est suivie jusqu'au sol, avec ses blocs, ses poteaux et ses semelles, et la page dit laquelle s'arrête en chemin ;
 - fiche et liste de coupe de chaque mur ;
-- plan de coupe du bois, en PDF et en Excel : dans quelle planche se coupe chaque pièce des murs, des escaliers, du toit et des terrasses, avec sa chute, pour autant de planches que la commande en compte ;
-- plan des panneaux, dans le même document : où va chaque feuille de 4 × 8 sur les murs, les planchers et le toit, et quels morceaux sortent de quelle feuille, avec les biais et les découpes d'ouvertures cotés ;
+- plan de coupe du bois, en PDF et en Excel : dans quelle planche se coupe chaque pièce des murs, des escaliers, du toit, des lucarnes et des terrasses, avec sa chute, pour autant de planches que la commande en compte ;
+- plan des panneaux, dans le même document : où va chaque feuille de 4 × 8 sur les murs, les planchers, le toit et les lucarnes, et quels morceaux sortent de quelle feuille, avec les biais et les découpes d'ouvertures cotés ;
 - linteaux, poteaux, poutres, chevrons, semelles et murs de béton vérifiés selon le Code en vigueur au Québec, pour la neige de votre municipalité, ou pour les charges que vous saisissez ;
 - poteaux aux 16 et aux 24 pouces comparés d'un toucher : leur nombre, le bois des murs, et ce que le Code permet à cette maison ;
 - conformité : chaque point du Code que le dessin permet de vérifier, avec son article et le numéro de la fiche technique de GCR qui en traite : respecté, à corriger ou à confirmer ; puis la liste de ce qui se vérifie au chantier ;

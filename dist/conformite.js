@@ -195,6 +195,15 @@ const REGLES=[
   if(d.chauffe&&t.plafond){const r=t.chevrons.length&&!t.fermes?150:300;pt(TOIT,'aeration','voir','Aération du comble',`${pi2(t.plafond)} de plafond isolé`,`${pi2(t.plafond/r)} d’ouvertures libres (1/${r}), dont le quart au moins en haut et le quart en bas${t.fermes?` ; une trappe de ${nf(.32*10.7639,1)} pi² (0,32 m²), ${mini(500)} de côté au moins`:''}`,t.fermes?'9.19.1.2., 9.19.1.3. et 9.19.2.1.':'9.19.1.2. et 9.19.1.3.')}
   // Sous un plafond en pente, l'isolant monte avec l'entrait : c'est au droit du mur d'égout que la place manque.
   if(d.chauffe&&t.incline)pt(TOIT,'plafond-en-pente','voir',`Entretoit au-dessus du plafond ${t.incline.forme}`,`${D.pouces(arr(t.incline.vide))} entre le plafond et le panneau du toit, au droit du mur d’égout`,`l’isolant sur toute la pente, ${mini(63)} libres au-dessus, et l’air qui passe de l’égout au faîte ; un talon surélevé se demande au fabricant des fermes`,'9.19.1.1., 9.19.1.2. et 9.19.1.3.')},
+ // Les lucarnes bâties par-dessus le toit : la page a déjà ses constats ; ici, ce qui est respecté, jugé sur la plus chargée.
+ function lucarnes(d,pt){const L=d.lucarnes||[],nom=l=>`Lucarne${s_(l.length)} ${liste(l.map(o=>o.nom))}`,pire=(l,f)=>l.reduce((m,o)=>f(o)>f(m)?o:m),
+   // Quand elles ne sont pas pareilles, la plus chargée est nommée.
+   dit=(l,o,t)=>(l.some(q=>t(q)!==t(o))?`${o.nom}, la plus chargée : `:'')+t(o),neige=d.ville?`la neige de ${d.ville}`:'3 kPa de neige',
+   P=L.filter(l=>l.pente>3.99),C=L.filter(l=>l.permis&&l.portee<=l.permis+.01),F=L.filter(l=>l.fenetre&&l.fenetre<=l.max+.01),A=P.filter(l=>l.clous);
+  if(P.length)pt(TOIT,'lucarnes-pente','ok',`${nom(P)}, pente`,liste([...new Set(P.map(l=>`${nf(l.pente,l.pente%1>.01?1:0)}/12`))]),'4/12 au moins pour des bardeaux d’asphalte posés de la façon courante','tableau 9.26.3.1.','FT-9.26.7. -01');
+  if(C.length){const l=pire(C,l=>l.portee/l.permis);pt(TOIT,'lucarnes-chevrons','ok',`${nom(C)}, chevrons`,dit(C,l,l=>`2 × ${l.ch} aux ${l.e} po, ${D.pieds(arr(l.portee))} de portée`),`${D.pieds(Math.floor(l.permis))} au plus avec ${neige}`,`tableau 9.23.4.2.-${l.S>2?'G':'F'}`)}
+  if(F.length){const l=pire(F,l=>l.fenetre/l.max);pt(TOIT,'lucarnes-linteaux','ok',`${nom(F)}, linteau de la fenêtre`,dit(F,l,l=>`deux 2 × ${l.li} au-dessus de ${D.pouces(arr(l.fenetre))}`),`${D.pieds(Math.floor(l.max))} au plus avec ${neige}`,'tableau 9.23.12.3.-C')}
+  if(A.length)pt(TOIT,'lucarnes-faite','ok',`${nom(A)}, faîte`,`un entrait par paire de chevrons, ${Math.max(...A.map(l=>l.clous))} clous de 3 po à chaque bout`,'sans appui au faîte, une pente de 4/12 au moins et des chevrons retenus au pied par des entraits cloués','9.23.14.8. 4) et 5)')},
  // ── Fondation ──
  function fondation(d,pt){const b=d.beton;
   if(b){if(b.retenue<=b.max15+.01)pt(FONDATION,'beton','ok',`Murs de béton de ${b.ep} po`,`${D.pieds(arr(b.retenue))} de terre retenue`,`${D.pieds(Math.floor(b.max15))} au plus sans armature, avec du béton de 15 MPa`,'tableau 9.15.4.2.-A');
@@ -265,10 +274,13 @@ function chantier(d){const E=[],etape=(titre,L)=>{L=L.filter(Boolean);if(L.lengt
   d.logement&&hors.some(n=>n.pieces.some(p=>!p.garage&&p.baies.some(exterieure)))&&li(`Portes extérieures : ${hors.some(n=>n.pieces.some(p=>p.baies.some(o=>o.sorte==='patio')))?'verre trempé, feuilleté ou armé dans la porte-patio ; ':''}un judas ou une vitre claire à l’entrée principale.`,'9.6.1.4. et 9.7.2.1.'),
   C&&li(`${C} fenêtre${s_(C)} de chambre : ouverte${s_(C)}, ${C>1?'chacune dégage':'elle dégage'} 0,35 m² (3,8 pi²) et 15 po au moins dans les deux sens.`,'9.9.10.1.'),
   d.logement&&hors.some(n=>n.pieces.some(p=>!p.garage&&p.baies.some(o=>o.sorte==='fenetre'&&o.bas<mm(900)-.01&&n.cote+o.bas>mm(1800))))&&li('Fenêtres basses en hauteur : garde-corps, ou ouverture limitée à 4 po.','9.8.8.1. 4) (Québec)','FT-9.8.8.1. -01')]);
- if(d.toit){const t=d.toit,r=t.chevrons.length&&!t.fermes?150:300,p=Math.min(...t.pentes);etape('Toit',[
+ if(d.toit){const t=d.toit,U=d.lucarnes||[],r=t.chevrons.length&&!t.fermes?150:300,p=Math.min(...t.pentes);etape('Toit',[
   t.fermes&&li(`${nf(t.fermes)} fermes posées selon les dessins scellés du fabricant : contreventement permanent et attaches en place, aucune coupée.`,'9.23.14.11.','FT-9.23.14. -01'),
   t.chevrons.length&&li(`Chevrons 2 × 10 aux 24 po, entaillés à plat sur leurs appuis, ${mini(38)} au moins.`,'9.23.14.3. et 9.23.14.5.'),
   li('Panneaux de 5/8 po, cloués aux 6 po sur les rives et aux 12 po ailleurs.','tableaux 9.23.3.5.-A et 9.23.16.7.-A'),
+  U.length&&t.fermes&&li(`Sous ${U.length>1?'chaque':'la'} lucarne : panneau du toit entier, aucune ferme coupée ni entaillée, sa charge prise en compte par le fabricant des fermes.`,'9.23.14.11.'),
+  U.length&&li(`Lucarne${s_(U.length)} : solin d’une pièce au pied de la face, en gradins le long des joues, 3 po au moins sous le papier du mur et du côté des bardeaux.`,'9.26.4.5.'),
+  U.some(l=>!l.seul)&&li(`Noues de ${U.length>1?'chaque':'la'} lucarne : une tôle de 24 po de large au moins, ou deux épaisseurs de membrane en rouleau.`,'9.26.4.3.'),
   (d.chauffe?p<8&&t.avant!==0:t.avant>0)&&li('Avant-toit : membrane sur 35 1/2 po de pente au moins, et jusqu’à 12 po passé la face intérieure du mur.','9.26.5.1.','FT-9.26.7. -01'),
   d.chauffe&&t.plafond&&li(`Aération : ${pi2(t.plafond/r)} d’ouvertures libres, un quart au moins en haut et un quart en bas, et 2 1/2 po libres sur l’isolant.`,'9.19.1.2. et 9.19.1.3.'),
   d.chauffe&&t.incline&&li(`Plafond ${t.incline.forme} à ${t.incline.pente} : isolant posé sur toute la pente, déflecteurs à chaque égout, passage d’air continu jusqu’au faîte.`,'9.19.1.1. et 9.19.1.3.'),
@@ -287,10 +299,10 @@ function chantier(d){const E=[],etape=(titre,L)=>{L=L.filter(Boolean);if(L.lengt
 
 // Les constats de la page gardent leur texte et leur sens : on leur donne seulement un sujet, d'après leur article, et la fiche GCR qui en traite.
 const SUJETS=[[/9\.8\.2|escalier/i,ESCALIERS,'FT-9.8.2. -01'],[/9\.10\.9\.18|9\.10\.13\.15/,GARAGE],[/9\.7\.2\.3|9\.9\.10/,PIECES],[/9\.36/,ENERGIE,'FT-9.36. -01'],[/(^|[^.\d])9\.8\./,ESCALIERS],[/9\.10\.1[45]/,TERRAIN],[/(^|[^.\d])9\.1[2-6]\./,FONDATION],[/(^|[^.\d])9\.(19|26)\.|9\.23\.4\.2\.-[FG]/,TOIT],[/9\.23\.(9|4)\./,PLANCHERS],[/9\.23\.(10|12|13)/,MURS]];
-function sujetDe({t,a}){for(const[r,theme,fiche]of SUJETS)if(r.test(a))return{theme,fiche:fiche||''};
+function sujetDe({t,a}){if(/^Lucarne/.test(t))return{theme:TOIT,fiche:''};for(const[r,theme,fiche]of SUJETS)if(r.test(a))return{theme,fiche:fiche||''};
  return{theme:/escalier/i.test(t)?ESCALIERS:/^Un toit/.test(t)?TOIT:/^(Poutre|Mur porteur|Bloc|Ferme|Colonne|Bout)/.test(t)?PLANCHERS:/^(Mur|Ouverture|Linteau)/.test(t)?MURS:PLANCHERS,fiche:''}}
-// Le réglage qui règle un constat à lui seul, s'il y en a un.
-function correction(d,c){const A=[...d.niveaux.flatMap(n=>[...(n.poteaux?[n.poteaux.max]:[]),...n.porteurs.map(o=>o.max)])].filter(Boolean),b=d.beton;
+// Le réglage qui règle un constat à lui seul, s'il y en a un. Ceux d'une lucarne se corrigent dans sa fiche, où la page dit ce qui la ferait tenir.
+function correction(d,c){if(/^Lucarne/.test(c.t))return null;const A=[...d.niveaux.flatMap(n=>[...(n.poteaux?[n.poteaux.max]:[]),...n.porteurs.map(o=>o.max)])].filter(Boolean),b=d.beton;
  if(/9\.23\.10\.1/.test(c.a)&&c.g===2){const v=Math.min(...A);return d.E>v&&!/ne suffisent pas/.test(c.t)?{cle:'E',v,dit:`poteaux aux ${v} po`}:null}
  if(/9\.15\.4\.2/.test(c.a)&&c.g===2&&b&&b.ep<10&&b.retenue<=b.max10+.01)return{cle:'ep',v:10,dit:'murs de 10 po'};
  // Deux escaliers ont souvent la même largeur : le constat dit alors lequel.

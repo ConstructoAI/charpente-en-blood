@@ -1,7 +1,7 @@
 // Les fiches de chantier, niveau par niveau : plan coté, implantation, plancher, escalier, une page par mur, puis la commande. Tout vient des données déjà calculées par le moteur.
 (function(racine){
 'use strict';
-const D=typeof module!=='undefined'?require('./dessin.js'):racine.Dessin,Coupe=typeof module!=='undefined'?require('./coupe.js'):racine.Coupe,Pdf=typeof module!=='undefined'?require('./pdf.js'):racine.Pdf,{dansBoite}=typeof module!=='undefined'?require('./implantation.js'):racine.Implantation,Fe=typeof module!=='undefined'?require('./fermes.js'):racine.Fermes,Pl=typeof module!=='undefined'?require('./planchers.js'):racine.Planchers,Ter=typeof module!=='undefined'?require('./terrasses.js'):racine.Terrasses,Debit=typeof module!=='undefined'?require('./debit.js'):racine.Debit,Plaf=typeof module!=='undefined'?require('./plafond.js'):racine.Plafond;
+const D=typeof module!=='undefined'?require('./dessin.js'):racine.Dessin,Coupe=typeof module!=='undefined'?require('./coupe.js'):racine.Coupe,Pdf=typeof module!=='undefined'?require('./pdf.js'):racine.Pdf,{dansBoite}=typeof module!=='undefined'?require('./implantation.js'):racine.Implantation,Fe=typeof module!=='undefined'?require('./fermes.js'):racine.Fermes,Pl=typeof module!=='undefined'?require('./planchers.js'):racine.Planchers,Ter=typeof module!=='undefined'?require('./terrasses.js'):racine.Terrasses,Luc=typeof module!=='undefined'?require('./lucarnes.js'):racine.Lucarnes,Debit=typeof module!=='undefined'?require('./debit.js'):racine.Debit,Plaf=typeof module!=='undefined'?require('./plafond.js'):racine.Plafond;
 const M=36,L=612,L_=L-M,W=L-2*M,GRIS='#4a5c73',ORANGE='#f97316',ROUGE='#b42318',BLEU='#0078d4',MARINE='#00204f';
 const TEINTE=['#ffffff','#e3c79c','#f3e2c2','#dcb27c','#f7ecd6','#c79a62','#e3c79c','#e3c79c'];TEINTE[16]='#c9a36c';TEINTE[22]='#d5dbe1';TEINTE[28]='#a87440';
 
@@ -47,11 +47,14 @@ function plan(d,p,N,premier){
   for(const o of g.ouvertures){p.poly([o.q.map(P)],{f:'#ffffff',c:null});if(o.vitre){const a=P(o.q[0]),b=P(o.q[1]),c=P(o.q[2]),e=P(o.q[3]);p.trait((a[0]+e[0])/2,(a[1]+e[1])/2,(b[0]+c[0])/2,(b[1]+c[1])/2,{c:BLEU,e:1.2})}
     for(const l of o.traits||[])l.p.slice(1).forEach((q,i)=>p.trait(...P(l.p[i]),...P(q),{c:MARINE,e:l.v?1.3:.5,...(l.d?{d:[2,2]}:{})}))}
   for(const[x0,y0,x1,y1,s]of g.lignes)p.trait(X(x0),Y(y0),X(x1),Y(y1),{c:'#5b9bd0',e:.7,d:s===2?[1.5,3]:[5,3]});
+  // Le contour des lucarnes et leur numéro : en tirets au-dessus d'un étage, comme ce qui passe plus haut ; d'un trait plein sur un plan du toit.
+  for(const l of g.lucarnes||[]){const[x,v]=P(l.au);p.poly([l.pts.map(P)],{c:'#5b9bd0',e:.9,...(l.haut?{d:[5,3]}:{})}).texte(x,v+3.2,l.no,{t:l.haut?8:10,g:true,a:'c',c:'#2b6ca3'})}
   const[r,t,v]=g.serre?[6.5,8,2.9]:[8,9.5,3.4];for(const c of g.cloisons||[]){const[x,y]=P(c.c);carre(p,x,y,r,{f:BLEU,c:null}).texte(x,y+v,c.nom,{t,g:true,a:'c',c:'#ffffff'})}
   for(const m of g.noms||[]){p.rect(M+m.x-m.w/2-1.5,y+m.y-m.h/2,m.w+3,m.h+1,{f:'#ffffff',c:null});for(const l of m.lignes)p.texte(M+m.x,y+l.y,l.t,{t:l.s,g:l.c==='nom',a:'c',c:l.c==='nom'?MARINE:GRIS})}
   lettres(p,g,y);
   const monte=g.escaliers.some(e=>!e.vide),vide=g.escaliers.some(e=>e.vide);
   y+=h+20;p.texte(M,y,N.beton?N.recul?`Cotes hors tout du béton, qui dépasse de ${N.recul} la face extérieure des poteaux.`:'Cotes hors tout du béton, qui s’aligne sur la face extérieure des poteaux.':'Cotes hors tout de la charpente, à la face extérieure des poteaux.',{t:9,c:GRIS});
+  if((g.lucarnes||[]).some(l=>l.haut)){y+=12;p.texte(M,y,`En tirets bleus : ${g.lucarnes.length>1?'les lucarnes, bâties':'la lucarne, bâtie'} par-dessus le toit.`,{t:9,c:GRIS})}
   if(monte||vide){y+=12;p.texte(M,y,[vide?'Cases barrées : le vide au-dessus de l’escalier du dessous.':'',monte?'En orange : la trémie à laisser dans le plancher du dessus.':''].filter(Boolean).join(' '),{t:9,c:GRIS})}y+=20;
   for(const t of N.ecarts||[]){p.texte(M,y,t,{t:10.5,g:/confirmer|calculer/.test(t),c:/confirmer|calculer/.test(t)?ROUGE:'#000000'});y+=14}if(N.ecarts?.length)y+=6;if(!premier)return;
   // Les cotes du niveau dessiné : celles du béton sous une charpente en retrait.
@@ -402,6 +405,8 @@ function montage(d,p,N,T){
   for(const f of T.fermes)if(!gros(f))p.trait(...P(f.a),...P(f.b),{c:f.sorte>=Fe.EMPANNON?BLEU:MARINE,e:f.sorte===Fe.FAITIER||f.sorte===Fe.PIGNON?1.6:fine(f)?.8:.95,...(f.sorte===Fe.NOUE?{d:[5,2]}:{})});
   for(const f of T.fermes)if(gros(f))p.trait(...P(f.a),...P(f.b),{c:ORANGE,e:Math.max(2.6,f.plis*1.5*g.z)});
   const pris=g.places.flatMap(m=>{const x=M+m.gx,v=y+m.gy,r=[[x-g.R,v-g.R,x+g.R,v+g.R]];if(m.texte){const w=Pdf.largeur(m.texte,10.5,true),tx=M+m.tx-(m.col?w/2:0);r.push([tx,y+m.ty-10,tx+w,y+m.ty+3])}return r});
+  // Les lucarnes par-dessus, en brun : leur contour et leur numéro, que les repères évitent.
+  for(const l of T.lucarnes||[]){const[x,v]=P(l.au),w=Pdf.largeur(l.no,11,true)+8;p.poly([l.pts.map(P)],{c:'#8a5524',e:1.5}).rect(x-w/2,v-7.5,w,15,{f:'#ffffff',c:'#8a5524',e:.8}).texte(x,v+3.8,l.no,{t:11,g:true,a:'c',c:'#8a5524'});pris.push([x-w/2,v-7.5,x+w/2,v+7.5])}
   if(T.fermes.length){tirer();for(const{a,b,o,w}of fleches)pris.push([o[0]-w/2,o[1]-10.5,o[0]+w/2,o[1]+3.5],[Math.min(a[0],b[0])-5,Math.min(a[1],b[1])-5,Math.max(a[0],b[0])+5,Math.max(a[1],b[1])+5])}
   for(const e of Fe.etiqueter(T.suites,P,t=>[Pdf.largeur(t,8,true)+4,10.5],pris,5)){const m=Fe.SORTES[e.sorte].lettre==='FM';p.rect(e.x-e.w/2,e.y-e.h/2,e.w,e.h,{f:m?ORANGE:'#ffffff',c:m?null:'#9dbddb',e:.4}).texte(e.x,e.y+2.8,e.texte,{t:8,g:true,a:'c',c:m?'#ffffff':MARINE})}
   lettres(p,g,y);y+=h+18;
@@ -518,7 +523,7 @@ function charges(d,p){
 function finir(d,p){p.pages.forEach((o,i)=>{p.o=o;p.trait(M,758,L-M,758,{e:.4,c:'#b4cbe2'}).texte(M,769,'Aide au dessin et au compte. Ne remplace ni un plan pour construction ni un calcul de structure.',{t:8,c:GRIS}).texte(M,780,'Gracieuseté de Constructo AI, constructoai.ca',{t:8,g:true,c:MARINE}).texte(L-M,770,`${i+1} / ${p.pages.length}`,{t:9,a:'d',c:GRIS})});return p.octets()}
 
 const api={
-  chantier(d){const p=new Pdf(d.nom),bas=d.images?couverture(d,p):0;let dit=false;d.niveaux.forEach((N,i)=>{plan(d,p,N,!i);if(N.implantation)implantation(d,p,N);if(N.plancher)plancher(d,p,N);for(const f of N.escaliers||[])escalier(d,p,f);for(const T of N.montage||[]){montage(d,p,N,T);if(T.modeles.length)modelesFermes(d,p,T)}const B=N.murs.filter(m=>m.beton);if(B.length)beton(d,p,N,B);if(N.sections)sections(d,p,N);for(const m of N.murs)if(!m.beton){const note=m.revetu&&!dit?noteFeuilles(m):'';mur(d,p,m,note);dit||=!!note}});for(const t of d.terrasses||[])Ter.dessiner(d,p,t,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,ECHELLES,Pdf,D});if(api.avecCoupe(d))decoupe(d,p);for(const coupe of d.coupes||[])Coupe.dessiner({...d,coupe},p,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,BLEU,ECHELLES,Pdf,D});if(d.charges)charges(d,p);if(d.code?.liste.length)selonLeCode(d,p);if(d.pieces?.length)parPiece(d,p);commande(d,p);if(bas)sommaire(d,p,bas);return finir(d,p)},
+  chantier(d){const p=new Pdf(d.nom),bas=d.images?couverture(d,p):0;let dit=false;d.niveaux.forEach((N,i)=>{plan(d,p,N,!i);if(N.implantation)implantation(d,p,N);if(N.plancher)plancher(d,p,N);for(const f of N.escaliers||[])escalier(d,p,f);for(const T of N.montage||[]){montage(d,p,N,T);if(T.modeles.length)modelesFermes(d,p,T)}const B=N.murs.filter(m=>m.beton);if(B.length)beton(d,p,N,B);if(N.sections)sections(d,p,N);for(const m of N.murs)if(!m.beton){const note=m.revetu&&!dit?noteFeuilles(m):'';mur(d,p,m,note);dit||=!!note}});for(const t of d.terrasses||[])Ter.dessiner(d,p,t,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,ECHELLES,Pdf,D});for(const t of d.lucarnes||[])Luc.dessiner(d,p,t,{entete,couper,M,W,L_,GRIS,MARINE,ROUGE,BLEU,Pdf,D});if(api.avecCoupe(d))decoupe(d,p);for(const coupe of d.coupes||[])Coupe.dessiner({...d,coupe},p,{entete,couper,M,W,L_,GRIS,MARINE,ORANGE,ROUGE,BLEU,ECHELLES,Pdf,D});if(d.charges)charges(d,p);if(d.code?.liste.length)selonLeCode(d,p);if(d.pieces?.length)parPiece(d,p);commande(d,p);if(bas)sommaire(d,p,bas);return finir(d,p)},
   // Les pages de conformité seules, à joindre à une soumission.
   conformite(d){const p=new Pdf('Conformité, '+d.nom);selonLeCode(d,p);return finir(d,p)},
   commande(d){const p=new Pdf('Commande, '+d.nom);commande(d,p);return finir(d,p)},
