@@ -59,8 +59,10 @@ export function lire(N,noms=[]){
  return{k:N.k,A,fautes,aire:N.aire}}
 // Les pièces où l'on arrive depuis dehors, d'une porte à l'autre et par les escaliers, sans passer à moins de `w` pouces. D'un balcon, on n'entre pas.
 // `entree` : par la porte d'entrée seulement, la première du rez-de-chaussée, s'il y en a une.
-export function atteintes(L,w,entree){const E=entree&&L.filter(n=>!n.k).flatMap(n=>n.A.flatMap(r=>r.portes)).filter(q=>q.autre==="dehors"&&q.t==="dehors"&&q.l<=60).sort((a,b)=>a.rang-b.rang)[0],G=new Map(),de=r=>G.get(r)||G.set(r,r.groupes(w)).get(r),vu=new Set(),pile=[],lie=new Set(),va=(r,ok)=>{if(!r)return;for(const s of de(r))if(!lie.has(s)&&[...s].some(ok)){lie.add(s);vu.add(r);pile.push([r,s])}},ordre=[...L].sort((a,b)=>(a.k+1)%4-(b.k+1)%4);
- for(const n of L)for(const r of n.A){if(r.existant&&!E){vu.add(r);va(r,()=>1)}va(r,c=>c.autre==="dehors"&&(E?c===E:n.k===0||n.k===3))}
+export function atteintes(L,w,entree){const sortes=entree?L.filter(n=>!n.k).flatMap(n=>n.A.flatMap(r=>r.portes.map(q=>({q,r})))).filter(({q})=>q.autre==="dehors"&&q.t==="dehors"&&q.l<=60).sort((a,b)=>a.q.rang-b.q.rang):[],nu=r=>(r.nom||"").replace(/ \d+$/,""),un=sortes[0],
+  // Un bâtiment de plusieurs unités a une entrée pour chacune : on part aussi des pièces du même nom, numérotées (« Local 2 », « Vestibule 3 »).
+  E=un&&[un.q,...sortes.filter(({r})=>r!==un.r&&r.nom&&nu(r)===nu(un.r)).map(({q})=>q)],G=new Map(),de=r=>G.get(r)||G.set(r,r.groupes(w)).get(r),vu=new Set(),pile=[],lie=new Set(),va=(r,ok)=>{if(!r)return;for(const s of de(r))if(!lie.has(s)&&[...s].some(ok)){lie.add(s);vu.add(r);pile.push([r,s])}},ordre=[...L].sort((a,b)=>(a.k+1)%4-(b.k+1)%4);
+ for(const n of L)for(const r of n.A){if(r.existant&&!E){vu.add(r);va(r,()=>1)}va(r,c=>c.autre==="dehors"&&(E?E.includes(c):n.k===0||n.k===3))}
  while(pile.length){const[r,s]=pile.pop(),i=ordre.findIndex(n=>n.A.includes(r));for(const c of s)if(c.b)va(c.autre,q=>q.b===c.b);else if(!c.autre){const suite=q=>!q.autre&&!q.b&&q.part!==c.part&&q.esc===c.esc;va(ordre[i+(c.part?1:-1)]?.A.find(a=>a.acces.some(suite)),suite)}}
  for(const n of L)for(const r of n.A)if(placard(r)&&r.portes.some(q=>vu.has(q.autre)))vu.add(r);
  return vu}

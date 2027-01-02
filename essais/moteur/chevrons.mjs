@@ -10,7 +10,8 @@ for(let k=DE;k<DE+N;k++){const H=hasard(k*6007+11),a=24*(8+H(12)),b=12*(8+H(11))
  let contour,pignons,plus={},existants=[];
  if(genre===0){contour=rect(0,0,a,b);pignons=[0,1,2,1];c_.appentis++}
  else if(genre===1){contour=rect(0,0,a,b);pignons=[[0,0,2,0],[0,0,2,1],[0,0,2,2]][H(3)];c_.croupes++}
- else if(genre===2){contour=rect(0,0,a,b+24*(9+H(5)));const haut=rect(H(2)?b:0,b,a,contour[5]);if(haut[2]-haut[0]<192)haut[0]=haut[6]=0;const r=reunir([contour,haut]);contour=r.contour;plus={niveaux:2,sorte:2,cotes:r.cotes};c_.bas++}
+ // Un toit bas qui monterait jusqu'à l'avant-toit de l'étage n'est pas une maison qu'on dessine : sa pente reste assez douce.
+ else if(genre===2){o.basse=o.pente;while(o.basse*b>72)o.basse-=1/12;contour=rect(0,0,a,b+24*(9+H(5)));const haut=rect(H(2)?b:0,b,a,contour[5]);if(haut[2]-haut[0]<192)haut[0]=haut[6]=0;const r=reunir([contour,haut]);contour=r.contour;plus={niveaux:2,sorte:2,cotes:r.cotes};c_.bas++}
  else{contour=rect(0,0,a,b);pignons=[0,1,3,1];c_.seuls++}
  const batir=l=>maison({contour,pignons,existants,options:[...OPT({...o,...plus}),...l]}),A=batir([]),B=batir([851968,24,8,0,0]),V=[[24,8],[16,8],[16,10]].map(([e,c])=>({e,c,P:batir([851968,e,c,0,0]).P}));c_.maisons++;
  if(!meme(A.P,B.P)){dire(k,'les réglages d’office changent une pièce');continue}
