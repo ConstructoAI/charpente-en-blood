@@ -4,7 +4,7 @@
 //   node essais/page/banc/modeles.mjs "Duplex" --image dossier   dessine aussi chaque plan, tous ses niveaux, dans dossier/Duplex.png (il faut Chrome)
 //   --tout : dit aussi les pièces de chaque niveau, avec leurs mesures
 import fs from "node:fs";import path from "node:path";import {fileURLToPath} from "node:url";
-import {lancer} from "./hors.mjs";import {juger,plat} from "../juger.mjs";const D=globalThis.Dessin;
+import {lancer} from "./hors.mjs";import {ATTENDU,juger,plat} from "../juger.mjs";const D=globalThis.Dessin;
 const args=process.argv.slice(2),prendre=nom=>{const i=args.indexOf(nom);return i<0?null:args.splice(i,2)[1]},image=prendre("--image"),bavard=args.includes("--tout");if(bavard)args.splice(args.indexOf("--tout"),1);
 const H=await lancer(),{W,doc}=H;W.__ev("globalThis.__essai=()=>[bati,epDe,avisTer,pieces]");
 const lit={evaluer:async(f,a)=>JSON.parse(JSON.stringify(W.__ev(`(${f})(${a===undefined?"":JSON.stringify(a)})`)??null)),texte:s=>doc.querySelector(s).textContent};
@@ -21,10 +21,18 @@ let fautes=0,vus=0;const dire=(quoi,d)=>{fautes++;console.log(`ERREUR ${quoi}${d
  // Deux modèles du même genre ne se distinguent pas s'ils disent la même chose : même grandeur, mêmes étages, mêmes pièces.
  const dits=new Map();for(const m of L){const c=genre.get(m.nom)+"|"+plat(m.dit);if(dits.has(c))dire(m.nom,`la même ligne que « ${dits.get(c)} »`);dits.set(c,m.nom)}}
 
+// ── La recherche ── Chacun se trouve par son nom et par ses grandeurs, et un choix ne montre que ce qui y répond.
+if(!args.length){const{trouver}=W.Maisons,rang=new Map(L.map((m,i)=>[m.nom,i])),vus=q=>[...trouver(q).rangs];
+ for(const m of L){const i=rang.get(m.nom),s=plat(m.dit),d=s.match(/(\d+) × (\d+) pi/);if(!vus({texte:m.nom}).includes(i))dire(m.nom,"son nom ne le trouve pas");if(!d||!vus({texte:`${d[1]}x${d[2]}`}).includes(i)||!vus({texte:`${d[2]} par ${d[1]}`}).includes(i))dire(m.nom,"ses dimensions ne le trouvent pas")}
+ for(const[q,bon]of[[{etages:2},m=>m.bat.n===2],[{etages:3},m=>m.bat.n===3],[{facade:28},m=>m.cadre[0]<=28],[{fond:1},m=>m.bat.ss],[{fond:2},m=>!m.bat.ss],[{texte:"toit plat"},m=>m.reglages?.plat],[{texte:"mansarde"},m=>m.reglages?.pentes?.f===2||/mansarde/i.test(m.nom+m.dit)],[{texte:"jumelé"},m=>/jumelé/i.test(m.nom+m.dit)],
+  [{texte:"3 chambres",etages:2,fond:1},m=>m.bat.n===2&&m.bat.ss&&(/trois chambres/.test(plat(m.dit))||Object.values(m.niveaux).flatMap(N=>N.pieces||[]).filter(([n])=>/^Chambre/.test(n)).length===3)]]){const r=vus(q),faux=r.filter(i=>!bon(L[i])),sans=L.filter((m,i)=>bon(m)&&!r.includes(i));if(faux.length||sans.length&&!q.texte?.startsWith("3"))dire("la recherche "+JSON.stringify(q),`de trop : ${faux.map(i=>L[i].nom).join(", ")||"rien"} ; manquent : ${sans.map(m=>m.nom).join(", ")||"rien"}`)}
+ for(const[a,b]of[["24x30","24 × 30 pi"],["ÉCURIE","ecurie"],["trois chambres","3 chambres"],["garages","garage"],["12 logements","douze logements"]])if(vus({texte:a}).join()!==vus({texte:b}).join())dire("la recherche",`« ${a} » et « ${b} » ne trouvent pas la même chose`);
+ const p=trouver({texte:"25x31"});if(!p.proches&&!p.rangs.some(i=>/25 × 31/.test(plat(L[i].dit))))dire("la recherche","une grandeur qu'aucun n'a ne propose pas les plus proches");if(vus({texte:"zzz"}).length||vus({}).length!==L.length)dire("la recherche","rien ne devrait trouver « zzz », et rien ne devrait manquer sans demande")}
+
 // ── Chaque modèle ──
 for(const[i,m]of L.entries()){if(rangs.size&&!rangs.has(i))continue;if(!rangs.size&&m.grand&&process.env.SANS_GRANDS)continue;vus++;const t=performance.now();let r;
  // Un grand immeuble s'ouvre un instant après le toucher, le temps que le bouton le dise.
- try{H.modele(m.nom);for(let n=0;n<400&&W.Projets.courant?.nom!==m.nom;n++)await H.attendre(25);r=await juger(lit,i)}catch(e){dire(m.nom,e.stack.split("\n").slice(0,3).join(" "));continue}
+ try{H.modele(m.nom);for(let n=0;n<400&&W.Projets.courant?.nom!==m.nom;n++)await H.attendre(25);r=await juger(lit,i,ATTENDU[i]?.[2]);if(ATTENDU[i]&&!(ATTENDU[i][0]===m.nom&&ATTENDU[i][1].test(r.stat)))r.fautes.push(r.F.corriger.at(-1)??""),r.F.corriger.push("sa grandeur a changé : "+r.stat)}catch(e){dire(m.nom,e.stack.split("\n").slice(0,3).join(" "));continue}
  const s=((performance.now()-t)/1000).toFixed(1);if(r.fautes.length){fautes++;console.log(`ERREUR ${i} ${m.nom}, ${genre.get(m.nom)} (${s} s)`);for(const[k,l]of Object.entries(r.F))for(const f of l)console.log(`   ${k} : ${f}`)}
  else console.log(`juste  ${i} ${m.nom} : ${r.aire} pi², ${r.niveaux} niveau${r.niveaux>1?"x":""}, ${r.chambres} chambre${r.chambres>1?"s":""} (${s} s)`);
  if(bavard)for(const v of r.V){console.log(`   niveau ${v.k} : ${v.aire} pi²`);for(const q of v.A.filter(q=>q.aire>3))console.log(`      ${q.nom||"(sans nom)"} : ${q.libre.map(x=>x.toFixed(1)).join(" × ")} pi, ${q.aire.toFixed(0)} pi², ${q.portes.length} porte${q.portes.length>1?"s":""}, ${q.fen.length} fenêtre${q.fen.length>1?"s":""}`)}

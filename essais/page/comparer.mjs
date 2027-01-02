@@ -1,7 +1,7 @@
 // Comparer les poteaux aux 16 et aux 24 po : les nombres du tableau sont ceux du plan une fois l'entraxe vraiment changé, rien ne bouge avant « Garder », et un
 // seul mur que le Code refuse retire l'offre.   node essais/page/comparer.mjs
 import fs from "node:fs"; import vm from "node:vm"; import path from "node:path"; import { fileURLToPath } from "node:url";
-import { ouvrir } from "./commun.mjs";
+import { ouvrir, revue } from "./commun.mjs";
 const PAGE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "page"), net = t => String(t ?? "").replace(/[\u00a0\u202f]/g, " ").replace(/\s+/g, " ").trim();
 let justes = 0; const verifier = (quoi, ok, d = "") => { if (ok) justes++; else console.log("ERREUR", quoi, "|", typeof d === "string" ? d : JSON.stringify(d)) };
 const boite = vm.createContext({ console, Intl }); boite.self = boite; for (const f of ["dessin", "normes", "comparer"]) vm.runInContext(fs.readFileSync(path.join(PAGE, f + ".js"), "utf8"), boite, { filename: f + ".js" });
@@ -62,9 +62,9 @@ async function comparerPlan(quoi, i, f) {
   if (await empreinte() !== avant) dire("le plan n'est pas revenu comme avant", "");
   verifier(quoi, !faux.length, faux.slice(0, 5).join(" ; ")); return { T, P0, vues }
 }
-// Les plus grands immeubles passent une seule fois, dans modeles.mjs.
+// Les plus grands immeubles passent une seule fois, dans le banc des modèles.
 const noms = await p.evaluate(() => Maisons.LISTE.map(m => m.grand ? "" : m.nom)); let permis = 0, refuses = 0; const gains = [];
-if (!process.argv.includes("vite")) for (let i = 0; i < noms.length; i++) { if (!noms[i]) continue; const { T, P0 } = await comparerPlan(`modèle ${i}, ${noms[i]}`, i); const j = T.K.indexOf(24); T.r["Selon le Code"][j] === "permis" ? permis++ : refuses++; if (P0.E === 16) gains.push(1 - nombre(T.r["Bois des murs"][j]) / nombre(P0.pmp)) }
+if (!process.argv.includes("vite")) for (const i of revue(noms.length)) { if (!noms[i]) continue; const { T, P0 } = await comparerPlan(`modèle ${i}, ${noms[i]}`, i); const j = T.K.indexOf(24); T.r["Selon le Code"][j] === "permis" ? permis++ : refuses++; if (P0.E === 16) gains.push(1 - nombre(T.r["Bois des murs"][j]) / nombre(P0.pmp)) }
 if (gains.length) console.log(`${permis + refuses} modèles : ${permis} permettent les 24 po, ${refuses} non ; de ${Math.round(Math.min(...gains) * 100)} à ${Math.round(Math.max(...gains) * 100)} % de bois de moins dans les murs`);
 
 // ── 3. Les cas à part ──

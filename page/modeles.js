@@ -502,5 +502,31 @@ api.outils={po,fen,porte,HAUT,SORTES,mur,esc,large,demi,GROS,COMMUN,LOGEMENT36,L
 const aire=m=>{if(!m.d)return m.cadre[0]*m.cadre[1]*m.bat.n;let x=0,y=0,s=0;m.d.forEach((d,i)=>{const X=x+[1,0,-1,0][d]*m.cotes[i],Y=y+[0,1,0,-1][d]*m.cotes[i];s+=x*Y-X*y;x=X;y=Y});return Math.abs(s)/2*m.bat.n},
  ranger=l=>{const a=new Map(l.map(n=>[n,aire(LISTE.find(m=>m.nom===n))]));l.sort((p,q)=>a.get(p)-a.get(q))};
 api.ajouter=(genre,L)=>{const l=api.GENRES.find(([g])=>g===genre)[1];for(const m of L){LISTE.push(m);l.push(m.nom)}ranger(l)};for(const[,l]of api.GENRES)ranger(l);
+// ── Trouver un modèle ──
+// Ce qu'on tape et ce que dit un modèle se comparent sans accents, au singulier et les nombres en chiffres : « 3 chambres » et « trois chambres », « 24x30 »
+// et « 24 × 30 pi » se valent.
+const CHIFFRES={un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10,onze:11,douze:12},COMPTE=/^(chambre|etage|logement|porte|versant|pente|piece|maison|salle)$/,
+ VIDES=new Set('a,au,aux,avec,ce,d,dans,de,des,du,en,et,l,la,le,les,ou,par,pi,pied,po,pour,sans,sur,x'.split(',')),
+ mots=t=>{const s=t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/œ/g,'oe').replace(/½/g,' 1/2').replace(/sans sous[- ]sol/g,'dalle').replace(/sans garage/g,'').replace(/(\d+(?:[.,]\d+)?) *(?:'|’|pieds?|pi)? *(?:x|×|\*|par|sur) *(\d+(?:[.,]\d+)?)/g,(_,a,b)=>` ${+a.replace(',','.')}×${+b.replace(',','.')} `),
+   l=(s.match(/[a-z0-9×/.]+/g)||[]).map(m=>CHIFFRES[m]?`${CHIFFRES[m]}`:/^[a-z]{4,}[sx]$/.test(m)?m.slice(0,-1):m.replace(/\.$/,'')).filter(Boolean),r=[];
+  // Un nombre et ce qu'il compte vont ensemble : « 3 chambres » ne doit pas trouver « 3 logements d'une chambre ».
+  for(let i=0;i<l.length;i++)if(/^\d+$/.test(l[i])&&COMPTE.test(l[i+1]||''))r.push(`${l[i]} ${l[++i]}`);else if(!VIDES.has(l[i])&&!(l[i]==='1'&&!/\b1\b/.test(s)))r.push(l[i]);return r},
+ // Ce que les lignes ne disent pas toujours : leur genre en quelques mots, et ce qui se lit dans le plan lui-même.
+ AUTREMENT={'Un étage':'maison bungalow plain-pied','Deux étages et plus':'maison cottage à étages','Plusieurs logements':'immeuble appartement plex','Chalets et petites maisons':'chalet petite maison','Garages et dépendances':'dépendance bâtiment','Petits commerces':'commerce commercial local','Agrandissements':'agrandissement rallonge annexe'};
+// Ce qui distingue un modèle : ses étages, ses chambres (celles d'un logement, quand il y en a plusieurs), sa façade en pieds, son sous-sol, et les mots qui le trouvent.
+function traits(m,genre){const R=m.reglages||{},N=Object.values(m.niveaux),haut=[1,2].some(k=>m.niveaux[k]?.rec),P=N.flatMap(n=>n.pieces||[]),f=R.plafond?.f,p=R.pentes?.f,
+  par=[...m.dit.matchAll(new RegExp(`(${Object.keys(CHIFFRES).join('|')}) chambres?`,'g'))].map(([,n])=>CHIFFRES[n]),ch=genre==='Plusieurs logements'?[...new Set(par)]:[P.filter(([n])=>/^Chambre/.test(n)).length],
+  plus=[`${m.bat.n} étages`,m.bat.ss?'sous-sol':'dalle',R.plat&&'toit plat',p===2&&'mansarde',p===1&&'deux pentes',f===1&&'ciseaux',f===2&&'cathédrale',f===3&&'plateau',R.grenier&&'grenier aménagé',N.some(n=>n.lucarnes?.length)&&'lucarnes',
+   N.some(n=>n.balcons?.length)&&'terrasse galerie balcon',haut&&'étage en retrait',m.pig&&!R.plat&&m.pig.every(v=>!v)&&'quatre versants',m.pig?.includes(3)&&'un versant',P.some(([n])=>/^Garage(?!-)/.test(n))&&'garage',...ch.map(n=>`${n} chambres`)];
+  return{etages:m.bat.n,chambres:ch,facade:m.cadre[0],ss:m.bat.ss?1:0,cadre:m.cadre,mots:mots([m.nom,m.dit,AUTREMENT[genre],...plus.filter(Boolean)].join(' ; '))}}
+const LUS=new Map(),lus=()=>{if(LUS.size!==LISTE.length){const rang=new Map(LISTE.map((m,i)=>[m.nom,i]));LUS.clear();for(const[g,l]of api.GENRES)for(const n of l)LUS.set(rang.get(n),traits(LISTE[rang.get(n)],g))}return LUS};
+// Les rangs des modèles qui répondent à tout : `texte`, et quatre choix, 0 pour indifférent. `chambres` : 4 veut dire quatre et plus ; `facade` : au plus, en pieds ;
+// `fond` : 1 sur sous-sol, 2 sur dalle. Quand aucun n'a la grandeur demandée, `proches` la dit, et les rangs sont ceux des huit plus près, à 6 pi au plus.
+api.trouver=({texte='',etages=0,chambres=0,facade=0,fond=0}={})=>{
+ const Q=mots(texte),cote=q=>q.includes('×')?q.split('×').map(Number):null,a=(t,q)=>{const c=cote(q);if(c)return t.mots.includes(q)||t.mots.includes(`${c[1]}×${c[0]}`);if(/^[\d.]+$/.test(q))return t.mots.some(m=>m.split(/[ ×]/).includes(q));return q.includes(' ')?t.mots.includes(q):t.mots.some(m=>m.includes(q)&&(q.length>3||m.startsWith(q)||m.includes(' '+q)))},
+  bon=t=>(!etages||t.etages===etages)&&(!chambres||t.chambres.some(n=>chambres>3?n>3:n===chambres))&&(!facade||t.facade<=facade)&&(!fond||t.ss===2-fond),T=[...lus()].filter(([,t])=>bon(t)),rangs=T.filter(([,t])=>Q.every(q=>a(t,q))).map(([i])=>i);
+ const c=Q.map(cote).find(Boolean);if(rangs.length||!c)return{rangs,proches:null};
+ const loin=({cadre:[l,p]})=>Math.min(Math.max(Math.abs(l-c[0]),Math.abs(p-c[1])),Math.max(Math.abs(l-c[1]),Math.abs(p-c[0]))),pres=T.filter(([,t])=>Q.every(q=>cote(q)||a(t,q))&&loin(t)<=6).sort((p,q)=>loin(p[1])-loin(q[1])).slice(0,8).map(([i])=>i);
+ return{rangs:pres,proches:pres.length?c.join(' × '):null}};
 if(typeof module!=='undefined')module.exports=api;else racine.Maisons=api;
 })(globalThis);

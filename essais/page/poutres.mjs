@@ -1,5 +1,5 @@
 // Une poutre sur colonnes à la place d'un mur porteur : sa fiche, le plan, les quantités, la commande, les fiches de chantier, les anciens plans.
-import {ouvrir} from "./commun.mjs";
+import {ouvrir,revue} from "./commun.mjs";
 import fs from "node:fs";
 const verifier=(quoi,ok,d="")=>console.log(ok?"juste ":"ERREUR",quoi,ok?"":"| "+d);
 const {p,cote,fin}=await ouvrir({port:8350,w:390,h:844}),t=async s=>(await p.textContent(s)).replace(/\u00a0/g," "),note=()=>t("#po-note"),achat=()=>t("#q-achat"),corps=()=>t("#q-corps"),
@@ -47,6 +47,6 @@ await mur("1");await choisir("cl-role",1);verifier("redevenue un mur porteur",aw
 // Un modèle, comme un plan d'avant, ne dit pas la largeur de sa poutre : elle vient de ses plis, trois LVL de 1 3/4 po. Chaque modèle la reçoit.
 {const large=async nom=>{await p.evaluate(async nom=>{location.hash="plan="+await Partage.emballer({nom,plan:Maisons.plan(Maisons.LISTE.find(m=>m.nom===nom))})},nom);await p.waitForFunction(()=>!location.hash);await p.waitForTimeout(700);
   return(await plan()).niveaux.flatMap(N=>(N?.cloisons||[]).filter(c=>c.p===2).map(c=>[c.pt.m,c.pt.n,c.pt.e]))};
- const noms=await p.evaluate(()=>Maisons.LISTE.filter(m=>(Maisons.plan(m).niveaux||[]).some(N=>N?.cloisons?.some(c=>c.p===2))).map(m=>m.nom)),L=[];for(const nom of noms)L.push([nom,await large(nom)]);
+ const a=new Set(revue(1e3)),noms=(await p.evaluate(()=>Maisons.LISTE.map((m,i)=>[i,m.nom,(Maisons.plan(m).niveaux||[]).some(N=>N?.cloisons?.some(c=>c.p===2))]))).filter(([i,,v])=>v&&a.has(i)).map(([,n])=>n),L=[];for(const nom of noms)L.push([nom,await large(nom)]);
  const faux=L.filter(([,l])=>!l.length||l.some(([m,n,e])=>e!==n*(m?1.75:1.5)));verifier(`la poutre de chaque modèle a la largeur de ses plis (${L.length} modèles)`,L.length>10&&!faux.length,JSON.stringify(faux.slice(0,4)))}
 await fin();

@@ -10,6 +10,9 @@ export const FAUX=()=>{const K='faux-db',lire=()=>JSON.parse(localStorage.getIte
  window.__fichiers=[];window.__db={lire,ecr,avertir};
  window.claude={use:async n=>n==='downloads'?{save:async({filename,data})=>{window.__fichiers.push({filename,b:btoa(Array.from(new Uint8Array(data),c=>String.fromCharCode(c)).join(''))});return{status:'saved'}}}:n==='user'?{id:async()=>'moi'}:n==='db'?{collection:p=>({doc:id=>({set:async v=>{const d=lire();d[id]=v;ecr(d);setTimeout(avertir,30)},delete:async()=>{const d=lire();delete d[id];ecr(d);setTimeout(avertir,30)}}),onSnapshot:(f)=>{ec.push(f);setTimeout(avertir,120);return()=>{}}})}:null}};
 // Le navigateur : celui de CHROME_PATH s'il est donné, comme sur un serveur ; sinon Chrome, là où il est installé.
+// Les modèles qu'un essai ouvre quand il les passe en revue : les soixante et un premiers, puis un sur cinq. Le banc les juge tous, sans navigateur ;
+// `TOUS=1` les ouvre tous ici aussi, à faire une fois avant d'en publier de nouveaux.
+export const revue=n=>[...Array(n).keys()].filter(i=>process.env.TOUS==="1"||i<61||!(i%5));
 export const lancer=()=>chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:process.env.CANAL==="chromium"?undefined:"chrome"}),args:["--no-sandbox"]});
 // Sur un poste occupé, un navigateur met parfois des minutes à se fermer, ou ne se ferme jamais. On l'attend huit secondes ; passé ce temps, on l'arrête
 // d'un coup, et rien de lui ne retient plus Node. Playwright, lui, appellerait `taskkill`, qui fait attendre tout l'essai quand le processeur est plein ;

@@ -157,7 +157,7 @@ if (partie(5)) {
 
 // ── 6. Dans la page, sur un téléphone : 40 × 26 pi, un mur porteur au milieu, un mur à gauche avec une porte, un mur à droite avec une ouverture. ──
 if (partie(6)) {
-  const { ouvrir } = await import("./commun.mjs"), partager = () => { window.__envois = []; navigator.share = d => { window.__envois.push(d.url); return Promise.resolve() }; navigator.canShare = () => true };
+  const { ouvrir, revue } = await import("./commun.mjs"), partager = () => { window.__envois = []; navigator.share = d => { window.__envois.push(d.url); return Promise.resolve() }; navigator.canShare = () => true };
   const A = await ouvrir({ port: 8401, h: 844, avant: partager }), { p } = A, pause = ms => p.waitForTimeout(ms), net = t => (t || "").replace(/[\u00a0\u202f]/g, " ").trim();
   const mur = (x0, y0, x1, y1, portes = [], o = {}) => ({ x0, y0, x1, y1, portes, ...o }), base = M_.plan({ cadre: [40, 26], v: [40, 26, 0, 0], bat: { n: 1, ss: 0 }, pig: [0, 1, 0, 1], niveaux: { 0: {
     baies: [{ m: 0, a: 48, l: 60, bas: 36 }, { m: 0, a: 300, l: 38.5, bas: 0 }, { m: 2, a: 72, l: 48, bas: 36 }, { m: 2, a: 320, l: 60, bas: 36 }],
@@ -208,8 +208,8 @@ if (partie(6)) {
   // Un autre appareil ouvre le lien.
   await p.evaluate(() => scrollTo(0, 0)); await p.tap("#projet"); await pause(150); await p.tap("#pr-liste .plus"); await p.tap('[data-a="envoi"]'); await pause(400); const url = await p.evaluate(() => window.__envois.pop()), liste = await gardees(); await A.fin();
   { const B = await ouvrir({ port: 8402, w: 1280, h: 900, url: "/" + url.slice(url.indexOf("#")) }), q = B.p; await q.waitForTimeout(700); const R = await lire(q), l = await geste(q); verifier("le lien porte les noms", dit(R) === dit(T) && dit(l) === dit(liste), dit(R) + dit(l));
-    // Tous les modèles, sauf les deux plus grands immeubles, qui passent une fois dans modeles.mjs, sur un grand écran : aucun nom ne couvre quoi que ce soit, et une liste abîmée est remise en ordre.
-    const couvert = [], petits = M_.LISTE.filter(m => !m.grand); for (let m = 0; m < petits.length; m++) { await q.evaluate(async d => { location.hash = "plan=" + await Partage.emballer(d) }, { nom: "Modèle", plan: M_.plan(petits[m]) }); await q.waitForFunction(() => !location.hash); await q.waitForTimeout(600);
+    // Les modèles, sauf les plus grands immeubles, sur un grand écran : aucun nom ne couvre quoi que ce soit, et une liste abîmée est remise en ordre.
+    const couvert = [], petits = revue(M_.LISTE.length).map(i => M_.LISTE[i]).filter(m => !m.grand); for (let m = 0; m < petits.length; m++) { await q.evaluate(async d => { location.hash = "plan=" + await Partage.emballer(d) }, { nom: "Modèle", plan: M_.plan(petits[m]) }); await q.waitForFunction(() => !location.hash); await q.waitForTimeout(600);
       for (const v of ["contour", "cloisons"]) { await q.click(`#outils [data-vue="${v}"]`); await q.waitForTimeout(120); const r = await q.evaluate(() => { const B = s => [...document.querySelectorAll("#plan " + s)].map(e => [e.getBoundingClientRect(), s]), N = B(".noms-pieces text"), O = ["g[data-mur]", "g[data-cl]", ".vantail", ".escalier"].flatMap(B); return N.flatMap(([a]) => O.filter(([b]) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4).map(([, s]) => s)) }); if (r.length) couvert.push(petits[m].nom + " " + v + " : " + r) } }
     verifier(`${petits.length} modèles, sans rien couvrir`, !couvert.length, couvert.join(" ; "));
     const sale = M_.plan(M_.LISTE[0]); sale.niveaux[0].pieces = [{ p: [.2, .2], nom: "x".repeat(90), froid: "oui" }, { p: ["a", 2], nom: "Hors" }, null, 7, { p: [.9, .2], nom: { a: 1 }, froid: 1 }, { p: [NaN, .1], nom: "Rien" }, { p: [.6, .2], nom: "Bon\u0000 nom", froid: 0 }];

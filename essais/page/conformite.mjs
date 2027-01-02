@@ -1,7 +1,7 @@
 // La conformité au Code : chaque règle avec une maison qui la respecte et une qui l'enfreint, les modèles, « Corriger » et « Annuler », le panneau et ses pages de PDF.
 //   node essais/page/conformite.mjs
 import fs from "node:fs"; import vm from "node:vm"; import path from "node:path"; import { fileURLToPath } from "node:url";
-import { ouvrir } from "./commun.mjs";
+import { ouvrir, revue } from "./commun.mjs";
 const PAGE = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "page"), net = t => String(t).replace(/[\u00a0\u202f]/g, " ").replace(/\s+/g, " ").trim();
 let justes = 0; const verifier = (quoi, ok, d = "") => { if (ok) justes++; else console.log("ERREUR", quoi, "|", d) };
 const c = vm.createContext({ console, Intl }); c.window = c; for (const f of ["dessin", "normes", "conformite"]) vm.runInContext(fs.readFileSync(path.join(PAGE, f + ".js"), "utf8"), c, { filename: f + ".js" });
@@ -133,9 +133,9 @@ const rouges = async () => (await liste("#code-liste")).filter(l => l.faux).map(
 verifier("sans plan, pas de relevé", !await p.isVisible("#code") && !await p.isVisible(".limites"));
 // Aucun modèle n'a de point à corriger, et chaque point de la page a son article.
 const n = await p.evaluate(() => Maisons.LISTE.length);
-// Les deux plus grands immeubles passent dans modeles.mjs, une seule fois.
+// Les plus grands immeubles passent une seule fois, dans le banc des modèles.
 const grands = await p.evaluate(() => Maisons.LISTE.flatMap((m, i) => m.grand ? [i] : []));
-for (let i = 0; i < n; i++) { if (grands.includes(i)) continue; await ouvre(i); const nom = await t("#p-nom"), R = await rouges(), L = [...await liste("#code-liste"), ...await liste("#code-ok")], [ok, voir] = await compte(); verifier(`modèle ${nom} : rien à corriger`, !R.length, R.join(" | ")); verifier(`modèle ${nom} : chaque point a son article`, L.every(l => l.a && !/NaN|undefined|null/.test(l.t)), L.filter(l => !l.a).map(l => l.t).join(" | ")); verifier(`modèle ${nom} : le titre compte juste`, ok + voir === L.length, await t("#code-titre")) }
+for (const i of revue(n)) { if (grands.includes(i)) continue; await ouvre(i); const nom = await t("#p-nom"), R = await rouges(), L = [...await liste("#code-liste"), ...await liste("#code-ok")], [ok, voir] = await compte(); verifier(`modèle ${nom} : rien à corriger`, !R.length, R.join(" | ")); verifier(`modèle ${nom} : chaque point a son article`, L.every(l => l.a && !/NaN|undefined|null/.test(l.t)), L.filter(l => !l.a).map(l => l.t).join(" | ")); verifier(`modèle ${nom} : le titre compte juste`, ok + voir === L.length, await t("#code-titre")) }
 // Un plan enfreint, son nombre, puis « Corriger » et « Annuler ».
 const corrige = async (quoi, i, f, avant, bouton, apres) => {
   await ouvre(i, f); await p.evaluate(() => { document.querySelector("#code").open = true }); const debut = await t("#code-titre"), L = (await liste("#code-liste")).find(l => avant.test(l.t)); verifier(quoi + " : signalé", !!L, debut + " | " + (await rouges()).join(" | ")); if (!L) return;
