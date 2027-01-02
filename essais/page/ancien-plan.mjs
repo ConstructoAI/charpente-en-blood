@@ -5,4 +5,8 @@ await p.evaluate(plan=>{localStorage.clear();localStorage.setItem("charpente-pro
 await p.reload();await p.waitForTimeout(1000);
 console.log(await p.textContent("#p-nom"),"|",await p.textContent("#stat"),"| hauteur",await p.textContent('#H [aria-pressed=true]'),"| pente",await p.textContent("#o-S"),"| plancher",await p.textContent('#s-t [aria-pressed=true]'),"| sens",await p.textContent('#s-sens [aria-pressed=true]'),"| corniche",await p.textContent("#o-egout"),await p.textContent("#o-rive"),"| murs",await p.evaluate(()=>document.querySelectorAll("#lettres button").length),"| perte",await p.textContent('[data-perte=bois] [aria-pressed=true]'));
 await p.locator("#lettres button").nth(0).tap();console.log(await p.textContent("#baies"));await p.locator("#lettres button").nth(4).tap();console.log(await p.textContent("#m-titre"),await p.textContent("#baies"));
-console.log("niveaux enregistrés",await p.evaluate(()=>{const d=JSON.parse(localStorage.getItem("charpente-projets"));return JSON.stringify(d.P[d.courant].plan.niveaux.map(n=>[n.baies?.length,n.cloisons?.length,n.sens,n.H]))}));await fin();
+// Seulement ouvert, il garde sa date et son texte ; au premier changement, il s'enregistre sous sa forme d'aujourd'hui.
+const garde=()=>p.evaluate(()=>{const d=JSON.parse(localStorage.getItem("charpente-projets")),q=d.P[d.courant];return{maj:q.maj,N:q.plan.niveaux?.map(n=>[n.baies?.length,n.cloisons?.length,n.sens,n.H]),perte:q.plan.perte.bois}});
+let g=await garde();console.log(g.maj===1?"juste ":"ERREUR","ouvert sans y toucher, il garde sa date",JSON.stringify(g));
+await p.locator('[data-perte=bois] [data-x="10"]').tap();await p.waitForTimeout(700);g=await garde();
+console.log(g.maj>1&&g.perte===10&&g.N?.length===4&&g.N[0][0]===3&&g.N[0][1]===1&&g.N[0][2]===1&&g.N[0][3]===9?"juste ":"ERREUR","un changement l'enregistre avec ses niveaux",JSON.stringify(g));await fin();

@@ -637,12 +637,13 @@ function dessiner(){
  if(traits.length&&!pose)doigt(4,1);
  tracerRuban();
 }
-// Les charges concentrées : une case barrée là où des poteaux, des blocs ou une colonne en descendent une ; en pointillé, sa semelle.
+// Les charges concentrées : une case barrée là où des poteaux, des blocs ou une colonne en descendent une ; en pointillé, sa semelle, à sa grandeur ou
+// juste assez grande pour se voir autour de la case.
 function tracerCharges(m,pt){
  if(m==='toit'||m==='escalier'){charge_=null;return}const R=m==='poutrelles'?Charges.blocs(bati.charges,etat.niv).map(b=>({x:b.x,y:b.y,g:0,C:[b.c]})):Charges.reperes(bati.charges,etat.niv).filter(q=>m==='cloisons'||q.g===2);
  if(charge_){const q=R.find(q=>q.C.includes(charge_.C[0]));charge_=q?{...q,m}:null}
- for(const q of R){const[x,y]=pt([q.x,q.y]),t=Math.max(4.2,2.75*G.z),vu=charge_&&q.C===charge_.C,g=el('g',{class:'charge'+(q.g===2?' grave':'')+(vu?' vise':''),role:'button','aria-label':q.C.map(c=>Charges.origine(c,MOTS)).join(' ; ')}),S=q.semelle&&bati.semelles.find(s=>s.k===etat.niv&&Math.hypot(s.x-q.x,s.y-q.y)<6),d=S?.c?S.c*G.z/2:0;
-  if(d>t+1)g.append(el('rect',{class:'pied',x:x-d,y:y-d,width:2*d,height:2*d}));
+ for(const q of R){const[x,y]=pt([q.x,q.y]),t=Math.max(4.2,2.75*G.z),vu=charge_&&q.C===charge_.C,g=el('g',{class:'charge'+(q.g===2?' grave':'')+(vu?' vise':''),role:'button','aria-label':q.C.map(c=>Charges.origine(c,MOTS)).join(' ; ')}),S=q.semelle&&bati.semelles.find(s=>s.k===etat.niv&&Math.hypot(s.x-q.x,s.y-q.y)<6),d=S?.c?Math.max(S.c*G.z/2,t+1.5):0;
+  if(d)g.append(el('rect',{class:'pied',x:x-d,y:y-d,width:2*d,height:2*d}));
   g.append(el('rect',{class:'case',x:x-t,y:y-t,width:2*t,height:2*t}),el('path',{class:'croix',d:`M${x-t} ${y-t}L${x+t} ${y+t}M${x-t} ${y+t}L${x+t} ${y-t}`}),el('rect',{class:'prise_',x:x-13,y:y-13,width:26,height:26}));g.charge={...q,m};svg.append(g)}}
 // Le plan de montage : une ligne par ferme, les maîtresses en orange, une étiquette par suite. Toucher une étiquette montre le modèle.
 let modele_=null;
