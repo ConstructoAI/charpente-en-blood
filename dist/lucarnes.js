@@ -27,7 +27,7 @@ function lireModule(v){const r=[];
   return r}
 const S={donnees:1,versant:2,seul:4,faite:8,aretier:16,noue:32,rive:64,mur:128,voisine:256,pente:512,terrasse:1024,basse:2048,sansFenetre:4096,toit:8192};
 // Celles qui ne laissent même pas de quoi les dessiner.
-const PERDUE=S.donnees|S.versant|S.seul|S.pente;
+const PERDUE=S.donnees|S.versant|S.seul|S.pente|S.toit;
 
 const reel=n=>({4:3.5,6:5.5,8:7.25,10:9.25,12:11.25})[n];
 // Ce qui reste de haut pour la fenêtre : sous la sablière double et le linteau, au-dessus de l'appui, posé lui-même sur la lisse.
