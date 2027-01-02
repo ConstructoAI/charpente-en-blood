@@ -29,12 +29,15 @@ Il faut le recompiler : [MOTEUR.md](MOTEUR.md) dit avec quoi et comment, puis d�
 npm install                      # Playwright ; les essais se servent du Chrome installé
 node essais/page/tout.mjs        # une soixantaine de parcours dans la page, environ une heure
 node essais/page/hasard.mjs 1 50  # cinquante maisons tirées au hasard ; une graine redonne la même
+node essais/page/sans-navigateur.mjs  # les plans gardés, le compte et les liens, sans Chrome, en moins d’une minute
 node essais/moteur/tout.mjs      # le moteur, sans navigateur, une dizaine de minutes
 ```
 
 Deux copies du projet peuvent s'essayer en même temps : `DECALE=100 node essais/page/tout.mjs` décale les ports de l'une. Avec `SOBRE=1`, l'image 3D n'occupe qu'un cœur au lieu de tous : plusieurs essais passent alors à la fois sans se ralentir.
 
 Les images et les PDF produits vont dans `essais/images/`.
+
+Un essai peut aussi se passer de navigateur : `essais/page/banc/hors.mjs` ouvre la page entière dans Node, avec ses vrais scripts et le vrai module. C'est le plus rapide pour ce qui se calcule ou s'enregistre ; ce qui se voit ou se touche s'essaie dans Chrome.
 
 ## Dossiers
 
