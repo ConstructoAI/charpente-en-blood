@@ -29,7 +29,7 @@ await p.tap('[data-n="Rectangle"]');await cote("40");await cote("28");if(await p
 const commande0=await achat(),PENTE=["#r-S","#r-egout","#r-rive","#l-pentes","#l-plafond"],vus=async L=>(await Promise.all(L.map(s=>p.isVisible(s)))).filter(Boolean).length;
 dit("au départ, deux versants, et rien d'un toit plat",await presse("#b-toit")==="2"&&!await p.isVisible("#d-plat")&&!("plat"in await garde())&&await vus(PENTE)===5);
 await toucher('#b-toit [data-x="0"]');await avis();
-dit("« Plat » se choisit, et ce qui règle une pente s'efface",await presse("#b-toit")==="Plat"&&await p.isVisible("#d-plat")&&await vus(PENTE)===0,`${await presse("#b-toit")} ; ${await vus(PENTE)} réglages de pente encore là`);
+dit("« Plat » se choisit, et ce qui règle une pente s'efface",await presse("#b-toit")==="Plat"&&await p.isVisible("#d-plat")&&await vus([...PENTE,"#l-grenier","#n-toit"])===0,`${await presse("#b-toit")} ; ${await vus(PENTE)} réglages de pente encore là`);
 dit("le plan ne garde que le choix : tout le reste est proposé",JSON.stringify((await garde()).plat)==="{}"&&/proposé$|proposé/.test(await t("#b-parapet"))&&/proposée/.test(await t("#b-tprof")),JSON.stringify((await garde()).plat)+" ; "+await t("#b-parapet"));
 dit("la page décrit la charpente : "+await t("#n-plat"),/^\d+ fermes à membrures parallèles aux 24 po, la plus longue de \d+ pi/.test(await t("#n-plat")));
 {const l=await t("#n-plat-reste");dit("et dit ce qui reste à prévoir",[/Pente de 2 % au moins \(1 : 50\) vers les drains \(9\.26\.3\.1\.\).*ni l’isolant en pente, ni les cales ne sont comptés/,/Drains et trop-pleins : à placer avec le plombier/,/Neige : elle s’accumule contre le parapet/,/Membrane, relevés et solins : à commander à part, chez le couvreur/,/à confirmer par le fabricant/].every(r=>r.test(l)),l)}
@@ -64,7 +64,13 @@ await retour(pas);dit("rétablir ramène le toit plat",await presse("#b-toit")==
 const reglages=JSON.stringify((await garde()).plat);await toucher('#b-toit [data-x="2"]');await avis();dit("« 2 » : le toit ordinaire, à l'identique",await achat()===commande0&&await vus(PENTE)===5);await toucher('#b-toit [data-x="0"]');await avis();dit("« Plat » : ce qu'on avait réglé revient",JSON.stringify((await garde()).plat)===reglages,JSON.stringify((await garde()).plat)+" au lieu de "+reglages);
 // Un plafond en pente et deux pentes attendent sous le toit plat, et reviennent avec les versants.
 await toucher('#b-toit [data-x="2"]');await avis();await toucher('#b-pentes [data-x="1"]');const deux=await achat();await toucher('#b-toit [data-x="0"]');await avis();dit("sous un toit plat, deux pentes ne changent rien",await achat()===plein&&!await p.isVisible("#l-pentes")&&!await p.isVisible("#n-pentes")&&!!(await garde()).pentes);
+dit("et la page dit qu'elles attendent : "+await t("#n-toit"),await p.isVisible("#n-toit")&&await t("#n-toit")==="Sous un toit plat, les deux pentes ne se bâtissent pas et ne se comptent pas. Le plan les garde, et un toit en pente les ramène.");
 await toucher('#b-toit [data-x="2"]');await avis();dit("et elles reviennent",await achat()===deux&&await presse("#b-pentes")==="Deux pentes");await toucher('#b-pentes [data-x="0"]');await toucher('#b-toit [data-x="0"]');await avis();
+
+// Une lucarne attend de même : hors du compte sous un toit plat, où rien n'offre d'en poser une, et de retour avec les versants.
+await toucher('#b-toit [data-x="2"]');await avis();await vue("toit");{const poser=p.locator('#outils [data-a="lucarne"]');if(await poser.count()){await poser.tap();await p.waitForTimeout(600);await avis();const avec=await achat(),L=async()=>JSON.stringify((await garde()).niveaux[0].lucarnes||null),une=await L();
+ await toucher('#b-toit [data-x="0"]');await avis();await vue("toit");dit("une lucarne posée attend aussi : "+await t("#n-toit"),une!=="null"&&/^Sous un toit plat, la lucarne ne se bâtit pas/.test(await t("#n-toit"))&&await L()===une&&await achat()===plein&&!await poser.count(),`${une}, puis ${await L()} ; ${await poser.count()} bouton`);
+ await toucher('#b-toit [data-x="2"]');await avis();dit("et revient",await L()===une&&await achat()===avec&&!/toit plat/.test(await t("#n-toit")));await retour(-3)}}await toucher('#b-toit [data-x="0"]');await avis();
 
 // ── Le plan rouvert, puis envoyé ──
 const note=await t("#n-plat");await p.reload();await p.waitForSelector("#plan .mur");await p.waitForTimeout(700);dit("rouvert, le toit est le même",await presse("#b-toit")==="Plat"&&await t("#n-plat")===note&&await achat()===plein,await t("#n-plat"));
