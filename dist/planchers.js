@@ -66,6 +66,34 @@ function deFace({rangs,T},F,U,n,pas,no){
  const[q,a,b,o]=G[0],l=b-a,P=T([a,q]),B=T([b,q]),L=Coupe.trancher(F,U,n,pas,P,[(B[0]-P[0])/l,(B[1]-P[1])/l]).coupe.filter(p=>p.g===17&&p.mur===no&&p.pts.every(v=>v[0]>-.1&&v[0]<l+.1)).map(p=>p.pts),bas=Math.min(...L.flat().map(v=>v[1]));
  return L.length?{n:G.length,l,o:o==null?null:o-a,pieces:L.map(p=>p.map(([s,z])=>[s,z-bas]))}:null}
 
-const api={bandes,phrase,mot,etudier,nommer,coins,pareilles,deFace};
+// Porter une charpente qui franchit trop : avec les murs intérieurs déjà là, comme ceux d'un corridor, puis avec ce qui manque. `rangs` et `appuis` viennent du
+// module : [place en travers, départ, arrivée] et [place en travers, place] ; `permise` : la portée ; `ep` : l'entraxe ; `murs` [{a, b}] : l'axe de ceux qu'on peut
+// faire porter, du meilleur au moins bon à mérite égal. Rend `murs`, les numéros de ceux qui servent, et `lignes` [[place, q0, q1]], ce qui reste à bâtir.
+function porter({rangs,appuis,sens,permise,ep,murs}){
+ const T=p=>sens?[p[1],p[0]]:[p[0],p[1]],pres=(a,b)=>Math.abs(a-b)<.1,M=murs.map(m=>({a:T(m.a),b:T(m.b)})),somme=(l,f)=>l.reduce((s,v)=>s+f(v),0),L=[];
+ // Les bouts d'un même rang que seuls des appuis à prévoir séparent font une seule longueur libre ; `v` : où le module y voulait un appui.
+ for(const[q,a,b]of[...rangs].sort((a,b)=>a[0]-b[0]||a[1]-b[1])){const o=L.at(-1);if(o&&pres(o.q,q)&&pres(o.b,a)&&appuis.some(([p,x])=>pres(p,q)&&pres(x,a))){o.b=b;o.v.push(a)}else L.push({q,a,b,v:[]})}
+ // Au bord d'une trémie, un appui n'a de poutrelle que d'un côté : il le faut là, et pas ailleurs.
+ for(const[q,s]of appuis)if(!L.some(o=>pres(o.q,q)&&o.v.some(v=>pres(v,s))))L.push({q,a:s,b:s,v:[s],la:1});L.sort((a,b)=>a.q-b.q||a.a-b.a);
+ // Où les murs `W` passent sous une longueur, à 2 po près de leurs bouts, et les vides qu'ils laissent. Le module ne compte pas un appui à moins de 12 po d'un bout.
+ const sous=(o,W)=>W.flatMap(i=>{const{a:[a,u],b:[b,v]}=M[i];return Math.abs(v-u)<6||o.q<Math.min(u,v)-2||o.q>Math.max(u,v)+2?[]:[a+(o.q-u)/(v-u)*(b-a)]}),
+  vides=(o,x)=>{const c=[o.a,...x.filter(v=>v>o.a+12&&v<o.b-12).sort((a,b)=>a-b),o.b];return c.slice(1).map((v,i)=>[c[i],v])},la=(o,x)=>x.some(v=>Math.abs(v-o.a)<6),
+  // Ce que les vides ont de trop, en pouces, et où il faut encore un appui : un vide trop long se partage également.
+  trop=(o,x)=>o.la?la(o,x)?0:24:somme(vides(o,x),([a,b])=>Math.max(0,b-a-permise-.01)),
+  places=(o,x)=>o.la?la(o,x)?[]:[o.a]:vides(o,x).flatMap(([a,b])=>{const n=Math.ceil((b-a)/permise-1e-3);return Array.from({length:Math.max(0,n-1)},(_,k)=>a+(b-a)*(k+1)/n)}),
+  // Ce qui reste à bâtir, rang par rang : à la suite d'un des murs si cela suffit ; là où le module le voulait, si aucun ne sert ; comme au rang d'avant ; sinon, au partage.
+  // Chaque ligne dépasse d'un demi-entraxe, ou va jusqu'au mur qu'elle prolonge.
+  reste=W=>{const R=[];let avant=[];for(const o of L){const x=sous(o,W),p=places(o,x);if(!p.length)continue;
+   if(!o.la){const suffit=l=>!places(o,[...x,...l]).length,w=W.map(i=>M[i]).find(w=>Math.abs(w.a[0]-w.b[0])<.5&&suffit([w.a[0]]));avant=w?[w.a[0]]:!x.length?o.v:avant.length===p.length&&suffit(avant)?avant:p}
+   for(const s of o.la?p:avant){const l=R.find(l=>Math.abs(l[0]-s)<.5&&o.q-l[2]<ep+.5);if(l)l[2]=o.q;else R.push([s,o.q,o.q])}}
+   return R.map(([s,q0,q1])=>{let a=q0-ep/2,b=q1+ep/2;for(const i of W){const{a:p,b:q}=M[i],u=Math.min(p[1],q[1]),v=Math.max(p[1],q[1]);if(Math.abs(p[0]-s)>.5||Math.abs(q[0]-s)>.5)continue;if(v<=q0+2&&a-v<ep)a=v;if(u>=q1-2&&u-b<ep)b=u}return[s,a,b]})},
+  // Ce que coûte un choix, en pouces de mur neuf : sa longueur, et quatre pieds par mur, neuf ou devenu porteur. Un mur neuf ne se bâtit pas sur un mur déjà là.
+  prix=W=>48*W.length+somme(reste(W),([s,a,b])=>48+b-a+(M.some((m,i)=>!W.includes(i)&&Math.abs(m.a[0]-s)<4.5&&Math.abs(m.b[0]-s)<4.5&&Math.min(b,Math.max(m.a[1],m.b[1]))-Math.max(a,Math.min(m.a[1],m.b[1]))>6)?240:0)),excede=W=>somme(L,o=>trop(o,sous(o,W)));
+ // Les murs qui raccourcissent le plus les vides, l'un après l'autre ; puis ceux dont on se passe à meilleur compte, comme un bout de garde-robe, redeviennent des cloisons.
+ let W=[];for(;;){const e=excede(W);let m=null;M.forEach((_,i)=>{if(W.includes(i))return;const n=e-excede([...W,i]);if(n>(m?m.n:0)+.5)m={i,n}});if(!m)break;W.push(m.i)}
+ for(;;){const sans=W.map(i=>W.filter(j=>j!==i)).map(V=>[prix(V),V]).sort((a,b)=>a[0]-b[0])[0];if(!sans||sans[0]>prix(W))break;W=sans[1]}if(prix([])<=prix(W))W=[];
+ return{murs:W,lignes:reste(W)}}
+
+const api={bandes,phrase,mot,etudier,nommer,coins,pareilles,deFace,porter};
 if(typeof module!=='undefined')module.exports=api;else racine.Planchers=api;
 })(typeof window!=='undefined'?window:globalThis);

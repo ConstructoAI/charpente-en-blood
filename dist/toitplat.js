@@ -30,8 +30,11 @@ function resultat(v,[a,b]){
 
 // Les options sans lui : ce que seraient les autres toits à sa place. `n` : ce qu'elles ont avant leurs enregistrements.
 const sans=(o,n)=>Array.from(o).filter((_,i,L)=>i<n||![NUMERO,PORTEE].includes(L[i-(i-n)%5]));
-// Le sens de `a` vaut-il mieux que celui de `b` ? Moins d'appuis à ajouter, puis des portées plus courtes.
-function mieux(a,b){const m=q=>q.appuis.length*q.entraxe,d=m(a)-m(b);return Math.abs(d)>1?d<0:a.portee<b.portee-.5}
+// Le sens de `a` vaut-il mieux que celui de `b` ? Un sens qui demande au plus la moitié des appuis à ajouter de l'autre l'emporte, surtout s'il n'en demande
+// aucun. Sinon, comme pour un plancher, les plus courtes portées, dès qu'elles le sont d'un dixième. À mérite égal, celui du plancher de l'étage, dont
+// les murs se suivent d'un niveau à l'autre : `suit` dit si c'est celui de `a`, et rien sur une dalle ; là, le moins d'appuis.
+function mieux(a,b,suit){const m=q=>q.appuis.length*q.entraxe,[A,B]=[m(a),m(b)],[p,q]=[a.portee,b.portee];
+  return 2*Math.min(A,B)<=Math.max(A,B)&&A!==B?A<B:Math.abs(p-q)>.1*Math.min(p,q)?p<q:suit??(Math.abs(A-B)>1?A<B:p<q-.5)}
 
 // ── Ce qu'on en dit ──
 const po=v=>D.pouces(seizieme(v)),long=v=>D.pieds(seizieme(v)),entraxe=q=>`${nombre(mesure(q,'ep'),1)} po`;
