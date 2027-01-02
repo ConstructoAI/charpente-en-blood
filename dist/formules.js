@@ -77,7 +77,8 @@ function bordereau(D,m){
       if(b)calque('3.20.01','',...jeux('div_interieur','div_interieur'));
       else if(e)calque('3.19.02','Divisions intérieures'+ou,...jeux('div_int_etage','div_int_etage'));
       else calque('3.19.01','',...jeux('div_int_rdc','div_int_rdc'))}
-    if(n.escalier)calque(b?'3.21.01':'3.21.03',b?'':e?'Escalier'+ou:'',{hauteur_escalier_po:n.escalier});
+    // Un calque par escalier : chacun a ses limons et ses marches.
+    const E=[n.escalier].flat().filter(Boolean);if(E.length)calque(b?'3.21.01':'3.21.03',b?'':e?`Escalier${E.length>1?'s':''}`+ou:'',...E.map(h=>({hauteur_escalier_po:h})));
     if(n.palier)calque('3.21.02','Palier, '+n.nom,{surface_palier:n.palier});
     if(froid)continue;
     // Gypse : les cloisons et les murs porteurs, des deux côtés.

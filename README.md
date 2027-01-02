@@ -7,6 +7,7 @@
 On dessine le contour d'une maison au doigt ou à la souris, ou l'on choisit parmi plus de cinquante modèles (bungalows, maisons à étages, logements, chalets, garages et dépendances, petits commerces, agrandissements), on entre les cotes en pieds, pouces et fractions, et la page donne la charpente :
 
 - murs, planchers de poutrelles, escaliers et toit, d'un à trois étages, avec ou sans sous-sol, à angle droit ou en biais ;
+- jusqu'à six escaliers par étage, droits, en L ou en U : chacun a sa trémie dans le plancher, et sa cage continue d'un étage à l'autre ; les issues d'un étage de trois logements ou plus se comptent ;
 - murs extérieurs en 2 × 6 ou en 2 × 4, de 8 ou 9 pieds ou à la hauteur voulue, niveau par niveau ou mur par mur, droits, en angle ou en pointe ;
 - murs montés sur place ou en usine : en usine, chaque mur part en sections d'au plus 20 pieds de long et 16 pieds de haut, avec des joints hors des ouvertures qu'on déplace au besoin, le poids de chaque section, sa liste de coupe, une étiquette à coller dessus et un plan qui dit où elle va ;
 - des étages de formes différentes : garage d'un seul niveau avec son toit bas, sous-sol sous la maison seulement et garage sur dalle, plus bas que le plancher s'il le faut, étage en retrait ou en porte-à-faux, agrandissement contre un bâtiment existant ;
