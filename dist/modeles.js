@@ -458,6 +458,9 @@ LISTE.push(
  immeuble({nom:'Douze logements',dit:'56 × 58 pi, trois étages, corridor, deux escaliers, logements de 3 1/2 et 4 1/2 pièces ; coupe-feu et issues à vérifier',n:3,balcons:1,sud:[COIN(),miroir(UNE(24.5))]}),
  immeuble({nom:'24 logements',dit:'108 × 58 pi, trois étages, corridor, deux escaliers, logements de 3 1/2 et 4 1/2 pièces ; coupe-feu et issues à vérifier',n:3,balcons:1,sud:[COIN(),UNE(),miroir(UNE()),miroir(DEUX())]}),
 );
+// Le triplex, sous un toit plat : au dernier étage, son mur du milieu porte alors la charpente du toit.
+{const T=LISTE.find(m=>m.nom==='Triplex');LISTE.push({...T,nom:'Triplex à toit plat',dit:'32 × 36 pi, sous-sol, un logement de trois chambres par étage, balcons, toit plat ; coupe-feu et issues à vérifier',
+ reglages:{...T.reglages,plat:{}},niveaux:{...T.niveaux,2:{...T.niveaux[2],murs:LOGEMENT36(1)}}})}
 // Le plan d'un modèle, prêt à charger par-dessus les réglages d'usage. Un niveau a un escalier, `esc`, et au plus cinq de plus, `escs`.
 function plan(m){
  const[lx,ly]=m.cadre,d=m.d||[0,1,2,3],cotes=m.cotes||[lx,ly,lx,ly],q=m.niveaux;
@@ -468,7 +471,7 @@ const api={LISTE,plan};
 // Par genre, et dans l'ordre où on les montre ; le dernier mot est celui du bouton. Un modèle de plus s'ajoute à la fin de la liste, et ici.
 api.GENRES=[['Un étage',['Petit bungalow','Plain-pied sur dalle','Bungalow','Grand bungalow','Bungalow et garage','Bungalow surélevé','Plain-pied sans marche','Bungalow en T','Plain-pied en L']],
  ['Deux étages et plus',['Maison étroite','Maison de ville','Maison sur garage','Deux étages','Cottage carré','Quatre versants','Maison de campagne','Étage en retrait','Deux étages et garage','Chambre au-dessus du garage'],'À étages'],
- ['Plusieurs logements',['Bungalow et logement','Moitié de jumelé','Duplex','Triplex','Quatre logements','Six logements','Huit logements','Douze logements','24 logements','Bigénération'],'Logements'],
+ ['Plusieurs logements',['Bungalow et logement','Moitié de jumelé','Duplex','Triplex','Triplex à toit plat','Quatre logements','Six logements','Huit logements','Douze logements','24 logements','Bigénération'],'Logements'],
  ['Chalets et petites maisons',['Mini-maison','Pavillon de cour','Camp de chasse','Chalet à un versant','Chalet à deux versants','Chalet à étage partiel'],'Chalets'],
  ['Garages et dépendances',['Remise','Cabanon de piscine','Garage simple','Garage et rangement','Garage double','Garage triple','Garage et atelier','Garage haut','Garage et logement','Atelier','Remise à machinerie','Écurie','Cabane à sucre'],'Garages'],
  ['Petits commerces',['Bureaux','Local commercial','Garage de mécanique'],'Commerces'],

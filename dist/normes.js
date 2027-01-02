@@ -13,11 +13,11 @@ const COLONNES=[1,1.5,2,2.5,3],colonne=S=>COLONNES.findIndex(c=>S<=c+1e-9);
 
 // Portée libre de deux 2 × 10 d'épinette-pin-sapin no 1 ou 2 (tableau 9.23.12.3.-C), en mètres : par étage porté en plus du toit, et selon la neige.
 const DEHORS=[[2.88,2.47,2.2,2.01,1.84],[2.22,2.04,1.89,1.73,1.59],[1.99,1.87,1.72,1.6,1.5],[1.86,1.73,1.62,1.53,1.45]],BOUT=[6.37,5.76,5.34,4.96,4.67],DEDANS=[2.88,1.45,1.27,1.17];
-// `etages` : les planchers portés. `bout` : un mur de pignon qui ne porte ni solives ni fermes. `seul` : les solives vont d'un mur à l'autre sans appui (note 3).
+// `etages` : les planchers portés. `toit` : un mur intérieur qui reçoit le toit, et non un simple comble. `bout` : un mur de pignon qui ne porte ni solives ni fermes. `seul` : les solives vont d'un mur à l'autre sans appui (note 3).
 // Rend la plus grande ouverture, en pouces ; 0 quand le tableau ne s'applique pas (solives de plus de 4,9 m, fermes de plus de 9,8 m, neige de plus de 3 kPa).
-function linteau({S=3,etages=0,dedans=false,bout=false,solives=0,fermes=0,seul=false}){
-  const c=colonne(S),n=Math.min(3,etages);if(!dedans&&c<0||n&&solives>po(4.9)||!dedans&&!bout&&fermes>po(9.8))return 0;
-  const m=dedans?DEDANS[n]:bout&&!n?BOUT[c]:DEHORS[n][c];return po(m*(seul&&n?[1,.85,.8,.75][n]:1))}
+function linteau({S=3,etages=0,dedans=false,toit=false,bout=false,solives=0,fermes=0,seul=false}){
+  const c=colonne(S),n=Math.min(3,etages);if((!dedans||toit)&&c<0||n&&solives>po(4.9)||(!dedans||toit)&&!bout&&fermes>po(9.8))return 0;
+  const m=dedans?toit&&!n?2.01:DEDANS[n]:bout&&!n?BOUT[c]:DEHORS[n][c];return po(m*(seul&&n?[1,.85,.8,.75][n]:1))}
 
 // Entraxe permis des poteaux, en pouces (tableau 9.23.10.1.) ; 0 quand cette grosseur ne convient pas. `e` : 4 ou 6. `toit` : un mur intérieur qui reçoit aussi
 // le toit, comme sous les chevrons d'un seul versant ; sous des fermes, il ne porte que les planchers et un comble inaccessible.
