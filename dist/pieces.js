@@ -173,7 +173,9 @@ const jusquau=(N,h,i,de,a,s,haut)=>{const t=aireMur(N,h,-1,i,de,a);return haut?M
 // Les ouvertures d'un mur, entre deux points : leur aire, et la largeur de celles qui partent du plancher.
 function percees(N,z,i,de,a){let s=0,l=0;for(const b of z<0?N.baies:N.portes){if(b.hors||(z<0?b.i!==i:b.c!==z))continue;const w=Math.min(a,b.a+b.l)-Math.max(de,b.a);if(w>0){s+=w*(b.tete-b.bas);if(!b.bas)l+=w}}return{s,l}}
 // Les portes et les fenêtres du contour qui donnent dans une pièce ; une pièce où l'on entre par une porte de garage ; les pièces de part et d'autre d'une porte intérieure.
-const devant=(f,b)=>Math.min(f.a,b.a+b.l)-Math.max(f.de,b.a)>b.l/2,dehors=(p,N)=>N.baies.filter(b=>!b.hors&&p.faces.some(f=>f.z<0&&f.i===b.i&&devant(f,b))),garage=(p,N)=>dehors(p,N).some(b=>b.t==='garage'),
+const devant=(f,b)=>Math.min(f.a,b.a+b.l)-Math.max(f.de,b.a)>b.l/2,dehors=(p,N)=>N.baies.filter(b=>!b.hors&&p.faces.some(f=>f.z<0&&f.i===b.i&&devant(f,b))),
+ // Une porte de garage à cheval sur la limite d'un garage plus bas ne se compte pas, mais dit encore que la pièce en est un.
+ garage=(p,N)=>N.baies.some(b=>b.t==='garage'&&(!b.hors||b.limite)&&p.faces.some(f=>f.z<0&&f.i===b.i&&devant(f,b))),
  deChaque=(P,b)=>[0,2].map(i=>P.pieces.find(p=>p.faces.some(f=>f.z===b.c&&f.i===i&&devant(f,b)))||null);
 // D'une face à l'autre, en pieds carrés et en pieds : plancher et plafond sans les trémies, murs sans les ouvertures, plinthes sans ce qui part du plancher.
 // Un mur existant n'a rien à recevoir. `trous` : les trémies de son plancher ; `vides` : celles de son plafond ; `haut` : voir `jusquau`.
