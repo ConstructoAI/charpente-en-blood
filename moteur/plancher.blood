@@ -602,6 +602,18 @@ fn sur_les_murs(f: Plancher, porteurs: Vec<Cloison>, p: f32) -> Vec<(f32, f32)> 
     out
 }
 
+/// Vrai si la poutrelle en `p` est couchée, là où elle passe en `x`, au-dessus d'un mur porteur du dessous qui va dans son sens : il la porte
+/// d'un bout à l'autre.
+fn couchee(f: Plancher, porteurs: Vec<Cloison>, p: f32, x: f32) -> bool {
+    for w in porteurs {
+        if w.poutre is .Some(_) { continue }
+        let (a, u) = tourner(f.sens, w.x0, w.y0)
+        let (b, v) = tourner(f.sens, w.x1, w.y1)
+        if std.f32.abs(v - u) < 0.5 && std.f32.abs(p - u) <= w.prof * 0.5 && x >= std.f32.min(a, b) && x <= std.f32.max(a, b) { return true }
+    }
+    false
+}
+
 /// Coupe une longueur libre plus grande que la portée permise : d'abord sur les murs porteurs, puis sur les `lignes` d'appui que le
 /// plancher a déjà, puis sur des appuis à prévoir, alignés sur ceux du rang précédent autant que possible.
 fn appuyer(g: f32, d: f32, portee: f32, murs: Vec<f32>, lignes: Vec<f32>, avant: Vec<f32>, mut coupes: Vec<f32>, mut neufs: Vec<f32>) {
@@ -790,13 +802,13 @@ fn tracer_solivage(c: Vec<Cote>, f: Plancher, trous: Vec<Carre>, flancs: Vec<[Ju
 }
 
 /// Les appuis que le plancher demande vraiment. Une poutrelle couchée au-dessus d'un mur y porte d'un bout à l'autre : elle n'en demande un
-/// que si sa voisine, sur la même ligne, en a besoin aussi. `interieur` : le dedans des murs du dessous.
-pub fn Solivage.a_prevoir(s: Solivage, f: Plancher, interieur: Vec<Cote>) -> Vec<Portee> {
+/// que si sa voisine, sur la même ligne, en a besoin aussi. `interieur` : le dedans des murs du dessous ; `porteurs` : ses murs porteurs.
+pub fn Solivage.a_prevoir(s: Solivage, f: Plancher, interieur: Vec<Cote>, porteurs: Vec<Cloison>) -> Vec<Portee> {
     let out: Vec<Portee> = []
     for q in s.appuis {
         let utile = false
         for v in s.appuis {
-            if utile || std.f32.abs(v.a - q.a) > 0.5 || std.f32.abs(v.p - q.p) > f.entraxe + 0.5 { continue }
+            if utile || std.f32.abs(v.a - q.a) > 0.5 || std.f32.abs(v.p - q.p) > f.entraxe + 0.5 || couchee(f, porteurs, v.p, v.a) { continue }
             for l in traverser(interieur, 1 - f.sens, v.a) { if v.p >= l.0 && v.p <= l.1 { utile = true } }
         }
         if utile { out.push(q) }
@@ -938,12 +950,16 @@ pub fn poser_plancher(mut out: Vec<Piece>, c: Vec<Cote>, f: Plancher, no: u32, d
     for i in 0..s.appuis.len() {
         if fait[i] { continue }
         let dernier = s.appuis[i].p
+        let porte = true
         for j in i..s.appuis.len() {
             if !fait[j] && std.f32.abs(s.appuis[j].a - s.appuis[i].a) < 0.5 && s.appuis[j].p - dernier < f.entraxe + 0.5 {
                 fait[j] = true
                 dernier = s.appuis[j].p
+                if !couchee(f, porteurs, dernier, s.appuis[j].a) { porte = false }
             }
         }
+        // Chacune couchée au-dessus d'un mur porteur : aucune poutre.
+        if porte { continue }
         let x = s.appuis[i].a
         let g = s.appuis[i].p - f.entraxe * 0.5
         let d = dernier + f.entraxe * 0.5
