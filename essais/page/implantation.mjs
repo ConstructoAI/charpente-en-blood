@@ -12,11 +12,12 @@ const pi=v=>p.evaluate(v=>Dessin.pieds(v),v);
 async function fiches(nom,plan){
  await p.evaluate(q=>sessionStorage.setItem("essai",q),JSON.stringify(plan));await p.reload();await p.waitForTimeout(700);
  const r=await p.evaluate(async()=>{
-  const P=Pdf.prototype,{texte,page,rect}=P,T=[];let doc=null,n=0;const note=(pdf,o)=>{if(pdf===doc)T[n-1].push(o)};
-  P.page=function(...a){doc??=this;if(this===doc){n++;T.push([])}return page.apply(this,a)};
+  const P=Pdf.prototype,{texte,page,rect}=P,docs=new Map(),note=(pdf,o)=>docs.get(pdf)?.at(-1).push(o);
+  // La page essaie parfois une feuille ou un plan de coupe dans un document à part, pour en connaître la longueur : les fiches sont le plus long.
+  P.page=function(...a){docs.set(this,[...docs.get(this)||[],[]]);return page.apply(this,a)};
   P.texte=function(x,y,t,o={}){const s=o.t||10,w=Pdf.largeur(t,s,o.g),q=o.a==="c"?w/2:o.a==="d"?w:0;note(this,{t:String(t).replace(/\u00a0/g," "),s,g:!!o.g,B:o.v?[x-s*.72,y-w+q,x+s*.05,y+q]:[x-q,y-s*.72,x-q+w,y+s*.05]});return texte.call(this,x,y,t,o)};
   P.rect=function(x,y,w,h,o={}){if((o.f==="#f97316"||o.f==="#0078d4")&&w>10&&w<16&&Math.abs(w-h)<.1)note(this,{carre:true,t:"■",B:[x,y,x+w,y+h]});return rect.call(this,x,y,w,h,o)};
-  document.querySelector("#f-pdf").click();for(let i=0;i<120&&!window.__fichiers.length;i++)await new Promise(r=>setTimeout(r,50));Object.assign(P,{texte,page,rect});return{T,b:window.__fichiers[0]?.b}});
+  document.querySelector("#f-pdf").click();for(let i=0;i<120&&!window.__fichiers.length;i++)await new Promise(r=>setTimeout(r,50));Object.assign(P,{texte,page,rect});const T=[...docs.values()].sort((a,b)=>b.length-a.length)[0]||[];return{T,b:window.__fichiers[0]?.b}});
  if(!r.b){verifier(nom+" : fiches produites",false);return[]}fs.writeFileSync(`implantation-${nom}.pdf`,Buffer.from(r.b,"base64"));
  const pages=r.T.map(l=>({titre:l.find(q=>q.s>=20)?.t||"",l,a:t=>l.some(q=>t instanceof RegExp?t.test(q.t):q.t===t),tout:l.map(q=>q.t).join(" ")})),mal=[];
  for(const{titre,l}of pages.filter(q=>/^(Implantation|Mur)/.test(q.titre))){for(const q of l)if(q.B[0]<24||q.B[2]>588||q.B[1]<20||q.B[3]>776)mal.push(`${titre} : « ${q.t} » sort de la feuille`);
