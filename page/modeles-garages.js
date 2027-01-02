@@ -15,5 +15,15 @@ M.ajouter('Garages et dépendances',[
    0:{H:10,baies:[porte(0,2.875,123,HUIT),porte(1,2.5),fen(1,16,48,44),porte(2,2),fen(2,8.5,60,44),fen(3,4,48,44),fen(3,16,48,44)],pieces:[['Garage',8,15]]}}},
  {nom:'Garage de 20 pi',dit:'20 × 22 pi, murs de 9 pi en 2 × 4, porte de 10 pi et porte de service en façade',cadre:[20,22],v:[20,22,0,0],bat:{n:1,ss:0,chauffe:0,murs:3.5},pig:[1,0,1,0],niveaux:{
    0:{H:9,baies:[porte(0,2,123,{t:'garage'}),porte(0,14.75),fen(1,9,48,44),fen(2,3,48,44),fen(2,13,48,44),fen(3,9,48,44)],pieces:[['Garage',10,11]]}}},
+ {nom:'Garage de 22 pi',dit:'22 × 24 pi, murs de 9 pi en 2 × 4, porte de 16 pi',cadre:[22,24],v:[22,24,0,0],bat:{n:1,ss:0,chauffe:0,murs:3.5},pig:[1,0,1,0],reglages:{S:5},niveaux:{
+   0:{H:9,baies:[porte(0,2.875,195,{t:'garage'}),porte(1,2.5),fen(1,14,48,44),fen(2,9,48,44),fen(3,10,48,44)],pieces:[['Garage',11,12]]}}},
+ {nom:'Garage à deux portes',dit:'24 × 26 pi, murs de 9 pi en 2 × 4, deux portes de 9 pi',cadre:[24,26],v:[24,26,0,0],bat:{n:1,ss:0,chauffe:0,murs:3.5},pig:[1,0,1,0],niveaux:{
+   0:{H:9,baies:[porte(0,1.5,111,{t:'garage'}),porte(0,13.25,111,{t:'garage'}),porte(1,2.5),fen(1,15,48,44),fen(2,4,48,44),fen(2,16,48,44),fen(3,11,48,44)],pieces:[['Garage',12,13]]}}},
+ {nom:'Garage double profond',dit:'24 × 32 pi, murs de 10 pi, porte de 16 pi sur 8 pi, porte de 9 pi vers la cour',cadre:[24,32],v:[24,32,0,0],bat:{n:1,ss:0,chauffe:0},pig:[1,0,1,0],reglages:{S:5},niveaux:{
+   0:{H:10,baies:[porte(0,3.875,195,HUIT),porte(1,2.5),fen(1,16,48,44),porte(2,1.75,111,{t:'garage'}),fen(2,15,60,44),fen(3,3,60,44),fen(3,18,48,44)],pieces:[['Garage',12,16]]}}},
+ {nom:'Garage de 26 pi',dit:'26 × 28 pi, murs de 9 pi en 2 × 4, porte de 18 pi',cadre:[26,28],v:[26,28,0,0],bat:{n:1,ss:0,chauffe:0,murs:3.5},pig:[1,0,1,0],reglages:{S:5},niveaux:{
+   0:{H:9,baies:[porte(0,3.875,219,{t:'garage'}),fen(1,12,48,44),fen(2,5,48,44),fen(2,17,48,44),fen(3,8,48,44),porte(3,22.25)],pieces:[['Garage',13,14]]}}},
+ {nom:'Garage de 28 pi',dit:'28 × 30 pi, murs de 10 pi, deux portes de 10 pi sur 8 pi',cadre:[28,30],v:[28,30,0,0],bat:{n:1,ss:0,chauffe:0},pig:[1,0,1,0],reglages:{S:4},niveaux:{
+   0:{H:10,baies:[porte(0,2,123,HUIT),porte(0,15.75,123,HUIT),porte(1,2.5),fen(1,11,48,44),fen(1,22,48,44),fen(2,3.5,48,44),porte(2,12.375),fen(2,20.5,48,44),fen(3,4,48,44),fen(3,18,48,44)],pieces:[['Garage',14,15]]}}},
 ]);
 })(globalThis);
