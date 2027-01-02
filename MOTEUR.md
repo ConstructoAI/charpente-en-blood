@@ -196,16 +196,18 @@ Sous un toit à deux versants entre deux pignons, sur un rectangle, l'entrait de
 - **Mesures.** Dans `c_enveloppe`, le plafond est compté selon sa pente ; les cloisons d'aplomb et le haut des murs de pignon sont à part, dans `c_plafond`.
 - **Avec un garage plus bas.** Sous le même toit, ni les fermes, ni le panneau, ni l'aire du plafond ne changent. À l'image, chaque logis reçoit sa part : ses pans suivent son propre contour, et la cloison d'aplomb tombe du côté haut de la limite, dans le logis où elle est, jamais deux fois. Un mur mitoyen qui s'arrête à la hauteur du niveau laisse la partie haute ouverte au-dessus de lui ; la page le dit.
 
-## Deux pentes
+## Deux pentes, et mansarde
 
-Sous un toit à deux versants entre deux pignons, sur un rectangle, chaque versant peut avoir sa pente (`pentes.blood`). Le faîte n'est plus au milieu : les deux égouts restant à la même hauteur, il tombe à `portée × s2 ÷ (s1 + s2)` du premier mur. Un réglage vaut pour le toit principal ; un toit bas garde les siens.
+Sous un toit à deux versants entre deux pignons, sur un rectangle, les pentes peuvent différer (`pentes.blood`). Un réglage vaut pour le toit principal ; un toit bas garde les siens.
 
-- **Demande.** `[655360, 1, pente, 0, 0]` : la pente du second versant, en pouces par pouce, de 0,08 à 4. Des deux murs d'égout, le premier dans l'ordre du contour garde la pente des options ; le second prend celle-ci. Un nombre absurde fait ignorer l'enregistrement. Sans demande, aucune pièce ne change.
+Sous **deux pentes**, chaque versant a la sienne. Le faîte n'est plus au milieu : les deux égouts restant à la même hauteur, il tombe à `portée × s2 ÷ (s1 + s2)` du premier mur. Sous une **mansarde**, les deux versants sont pareils, et chacun se brise : une pente raide du mur au bris, puis celle des options jusqu'au faîte, qui reste au milieu.
+
+- **Demande.** `[655360, 1, pente, 0, 0]` : deux pentes, celle du second versant, en pouces par pouce, de 0,08 à 4. Des deux murs d'égout, le premier dans l'ordre du contour garde la pente des options ; le second prend celle-ci. `[655360, 2, pente, bris, 0]` : une mansarde, la pente du bas de ses deux versants, et la distance de la face extérieure du mur au bris, à l'horizontale, en pouces. Un nombre absurde fait ignorer l'enregistrement. Sans demande, aucune pièce ne change.
 - **Profil.** Tout se lit sur une ligne brisée, en travers du faîte : `Comble`, dans `Toit`, donne où elle casse, à quelle hauteur, et la pente de chaque pan. Deux pans qui se suivent se joignent dans leur bissectrice : le dessous des membrures ne tombe donc pas à l'aplomb du dessus. Les deux talons ont la même hauteur, celle du versant le plus raide.
 - **Fermes.** Elles gardent leurs places et leur nombre, et se lisent toutes depuis le même égout. Entrait de niveau, un arbalétrier par pan, un poinçon sous le faîte, des montants aux 8 pi au plus, des diagonales qui montent vers lui. C'est un dessin : membrures, portée et attaches sont au fabricant et à son ingénieur.
-- **Refus.** `c_pentes` en donne la raison, et la maison est alors celle du toit ordinaire, au bit près : 1 toit d'un seul versant ; 2 croupe ; 3 noue ; 4 les deux ; 5 pas un rectangle entre deux pignons ; 6 contre un bâtiment existant ; 7 les deux pentes sont pareilles ; 8 le faîte tomberait à moins de 2 pi d'un mur ; 9 un toit plat. Sous deux pentes, `c_plafond` refuse un plafond en pente, raison 11 ; sous un toit plat, raison 12.
-- **Murs.** `c_sous_toit` mène un pignon d'un trait jusqu'à ce toit, sa pointe sous le faîte, comme ailleurs.
-- **Mesures.** `c_enveloppe` donne l'aire des deux versants ensemble, selon leurs pentes ; `c_pentes`, celle de chacun. Les rives de `c_toiture` suivent les deux pentes ; le `t0` et le `t1` d'une de ses lignes restent une hauteur divisée par la pente des options.
+- **Refus.** `c_pentes` en donne la raison, et la maison est alors celle du toit ordinaire, au bit près : 1 toit d'un seul versant ; 2 croupe ; 3 noue ; 4 les deux ; 5 pas un rectangle entre deux pignons ; 6 contre un bâtiment existant ; 7 les deux pentes sont pareilles ; 8 le faîte tomberait à moins de 2 pi d'un mur ; 9 un toit plat ; 10 le bas d'une mansarde n'est pas plus raide que son haut ; 11 son bris tomberait à moins de 2 pi du mur ou du faîte. Sous ces deux formes, `c_plafond` refuse un plafond en pente, raison 11 ; sous un toit plat, raison 12.
+- **Murs.** Sous deux pentes, `c_sous_toit` mène un pignon d'un trait jusqu'à ce toit, sa pointe sous le faîte, comme ailleurs. Le dessus d'un mur n'a qu'une pointe : sous une mansarde, il y redonne la hauteur du niveau, et la ferme de pignon ferme le reste.
+- **Mesures.** `c_enveloppe` donne l'aire des deux versants ensemble, selon leurs pentes ; `c_pentes`, celle de chaque pan. Chaque bris est une ligne de `c_toiture`, de sorte 3 ; ses longueurs ne la comptent pas : il est aussi long que le faîte. Les rives suivent toutes les pentes ; le `t0` et le `t1` d'une de ses lignes restent une hauteur divisée par la pente des options.
 
 ## Une pièce dans le toit
 
@@ -218,6 +220,7 @@ Sous le même genre de toit, les fermes peuvent laisser libre une pièce : deux 
 - **Fenêtres.** Percées au milieu d'un pignon qui a sa ferme : dans le panneau, dans la ferme de pignon, dont les montants se coupent autour d'un cadre, et dans le mur de bout. Celle qui ne laisse pas la place de son linteau sous la sablière, ou dont le pignon monte d'un trait, n'est pas bâtie ; `c_grenier` le dit, bout par bout.
 - **Refus.** `c_grenier` en donne la raison, et la maison est alors celle des fermes plates, au bit près : 1 à 6 comme `c_plafond` ; 7 le toit ne laisse pas 7 pi 1 po sous le plafond (la pente qu'il faudrait, par demi-douzièmes jusqu'à 24/12, est au rang 39) ; 8 la hauteur demandée est trop grande ; 9 la largeur est trop grande, ou de moins de 4 pi ; 10 moins de deux fermes dans l'étendue, ou moins de 6 pi entre les murs de bout ; 11 des fermes demandées aussi par un plafond en pente, qui les garde ; 12 les deux versants n'ont pas la même pente ; 13 le toit est plat.
 - **Mesures.** `c_enveloppe` ne change pas : le plafond du dernier étage reste plat sous la pièce. Les surfaces de la pièce sont dans `c_grenier`.
+- **Maison finie.** `c_finir` y pose ce qu'il pose aux étages : gypse des genoux, des rampants, du plafond et des bouts, plancher, plinthes et plafonniers, la pièce étant lue comme un plafond à plateau qui part de la hauteur des genoux. Le gypse est à 1 1/4 po sous le bois, d'équerre. La fenêtre d'un pignon se pose dans sa ferme, et son ébrasement traverse le mur de bout.
 
 ## Terrasses et galeries
 
@@ -349,7 +352,7 @@ Une pièce dont `nominal` est 0 ne compte pas : `c_bois` et `c_achat_bois` la pa
 | `options`, pour un garage plus bas | `327680`, abaissement, 0, nombre de points du contour de la maison sans lui, 0 : voir « Garage plus bas que la maison ». Ce contour finit le tableau `contour`, et autant de zéros finissent `pignons` |
 | `options`, pour les terrasses | cinq enregistrements par terrasse, de premier nombre 131072 + 16 × rang + r : voir « Terrasses et galeries » |
 | `options`, pour un plafond en pente | un ou deux enregistrements de premier nombre 393216 : voir « Plafond en pente du dernier étage » |
-| `options`, pour deux pentes | un enregistrement de premier nombre 655360 : voir « Deux pentes » |
+| `options`, pour deux pentes ou une mansarde | un enregistrement de premier nombre 655360 : voir « Deux pentes, et mansarde » |
 | `options`, pour un toit plat | deux enregistrements, 589824 et 589825 : voir « Toit plat du dernier étage » |
 | `options`, pour une pièce dans le toit | un à quatre enregistrements de premier nombre 720896 : voir « Une pièce dans le toit » |
 | `cloisons`, 7 par mur intérieur | x0, y0, x1, y1, dans l'axe ; profondeur des poteaux, ou largeur de la poutre ; 0 cloison, 1 mur porteur, 2 poutre sur colonnes ; niveau |
@@ -408,13 +411,13 @@ Une ferme de `c_disposition`, en pouces :
 | 4 | hauteur hors tout, du dessous de l'entrait au plus haut point |
 | 5 | longueur du plat, 0 s'il n'y en a pas |
 | 6, 7 | hauteur au talon, au départ et à l'arrivée ; pour un empannon, l'arrivée est sa pleine hauteur. Un bout accroché à la face du fond d'une maîtresse a un talon plus haut ; un entrait prolongé, 3 1/2 po |
-| 8 | pente le long de la ferme, en pouces par pouce (divisée par √2 pour l'empannon faîtier) ; sous deux pentes, celle du départ |
+| 8 | pente le long de la ferme, en pouces par pouce (divisée par √2 pour l'empannon faîtier) ; sous deux pentes, celle du départ ; sous une mansarde, celle du bas |
 | 9, 10 | débord au départ et à l'arrivée, le long de la ferme |
 | 11 à 14 | x0, y0, x1, y1, dans l'axe de la ferme, tous plis compris |
 | 15, 16 | appui au départ et à l'arrivée : -1 un mur ; -2 le versant d'autres fermes ; 0 et plus, le rang, dans ce tableau, de la ferme qui porte ce bout |
 | 17 | modèle : le même nombre pour deux fermes identiques, miroir compris, dans toute la maison |
 | 18 | distance du départ au début du plat, ou au faîte ; pour un empannon, longueur de la membrure du haut |
-| 19 | hauteur du dessous de la ferme au-dessus de la sablière, pour une ferme de noue ; pente du plafond, en pouces par pouce, pour les sortes 9 à 11 ; largeur de la pièce pour la sorte 12 ; pour les sortes 0 et 1 sous deux pentes, celle de l'autre côté du faîte ; 0 sinon |
+| 19 | hauteur du dessous de la ferme au-dessus de la sablière, pour une ferme de noue ; pente du plafond, en pouces par pouce, pour les sortes 9 à 11 ; largeur de la pièce pour la sorte 12 ; pour les sortes 0 et 1, celle de l'autre côté du faîte sous deux pentes, et celle du haut sous une mansarde ; 0 sinon |
 
 Le porteur d'un empannon de coin est l'empannon faîtier (sorte 6), auquel se cloue sa membrure du haut, coupée à 45° ; s'il vient du mur d'about, son entrait continue jusqu'à la ferme maîtresse : sa portée est alors plus longue que sa membrure du haut. Une ferme porteuse vient toujours avant celles qu'elle porte. La ferme régulière qui tombe au bout du faîte a sa pointe rasée de 3/4 po d'avancée à la pose : elle garde le modèle des autres. Un pignon sous un débord est abaissé de l'épaisseur des traverses de rive : sa hauteur et ses talons en tiennent compte.
 
@@ -425,7 +428,7 @@ Ce que rend `c_pentes`, en pouces et en pieds carrés. Une distance « en traver
 | Rang | Contenu |
 |---|---|
 | 0, 1, 2 | raison du refus, 0 s'il n'y en a pas ; forme bâtie, 0 si le toit reste ordinaire ; forme demandée |
-| 3, 4 | rang, dans le contour de son niveau, du mur d'égout d'où part le profil, et de celui d'en face. Avec eux et jusqu'au rang 10, des zéros quand la portée n'est pas connue ; ils sont donnés aussi pour les refus 7 et 8 |
+| 3, 4 | rang, dans le contour de son niveau, du mur d'égout d'où part le profil, et de celui d'en face. Avec eux et jusqu'au rang 10, des zéros quand la portée n'est pas connue ; ils sont donnés aussi pour les refus 7, 8, 10 et 11 |
 | 5, 6 | longueur de ce mur ; portée des fermes |
 | 7 à 10 | x, y de son départ ; sa direction |
 | 11 | hauteur de l'égout au-dessus de la sablière, à l'aplomb du mur |

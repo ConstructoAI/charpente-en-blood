@@ -153,6 +153,7 @@ pub fn Couvert.vouter(o: Couvert, d: Plafond, propre: bool) -> Voute {
     let r = o.aile_droite(propre)
     if r.raison > 0 { return Voute { raison: r.raison, ..v } }
     let q = o.c[r.egout]
+    v.w = r.portee
     v.x = q.x
     v.y = q.y
     v.ux = q.ux

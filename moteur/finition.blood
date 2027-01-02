@@ -120,10 +120,10 @@ fn Piece.grossie(q: Piece, e: f32) -> Piece {
 @inline fn Pente.raideur(a: Pente) -> f32 { std.f32.sqrt(a.px * a.px + a.py * a.py) }
 
 /// Toute la finition d'une maison. `sortes` : une par ouverture ; sans elle, la sorte vient des proportions. `voute` : le plafond en pente du
-/// dernier étage.
+/// dernier étage ; `chambre` : la pièce du grenier.
 pub fn finir(
     pieces: [Piece], niv: Vec<Niveau>, baies: [Baie], sortes: [u32], r: Reglages, choix: Choix, interieurs: [Cloison], escaliers: [Escalier], terrasses: Vec<Terrasse>, voute: Voute,
-    lucarnes: Vec<Lucarne>,
+    lucarnes: Vec<Lucarne>, chambre: Chambre,
 ) -> Vec<Piece> {
     let f = Atelier { out: Vec.with_capacity<Piece>(1536), lots: [0; 8], choix, dehors: [], sur_le_toit: [] }
     for t in terrasses { for e in t.emprises() { f.dehors.push(e) } }
@@ -132,9 +132,10 @@ pub fn finir(
     finir_toits(mut f, pieces, r, seuls)
     finir_a_plat(mut f, niv, r)
     finir_ouvertures(mut f, pieces, niv, baies, sortes, r)
-    finir_murs(mut f, pieces, niv, r, seuls)
+    finir_murs(mut f, pieces, niv, r, seuls, chambre)
     finir_dessous(mut f, niv, r)
     finir_dedans(mut f, pieces, niv, baies, sortes, r, interieurs, escaliers, seuls, voute)
+    finir_le_grenier(mut f, chambre, r)
     finir_lucarnes(mut f, lucarnes)
     engazonner(mut f, niv[0].c, r.sol())
     for q in mut f.out {
@@ -373,6 +374,27 @@ fn coins_de(l: Vec<Bord>, i: u64, fin: bool) -> ((f32, f32), (f32, f32)) {
     ((x + ux * plus + uy * da, y + uy * plus - ux * da), (x + ux * plus + uy * db, y + uy * plus - ux * db))
 }
 
+/// Ce qu'une planche de rive a de haut, d'aplomb : le panneau, la ferme de pignon et un peu de jeu.
+@inline fn Pente.haut_de_rive(a: Pente) -> f32 { std.f32.max((EP_TOIT + L4) * std.f32.sqrt(1.0 + a.raideur() * a.raideur()) + 0.45, 5.0) }
+
+/// Deux planches de rive de pentes différentes, au faîte ou au bris d'une mansarde, se joignent dans leur bissectrice : d'aplomb, la plus raide est
+/// la plus haute, et se prolonge jusqu'où leurs dessous se rencontrent. Rend cette longueur au bout du bord `i`, et le dessus de l'autre, qui l'arrête.
+fn onglet_de_rive(l: Vec<Bord>, i: u64, fin: bool) -> Option<(f32, Pente)> {
+    let b = l[i]
+    if b.egout() { return .None }
+    let (x, y) = if fin { (b.x1, b.y1) } else { (b.x0, b.y0) }
+    let sens: f32 = if fin { 1.0 } else { -1.0 }
+    for j in 0..l.len() {
+        let o = l[j]
+        if j == i || o.sorte != LIBRE || o.long() < 0.5 || o.egout() { continue }
+        let (x2, y2) = if fin { (o.x0, o.y0) } else { (o.x1, o.y1) }
+        if std.f32.abs(x2 - x) + std.f32.abs(y2 - y) > 1.2 || std.f32.abs(o.dessus.en(x, y) - b.dessus.en(x, y)) > 1.0 { continue }
+        let (e, m) = (b.dessus.haut_de_rive() - o.dessus.haut_de_rive(), (b.montee() - o.montee()) * sens)
+        if e > 0.05 && m > 0.05 { return .Some((e / m, o.dessus)) }
+    }
+    .None
+}
+
 /// Les bardeaux de chaque panneau, puis les corniches le long des bords libres et les faîtages le long des arêtes.
 fn finir_toits(mut f: Atelier, pieces: [Piece], r: Reglages, seuls: Vec<SeulVersant>) {
     let l: Vec<Feuille> = []
@@ -479,6 +501,15 @@ fn finir_toits(mut f: Atelier, pieces: [Piece], r: Reglages, seuls: Vec<SeulVers
         let (g, gd) = coins_de(bords, i, false)
         let (d, dd) = coins_de(bords, i, true)
         let (ux, uy) = b.sens()
+        let (avant, apres) = (onglet_de_rive(bords, i, false), onglet_de_rive(bords, i, true))
+        if avant is .Some(o) {
+            g = (g.0 - ux * o.0, g.1 - uy * o.0)
+            gd = (gd.0 - ux * o.0, gd.1 - uy * o.0)
+        }
+        if apres is .Some(o) {
+            d = (d.0 + ux * o.0, d.1 + uy * o.0)
+            dd = (dd.0 + ux * o.0, dd.1 + uy * o.0)
+        }
         let coins: Vec<(f32, f32)> = [g, d]
         if (dd.0 - gd.0) * ux + (dd.1 - gd.1) * uy > 0.3 {
             coins.push(dd)
@@ -490,21 +521,28 @@ fn finir_toits(mut f: Atelier, pieces: [Piece], r: Reglages, seuls: Vec<SeulVers
             coins.push((g.0 + ax * t, g.1 + ay * t))
         }
         let pente = b.dessus.raideur()
-        let biais = std.f32.sqrt(1.0 + pente * pente)
         // Un soffite de niveau, ou parallèle au toit s'il descendait alors devant les fenêtres, et au bord haut, sous les chevrons qui montent.
         // Le long d'une rive, il suit la pente.
-        let dessous = if !b.egout() { b.dessus.releve(-std.f32.max((EP_TOIT + L4) * biais + 0.45, 5.0)) } else if pente * b.large < 13.0 && !b.au_haut() { de_niveau(b.bas) } else { b.dessus.releve(b.bas - b.dessus.en(b.x0, b.y0)) }
+        let dessous = if !b.egout() { b.dessus.releve(-b.dessus.haut_de_rive()) } else if pente * b.large < 13.0 && !b.au_haut() { de_niveau(b.bas) } else { b.dessus.releve(b.bas - b.dessus.en(b.x0, b.y0)) }
         f.lot(AUX_CORNICHES)
-        f.mettre(AUX_CORNICHES, entre_deux(coins, b.dessus.releve(-0.05), dessous, .Corniche, v3(ux, uy, b.montee()).unitaire()), f.choix.cadre)
+        let q = entre_deux(coins, b.dessus.releve(-0.05), dessous, .Corniche, v3(ux, uy, b.montee()).unitaire())
+        if avant is .Some(o) { q.face(4, v3(-o.1.px, -o.1.py, 1.0), v3(b.x0, b.y0, o.1.en(b.x0, b.y0) - 0.05)) }
+        if apres is .Some(o) { q.face(5, v3(-o.1.px, -o.1.py, 1.0), v3(b.x1, b.y1, o.1.en(b.x1, b.y1) - 0.05)) }
+        f.mettre(AUX_CORNICHES, q, f.choix.cadre)
     }
 }
 
-/// Les bardeaux pliés sur une arête. Ils dépassent au pignon avec les autres, et s'arrêtent avant la pointe d'une croupe.
+/// Le bris d'une mansarde : une arête de niveau dont les deux pans descendent du même côté.
+@inline fn Bord.est_un_bris(b: Bord) -> bool { b.dessus.px * b.autre.px + b.dessus.py * b.autre.py > 0.001 && std.f32.abs(b.montee()) < 0.02 }
+
+/// Les bardeaux pliés sur une arête, ou le solin d'un bris de mansarde. Ils dépassent au pignon avec les autres, et s'arrêtent avant la pointe d'une
+/// croupe.
 fn poser_faitage(mut f: Atelier, l: Vec<Bord>, i: u64) {
     let b = l[i]
     let (ux, uy) = b.sens()
     let m = b.montee()
-    let demi: f32 = 4.6
+    let bris = b.est_un_bris()
+    let demi: f32 = if bris { 2.0 } else { 4.6 }
     let bouts: [f32; 2] = [1.5, 1.5]
     for e in 0..2u64 {
         let (x, y) = if e == 0 { (b.x0, b.y0) } else { (b.x1, b.y1) }
@@ -521,15 +559,18 @@ fn poser_faitage(mut f: Atelier, l: Vec<Bord>, i: u64) {
     let z = b.dessus.en(b.x0, b.y0)
     // Son dessous suit la ligne, sous les deux versants.
     let fond = Pente { z0: z - m * (ux * b.x0 + uy * b.y0) - demi * (b.dessus.raideur() + b.autre.raideur()) - 2.0, px: m * ux, py: m * uy }
-    let q = entre_deux(coins, b.dessus.releve(0.80), fond, .Faitage, v3(ux, uy, m).unitaire())
+    let q = entre_deux(coins, b.dessus.releve(0.80), fond, if bris { .Corniche } else { .Faitage }, v3(ux, uy, m).unitaire())
     q.face(4, v3(-b.autre.px, -b.autre.py, 1.0), v3(b.x0, b.y0, b.autre.en(b.x0, b.y0) + 0.80))
     f.lot(AU_TOIT)
-    f.mettre(AU_TOIT, q, f.choix.toit)
+    f.mettre(AU_TOIT, q, if bris { f.choix.cadre } else { f.choix.toit })
+    if bris { return }
     // Sur un long faîte, un ventilateur de toit, du côté de la cour.
     let arriere = if b.dessus.py < b.autre.py { b.dessus } else { b.autre }
     let r = arriere.raideur()
     if std.f32.abs(m) > 0.02 || b.long() < 150.0 || r < 0.1 { return }
     let (x, y) = (b.x0 + ux * b.long() * 0.36 - arriere.px / r * 26.0, b.y0 + uy * b.long() * 0.36 - arriere.py / r * 26.0)
+    // Une mansarde presque sans haut n'a pas la place de le porter.
+    for o in l { if o.sorte == ARETE && o.est_un_bris() && std.f32.abs((x - o.x0) * uy - (y - o.y0) * ux) < 12.0 { return } }
     let p = Plan2 { o: v3(x, y, arriere.en(x, y)), u: v3(ux, uy, 0.0), e: v3(-uy, ux, 0.0) }
     // Une lucarne prend peut-être sa place.
     let m = Emprise { c: [(x - 9.0, y - 9.0), (x + 9.0, y - 9.0), (x + 9.0, y + 9.0), (x - 9.0, y + 9.0)], z0: p.o.z, z1: p.o.z + 21.0 }
@@ -548,7 +589,7 @@ struct Carreau { mur: u32, a: f32, b: f32, z0: f32, z1: f32, beton: bool }
 fn repere_fini(c: Cote, z: f32) -> Plan2 { Plan2 { o: v3(c.x, c.y, z), u: v3(c.ux, c.uy, 0.0), e: v3(-c.uy, c.ux, 0.0) } }
 
 /// Le revêtement : chaque panneau mural est repris au dehors. Les morceaux droits qui se suivent n'en font qu'un.
-fn finir_murs(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, r: Reglages, seuls: Vec<SeulVersant>) {
+fn finir_murs(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, r: Reglages, seuls: Vec<SeulVersant>, chambre: Chambre) {
     let matiere = f.choix.mur + 256 * f.choix.pose + 512 * f.choix.base
     let comble = comble_de(niv, r)
     let l: Vec<Carreau> = []
@@ -577,6 +618,8 @@ fn finir_murs(mut f: Atelier, pieces: [Piece], niv: Vec<Niveau>, r: Reglages, se
                 for o in seuls { if o.niveau == k && o.deborde && o.dessus.vers_dehors(c.ux, c.uy) > 0.02 { ecart = 1.4 * o.dessus.raideur() } }
                 // Sous un toit plat, il couvre aussi le parapet.
                 if r.plat.actif && k + 1 >= r.niveaux { ecart = r.plat.parapet }
+                // Dans un pignon, il monte jusque sous la fenêtre du grenier.
+                if chambre.actif && c.pignon && k + 1 == r.niveaux { ecart = 0.0 }
                 t.z1 += ecart
             }
             if k == 0 { t.z0 -= 0.9 }

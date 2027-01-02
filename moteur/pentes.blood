@@ -1,6 +1,7 @@
-/// Les pentes d'un toit à deux versants entre deux pignons, quand elles ne sont pas pareilles. Sous deux pentes, le faîte n'est plus au milieu de
-/// la portée. Tout le toit se lit alors sur un profil, en travers du faîte : une ligne brisée, d'un égout à l'autre, dont chaque pan porte une
-/// membrure des fermes, ses traverses de rive, ses panneaux et ses bardeaux.
+/// Les pentes d'un toit à deux versants entre deux pignons, quand elles ne sont pas toutes pareilles. Sous deux pentes, une par versant, le faîte
+/// n'est plus au milieu de la portée. Sous une mansarde, chaque versant se brise : une pente raide en bas, une pente douce en haut. Tout le toit se lit
+/// alors sur un profil, en travers du faîte : une ligne brisée, d'un égout à l'autre, dont chaque pan porte une membrure des fermes, ses traverses de
+/// rive, ses panneaux et ses bardeaux.
 /// C'est une proposition : membrures, portée et attaches restent à confirmer par le fabricant des fermes et son ingénieur.
 namespace charpente
 
@@ -8,23 +9,29 @@ namespace charpente
 const NUMERO_PENTES: f32 = 655360.0
 /// Deux pentes plus proches que cela n'en font qu'une.
 const MEME_PENTE: f32 = 0.002
-/// Un faîte plus près d'un mur que cela ne laisse pas la place d'une ferme.
+/// Un faîte ou un bris plus près d'un mur que cela, ou un bris plus près du faîte, ne laisse pas la place d'une ferme.
 const PRES_DU_MUR: f32 = 24.0
 
-/// Les pentes demandées. `forme` : 0 rien, 1 deux pentes.
+/// Les pentes demandées. `forme` : 0 rien, 1 deux pentes, 2 mansarde.
 @derive(Copy)
 pub struct Pentes {
     pub forme: u32 = 0
-    /// Celle du versant dont le côté vient en second dans le contour du toit ; l'autre garde la pente des options.
+    /// Sous deux pentes, celle du versant dont le côté vient en second dans le contour du toit ; l'autre garde la pente des options. Sous une mansarde,
+    /// celle du bas des deux versants ; leur haut garde la pente des options.
     pub p: f32 = 0.0
+    /// D'une mansarde : à quelle distance du mur tombe le bris, à l'horizontale et de la face extérieure.
+    pub bris: f32 = 0.0
 }
 
-/// Un enregistrement : le numéro, la forme, la pente, puis deux zéros. Un nombre absurde le fait ignorer.
+/// Un enregistrement : le numéro, la forme, la pente, la distance du bris, puis un zéro. Un nombre absurde le fait ignorer.
 pub fn lire_pentes(o: [f32]) -> Pentes {
     let p = Pentes {}
     let i = SUITE_OPTIONS
     while i + 5 <= o.len() {
-        if o[i] == NUMERO_PENTES && o[i + 1] == 1.0 && o[i + 2] >= 0.08 && o[i + 2] <= 4.0 { p = Pentes { forme: o[i + 1].to_u32(), p: o[i + 2] } }
+        if o[i] == NUMERO_PENTES && o[i + 2] >= 0.08 && o[i + 2] <= 4.0 {
+            if o[i + 1] == 1.0 { p = Pentes { forme: 1, p: o[i + 2] } }
+            if o[i + 1] == 2.0 && o[i + 3] >= 1.0 && o[i + 3] <= 2400.0 { p = Pentes { forme: 2, p: o[i + 2], bris: o[i + 3] } }
+        }
         i += 5
     }
     p
@@ -158,6 +165,20 @@ fn Couvert.profiler(o: Couvert, d: Pentes, fermes: Vec<Ferme>) -> Comble {
     v.ux = q.ux
     v.uy = q.uy
     v.long = q.long
+    if d.forme == 2 {
+        // Le profil est le même des deux côtés du faîte ; il ne se brise que vers le bas.
+        let (s, x) = (o.t.s, v.w * 0.5)
+        if d.p - s < MEME_PENTE { return Comble { raison: if s - d.p < MEME_PENTE { 7 } else { 10 }, ..v } }
+        if d.bris < PRES_DU_MUR || d.bris > x - PRES_DU_MUR { return Comble { raison: 11, ..v } }
+        let z = d.p * d.bris
+        v.n = 4
+        v.cime = 2
+        v.b = [0.0, d.bris, x, v.w - d.bris, v.w]
+        v.h = [0.0, z, z + s * (x - d.bris), z, 0.0]
+        v.m = [d.p, s, -s, -d.p]
+        v.forme = d.forme
+        return v
+    }
     // La pente des options va au premier des deux côtés du contour, l'autre pente au second.
     let (s0, s1) = if q.origine < g.origine { (o.t.s, d.p) } else { (d.p, o.t.s) }
     if std.f32.abs(s0 - s1) < MEME_PENTE { return Comble { raison: 7, ..v } }
@@ -222,6 +243,13 @@ fn Couvert.lignes_de_profil(o: Couvert) -> Toiture {
     let b = v.b[v.cime.to_u64()]
     let ((x0, y0), (x1, y1)) = (v.point(0.0, b), v.point(v.long, b))
     traces.push(Trace { x0, y0, t0: v.sommet() / s, x1, y1, t1: v.sommet() / s, a: i, b: j, rentrant: false })
+    // Un bris sépare deux pans d'un même versant.
+    for k in 1..v.n.to_u64() {
+        if k == v.cime.to_u64() { continue }
+        let (g, t) = (if k < v.cime.to_u64() { i } else { j }, v.h[k] / s)
+        let ((x0, y0), (x1, y1)) = (v.point(0.0, v.b[k]), v.point(v.long, v.b[k]))
+        traces.push(Trace { x0, y0, t0: t, x1, y1, t1: t, a: g, b: g, rentrant: false, bris: true })
+    }
     Toiture { traces, versants }
 }
 
@@ -260,7 +288,8 @@ pub fn Couvert.aires_des_pans(o: Couvert) -> (f32, f32) {
 /// De combien la charpente des pignons s'abaisse, d'équerre à chaque pan, pour laisser passer les traverses de rive.
 @inline fn Toit.sous_les_traverses(t: Toit) -> f32 { if t.rive > 0.0 { EP } else { 0.0 } }
 
-/// Les vingt nombres de l'une d'elles, comme `mesures` : sa pente est celle du départ, et le dernier nombre, celle de l'arrivée.
+/// Les vingt nombres de l'une d'elles, comme `mesures` : sa pente est celle du départ, et le dernier nombre, celle de l'arrivée, ou celle du haut d'une
+/// mansarde.
 fn Assemblage.mesures_des_pans(f: Assemblage, t: Toit) -> [f32; 20] {
     let v = t.comble
     let (n, e, talon) = (v.n.to_u64(), if f.role == .Pignon { t.sous_les_traverses() } else { 0.0f32 }, t.base - t.zt)
@@ -269,11 +298,11 @@ fn Assemblage.mesures_des_pans(f: Assemblage, t: Toit) -> [f32; 20] {
     let (x1, y1) = f.bout(1)
     [
         0.0, if f.role == .Pignon { 1.0 } else { 0.0 }, 1.0, v.w, talon + z, 0.0, talon + v.joint(0, e).1, talon + v.joint(n, e).1, v.m[0],
-        f.queues[0], f.queues[1], x0, y0, x1, y1, -1.0, -1.0, 0.0, b, -v.m[n - 1],
+        f.queues[0], f.queues[1], x0, y0, x1, y1, -1.0, -1.0, 0.0, b, -v.m[v.cime.to_u64()],
     ]
 }
 
-/// Dresse une de ces fermes : deux arbalétriers par versant s'il se brise, un entrait de niveau, puis ses montants et ses diagonales.
+/// Dresse une de ces fermes : un arbalétrier par pan, un entrait de niveau, puis ses montants et ses diagonales.
 fn poser_ferme_brisee(mut out: Vec<Piece>, t: Toit, f: Assemblage, rang: u32) {
     let (v, zt, base, p, o) = (t.comble, t.zt, t.base, f.repere(), L4 * 0.5)
     let (e0, e1, zb) = (f.e, f.e + EP, t.zt + L4)
