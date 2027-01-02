@@ -1,7 +1,7 @@
 // Le grenier aménagé, d'un bout à l'autre de la page : le choisir, lire pourquoi le toit le refuse, le régler, l'annuler, le rouvrir et l'envoyer ; ses fermes, la
 // commande, les plans de coupe, les mesures de la pièce, le Code, les fiches, la coupe, le classeur et le DXF ; les maisons à étages ; 320, 390 et 412 points
 // de large, en clair et en sombre ; enfin la visite à pied. Les fichiers restent dans essais/images/ pour qu'on les regarde.
-//   node essais/page/grenier.mjs [page] [etages] [largeurs] [visite]      (sans mot, tout)
+//   node essais/page/grenier.mjs [page] [etages] [voisins] [largeurs] [visite]      (sans mot, tout)
 import fs from "node:fs"; import zlib from "node:zlib"; import {ouvrir} from "./commun.mjs";
 const voulu=process.argv.slice(2),fait=n=>!voulu.length||voulu.includes(n);let bon=0,mal=0;const dit=(t,v,d="")=>{console.log(v?"juste ":"FAUX  ",t,v||d===""?"":"| "+d);v?bon++:mal++},net=s=>(s||"").replace(/[\u00a0\u202f]/g," ").replace(/\s+/g," ").trim();
 // Un avis se referme seul après neuf secondes : sur un poste occupé, il a pu partir entre le toucher et le regard. Son texte, lui, reste.
@@ -146,6 +146,30 @@ await import("../../page/modeles.js");if(fait("etages")){const dits=[];for(const
   const m=motsPdf(await fichier("#f-pdf",".pdf"));sain(`${n} étage${n>1?"s":""}, les fiches`,m);dit(`${n} étage${n>1?"s":""} : la coupe empile tout dans l'ordre`,new RegExp(["Plancher du "+["","","2e étage","3e étage"][n]].slice(n<2?1:0).concat(["Dessus des sablières 8 pi 1 1/8 po Plancher du grenier Plafond du grenier 8 pi Faîte"]).join(" ")).test(m),m.match(/Coupe du bâtiment.{0,400}/)?.[0]);
   const d=motsPdf(await fichier("#c-decoupe",".pdf"));dit(`${n} étage${n>1?"s":""} : le plan de coupe suit la commande`,/c’est le compte net de la commande/.test(d)&&/Plancher du grenier/.test(d)&&!/ne donne pas|ne suit pas/.test(d))}
  dit("la pièce est la même à un, deux et trois étages",dits[0].startsWith("15 fermes de grenier sur toute l’aile")&&new Set(dits).size===1,dits.join(" // "))}
+
+// ── Ses voisins ── Une lucarne se bâtit par-dessus le toit sans s'ouvrir sur lui. Deux pentes, une mansarde, un toit plat ou un plafond en pente le font sortir du
+// plan : la page le dit, « Annuler » le rend, et ses mesures sont gardées.
+if(fait("voisins")){
+ const plan={...globalThis.Maisons.plan({cadre:[36,28],v:[36,28,0,0],pig:[0,1,0,1],bat:{n:1,ss:0},niveaux:{}}),S:10,grenier:{large:168}},bati_=/^17 fermes de grenier/,
+  rendre=async()=>{await p.evaluate(()=>document.querySelectorAll("#avis button")[0].click());await p.waitForTimeout(400)},
+  bout=async(l,x)=>{await p.evaluate(([l,x])=>{[...document.querySelectorAll("#lettres button")].find(b=>b.textContent.trim()===l).click();document.querySelector(`#pignon [data-x="${x}"]`).click()},[l,x]);await p.waitForTimeout(400)},comble=/comble n’est pas habité/;
+ await ecrire(plan);dit("le grenier de départ",bati_.test(await note())&&!/lucarne/i.test(await note()),await note());
+ await toucher('#ajouts [data-t="lucarne"]');let a=await avis();dit("la lucarne posée dit qu'elle ne s'ouvre pas sur lui : "+a,a==="Lucarne posée par-dessus le toit : elle ne s’ouvre pas sur le grenier et ne l’éclaire pas. Glissez-la, ou touchez ses mesures.");
+ dit("sa fiche aussi",/^Elle se bâtit par-dessus le toit, qui reste entier sous elle : elle ne s’ouvre pas sur le grenier, ne l’éclaire pas et n’y sert pas de sortie\. Ne coupez aucune ferme pour l’ouvrir/.test(await t("#l-note")),await t("#l-note"));
+ dit("et les réglages du grenier",bati_.test(await note())&&/ Lucarne L1 : posée par-dessus le toit, elle ne s’ouvre pas sur le grenier, ne l’éclaire pas et n’y sert pas de sortie\.$/.test(await note()),await note());
+ await toucher("#l-pareille");await avis();dit("deux lucarnes, au pluriel",/ Lucarnes L1 et L2 : posées par-dessus le toit, elles ne s’ouvrent pas sur le grenier, ne l’éclairent pas et n’y servent pas de sortie\.$/.test(await note()),await note());
+ const F=motsPdf(await fichier("#f-pdf",".pdf"));dit("les fiches ne disent plus que le comble est vide",!comble.test(F)&&/elle ne s’ouvre pas sur le grenier, ne l’éclaire pas et n’y sert pas de sortie/.test(F),F.match(/.{80}comble n.est pas habit.{20}/)?.[0]??"phrase absente");
+ dit("le fabricant des fermes le sait",/Les lucarnes sont posées par-dessus le toit : aucune ne s’ouvre sur le grenier, et aucune ferme ne se coupe pour elles\./.test(F));
+ for(const[nom,s,x,sous,lu]of[["deux pentes","#b-pentes",1,"deux pentes",/impossible ici.*l’un de ceux-ci est plus raide que l’autre\. Pour l’avoir, choisissez « Égales » sous « Pentes des versants »\.$/],["une mansarde","#b-pentes",2,"une mansarde",/impossible ici.*L’outil ne loge pas encore de pièce sous une mansarde\. Pour l’avoir, choisissez « Égales »/],["des croupes","#b-toit",4,"ce toit",/a une croupe/],["un plafond en ciseaux","#b-plafond",1,"",/impossible ici\. Le plafond en pente demande les mêmes fermes/]]){
+  await toucher(`${s} [data-x="${x}"]`);a=await t("#avis span");dit(`sous ${nom} : ${a}`,a.endsWith(`Pas de grenier ${sous?"sous "+sous:"au-dessus d’un plafond en pente"} : il sort du plan et de la commande. Ses mesures sont gardées.`)&&await p.isVisible("#avis"));
+  dit("  la raison, et quoi faire",lu.test(await note())&&!(await fermes()).some(l=>/grenier/.test(l)),await note());await rendre();dit("  « Annuler » le rend",bati_.test(await note())&&(await garde()).grenier.large===168,await note())}
+ await bout("B",0);a=await t("#avis span");dit("le mur B mis en croupe depuis sa fiche : "+a,a.endsWith("Pas de grenier sous ce toit : il sort du plan et de la commande. Ses mesures sont gardées.")&&/a une croupe/.test(await note()),await note());
+ await rendre();dit("  « Annuler » le rend",bati_.test(await note()),await note());
+ await toucher('#b-toit [data-x="0"]');await rendre();dit("un toit plat annulé : il revient",bati_.test(await note())&&await p.isVisible("#l-grenier"),await note());
+ await toucher('#b-toit [data-x="0"]');a=await t("#avis span");dit("sous un toit plat : "+a,a.endsWith("Pas de grenier sous un toit plat : il sort du plan et de la commande. Ses mesures sont gardées."));
+ dit("  sa rangée se cache, sa demande reste",!await p.isVisible("#l-grenier")&&!await p.isVisible("#d-grenier")&&(await garde()).grenier?.large===168&&!(await fermes()).some(l=>/grenier/.test(l)));await avis();
+ await toucher('#b-toit [data-x="2"]');await avis();dit("  un toit en pente le ramène, à 14 pi",bati_.test(await note())&&/une pièce de 14 pi sur/.test(await note()),await note());
+ await ecrire({...globalThis.Maisons.plan({cadre:[140,28],v:[140,28,0,0],pig:[0,1,0,1],bat:{n:1,ss:0},niveaux:{}}),S:10,grenier:{large:168}});dit("un long grenier : les milliers de son aire se séparent",/ 2,1 m de haut sur 1 \d{3} pi²\./.test(await note()),await note())}
 
 // ── Les largeurs de téléphone ── Réglé en entier : une partie de l'aile et ses deux fenêtres, puis refusé.
 if(fait("largeurs")){const q=globalThis.Maisons.plan({cadre:[36,28],v:[36,28,0,0],pig:[0,1,0,1],bat:{n:1,ss:0},niveaux:{}});for(const w of[320,360,390,412])for(const theme of["light","dark"]){await p.setViewportSize({width:w,height:844});await p.emulateMedia({colorScheme:theme});

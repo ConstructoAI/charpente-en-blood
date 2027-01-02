@@ -46,7 +46,7 @@ const aireA=(R,h)=>largeurA(R,h)*R.dedans/144;
 
 // La hauteur brute qu'il faut pour 2,1 m une fois la pièce finie : gypse et fourrures au plafond, plancher de bois. Puis l'aire où on l'a, et ce qu'on en dit.
 const FINIE=2100/25.4,FINIS=2,aireDebout=R=>aireA(R,FINIE+FINIS);
-const debout=R=>{const a=aireDebout(R);return a>.5?`Une fois finie, on y a 2,1 m de haut sur ${nombre(Math.round(a))} pi².`:'Une fois finie, on n’y a nulle part 2,1 m de haut.'};
+const debout=R=>{const a=aireDebout(R);return a>.5?`Une fois finie, on y a 2,1 m de haut sur ${Math.round(a).toLocaleString('fr-CA')} pi².`:'Une fois finie, on n’y a nulle part 2,1 m de haut.'};
 
 // Vrai si une fenêtre tient dans un mur de bout, avec ses poteaux, son linteau et la sablière : la règle du module.
 const admet=(R,[l,h,a])=>l>=12&&h>=12&&a>=2*EP&&l+6*EP<=R.large&&libre(R,(R.portee-l)/2-EP)-a-h-2*EP>=EP*Math.hypot(1,R.toit/12);
@@ -90,8 +90,8 @@ const du=b=>/^[aeo]/.test(b)?`de l’${b}`:`du ${b}`,a_=b=>/^[aeo]/.test(b)?`à 
 
 // La pente à donner au toit pour que la pièce y tienne, au douzième : celle de la réglette.
 const voulue=R=>Math.ceil(R.pente-.01);
-// Ce qui empêche le grenier demandé, et ce qu'on peut y faire. `q` : la demande ; `S` : la pente du toit.
-function refus(R,q,S){
+// Ce qui empêche le grenier demandé, et ce qu'on peut y faire. `q` : la demande ; `S` : la pente du toit ; `brise` : ce toit est une mansarde.
+function refus(R,q,S,brise){
   const plus=R.pente?` À ${pente(voulue(R))}, il y tiendrait.`:'';
   const dit={
     1:'Il faut un toit à deux versants : sous un seul, il n’y a pas de ferme où loger une pièce.',
@@ -105,9 +105,18 @@ function refus(R,q,S){
     9:(q?.large??0)>R.largeMax?`Ce toit laisse au plus ${long(R.largeMax)} de large, avec des genoux de 1 pi.`:'Il faut au moins 4 pi de large.',
     10:`Il faut au moins deux fermes, et 6 pi entre les deux murs de bout : l’aile a ${long(R.long)} de long.`,
     11:'Le plafond en pente demande les mêmes fermes : donnez à chacun sa partie de l’aile.',
-    12:'Il faut deux versants de même pente, et l’un de ceux-ci est plus raide que l’autre.',
+    12:brise?'L’outil ne loge pas encore de pièce sous une mansarde. Pour l’avoir, choisissez « Égales » sous « Pentes des versants » ; pour une mansarde habitée, demandez ses fermes au fabricant.':'Il faut deux versants de même pente, et l’un de ceux-ci est plus raide que l’autre. Pour l’avoir, choisissez « Égales » sous « Pentes des versants ».',
     13:'Ce toit est plat : il ne reste pas de place pour une pièce entre ses solives et lui.'}[R.raison]||'Ce toit ne le permet pas.';
-  return`Grenier aménagé impossible ici, les fermes restent ordinaires. ${dit}`}
+  return`Grenier aménagé impossible ici${R.raison>10?'':', les fermes restent ordinaires'}. ${dit}`}
+
+// Une lucarne se bâtit par-dessus le toit : elle ne s'ouvre pas sur le grenier. On le dit quand on la pose, sur sa fiche, sous les réglages du grenier et au
+// fabricant des fermes. `N` : les numéros de celles qui sont au-dessus de lui.
+const LUCARNE={pose:'Lucarne posée par-dessus le toit : elle ne s’ouvre pas sur le grenier et ne l’éclaire pas. Glissez-la, ou touchez ses mesures.',
+  fiche:'Elle se bâtit par-dessus le toit, qui reste entier sous elle : elle ne s’ouvre pas sur le grenier, ne l’éclaire pas et n’y sert pas de sortie. Ne coupez aucune ferme pour l’ouvrir : une lucarne ouverte se conçoit avec le fabricant, avant la fabrication.',
+  fermes:'Les lucarnes sont posées par-dessus le toit : aucune ne s’ouvre sur le grenier, et aucune ferme ne se coupe pour elles.'};
+const ditLucarnes=N=>!N.length?'':N.length>1?`Lucarnes ${N.slice(0,-1).join(', ')} et ${N.at(-1)} : posées par-dessus le toit, elles ne s’ouvrent pas sur le grenier, ne l’éclairent pas et n’y servent pas de sortie.`:`Lucarne ${N[0]} : posée par-dessus le toit, elle ne s’ouvre pas sur le grenier, ne l’éclaire pas et n’y sert pas de sortie.`;
+// Un autre toit, ou un plafond en pente, vient d'ôter son grenier au plan. `ou` : « sous un toit plat », par exemple.
+const perdu=ou=>`Pas de grenier ${ou} : il sort du plan et de la commande. Ses mesures sont gardées.`;
 
 const tout=R=>R.plates===0;
 const etendue=R=>tout(R)?'sur toute l’aile':R.de<2?`jusqu’à ${long(R.a)} du bout ${bout(R)}`:`de ${long(R.de)} à ${long(R.a)} du bout ${bout(R)}`;
@@ -134,6 +143,6 @@ const mesures=R=>{const S=surfaces(R);return{plancher:S.piece,plafond:S.rampants
 function surfaces(R){if(!R?.fait)return null;const A=R.aires,f=R.fenetres.reduce((s,f)=>s+(f?f[0]*f[1]/144:0),0),n=R.sortes.filter(t=>t!==1).length;
   return{plancher:A.plancher,piece:A.piece,genoux:A.genoux,rampants:A.rampants,plafond:A.plafond,bouts:n*A.bout-f,traits:(2-n)*A.bout,fenetres:f}}
 
-const api={NUMERO,NB,MURS,PLANCHER,BORNES,ENTRAITS,FENETRE,FENETRE_D_OFFICE,lire,options,ouvertures,voulue,resultat,libre,largeurA,aireA,aireDebout,debout,admet,fenetres,longueur,plancher,couvre,porte,visite,refus,titre,hauteurs,decrire,etendue,bout,bouts,du,a_,ditFenetre,ditBouts,aRegler,notes,mesures,surfaces,long,pente,lier};
+const api={NUMERO,NB,MURS,PLANCHER,BORNES,ENTRAITS,FENETRE,FENETRE_D_OFFICE,lire,options,ouvertures,voulue,resultat,libre,largeurA,aireA,aireDebout,debout,admet,fenetres,longueur,plancher,couvre,porte,visite,refus,LUCARNE,ditLucarnes,perdu,titre,hauteurs,decrire,etendue,bout,bouts,du,a_,ditFenetre,ditBouts,aRegler,notes,mesures,surfaces,long,pente,lier};
 if(typeof module!=='undefined')module.exports=api;else racine.Grenier=api;
 })(typeof window!=='undefined'?window:globalThis);
